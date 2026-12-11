@@ -104,7 +104,8 @@ The Next.js version is newer than most training data, so read `AGENTS.md` and `n
 - KV `uaegtm-kv` → binding `KV` (id `2322d56f47724a87a24c4f924665833f`)
 - R2 `uaegtm-files` (EU jurisdiction) → binding `FILES`
 - Queue `uaegtm-jobs` (EU) → producer binding `JOBS`; consumed by this same Worker (`queue` handler in `worker.ts` → `src/lib/jobs/consumer.ts`), 3 retries then `uaegtm-jobs-dlq`
-- Turnstile, Resend → being connected
+- Turnstile widget `uaegtm` → public var `TURNSTILE_SITE_KEY` (in `wrangler.jsonc`), secret `TURNSTILE_SECRET_KEY` (Worker secret, set in the dashboard). Verify tokens server-side with `verifyTurnstile()` in `src/lib/turnstile.ts` on every public form (signup, login, contact)
+- Resend → being connected
 
 **Custom Worker entry:** `wrangler.jsonc` `main` is `worker.ts`, which wraps OpenNext's generated `.open-next/worker.js` (fetch) and adds the Queue consumer. Add new non-HTTP handlers (queue, scheduled) there. Job message types live in `src/lib/jobs/types.ts`; messages carry IDs only.
 

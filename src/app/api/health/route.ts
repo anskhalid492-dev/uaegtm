@@ -47,6 +47,13 @@ export async function GET() {
     checks.queues = { ok: false, detail: e instanceof Error ? e.message : "error" };
   }
 
+  // Only reports whether the secret exists — never its value.
+  const turnstileSecret = (env as { TURNSTILE_SECRET_KEY?: string }).TURNSTILE_SECRET_KEY;
+  checks.turnstile = {
+    ok: Boolean(env.TURNSTILE_SITE_KEY && turnstileSecret),
+    detail: turnstileSecret ? "site key + secret set" : "secret TURNSTILE_SECRET_KEY not set",
+  };
+
   const ok = Object.values(checks).every((c) => c.ok);
   return Response.json({ ok, checks }, { status: ok ? 200 : 503 });
 }

@@ -47,5 +47,8 @@
       }
     ]
   },
+  "vars": {
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAGrAzO0MEKggy6Jf"
+  },
   "observability": { "enabled": true }
 }
