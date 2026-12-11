@@ -36,6 +36,17 @@ export async function GET() {
     checks.r2 = { ok: false, detail: e instanceof Error ? e.message : "error" };
   }
 
+  try {
+    await env.JOBS.send({ type: "health.ping", sentAt: new Date().toISOString() });
+    const lastJob = await env.KV.get("health:last_job");
+    checks.queues = {
+      ok: true,
+      detail: lastJob ? `sent; last processed ${lastJob}` : "sent; none processed yet",
+    };
+  } catch (e) {
+    checks.queues = { ok: false, detail: e instanceof Error ? e.message : "error" };
+  }
+
   const ok = Object.values(checks).every((c) => c.ok);
   return Response.json({ ok, checks }, { status: ok ? 200 : 503 });
 }

@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "main": ".open-next/worker.js",
+  "main": "worker.ts",
   "name": "uaegtm",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
@@ -35,5 +35,17 @@
       "jurisdiction": "eu"
     }
   ],
+  "queues": {
+    "producers": [{ "binding": "JOBS", "queue": "uaegtm-jobs" }],
+    "consumers": [
+      {
+        "queue": "uaegtm-jobs",
+        "max_batch_size": 10,
+        "max_batch_timeout": 5,
+        "max_retries": 3,
+        "dead_letter_queue": "uaegtm-jobs-dlq"
+      }
+    ]
+  },
   "observability": { "enabled": true }
 }

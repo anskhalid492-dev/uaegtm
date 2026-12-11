@@ -103,7 +103,10 @@ The Next.js version is newer than most training data, so read `AGENTS.md` and `n
 - D1 `uaegtm-db` → binding `DB` (id `b3a7918e-b6ca-45c6-bd61-77080a6e51da`)
 - KV `uaegtm-kv` → binding `KV` (id `2322d56f47724a87a24c4f924665833f`)
 - R2 `uaegtm-files` (EU jurisdiction) → binding `FILES`
-- Queues, Turnstile, Resend → being connected
+- Queue `uaegtm-jobs` (EU) → producer binding `JOBS`; consumed by this same Worker (`queue` handler in `worker.ts` → `src/lib/jobs/consumer.ts`), 3 retries then `uaegtm-jobs-dlq`
+- Turnstile, Resend → being connected
+
+**Custom Worker entry:** `wrangler.jsonc` `main` is `worker.ts`, which wraps OpenNext's generated `.open-next/worker.js` (fetch) and adds the Queue consumer. Add new non-HTTP handlers (queue, scheduled) there. Job message types live in `src/lib/jobs/types.ts`; messages carry IDs only.
 
 **Database migrations:** SQL files in `/migrations` (`NNNN_name.sql`, never edit one that has shipped — add a new file). `npm run build` runs `npm run db:migrate` (`wrangler d1 migrations apply DB --remote`) before the OpenNext build, so every push to `main` applies new migrations. `GET /api/health` reports which bindings are connected.
 
