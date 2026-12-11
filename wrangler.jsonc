@@ -14,5 +14,13 @@
       "service": "uaegtm"
     }
   ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "uaegtm-db",
+      "database_id": "b3a7918e-b6ca-45c6-bd61-77080a6e51da",
+      "migrations_dir": "migrations"
+    }
+  ],
   "observability": { "enabled": true }
 }

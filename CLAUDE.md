@@ -99,6 +99,12 @@ The Next.js version is newer than most training data, so read `AGENTS.md` and `n
 | Email verification | Third-party verifier via API — never send probe emails ourselves |
 | Analytics | Cloudflare Web Analytics + Workers Analytics Engine |
 
+**Connected resources** (all newly created for this project; never reuse resources from other projects):
+- D1 `uaegtm-db` → binding `DB` (id `b3a7918e-b6ca-45c6-bd61-77080a6e51da`)
+- KV, R2, Queues, Turnstile, Resend → being connected
+
+**Database migrations:** SQL files in `/migrations` (`NNNN_name.sql`, never edit one that has shipped — add a new file). `npm run build` runs `npm run db:migrate` (`wrangler d1 migrations apply DB --remote`) before the OpenNext build, so every push to `main` applies new migrations. `GET /api/health` reports which bindings are connected.
+
 Bindings (D1, R2, KV, Queues) are declared in `wrangler.jsonc`; after changing them run `npm run cf-typegen` and read them in Next.js via `getCloudflareContext()` from `@opennextjs/cloudflare`.
 
 **Data residency is an open decision.** Some UAE customers (especially government and regulated sectors) may require in-country hosting. Note this before choosing a DB region.
