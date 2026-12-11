@@ -74,9 +74,9 @@ Engineering rules that follow from this:
 
 ## 4. Tech stack
 
-**Deploys:** there is no localhost workflow. Every push to `main` on GitHub (`anskhalid492-dev/uaegtm`) is built and deployed by **Cloudflare Workers Builds** to the `uaegtm` Worker, served on `uaegtm.com`. DNS for the domain is on Cloudflare (moved from Hostinger). Keep `main` deployable: run `npm run lint`, `npx tsc --noEmit` and `npm run build:cf` before every push.
+**Deploys:** there is no localhost workflow. Every push to `main` on GitHub (`anskhalid492-dev/uaegtm`, private) runs `.github/workflows/deploy.yml`, which lints, type-checks, builds with OpenNext and deploys to the `uaegtm` Cloudflare Worker, served on `uaegtm.com`. The GitHub repo is deliberately **not** connected inside Cloudflare; deploys use the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` GitHub Actions secrets. DNS for the domain is on Cloudflare (moved from Hostinger). Keep `main` deployable: run `npm run lint`, `npx tsc --noEmit` and `npm run build:cf` before every push.
 
-Next.js runs on Cloudflare through the **OpenNext adapter** (`@opennextjs/cloudflare`), configured in `wrangler.jsonc` and `open-next.config.ts`. Cloudflare's build settings: build command `npx opennextjs-cloudflare build`, deploy command `npx opennextjs-cloudflare deploy`.
+Next.js runs on Cloudflare through the **OpenNext adapter** (`@opennextjs/cloudflare`), configured in `wrangler.jsonc` and `open-next.config.ts`. The workflow runs `npx opennextjs-cloudflare build` then `npx opennextjs-cloudflare deploy`.
 
 The Next.js version is newer than most training data, so read `AGENTS.md` and `node_modules/next/dist/docs/` before using unfamiliar APIs. Cache Components is deliberately off, because OpenNext doesn't fully support it yet.
 
