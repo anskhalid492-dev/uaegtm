@@ -103,7 +103,7 @@ The Next.js version is newer than most training data, so read `AGENTS.md` and `n
 - D1 `uaegtm-db` → binding `DB` (id `b3a7918e-b6ca-45c6-bd61-77080a6e51da`)
 - KV `uaegtm-kv` → binding `KV` (id `2322d56f47724a87a24c4f924665833f`)
 - R2 `uaegtm-files` (EU jurisdiction) → binding `FILES`
-- Queue `uaegtm-jobs` (EU) → producer binding `JOBS`; consumed by this same Worker (`queue` handler in `worker.ts` → `src/lib/jobs/consumer.ts`), 3 retries then `uaegtm-jobs-dlq`
+- Queue `uaegtm-jobs` (EU) → producer binding `JOBS`; consumed by this same Worker (`queue` handler in `worker.ts` → `src/lib/jobs/consumer.ts`), 3 retries. DLQ `uaegtm-jobs-dlq` is not attached yet: a DLQ must be in the same jurisdiction (EU) as its queue
 - Turnstile widget `uaegtm` → public var `TURNSTILE_SITE_KEY` (in `wrangler.jsonc`), secret `TURNSTILE_SECRET_KEY` (Worker secret, set in the dashboard). Verify tokens server-side with `verifyTurnstile()` in `src/lib/turnstile.ts` on every public form (signup, login, contact)
 - Resend → being connected
 
