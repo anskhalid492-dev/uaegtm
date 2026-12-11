@@ -28,5 +28,12 @@
       "id": "2322d56f47724a87a24c4f924665833f"
     }
   ],
+  "r2_buckets": [
+    {
+      "binding": "FILES",
+      "bucket_name": "uaegtm-files",
+      "jurisdiction": "eu"
+    }
+  ],
   "observability": { "enabled": true }
 }

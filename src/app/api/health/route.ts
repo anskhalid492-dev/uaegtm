@@ -28,6 +28,14 @@ export async function GET() {
     checks.kv = { ok: false, detail: e instanceof Error ? e.message : "error" };
   }
 
+  try {
+    await env.FILES.put("health/last_check.txt", new Date().toISOString());
+    const obj = await env.FILES.get("health/last_check.txt");
+    checks.r2 = { ok: obj !== null, detail: obj ? "read/write ok" : "read failed" };
+  } catch (e) {
+    checks.r2 = { ok: false, detail: e instanceof Error ? e.message : "error" };
+  }
+
   const ok = Object.values(checks).every((c) => c.ok);
   return Response.json({ ok, checks }, { status: ok ? 200 : 503 });
 }
