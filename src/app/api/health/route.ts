@@ -18,6 +18,16 @@ export async function GET() {
     checks.d1 = { ok: false, detail: e instanceof Error ? e.message : "error" };
   }
 
+  try {
+    await env.KV.put("health:last_check", new Date().toISOString(), {
+      expirationTtl: 3600,
+    });
+    const v = await env.KV.get("health:last_check");
+    checks.kv = { ok: v !== null, detail: v ? "read/write ok" : "read failed" };
+  } catch (e) {
+    checks.kv = { ok: false, detail: e instanceof Error ? e.message : "error" };
+  }
+
   const ok = Object.values(checks).every((c) => c.ok);
   return Response.json({ ok, checks }, { status: ok ? 200 : 503 });
 }

@@ -101,7 +101,8 @@ The Next.js version is newer than most training data, so read `AGENTS.md` and `n
 
 **Connected resources** (all newly created for this project; never reuse resources from other projects):
 - D1 `uaegtm-db` → binding `DB` (id `b3a7918e-b6ca-45c6-bd61-77080a6e51da`)
-- KV, R2, Queues, Turnstile, Resend → being connected
+- KV `uaegtm-kv` → binding `KV` (id `2322d56f47724a87a24c4f924665833f`)
+- R2, Queues, Turnstile, Resend → being connected
 
 **Database migrations:** SQL files in `/migrations` (`NNNN_name.sql`, never edit one that has shipped — add a new file). `npm run build` runs `npm run db:migrate` (`wrangler d1 migrations apply DB --remote`) before the OpenNext build, so every push to `main` applies new migrations. `GET /api/health` reports which bindings are connected.
 

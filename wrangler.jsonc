@@ -22,5 +22,11 @@
       "migrations_dir": "migrations"
     }
   ],
+  "kv_namespaces": [
+    {
+      "binding": "KV",
+      "id": "2322d56f47724a87a24c4f924665833f"
+    }
+  ],
   "observability": { "enabled": true }
 }
