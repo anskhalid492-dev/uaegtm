@@ -80,18 +80,26 @@ Next.js runs on Cloudflare through the **OpenNext adapter** (`@opennextjs/cloudf
 
 The Next.js version is newer than most training data, so read `AGENTS.md` and `node_modules/next/dist/docs/` before using unfamiliar APIs. Cache Components is deliberately off, because OpenNext doesn't fully support it yet.
 
+**Rule: Cloudflare for everything.** Prefer a Cloudflare product for every layer. Bring in a non-Cloudflare service only when Cloudflare has no equivalent, and record why in `docs/decisions/`.
+
 | Layer | Choice |
 |---|---|
 | Frontend | Next.js 16 (App Router) + TypeScript + Tailwind v4 — **live** |
 | Hosting | Cloudflare Workers via OpenNext — **live** |
-| Backend/API | Next.js route handlers / server actions; Cloudflare Queues/Workflows for pipelines (to decide) |
-| Database | PostgreSQL (Supabase or Neon), `pg_trgm` + `unaccent` for fuzzy match |
-| Search | Postgres full-text to start; Typesense/Meilisearch when filters outgrow it |
-| Jobs/queues | Inngest or BullMQ (Redis) for enrichment, ingestion, verification |
-| Auth | Supabase Auth or Clerk (org/team accounts required) |
-| Billing | Stripe (subscriptions + metered credits) |
+| Backend/API | Next.js route handlers / server actions on the same Worker |
+| Database | **Cloudflare D1** (SQLite). No `pg_trgm`: use SQLite FTS5 for text search and our own normalised columns for fuzzy name matching |
+| File storage | **Cloudflare R2** (CSV uploads, exports, raw source snapshots) |
+| Cache / sessions / rate limits | **Cloudflare KV** (and Durable Objects where strong consistency is needed) |
+| Jobs / pipelines | **Cloudflare Queues** + **Cloudflare Workflows** for ingestion, enrichment, verification |
+| Scheduled jobs | Workers Cron Triggers |
+| Semantic search (later) | Workers AI + Vectorize |
+| Secrets | Worker secrets (`wrangler secret put` or dashboard → Settings → Variables and Secrets). Never in the repo |
+| Auth | Library on D1 (e.g. Better Auth) — Cloudflare has no customer-login product; Cloudflare Access only for internal/admin pages |
+| Billing | Stripe (no Cloudflare equivalent) |
 | Email verification | Third-party verifier via API — never send probe emails ourselves |
-| Analytics | PostHog |
+| Analytics | Cloudflare Web Analytics + Workers Analytics Engine |
+
+Bindings (D1, R2, KV, Queues) are declared in `wrangler.jsonc`; after changing them run `npm run cf-typegen` and read them in Next.js via `getCloudflareContext()` from `@opennextjs/cloudflare`.
 
 **Data residency is an open decision.** Some UAE customers (especially government and regulated sectors) may require in-country hosting. Note this before choosing a DB region.
 
@@ -176,7 +184,8 @@ Deploying = pushing to `main`. Don't run `npm run deploy` by hand unless asked.
 
 ## 9. Open questions
 
-- [ ] Database and auth choice (section 4)
+- [x] Database and infra: all Cloudflare (D1, R2, KV, Queues, Workflows)
+- [ ] Auth library on D1
 - [ ] Data residency: UAE region, or EU/US?
 - [ ] Initial data sources and acquisition strategy
 - [ ] Pricing model: per seat, per credit, or a hybrid
