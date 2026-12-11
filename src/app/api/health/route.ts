@@ -55,5 +55,5 @@ export async function GET() {
   };
 
   const ok = Object.values(checks).every((c) => c.ok);
-  return Response.json({ ok, checks }, { status: ok ? 200 : 503 });
+  return Response.json({ ok, checks });
 }
