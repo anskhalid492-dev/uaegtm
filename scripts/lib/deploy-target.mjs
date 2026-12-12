@@ -61,27 +61,23 @@ export function resolveDeployTarget({ isWorkersCI, branch, deployTarget }) {
   throw new Error(`Unknown DEPLOY_TARGET "${target}". Expected "production" or "staging".`);
 }
 
+/** Databases migrated per environment: core + one per intelligence product. */
+export const DATABASES = ["DB", "B2B_DB", "LOCAL_DB"];
+
 /**
- * The wrangler arguments for applying D1 migrations for a resolution.
+ * The wrangler commands applying D1 migrations for a resolution: one per database
+ * of that environment, and never a database of another environment.
  * @param {Resolution} r
- * @returns {string[] | null}
+ * @returns {string[][] | null}
  */
-export function migrationArgs(r) {
+export function migrationCommands(r) {
   switch (r.migrate) {
     case "production":
-      return ["d1", "migrations", "apply", "DB", "--remote"];
+      return DATABASES.map((db) => ["d1", "migrations", "apply", db, "--remote"]);
     case "staging":
-      return ["d1", "migrations", "apply", "DB", "--remote", "--env", "staging"];
+      return DATABASES.map((db) => ["d1", "migrations", "apply", db, "--remote", "--env", "staging"]);
     case "development":
-      return [
-        "d1",
-        "migrations",
-        "apply",
-        "PREVIEW_DB",
-        "--remote",
-        "--config",
-        "wrangler.preview-migrations.jsonc",
-      ];
+      return DATABASES.map((db) => ["d1", "migrations", "apply", `PREVIEW_${db}`, "--remote", "--config", "wrangler.preview-migrations.jsonc"]);
     default:
       return null;
   }

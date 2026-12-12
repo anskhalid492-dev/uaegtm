@@ -1,17 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { migrationArgs, resolveDeployTarget } from "./deploy-target.mjs";
+import { migrationCommands, resolveDeployTarget } from "./deploy-target.mjs";
 
 describe("resolveDeployTarget", () => {
   it("never migrates outside Workers Builds", () => {
     const r = resolveDeployTarget({ isWorkersCI: false, branch: "main", deployTarget: "production" });
     expect(r).toEqual({ target: "local", wranglerEnv: null, migrate: "none" });
-    expect(migrationArgs(r)).toBeNull();
+    expect(migrationCommands(r)).toBeNull();
   });
 
   it("main on the production Worker migrates production", () => {
     const r = resolveDeployTarget({ isWorkersCI: true, branch: "main", deployTarget: "production" });
     expect(r.migrate).toBe("production");
-    expect(migrationArgs(r)).toEqual(["d1", "migrations", "apply", "DB", "--remote"]);
+    expect(migrationCommands(r)).toEqual([
+      ["d1", "migrations", "apply", "DB", "--remote"],
+      ["d1", "migrations", "apply", "B2B_DB", "--remote"],
+      ["d1", "migrations", "apply", "LOCAL_DB", "--remote"],
+    ]);
   });
 
   it("main without DEPLOY_TARGET is treated as production (current setup)", () => {
@@ -34,15 +38,18 @@ describe("resolveDeployTarget", () => {
   it("staging branch on the staging Worker migrates staging only", () => {
     const r = resolveDeployTarget({ isWorkersCI: true, branch: "staging", deployTarget: "staging" });
     expect(r).toEqual({ target: "staging", wranglerEnv: "staging", migrate: "staging" });
-    expect(migrationArgs(r)).toContain("--env");
-    expect(migrationArgs(r)).not.toEqual(["d1", "migrations", "apply", "DB", "--remote"]);
+    for (const cmd of migrationCommands(r)) {
+      expect(cmd).toContain("--env");
+      expect(cmd).toContain("staging");
+    }
+    expect(migrationCommands(r)).toHaveLength(3);
   });
 
   it("feature branches on the staging Worker are development previews", () => {
     const r = resolveDeployTarget({ isWorkersCI: true, branch: "feature-x", deployTarget: "staging" });
     expect(r.target).toBe("development");
-    expect(migrationArgs(r)).toContain("PREVIEW_DB");
-    expect(migrationArgs(r)).toContain("wrangler.preview-migrations.jsonc");
+    expect(migrationCommands(r).map((c) => c[3])).toEqual(["PREVIEW_DB", "PREVIEW_B2B_DB", "PREVIEW_LOCAL_DB"]);
+    for (const cmd of migrationCommands(r)) expect(cmd).toContain("wrangler.preview-migrations.jsonc");
   });
 
   it("main built by the staging Worker is a development preview, never production", () => {
@@ -60,7 +67,7 @@ describe("resolveDeployTarget", () => {
     const prod = JSON.stringify(["d1", "migrations", "apply", "DB", "--remote"]);
     for (const branch of ["staging", "feature-a", "main", "dependabot/x"]) {
       const r = resolveDeployTarget({ isWorkersCI: true, branch, deployTarget: "staging" });
-      expect(JSON.stringify(migrationArgs(r))).not.toBe(prod);
+      expect(JSON.stringify(migrationCommands(r))).not.toBe(prod);
     }
   });
 });

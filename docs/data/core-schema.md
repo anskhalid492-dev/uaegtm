@@ -16,7 +16,17 @@ Migration 0002 removed the 13 provisional B2B tables from 0001. They had never h
 | `import_files` | Files of a job; the bytes live in **private** R2 under `imports/<job>/<file>/<kind>.<format>` | Never served from a public URL. `kind` = original or converted (CSV made from an XLSX, linked by `derived_from`). Upload state (`upload_id`, `part_size`), SHA-256 from the browser, `analysis` (aggregates only, validated on the server) |
 | `import_file_parts` | One row per stored part of an in-progress multipart upload | Lets uploads resume; deleted when the file completes |
 | `import_job_events` | Append-only status history per job | Written in the same transaction as the change, only if it applied |
+| `suppressions` | People who asked to be removed: `kind` (email / phone / linkedin) + SHA-256 of the normalised value. No contact details stored | Checked on every import (rows matching are counted, not imported). Management screen comes with the privacy flow (Phase 2) |
 | `admin_audit_log` | Append-only admin actions and sign-in attempts | IDs and field names only. Failed sign-ins are logged as `anonymous` (no typed email/password) |
+
+## Import job columns added in 0004
+`workflow_instance` (running Workflow), `profile` (validation result, aggregates only), `report` (final import report), `progress` (live progress of the running step).
+
+## Product databases (`B2B_DB`, `LOCAL_DB`)
+Migrations `migrations/b2b`, `migrations/local` (0001_intake, identical for now):
+- `staged_records`: one row per unique record per source (`UNIQUE(source_id, record_key)`), normalised `fields`, `extra` (unmapped columns, original headers), `content_hash` (tells updated from unchanged), `status = 'staged'` only (publishing is a later, explicit step).
+- `import_checkpoints`: per job, run and file; written in the same transaction as the chunk's data.
+- `job_keys`, `job_value_counts`: validation scratch data (exact duplicate counts and distributions), cleared after the import.
 
 ## Import job states
 ```

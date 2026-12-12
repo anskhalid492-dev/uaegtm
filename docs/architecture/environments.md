@@ -9,7 +9,10 @@ Status: **Confirmed and live** (2026-12-12). Requirement C-04: environments exis
 | Branch | `main` | `staging` | any other branch |
 | Wrangler config | top level of `wrangler.jsonc` | `env.staging` | `env.staging.previews` |
 | `APP_ENV` | `production` | `staging` | `development` |
-| D1 | `uaegtm-db` (`b3a7918e…`) | `uaegtm-staging-db` (`18f5f378…`) | `uaegtm-dev-db` (`f6c5fbdc…`) |
+| D1 core (`DB`) | `uaegtm-db` (`b3a7918e…`) | `uaegtm-staging-db` (`18f5f378…`) | `uaegtm-dev-db` (`f6c5fbdc…`) |
+| D1 B2B (`B2B_DB`) | `uaegtm-b2b-db` (`1e0f0ec5…`) | `uaegtm-staging-b2b-db` (`6f04217a…`) | `uaegtm-dev-b2b-db` (`3e677142…`) |
+| D1 Local (`LOCAL_DB`) | `uaegtm-local-db` (`c51ec3b7…`) | `uaegtm-staging-local-db` (`1d5888ef…`) | `uaegtm-dev-local-db` (`599f83b9…`) |
+| Workflow (`IMPORT_WORKFLOW`) | `uaegtm-import` | `uaegtm-staging-import` | `uaegtm-dev-import` (support in Previews unverified) |
 | KV | `uaegtm-kv` (`2322d56f…`) | `uaegtm-staging-kv` (`e37e8f59…`) | `uaegtm-dev-kv` (`98f62821…`) |
 | R2 (EU) | `uaegtm-files` | `uaegtm-staging-files` | `uaegtm-dev-files` |
 | Queue (EU) | `uaegtm-jobs` → DLQ `uaegtm-jobs-dlq` | `uaegtm-staging-jobs` → DLQ `uaegtm-staging-jobs-dlq` | `uaegtm-dev-jobs` (producer only; Previews have no consumer) |
@@ -23,8 +26,8 @@ Status: **Confirmed and live** (2026-12-12). Requirement C-04: environments exis
 1. **Config:** no production identifier appears inside `env.staging` or its `previews` block (audited by script, 2026-12-12). Wrangler `env` bindings are not inherited from the top level.
 2. **Build guard** (`scripts/build.mjs` → `scripts/lib/deploy-target.mjs`, unit-tested):
    - production target is allowed **only** for branch `main`; any other branch on the production Worker **fails the build** before anything runs;
-   - staging Worker + `staging` → migrates the staging DB only;
-   - staging Worker + other branch → migrates the dev DB only (via `wrangler.preview-migrations.jsonc`);
+   - staging Worker + `staging` → migrates the three staging DBs only;
+   - staging Worker + other branch → migrates the three dev DBs only (via `wrangler.preview-migrations.jsonc`);
    - outside Workers Builds (laptop, GitHub Actions) → never touches remote databases.
 3. **Runtime:** `APP_ENV` gates behaviour (emails, deep health access).
 4. **Promotion:** work lands on `staging` first, is verified, then `staging` is fast-forwarded to `main`.

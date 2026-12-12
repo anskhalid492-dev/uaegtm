@@ -16,6 +16,8 @@ export class CsvStreamParser {
   private pendingCR = false;
   private hasContent = false;
   errors = 0;
+  /** Index just after the last complete row in the most recent push() text (line break included). */
+  lastRowEnd = 0;
 
   constructor(private readonly delimiter: string) {}
 
@@ -23,11 +25,15 @@ export class CsvStreamParser {
   push(text: string): string[][] {
     const out: string[][] = [];
     const d = this.delimiter;
+    this.lastRowEnd = 0;
     for (let i = 0; i < text.length; i++) {
       const ch = text[i];
       if (this.pendingCR) {
         this.pendingCR = false;
-        if (ch === "\n") continue; // CRLF
+        if (ch === "\n") {
+          this.lastRowEnd = i + 1; // CRLF: the LF belongs to the row just ended
+          continue;
+        }
       }
       if (this.inQuotes) {
         if (this.quoteSeen) {
@@ -52,6 +58,7 @@ export class CsvStreamParser {
         out.push(this.row);
         this.row = [];
         this.hasContent = false;
+        this.lastRowEnd = i + 1;
         if (ch === "\r") this.pendingCR = true;
       } else if (ch === '"' && this.atFieldStart) {
         this.inQuotes = true;

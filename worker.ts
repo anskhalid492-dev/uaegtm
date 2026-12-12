@@ -6,6 +6,9 @@ import { default as handler } from "./.open-next/worker.js";
 import { handleJobBatch } from "./src/lib/jobs/consumer";
 import type { JobMessage } from "./src/lib/jobs/types";
 
+// Cloudflare Workflow classes must be exported from the Worker entry.
+export { ImportWorkflow } from "./src/workflows/import-workflow";
+
 export default {
   fetch: handler.fetch,
   async queue(batch: MessageBatch<JobMessage>, env: CloudflareEnv) {

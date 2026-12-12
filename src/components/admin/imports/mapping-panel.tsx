@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import type { Product } from "@/lib/data-sources/model";
 import { formatCount, formatUaeTime } from "@/lib/format";
@@ -228,6 +229,7 @@ export function MappingPanel({
   saved,
   templates,
   updatedAt,
+  statusReason,
 }: {
   jobId: string;
   sourceId: string;
@@ -237,6 +239,7 @@ export function MappingPanel({
   saved: JobMapping | null;
   templates: MappingTemplate[];
   updatedAt: string;
+  statusReason: string | null;
 }) {
   const analysed = files.filter((f): f is WorkspaceFile & { analysis: FileAnalysis } => f.status === "uploaded" && f.format === "csv" && f.analysis !== null);
   const [mappings, setMappings] = useState<Record<string, FileMapping>>(() =>
@@ -320,11 +323,31 @@ export function MappingPanel({
     }
   }
 
+  const [validating, setValidating] = useState(false);
+  const router = useRouter();
+
+  async function runValidation() {
+    setValidating(true);
+    try {
+      await api(`/api/admin/imports/${jobId}/mapping`, { method: "PUT", json: { files: mappings } });
+      await api(`/api/admin/imports/${jobId}/validate`, { method: "POST" });
+      router.refresh();
+    } catch (e) {
+      setState({ kind: "error", message: e instanceof Error ? e.message : "Couldn't start validation.", details: e instanceof ApiError ? e.details : undefined });
+      setValidating(false);
+    }
+  }
+
   const productTemplates = templates.filter((t) => t.product === product);
   const haveAllSamples = analysed.every((f) => samples[f.id]);
 
   return (
     <div className="space-y-12">
+      {statusReason?.startsWith("Validation failed") && (
+        <p role="alert" className="rounded border border-danger bg-danger-tint px-3 py-2 text-sm text-danger">
+          {statusReason}
+        </p>
+      )}
       {analysed.map((f) => (
         <section key={f.id} aria-labelledby={`f-${f.id}`} className="space-y-6">
           <div>
@@ -416,17 +439,23 @@ export function MappingPanel({
           </div>
         )}
         <div className="flex flex-wrap items-center gap-4">
-          <button type="button" className={buttonPrimary} disabled={state.kind === "saving"} onClick={save}>
-            {state.kind === "saving" ? "Saving…" : "Save mapping"}
+          <button type="button" className={buttonPrimary} disabled={validating || state.kind === "saving"} onClick={runValidation}>
+            {validating ? "Starting validation…" : "Save and validate"}
+          </button>
+          <button type="button" className={buttonSecondary} disabled={validating || state.kind === "saving"} onClick={save}>
+            {state.kind === "saving" ? "Saving…" : "Save mapping only"}
           </button>
           {state.kind === "saved" ? (
             <span role="status" className="text-sm text-brand-green-hover">
-              Mapping saved. Profiling, validation and the import itself arrive in Phase 1B.4.
+              Mapping saved.
             </span>
           ) : (
             saved && <span className="text-sm text-muted">Last saved {formatUaeTime(updatedAt)}</span>
           )}
         </div>
+        <p className="text-xs text-muted">
+          Validation is a dry run on the server: it cleans and checks every row and shows a profile and preview. Nothing is imported until you approve.
+        </p>
       </div>
     </div>
   );

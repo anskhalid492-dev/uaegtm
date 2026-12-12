@@ -42,7 +42,7 @@ MVP scope and status: [`docs/product/requirements.md`](docs/product/requirements
 | Layer | Choice |
 |---|---|
 | App | Next.js 16 (App Router) + TypeScript (strict) + Tailwind v4, on **Cloudflare Workers via OpenNext** (`@opennextjs/cloudflare`) |
-| Plan | Cloudflare Workers **Free today**; **Workers Paid** is confirmed and must be active **before importing full datasets** (Free: 500 MB per D1 database, 7-day Time Travel, daily D1 read/write caps) |
+| Plan | Cloudflare **Workers Paid** (active since 2026-12-12). Needed for imports: D1 10 GB per DB and 50M rows written/month included; Workflows 30 s CPU per step |
 | Database | Cloudflare **D1**: separate databases for core, B2B, local business and (later) creator |
 | Files | Cloudflare **R2** (raw imports, exports, snapshots) |
 | Cache / rate limits | Cloudflare **KV** (Durable Objects where strong consistency is needed) |
@@ -74,6 +74,8 @@ Production resources:
 |---|---|---|
 | Worker `uaegtm` | — | Serves `uaegtm.com` + `www`. `main` entry is `worker.ts` (wraps OpenNext fetch + Queue consumer) |
 | D1 `uaegtm-db` | `DB` | id `b3a7918e-b6ca-45c6-bd61-77080a6e51da`. The **core** DB (C-30): data sources, import jobs, mapping templates, admin audit log, emirates. Schema: [`docs/data/core-schema.md`](docs/data/core-schema.md) |
+| D1 `uaegtm-b2b-db` / `uaegtm-local-db` | `B2B_DB` / `LOCAL_DB` | ids `1e0f0ec5-…` / `c51ec3b7-…`. Staged (unpublished) intake records + import bookkeeping. Final schemas after profiling (Phase 3) |
+| Workflow `uaegtm-import` | `IMPORT_WORKFLOW` | Class `ImportWorkflow` (`src/workflows/`), exported from `worker.ts`. Runs validation and import chunk by chunk |
 | KV `uaegtm-kv` | `KV` | id `2322d56f47724a87a24c4f924665833f` |
 | R2 `uaegtm-files` | `FILES` | EU jurisdiction |
 | Queue `uaegtm-jobs` + DLQ `uaegtm-jobs-dlq` | `JOBS` | Both EU. A DLQ must share its queue's jurisdiction |
@@ -120,7 +122,7 @@ Full guide: [`docs/brand/brand.md`](docs/brand/brand.md).
 - **Separate D1 databases:** `core` (accounts, workspaces, billing, credits ledger, lists, audit, privacy requests), `b2b`, `local`, `creator` (later). Each stays well under D1's 10 GB per-database limit.
 - **Do not finalize intelligence schemas on assumptions.** Inspect the founder's real sample files first (columns, types, completeness, relationships), then design.
 - Schemas must support: multiple sources per record, flexible column mapping, enrichment, duplicate management (merge/unmerge), continuous refreshes, and per-field provenance where it matters.
-- Changes go through migrations only (`/migrations/<db>/NNNN_name.sql`, layout to be finalized). Never edit a shipped migration; add a new one.
+- Changes go through migrations only: `migrations/core`, `migrations/b2b`, `migrations/local` (one folder per D1 binding: `DB`, `B2B_DB`, `LOCAL_DB`). The build applies them per environment. Never edit a shipped migration; add a new one.
 - Timestamps are ISO-8601 UTC. Convert to `Asia/Dubai` only in the UI.
 - Multi-tenancy: every customer-owned row carries `workspace_id`; access is checked in code (D1 has no row-level security).
 - Money is stored as integer minor units plus a currency code.

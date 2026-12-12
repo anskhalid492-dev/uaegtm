@@ -14,6 +14,8 @@ import { getJob } from "@/lib/imports/repo";
 import { STATUS_LABELS, statusTone } from "@/lib/imports/state";
 import { listFileRows } from "@/lib/imports/uploads";
 import { listTemplates, parseAnalysis } from "@/lib/imports/workflow";
+import type { ImportReport, Profile } from "@/lib/imports/runs";
+import type { Progress } from "@/components/admin/imports/run-panels";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +30,7 @@ export default async function ImportPage({ params }: PageProps<"/admin/imports/[
     getSource(db, job.sourceId),
     listFileRows(db, id),
     listTemplates(db, job.product),
-    db.prepare("SELECT mapping FROM import_jobs WHERE id = ?").bind(id).first<{ mapping: string | null }>(),
+    db.prepare("SELECT mapping, profile, report, progress FROM import_jobs WHERE id = ?").bind(id).first<{ mapping: string | null; profile: string | null; report: string | null; progress: string | null }>(),
   ]);
   if (!source) notFound();
 
@@ -70,6 +72,9 @@ export default async function ImportPage({ params }: PageProps<"/admin/imports/[
         mapping={mappingRow?.mapping ? (JSON.parse(mappingRow.mapping) as JobMapping) : null}
         templates={templates}
         catalog={catalogFor(job.product)}
+        profile={mappingRow?.profile ? (JSON.parse(mappingRow.profile) as Profile) : null}
+        report={mappingRow?.report ? (JSON.parse(mappingRow.report) as ImportReport) : null}
+        progress={mappingRow?.progress ? (JSON.parse(mappingRow.progress) as Progress) : null}
       />
     </>
   );

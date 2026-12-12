@@ -11,6 +11,8 @@ type Param = string | number | bigint | null | Uint8Array;
 
 const MIGRATIONS = join(__dirname, "../../../migrations");
 
+export type MigrationSet = "core" | "b2b" | "local";
+
 class Stmt implements DbStatement {
   constructor(
     private readonly db: DatabaseSync,
@@ -39,11 +41,12 @@ class Stmt implements DbStatement {
   }
 }
 
-export function createTestDb(): Db & { raw: DatabaseSync } {
+export function createTestDb(set: MigrationSet = "core"): Db & { raw: DatabaseSync } {
   const raw = new DatabaseSync(":memory:");
   raw.exec("PRAGMA foreign_keys = ON;");
-  for (const f of readdirSync(MIGRATIONS).filter((f) => f.endsWith(".sql")).sort()) {
-    raw.exec(readFileSync(join(MIGRATIONS, f), "utf8"));
+  const dir = join(MIGRATIONS, set);
+  for (const f of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
+    raw.exec(readFileSync(join(dir, f), "utf8"));
   }
   return {
     raw,

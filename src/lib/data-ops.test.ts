@@ -43,6 +43,7 @@ describe("migrations", () => {
       "import_job_events",
       "import_jobs",
       "mapping_templates",
+      "suppressions",
     ]);
     const { results: em } = await db.prepare("SELECT code, name_en FROM emirates ORDER BY sort_order").all<{ code: string; name_en: string }>();
     expect(em.map((e) => e.name_en)).toEqual(["Abu Dhabi", "Dubai", "Sharjah", "Ajman", "Umm Al Quwain", "Ras Al Khaimah", "Fujairah"]);

@@ -8,8 +8,10 @@ import type { CatalogField } from "@/lib/imports/catalog";
 import type { JobMapping } from "@/lib/imports/mapping";
 import { isFinal, type ImportStatus } from "@/lib/imports/state";
 import type { MappingTemplate } from "@/lib/imports/workflow";
+import type { ImportReport, Profile } from "@/lib/imports/runs";
 import { AnalysisPanel } from "./analysis-panel";
 import { MappingPanel } from "./mapping-panel";
+import { FailedPanel, ProfilePanel, ReportPanel, RunningPanel, type Progress } from "./run-panels";
 import { buttonQuiet, buttonSecondary, type WorkspaceFile } from "./shared";
 import { Stepper } from "./stepper";
 import { UploadPanel } from "./upload-panel";
@@ -24,6 +26,9 @@ export function ImportWorkspace(props: {
   mapping: JobMapping | null;
   templates: MappingTemplate[];
   catalog: CatalogField[];
+  profile: Profile | null;
+  report: ImportReport | null;
+  progress: Progress;
 }) {
   const { jobId, status } = props;
   const router = useRouter();
@@ -55,18 +60,33 @@ export function ImportWorkspace(props: {
           saved={props.mapping}
           templates={props.templates}
           updatedAt={props.updatedAt}
+          statusReason={props.statusReason}
         />
       )}
-      {status === "cancelled" && <p className="text-sm text-muted">This import was cancelled{props.statusReason ? `: ${props.statusReason}` : ""}. Its stored files were deleted.</p>}
-      {!["draft", "uploaded", "analyzing", "mapping", "cancelled"].includes(status) && (
-        <p className="text-sm text-muted">This import is past column mapping. Validation, the import itself and its report arrive in Phase 1B.4.</p>
+      {status === "validating" && (
+        <RunningPanel
+          title="Profiling and validating"
+          body="Every row of the stored file is being cleaned and checked on the server: identities, duplicates, phones, emails, websites and emirates. Nothing is imported in this step."
+          progress={props.progress}
+        />
       )}
+      {status === "ready" && props.profile && <ProfilePanel jobId={jobId} product={props.source.product} catalog={props.catalog} profile={props.profile} />}
+      {status === "processing" && (
+        <RunningPanel title="Importing" body="Records are written in chunks as staged, unpublished records. A failed chunk is retried automatically; an interrupted import resumes where it stopped." progress={props.progress} />
+      )}
+      {status === "completed" && props.report && <ReportPanel jobId={jobId} report={props.report} />}
+      {status === "failed" && <FailedPanel jobId={jobId} reason={props.statusReason} />}
+      {status === "cancelled" && <p className="text-sm text-muted">This import was cancelled{props.statusReason ? `: ${props.statusReason}` : ""}.</p>}
 
       {!isFinal(status) && (
         <div className="mt-12 flex flex-wrap items-center gap-3 border-t border-line pt-4 text-sm">
           {confirming ? (
             <>
-              <span>Cancel this import and delete its uploaded files?</span>
+              <span>
+                {status === "processing" || status === "failed"
+                  ? "Stop this import? Records already imported stay staged; the uploaded files are kept."
+                  : "Cancel this import and delete its uploaded files?"}
+              </span>
               <button type="button" className={`${buttonSecondary} border-danger text-danger hover:border-danger`} onClick={cancelImport}>
                 Yes, cancel import
               </button>

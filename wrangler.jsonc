@@ -19,9 +19,22 @@
       "binding": "DB",
       "database_name": "uaegtm-db",
       "database_id": "b3a7918e-b6ca-45c6-bd61-77080a6e51da",
-      "migrations_dir": "migrations"
+      "migrations_dir": "migrations/core"
+    },
+    {
+      "binding": "B2B_DB",
+      "database_name": "uaegtm-b2b-db",
+      "database_id": "1e0f0ec5-ec8d-4dc1-aebe-cc45a96a9724",
+      "migrations_dir": "migrations/b2b"
+    },
+    {
+      "binding": "LOCAL_DB",
+      "database_name": "uaegtm-local-db",
+      "database_id": "c51ec3b7-84b0-4426-bdcc-61ce838e4584",
+      "migrations_dir": "migrations/local"
     }
   ],
+  "workflows": [{ "name": "uaegtm-import", "binding": "IMPORT_WORKFLOW", "class_name": "ImportWorkflow" }],
   "kv_namespaces": [
     {
       "binding": "KV",
@@ -74,9 +87,22 @@
           "binding": "DB",
           "database_name": "uaegtm-staging-db",
           "database_id": "18f5f378-8bc5-4797-bb15-f37c94adaa31",
-          "migrations_dir": "migrations"
+          "migrations_dir": "migrations/core"
+        },
+        {
+          "binding": "B2B_DB",
+          "database_name": "uaegtm-staging-b2b-db",
+          "database_id": "6f04217a-46bd-405b-abbb-72df8c551c0b",
+          "migrations_dir": "migrations/b2b"
+        },
+        {
+          "binding": "LOCAL_DB",
+          "database_name": "uaegtm-staging-local-db",
+          "database_id": "1d5888ef-7df5-40d3-86f2-7a786096fef8",
+          "migrations_dir": "migrations/local"
         }
       ],
+      "workflows": [{ "name": "uaegtm-staging-import", "binding": "IMPORT_WORKFLOW", "class_name": "ImportWorkflow" }],
       "kv_namespaces": [{ "binding": "KV", "id": "e37e8f5966454ab29ada75c0e221d897" }],
       "r2_buckets": [{ "binding": "FILES", "bucket_name": "uaegtm-staging-files", "jurisdiction": "eu" }],
       "queues": {
@@ -113,9 +139,22 @@
             "binding": "DB",
             "database_name": "uaegtm-dev-db",
             "database_id": "f6c5fbdc-dc4e-4450-bfea-0d925da5e3b6",
-            "migrations_dir": "migrations"
+            "migrations_dir": "migrations/core"
+          },
+          {
+            "binding": "B2B_DB",
+            "database_name": "uaegtm-dev-b2b-db",
+            "database_id": "3e677142-d7c6-42b7-a431-a804072b5985",
+            "migrations_dir": "migrations/b2b"
+          },
+          {
+            "binding": "LOCAL_DB",
+            "database_name": "uaegtm-dev-local-db",
+            "database_id": "599f83b9-8ec0-4799-b953-3df69495ebe4",
+            "migrations_dir": "migrations/local"
           }
         ],
+        "workflows": [{ "name": "uaegtm-dev-import", "binding": "IMPORT_WORKFLOW", "class_name": "ImportWorkflow" }],
         "kv_namespaces": [{ "binding": "KV", "id": "98f62821d47940f4a430dded0d382582" }],
         "r2_buckets": [{ "binding": "FILES", "bucket_name": "uaegtm-dev-files", "jurisdiction": "eu" }],
         "queues": {

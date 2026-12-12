@@ -17,7 +17,8 @@ export type AuditAction =
   | "import_file.upload_started"
   | "import_file.uploaded"
   | "import_file.removed"
-  | "mapping_template.saved";
+  | "mapping_template.saved"
+  | "import_job.completed";
 
 export type AuditEntry = {
   actor: string;

@@ -257,10 +257,16 @@ export async function finishUploads(db: Db, jobId: string, actor: Actor, expecte
   return res.ok ? { ok: true as const } : { ok: false as const, status: 409 as const, error: "The job has changed. Reload the page." };
 }
 
-/** Cancels a whole job: aborts uploads, deletes stored files, marks the job cancelled. */
+/**
+ * Cancels a whole job. Before any records were written, uploads are aborted and
+ * stored files deleted. Once an import has started, the files are kept: staged
+ * records point at them and imports must stay repeatable from the raw files.
+ */
 export async function cancelJob(db: Db, bucket: BucketLike, jobId: string, actor: Actor, reason?: string) {
-  const files = (await listFileRows(db, jobId)).filter((f) => f.status === "uploading" || f.status === "uploaded");
-  const res = await transitionJob(db, { jobId, to: "cancelled", actor, reason: reason ?? "Cancelled by an admin" });
+  const job = await jobInfo(db, jobId);
+  const recordsWritten = job?.status === "processing" || job?.status === "failed";
+  const files = (await listFileRows(db, jobId)).filter((f) => f.status === "uploading" || (!recordsWritten && f.status === "uploaded"));
+  const res = await transitionJob(db, { jobId, to: "cancelled", actor, reason: reason ?? (recordsWritten ? "Cancelled by an admin during the import" : "Cancelled by an admin") });
   if (!res.ok) return { ok: false as const, status: res.reason === "not_found" ? (404 as const) : (409 as const), error: "This job can't be cancelled now." };
   await discardStorage(bucket, files);
   await db.batch(files.map((f) => db.prepare("UPDATE import_files SET status = 'cancelled', upload_id = NULL WHERE id = ?").bind(f.id)));

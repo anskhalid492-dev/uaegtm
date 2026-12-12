@@ -7,7 +7,7 @@
 
 import { execFileSync } from "node:child_process";
 import { existsSync, writeFileSync } from "node:fs";
-import { migrationArgs, resolveDeployTarget } from "./lib/deploy-target.mjs";
+import { migrationCommands, resolveDeployTarget } from "./lib/deploy-target.mjs";
 
 function run(cmd, args, { allowFailure = false } = {}) {
   console.log(`\n$ ${cmd} ${args.join(" ")}`);
@@ -55,8 +55,8 @@ const envArgs = resolution.wranglerEnv ? ["--env", resolution.wranglerEnv] : [];
 run("npx", ["opennextjs-cloudflare", "build", ...envArgs]);
 
 // 3. Migrations for this environment only
-const args = migrationArgs(resolution);
-if (args) {
+const commands = migrationCommands(resolution);
+if (commands) {
   if (resolution.migrate === "development" && !existsSync("wrangler.preview-migrations.jsonc")) {
     throw new Error("wrangler.preview-migrations.jsonc is missing; cannot migrate the development database.");
   }
@@ -64,7 +64,7 @@ if (args) {
     // Record a Time Travel restore point in the build log before changing production.
     run("npx", ["wrangler", "d1", "time-travel", "info", "DB"], { allowFailure: true });
   }
-  run("npx", ["wrangler", ...args]);
+  for (const args of commands) run("npx", ["wrangler", ...args]);
 } else {
   console.log("[build] no remote migrations for this target");
 }
