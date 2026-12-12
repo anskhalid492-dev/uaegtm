@@ -51,5 +51,71 @@
     "APP_ENV": "production",
     "TURNSTILE_SITE_KEY": "0x4AAAAAAGrAzO0MEKggy6Jf"
   },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // STAGING: Worker "uaegtm-staging", built from the `staging` branch with
+  // DEPLOY_TARGET=staging. Every binding points at staging-only resources.
+  // `previews` = DEVELOPMENT: feature-branch Previews of the staging Worker,
+  // bound to dev-only resources. Nothing here may reference production.
+  // Bindings and vars are NOT inherited from the top level, so each env lists them all.
+  // ─────────────────────────────────────────────────────────────────────────
+  "env": {
+    "staging": {
+      "name": "uaegtm-staging",
+      "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "uaegtm-staging" }],
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "uaegtm-staging-db",
+          "database_id": "18f5f378-8bc5-4797-bb15-f37c94adaa31",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "kv_namespaces": [{ "binding": "KV", "id": "e37e8f5966454ab29ada75c0e221d897" }],
+      "r2_buckets": [{ "binding": "FILES", "bucket_name": "uaegtm-staging-files", "jurisdiction": "eu" }],
+      "queues": {
+        "producers": [{ "binding": "JOBS", "queue": "uaegtm-staging-jobs" }],
+        "consumers": [
+          {
+            "queue": "uaegtm-staging-jobs",
+            "max_batch_size": 10,
+            "max_batch_timeout": 5,
+            "max_retries": 3,
+            "dead_letter_queue": "uaegtm-staging-jobs-dlq"
+          }
+        ]
+      },
+      "vars": {
+        "APP_ENV": "staging",
+        // Cloudflare's official always-pass Turnstile TEST keys (public by design):
+        // https://developers.cloudflare.com/turnstile/troubleshooting/testing/
+        "TURNSTILE_SITE_KEY": "1x00000000000000000000AA",
+        "TURNSTILE_SECRET_KEY": "1x0000000000000000000000000000000AA"
+      },
+      "observability": { "enabled": true },
+
+      "previews": {
+        "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "uaegtm-staging" }],
+        "d1_databases": [
+          {
+            "binding": "DB",
+            "database_name": "uaegtm-dev-db",
+            "database_id": "f6c5fbdc-dc4e-4450-bfea-0d925da5e3b6",
+            "migrations_dir": "migrations"
+          }
+        ],
+        "kv_namespaces": [{ "binding": "KV", "id": "98f62821d47940f4a430dded0d382582" }],
+        "r2_buckets": [{ "binding": "FILES", "bucket_name": "uaegtm-dev-files", "jurisdiction": "eu" }],
+        "queues": {
+          "producers": [{ "binding": "JOBS", "queue": "uaegtm-dev-jobs" }]
+        },
+        "vars": {
+          "APP_ENV": "development",
+          "TURNSTILE_SITE_KEY": "1x00000000000000000000AA",
+          "TURNSTILE_SECRET_KEY": "1x0000000000000000000000000000000AA"
+        }
+      }
+    }
+  }
 }
