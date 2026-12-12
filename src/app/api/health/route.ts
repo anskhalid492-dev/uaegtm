@@ -54,6 +54,12 @@ export async function GET() {
     detail: turnstileSecret ? "site key + secret set" : "secret TURNSTILE_SECRET_KEY not set",
   };
 
+  const resendKey = (env as { RESEND_API_KEY?: string }).RESEND_API_KEY;
+  checks.resend = {
+    ok: Boolean(resendKey),
+    detail: resendKey ? "api key set" : "secret RESEND_API_KEY not set",
+  };
+
   const ok = Object.values(checks).every((c) => c.ok);
   return Response.json({ ok, checks });
 }
