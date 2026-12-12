@@ -5,13 +5,15 @@ export async function handleJobBatch(
   batch: MessageBatch<JobMessage>,
   env: CloudflareEnv,
 ): Promise<void> {
+  // KV allows ~1 write/sec per key, so health pings are collapsed into one
+  // write per batch instead of one write per message.
+  let latestPing: string | null = null;
+
   for (const msg of batch.messages) {
     try {
       switch (msg.body.type) {
         case "health.ping":
-          await env.KV.put("health:last_job", msg.body.sentAt, {
-            expirationTtl: 3600,
-          });
+          if (!latestPing || msg.body.sentAt > latestPing) latestPing = msg.body.sentAt;
           break;
         case "enrich.company":
         case "verify.email":
@@ -23,6 +25,15 @@ export async function handleJobBatch(
     } catch (e) {
       console.error("job failed", msg.id, msg.body.type, e);
       msg.retry();
+    }
+  }
+
+  if (latestPing) {
+    try {
+      await env.KV.put("health:last_job", latestPing, { expirationTtl: 3600 });
+    } catch (e) {
+      // Health bookkeeping only; never fail the batch for it.
+      console.warn("health:last_job write skipped", e);
     }
   }
 }
