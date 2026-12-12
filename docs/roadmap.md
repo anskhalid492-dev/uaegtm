@@ -19,7 +19,7 @@ Last updated: 2026-12-12 · Legend: ✅ done · 🟡 in progress · ⬜ not star
 | 1.3 | Lock down `/api/health`; fix landing-page claims | ✅ | C-21 |
 | 1.4 | Vitest + lint + typecheck gate every build; GitHub Actions CI (checks only) | ✅ | 30 tests |
 | 1.4a | Backup & rollback runbook; secrets/bindings review | ✅ | docs/operations |
-| 1.4b | Verify a development Preview end-to-end | 🟡 | Needs Previews switched on for `uaegtm-staging` |
+| 1.4b | Verify a development Preview end-to-end | ✅ | `dev-smoke` preview: env=development, dev D1/KV/R2/Queue, all checks ok |
 | 1.4c | Upgrade to Workers Paid | ⬜ | Before full data import (C-23) |
 | 1.5 | Review founder's sample files → data profile report | ✅ | [profile](data/sample-profile-2026-12-12.md) |
 | 1.6 | Source registry with a per-source publish-permission flag (blocks publishing until set) | ⬜ | C-22 |
@@ -46,4 +46,4 @@ Search engine migration if benchmarks require it; Opportunity Finder advanced si
 ## Change log
 - 2026-12-12: Foundation docs created; Phase 0 complete; Phase 1 proposed.
 - 2026-12-12: Sample files profiled (1.5).
-- 2026-12-12: Phase 1A complete: staging + dev environments, build guard, private deep health, tests/CI, backup & rollback runbook.
+- 2026-12-12: Phase 1A closed (incl. dev preview verified via build stamp). Phase 1A complete: staging + dev environments, build guard, private deep health, tests/CI, backup & rollback runbook.

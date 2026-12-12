@@ -5,7 +5,7 @@ Status: **Confirmed and live** (2026-12-12). Requirement C-04: environments exis
 | | Production | Staging | Development |
 |---|---|---|---|
 | Worker | `uaegtm` | `uaegtm-staging` | Previews of `uaegtm-staging` (per feature branch) |
-| URL | `uaegtm.com`, `www.uaegtm.com` | `uaegtm-staging.uaegtm.workers.dev` | Preview URL per branch |
+| URL | `uaegtm.com`, `www.uaegtm.com` | `uaegtm-staging.uaegtm.workers.dev` | `<branch>-uaegtm-staging.uaegtm.workers.dev` |
 | Branch | `main` | `staging` | any other branch |
 | Wrangler config | top level of `wrangler.jsonc` | `env.staging` | `env.staging.previews` |
 | `APP_ENV` | `production` | `staging` | `development` |
@@ -16,7 +16,7 @@ Status: **Confirmed and live** (2026-12-12). Requirement C-04: environments exis
 | Turnstile | Real widget `uaegtm` | Cloudflare **test** keys (always pass) | Test keys |
 | Email | Sent via Resend | **Skipped** unless `EMAIL_SEND_IN_NONPROD=true` | Skipped |
 | Build variable | `DEPLOY_TARGET=production` | `DEPLOY_TARGET=staging` | `DEPLOY_TARGET=staging` (Previews trigger) |
-| Previews toggle | **Off** | On only when dev previews are wanted | — |
+| Previews toggle | **Off** | **On** (Previews Base: build `npm run build`, preview `npx wrangler preview --env staging`, `DEPLOY_TARGET=staging`) | — |
 
 ## How isolation is enforced
 1. **Config:** no production identifier appears inside `env.staging` or its `previews` block (audited by script, 2026-12-12). Wrangler `env` bindings are not inherited from the top level.
