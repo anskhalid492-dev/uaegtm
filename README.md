@@ -1,10 +1,8 @@
 # uaegtm.com
 
-B2B sales intelligence for the UAE. See `CLAUDE.md` for product scope, UAE data rules, compliance and conventions.
+UAE-focused B2B, local business and creator intelligence platform.
 
-**Deploy:** push to `main` → Cloudflare Workers Builds (connected to this repo) builds with OpenNext and deploys to the `uaegtm` Worker.
+- **Rules / source of truth:** [`CLAUDE.md`](CLAUDE.md)
+- **Documentation:** [`docs/`](docs/README.md) · **Roadmap & progress:** [`docs/roadmap.md`](docs/roadmap.md) · **Decisions:** [`docs/decisions/register.md`](docs/decisions/register.md)
 
-```
-npm install
-npm run lint && npx tsc --noEmit && npm run build:cf
-```
+**Deploy:** push to `main` → Cloudflare Workers Builds. See [`docs/operations/deployment.md`](docs/operations/deployment.md).

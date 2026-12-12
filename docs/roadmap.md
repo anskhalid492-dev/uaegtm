@@ -1,0 +1,44 @@
+# Roadmap & progress tracker
+
+Last updated: 2026-12-12 · Legend: ✅ done · 🟡 in progress · ⬜ not started · ⏸ blocked
+
+## Phase 0: Foundation
+| # | Item | Status | Notes |
+|---|---|---|---|
+| 0.1 | Domain on Cloudflare DNS (moved from Hostinger) | ✅ | `uaegtm.com`, `www` |
+| 0.2 | Next.js 16 + OpenNext on Workers; deploy on push to `main` | ✅ | Workers Builds |
+| 0.3 | Bindings: D1, KV, R2 (EU), Queues + DLQ (EU), Turnstile, Resend | ✅ | Verified via `/api/health`, 2026-12-12 |
+| 0.4 | CLAUDE.md, docs structure, decision register, roadmap | ✅ | This change |
+| 0.5 | Audit of the existing implementation | ✅ | [current-state.md](architecture/current-state.md) |
+
+## Phase 1: Environments & data platform (proposed next milestone)
+| # | Item | Status | Notes |
+|---|---|---|---|
+| 1.1 | Staging Worker + staging D1/KV/R2/Queues; Previews bound to non-production resources | ⬜ | P-04 |
+| 1.2 | Environment-aware migrations (never migrate production from a preview build) | ⬜ | |
+| 1.3 | Lock down `/api/health`; fix landing-page claims | ⬜ | P-06, P-07 |
+| 1.4 | Test framework (Vitest) + CI checks | ⬜ | P-10 |
+| 1.5 | Review founder's sample files → data profile report | ⏸ | Waiting on O-01 |
+| 1.6 | Source registry entries for each database | ⏸ | O-02 |
+| 1.7 | Schema design (core, b2b, local) from real samples → ADR | ⬜ | After 1.5 |
+| 1.8 | Import pipeline v1 (raw → staging → normalized) on **staging** | ⬜ | |
+| 1.9 | Dedup / entity resolution v1 | ⬜ | |
+| 1.10 | Search service layer + benchmark on the real dataset (staging) | ⬜ | C-07 |
+
+## Phase 2: Core platform
+Auth, workspaces and roles; admin panel shell; credits ledger; billing core + first provider adapter (test mode); privacy/removal request flow; audit logging; design system v1.
+
+## Phase 3: Intelligence MVP
+People, Companies and Local Business search with advanced filters and counts; profiles; saved lists; contact unlocking; CSV export; Data Import Center UI; data quality and verification management; email verification provider; Opportunity Finder v1.
+
+## Phase 4: Commercial launch
+Second payment provider; pricing pages; transactional emails; marketing site; load and security review; explicit go-live approval for payments.
+
+## Phase 5: Creator Intelligence
+Data source decision (O-06), schema, discovery UI.
+
+## Phase 6: Scale
+Search engine migration if benchmarks require it; Opportunity Finder advanced signals; CRM integrations; Arabic UI.
+
+## Change log
+- 2026-12-12: Foundation docs created; Phase 0 complete; Phase 1 proposed.
