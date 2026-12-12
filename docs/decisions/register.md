@@ -42,8 +42,9 @@ Last updated: 2026-12-12. Only the founder moves items to **Confirmed**.
 
 | ID | Question | Blocks |
 |---|---|---|
-| O-01 | Sample files from the B2B and local business databases (columns, sizes, overlap) | All intelligence schemas, search design, benchmarks |
-| O-02 | How each of the ~50 databases was collected (method/source), for the per-source usage-permission record | Publishing rules (C-09) |
+| O-01 | ~~Sample files~~ Received 2026-12-12 (70 B2B rows, 34 local rows), see [profile](../data/sample-profile-2026-12-12.md). Still needed: full-size files for staging benchmarks | Benchmarks |
+| O-02 | How each of the ~50 databases was collected. **Samples indicate Apollo.io exports (B2B) and Google Maps extraction (Local).** Need: the actual tools/sources used and whether any contract grants resale rights | **Blocks publishing any record** (C-09) |
+| O-08 | Data strategy if resale rights are missing: (a) obtain a licence; (b) rebuild from permissible sources (own collection, company websites, public registries, open data, licensed providers); (c) use existing files only internally (e.g. as seed lists to re-verify against permissible sources) | Phase 1 schema/import scope |
 | O-03 | Pricing: plans, credit costs per action, trial | Billing implementation |
 | O-04 | First target customer segment (assumed: agencies) | Onboarding, positioning |
 | O-05 | Arabic UI at launch? (assumed: English first, RTL-ready) | Design system |

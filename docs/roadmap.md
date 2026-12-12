@@ -18,8 +18,8 @@ Last updated: 2026-12-12 · Legend: ✅ done · 🟡 in progress · ⬜ not star
 | 1.2 | Environment-aware migrations (never migrate production from a preview build) | ⬜ | |
 | 1.3 | Lock down `/api/health`; fix landing-page claims | ⬜ | P-06, P-07 |
 | 1.4 | Test framework (Vitest) + CI checks | ⬜ | P-10 |
-| 1.5 | Review founder's sample files → data profile report | ⏸ | Waiting on O-01 |
-| 1.6 | Source registry entries for each database | ⏸ | O-02 |
+| 1.5 | Review founder's sample files → data profile report | ✅ | [profile](data/sample-profile-2026-12-12.md) |
+| 1.6 | Source registry + usage-permission decision per source | ⏸ | Blocked on O-02 / O-08 (provenance flags) |
 | 1.7 | Schema design (core, b2b, local) from real samples → ADR | ⬜ | After 1.5 |
 | 1.8 | Import pipeline v1 (raw → staging → normalized) on **staging** | ⬜ | |
 | 1.9 | Dedup / entity resolution v1 | ⬜ | |
@@ -42,3 +42,4 @@ Search engine migration if benchmarks require it; Opportunity Finder advanced si
 
 ## Change log
 - 2026-12-12: Foundation docs created; Phase 0 complete; Phase 1 proposed.
+- 2026-12-12: Sample files profiled (1.5); provenance flags raised (O-02, O-08).
