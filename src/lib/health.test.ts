@@ -42,7 +42,7 @@ describe("shallowHealth (public)", () => {
   it("is read-only: performs no KV, R2 or Queue writes", async () => {
     const env = fakeEnv();
     const res = await shallowHealth(env);
-    expect(res).toEqual({ ok: true, env: "production" });
+    expect(res).toMatchObject({ ok: true, env: "production", build: { target: "local" } });
     expect(env.writes).toEqual([]);
   });
 

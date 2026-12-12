@@ -1,4 +1,8 @@
+import { BUILD_INFO } from "@/generated/build-info";
 import { getAppEnv, type AppEnv } from "./app-env";
+
+export type BuildInfo = { target: string; branch: string | null; commit: string | null };
+const build: BuildInfo = BUILD_INFO;
 
 export type Check = { ok: boolean; detail?: string };
 
@@ -31,18 +35,21 @@ export type HealthEnv = {
 const errText = (e: unknown) => (e instanceof Error ? e.message : "error");
 
 /** Public check: read-only, no writes, no infrastructure details. */
-export async function shallowHealth(env: HealthEnv): Promise<{ ok: boolean; env: AppEnv }> {
+export async function shallowHealth(env: HealthEnv): Promise<{ ok: boolean; env: AppEnv; build: BuildInfo }> {
   let ok = true;
   try {
     await env.DB.prepare("SELECT 1 AS one").first<{ one: number }>();
   } catch {
     ok = false;
   }
-  return { ok, env: getAppEnv(env) };
+  return { ok, env: getAppEnv(env), build };
 }
 
 /** Detailed check: round-trips every binding. Only for authorized callers. */
-export async function deepHealth(env: HealthEnv, now = new Date()): Promise<{ ok: boolean; env: AppEnv; checks: Record<string, Check> }> {
+export async function deepHealth(
+  env: HealthEnv,
+  now = new Date(),
+): Promise<{ ok: boolean; env: AppEnv; build: BuildInfo; checks: Record<string, Check> }> {
   const checks: Record<string, Check> = {};
   const stamp = now.toISOString();
 
@@ -94,7 +101,7 @@ export async function deepHealth(env: HealthEnv, now = new Date()): Promise<{ ok
       ? { ok: false, detail: "secret RESEND_API_KEY not set" }
       : { ok: true, detail: "not required: email sending is disabled in this environment" };
 
-  return { ok: Object.values(checks).every((c) => c.ok), env: getAppEnv(env), checks };
+  return { ok: Object.values(checks).every((c) => c.ok), env: getAppEnv(env), build, checks };
 }
 
 /** Constant-time string comparison (avoids leaking the token via timing). */
