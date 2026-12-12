@@ -40,7 +40,7 @@ MVP scope and status: [`docs/product/requirements.md`](docs/product/requirements
 | Layer | Choice |
 |---|---|
 | App | Next.js 16 (App Router) + TypeScript (strict) + Tailwind v4, on **Cloudflare Workers via OpenNext** (`@opennextjs/cloudflare`) |
-| Plan | **Cloudflare Workers Paid** |
+| Plan | Cloudflare Workers **Free today**; **Workers Paid** is confirmed and must be active **before importing full datasets** (Free: 500 MB per D1 database, 7-day Time Travel, daily D1 read/write caps) |
 | Database | Cloudflare **D1**: separate databases for core, B2B, local business and (later) creator |
 | Files | Cloudflare **R2** (raw imports, exports, snapshots) |
 | Cache / rate limits | Cloudflare **KV** (Durable Objects where strong consistency is needed) |
@@ -58,7 +58,15 @@ The Next.js version is newer than most training data, so read `AGENTS.md` and `n
 
 ## 4. Cloudflare infrastructure
 
-Current resources (production). Full audit: [`docs/architecture/current-state.md`](docs/architecture/current-state.md).
+Three isolated environments (live since 2026-12-12). Detail: [`docs/architecture/environments.md`](docs/architecture/environments.md) · secrets: [`docs/operations/secrets-and-bindings.md`](docs/operations/secrets-and-bindings.md).
+
+| Env | Worker | Branch | Config | Resources |
+|---|---|---|---|---|
+| Production | `uaegtm` (`uaegtm.com`) | `main` | top level of `wrangler.jsonc` | `uaegtm-db`, `uaegtm-kv`, `uaegtm-files`, `uaegtm-jobs`(+dlq) |
+| Staging | `uaegtm-staging` (`uaegtm-staging.uaegtm.workers.dev`) | `staging` | `env.staging` | `uaegtm-staging-*` |
+| Development | Previews of `uaegtm-staging` | feature branches | `env.staging.previews` | `uaegtm-dev-*` |
+
+Production resources:
 
 | Resource | Binding | Notes |
 |---|---|---|
@@ -74,7 +82,9 @@ Rules:
 - Every new resource is created **new for this project** (never reuse another project's) and, where the option exists, in the **EU jurisdiction**, so everything stays consistent.
 - Bindings are declared in `wrangler.jsonc`. After changing them run `npm run cf-typegen`. Read them via `getCloudflareContext()`.
 - Secrets live only in Worker secrets (dashboard → Settings → Variables and Secrets). **Never** in the repo, in chat or in logs.
-- **Environments (dev / staging / production) must exist before any real data is imported.** Plan: [`docs/architecture/environments.md`](docs/architecture/environments.md).
+- **Never reference a production resource from `env.staging` or its `previews`.** Bindings are not inherited between Wrangler environments, so every env lists all of its own.
+- `APP_ENV` (`production` | `staging` | `development`) gates runtime behaviour: emails are only sent in production; the deep health check is token-protected in production.
+- Real data is imported into **staging** first; production gets data only via an approved, verified import.
 
 ## 5. Brand identity and design principles
 
@@ -150,7 +160,7 @@ Detail: [`docs/billing/payments.md`](docs/billing/payments.md)
 - Model the differences between a payment processor (Stripe) and a Merchant of Record (e.g. Dodo Payments), covering tax, invoices and refunds.
 - Verify each provider's **official API docs** before implementing it.
 - **Test mode only** until the founder explicitly approves going live.
-- ⚠️ **Lemon Squeezy is winding down:** it closed new sign-ups on 2026-11-16 and stops processing payments on 2027-03-31. Do not build an adapter for it. See the decision register.
+- Confirmed providers: **Stripe** and **Dodo Payments**; the architecture stays modular for more. **Lemon Squeezy is excluded:** its CEO announced on 2026-11-16 that it closed new sign-ups and stops processing payments on 2027-03-31.
 
 ## 11. Security and privacy requirements
 
@@ -168,12 +178,15 @@ Detail: [`docs/security/security-privacy.md`](docs/security/security-privacy.md)
 
 Runbook: [`docs/operations/deployment.md`](docs/operations/deployment.md)
 
-- Production deploys **only** via push to `main` → Cloudflare Workers Builds (build: `npm run build`, deploy: `npx wrangler deploy`/`opennextjs-cloudflare deploy`). No GitHub Actions deploys.
-- `npm run build` = D1 migrations + OpenNext build. **Never** point `build` at plain `next build`; the deploy fails with "Could not find compiled Open Next config".
+- Flow: work → `staging` branch (verify on staging) → fast-forward `main` (production). Deploys happen **only** through Cloudflare Workers Builds; GitHub Actions runs checks and **never deploys**.
+- `npm run build` = `scripts/build.mjs`: **build guard** (refuses unsafe branch/target combinations) → `npm run check` (lint, `next typegen && tsc`, Vitest) → OpenNext build → D1 migrations **for that environment only** (production logs a Time Travel bookmark first). Any failure means no deploy.
+- **Never** point `build` at plain `next build`. Never turn on Previews for the production Worker. `npm run deploy`/`upload` are disabled on purpose.
+- Backups & rollback: [`docs/operations/backup-and-rollback.md`](docs/operations/backup-and-rollback.md). Emergency dashboard rollback is the only allowed manual production action.
 - **Never use Retry** on a failed Cloudflare build, and never do manual dashboard/Wrangler deploys to fix things: both can put stale code live. Push a new commit.
-- Before every push: `npm run lint`, `npx tsc --noEmit`, `npm run build:cf`, plus tests once they exist.
+- Before every push: `npm run check` and `npm run build:cf`.
 - Every feature ships with tests for its domain logic. Billing, credits, permissions, suppression and import logic require tests.
-- Verify after deploy (health endpoint + the changed feature) and report what was verified, not what is assumed.
+- Verify after deploy (`/api/health`; on staging `/api/health/deep`; plus the changed feature) and report what was verified, not what is assumed.
+- Tests live next to the code (`*.test.ts`) or in `scripts/**/*.test.mjs`; run with `npm test`.
 
 ## 13. Development workflow
 

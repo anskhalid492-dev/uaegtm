@@ -1,0 +1,30 @@
+# Secrets, variables & bindings: review
+
+Status: reviewed 2026-12-12. Values are never written here, only names and where they live.
+
+## Runtime secrets (Worker → Settings → Variables and Secrets → type **Secret**)
+| Name | Production `uaegtm` | Staging `uaegtm-staging` | Notes |
+|---|---|---|---|
+| `TURNSTILE_SECRET_KEY` | ✅ set (real widget secret) | n/a: public test secret is a plain var | ⚠️ The production value was pasted in chat on 2026-12-11; the founder chose not to rotate it. Rotate it if exposure is ever a concern |
+| `RESEND_API_KEY` | ✅ set (sending access, `send.uaegtm.com`) | not set (email skipped outside prod) | |
+| `HEALTH_CHECK_TOKEN` | ⬜ optional, not set → deep health disabled in prod | not needed | Set a long random value to enable `/api/health/deep` in production |
+
+## Plain variables (`wrangler.jsonc` `vars`; public by design)
+| Name | Production | Staging | Development (previews) |
+|---|---|---|---|
+| `APP_ENV` | `production` | `staging` | `development` |
+| `TURNSTILE_SITE_KEY` | `0x4AAAAAAGrAzO0MEKggy6Jf` | `1x00000000000000000000AA` (test) | test |
+| `TURNSTILE_SECRET_KEY` | (secret, see above) | `1x0000000000000000000000000000000AA` (Cloudflare's public always-pass test secret) | test |
+
+## Build variables (Worker → Settings → Build → Build variables; build-time only)
+| Name | Production | Staging (production trigger) | Staging (previews trigger) |
+|---|---|---|---|
+| `DEPLOY_TARGET` | `production` | `staging` | `staging` |
+
+## Bindings
+See the table in [environments.md](../architecture/environments.md). Audited 2026-12-12 with `wrangler deploy --dry-run` for production and staging: each environment binds only its own resources.
+
+## Rules
+- Secrets only in Worker secrets. Never in the repo, chat, logs or API responses.
+- Wrangler deploys keep dashboard secrets, but **overwrite dashboard plain vars** with `wrangler.jsonc`. Put plain vars in the config only.
+- New secrets: add them to `.env.example` (name only) and to this table.

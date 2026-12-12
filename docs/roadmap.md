@@ -11,15 +11,18 @@ Last updated: 2026-12-12 · Legend: ✅ done · 🟡 in progress · ⬜ not star
 | 0.4 | CLAUDE.md, docs structure, decision register, roadmap | ✅ | This change |
 | 0.5 | Audit of the existing implementation | ✅ | [current-state.md](architecture/current-state.md) |
 
-## Phase 1: Environments & data platform (proposed next milestone)
+## Phase 1A: Environments & safety ✅ (2026-12-12) · Phase 1B: Data platform & admin (next)
 | # | Item | Status | Notes |
 |---|---|---|---|
-| 1.1 | Staging Worker + staging D1/KV/R2/Queues; Previews bound to non-production resources | ⬜ | P-04 |
-| 1.2 | Environment-aware migrations (never migrate production from a preview build) | ⬜ | |
-| 1.3 | Lock down `/api/health`; fix landing-page claims | ⬜ | P-06, P-07 |
-| 1.4 | Test framework (Vitest) + CI checks | ⬜ | P-10 |
+| 1.1 | Staging Worker + staging D1/KV/R2/Queues (EU); dev resources for Previews | ✅ | C-19; staging deep health all ok |
+| 1.2 | Environment-scoped migrations + build guard | ✅ | C-20; 10 guard tests |
+| 1.3 | Lock down `/api/health`; fix landing-page claims | ✅ | C-21 |
+| 1.4 | Vitest + lint + typecheck gate every build; GitHub Actions CI (checks only) | ✅ | 30 tests |
+| 1.4a | Backup & rollback runbook; secrets/bindings review | ✅ | docs/operations |
+| 1.4b | Verify a development Preview end-to-end | 🟡 | Needs Previews switched on for `uaegtm-staging` |
+| 1.4c | Upgrade to Workers Paid | ⬜ | Before full data import (C-23) |
 | 1.5 | Review founder's sample files → data profile report | ✅ | [profile](data/sample-profile-2026-12-12.md) |
-| 1.6 | Source registry + usage-permission decision per source | ⏸ | Blocked on O-02 / O-08 (provenance flags) |
+| 1.6 | Source registry with a per-source publish-permission flag (blocks publishing until set) | ⬜ | C-22 |
 | 1.7 | Schema design (core, b2b, local) from real samples → ADR | ⬜ | After 1.5 |
 | 1.8 | Import pipeline v1 (raw → staging → normalized) on **staging** | ⬜ | |
 | 1.9 | Dedup / entity resolution v1 | ⬜ | |
@@ -42,4 +45,5 @@ Search engine migration if benchmarks require it; Opportunity Finder advanced si
 
 ## Change log
 - 2026-12-12: Foundation docs created; Phase 0 complete; Phase 1 proposed.
-- 2026-12-12: Sample files profiled (1.5); provenance flags raised (O-02, O-08).
+- 2026-12-12: Sample files profiled (1.5).
+- 2026-12-12: Phase 1A complete: staging + dev environments, build guard, private deep health, tests/CI, backup & rollback runbook.

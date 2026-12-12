@@ -1,6 +1,6 @@
 # Decision register
 
-Last updated: 2026-12-12. Only the founder moves items to **Confirmed**.
+Last updated: 2026-12-12 (Phase 1A). Only the founder moves items to **Confirmed**.
 
 ## Confirmed
 
@@ -22,29 +22,30 @@ Last updated: 2026-12-12. Only the founder moves items to **Confirmed**.
 | C-14 | Transactional email via Resend on `send.uaegtm.com` (EU region) | 2026-12-11 |
 | C-15 | All resources new for this project, EU jurisdiction where offered | 2026-12-11 |
 | C-16 | Communication in English; company registration and commercial activation are out of scope unless they block implementation | 2026-12-12 |
+| C-17 | Payment providers: **Stripe + Dodo Payments**; modular for more later. Lemon Squeezy excluded (shutdown confirmed: CEO announcement 2026-11-16, payments stop 2027-03-31) | 2026-12-12 |
+| C-18 | Separate darker red for errors and accessibility-sensitive text; brand red `#FF0000` only as a selective accent | 2026-12-12 |
+| C-19 | Environments live: production `uaegtm`/`main`, staging `uaegtm-staging`/`staging`, development = Previews of staging bound to `uaegtm-dev-*` (supersedes P-04) | 2026-12-12 |
+| C-20 | Build guard + environment-scoped migrations; checks (lint, typecheck, tests) gate every deploy; GitHub Actions checks only | 2026-12-12 |
+| C-21 | Public `/api/health` is read-only; `/api/health/deep` token-protected in production (supersedes P-06) | 2026-12-12 |
+| C-22 | Data provenance/licensing is handled by the founder outside development; development treats publish permission as a per-source flag that blocks publishing until set (supersedes O-02, O-08) | 2026-12-12 |
+| C-23 | Workers Free for now; upgrade to Workers Paid before importing full datasets | 2026-12-12 |
 
 ## Proposed (awaiting founder decision)
 
 | ID | Proposal | Why | Doc |
 |---|---|---|---|
-| P-01 | **Drop Lemon Squeezy.** Implement Stripe + Dodo Payments; evaluate Stripe Managed Payments (Stripe's MoR) as the replacement MoR | Lemon Squeezy closed new sign-ups on 2026-11-16 and stops processing on 2027-03-31 | [billing](../billing/payments.md) |
 | P-02 | Build the billing core + **one** adapter first (the MoR, since it handles tax without a registered entity), then add the second | Three adapters at once triples webhook/refund/tax edge cases before the first customer exists | [billing](../billing/payments.md) |
 | P-03 | Provider credentials stay in **Worker secrets**; the admin panel shows status, test connectivity and non-secret config (price IDs, enabled, default) but does not store raw API keys in D1 | Keeping secrets out of the database limits the blast radius of an SQL bug or a leaked backup. Alternative: encrypted-at-rest in D1 with a key in a Worker secret | [billing](../billing/payments.md) |
-| P-04 | Environments: production = Worker `uaegtm`; staging = Worker `uaegtm-staging` with its own D1/KV/R2/Queues from branch `staging`; development = per-branch Worker Previews bound to **staging-tier dev resources**, never production | Previews share resources unless bound separately | [environments](../architecture/environments.md) |
 | P-05 | Repurpose `uaegtm-db` as **core**; replace provisional migration 0001 (B2B-only, empty) with a core schema; create new `b2b` and `local` DBs once schemas are designed | Avoids mixing tenant data with intelligence data | [current state](../architecture/current-state.md) |
-| P-06 | Lock down `/api/health`: public endpoint returns only `ok`; detailed checks require admin auth and do not write on every request | Today anyone can trigger KV/R2/Queue writes | [current state](../architecture/current-state.md) |
-| P-07 | Replace landing-page copy that claims capabilities not yet built ("verified", "live hiring signals") | Violates the no-fabrication rule | [current state](../architecture/current-state.md) |
 | P-08 | Auth: email magic link + optional Google sign-in, library on D1 (e.g. Better Auth), Turnstile on sign-up | No Cloudflare customer-auth product; passwordless keeps the support load low | — |
-| P-09 | Separate semantic error red (e.g. `#B42318`, 6.57:1 on white) from brand red | `#FF0000` is 4.0:1 on white (fails AA body text) and reads as "error" | [brand](../brand/brand.md) |
-| P-10 | Vitest for unit tests from Phase 1; Playwright smoke tests against staging from Phase 2 | No tests exist today | [deployment](../operations/deployment.md) |
+| P-10 | Playwright smoke tests against staging from Phase 2 (Vitest unit tests are live) | Catch UI regressions before production | [deployment](../operations/deployment.md) |
+| P-11 | Exact error-red token: `#B42318` (6.57:1 on white) | C-18 confirmed the principle; the value needs sign-off | [brand](../brand/brand.md) |
 
 ## Open (need input or evidence)
 
 | ID | Question | Blocks |
 |---|---|---|
 | O-01 | ~~Sample files~~ Received 2026-12-12 (70 B2B rows, 34 local rows), see [profile](../data/sample-profile-2026-12-12.md). Still needed: full-size files for staging benchmarks | Benchmarks |
-| O-02 | How each of the ~50 databases was collected. **Samples indicate Apollo.io exports (B2B) and Google Maps extraction (Local).** Need: the actual tools/sources used and whether any contract grants resale rights | **Blocks publishing any record** (C-09) |
-| O-08 | Data strategy if resale rights are missing: (a) obtain a licence; (b) rebuild from permissible sources (own collection, company websites, public registries, open data, licensed providers); (c) use existing files only internally (e.g. as seed lists to re-verify against permissible sources) | Phase 1 schema/import scope |
 | O-03 | Pricing: plans, credit costs per action, trial | Billing implementation |
 | O-04 | First target customer segment (assumed: agencies) | Onboarding, positioning |
 | O-05 | Arabic UI at launch? (assumed: English first, RTL-ready) | Design system |

@@ -1,15 +1,15 @@
 # Billing & payments
 
-Status: architecture principles **Confirmed** (C-12) · provider set **Proposed** (P-01, P-02, P-03).
+Status: architecture principles **Confirmed** (C-12) · providers **Confirmed**: Stripe + Dodo Payments (C-17) · build order and secret storage **Proposed** (P-02, P-03).
 
 ## Provider status (checked 2026-12-12)
 | Provider | Model | Status |
 |---|---|---|
 | Stripe | Payment processor (merchant = UAEGTM: tax, invoices and refunds are ours) | Active |
 | Dodo Payments | Merchant of Record (MoR handles tax/invoicing) | Verify official API docs before implementation |
-| Lemon Squeezy | MoR (owned by Stripe) | **Closed to new sign-ups 2026-11-16; stops processing 2027-03-31.** Stripe points sellers to Stripe Managed Payments. Source: lemonsqueezy.com announcement and press coverage, Nov 2026 |
+| Lemon Squeezy | MoR (owned by Stripe) | **Excluded.** CEO JR Farr's announcement (2026-11-16): new store sign-ups closed, payments stop 2027-03-31. Sellers are pointed to Stripe Managed Payments |
 
-**Recommendation (P-01, P-02):** don't build a Lemon Squeezy adapter. Build the billing core first, then a single adapter (Dodo or Stripe Managed Payments, both MoR, which matters while no company is registered), then Stripe direct. Each adapter is verified against official docs at the time it is built.
+**Recommendation (P-02):** build the billing core first, then one adapter at a time (Dodo Payments first: as an MoR it handles tax), then Stripe. Each adapter is verified against official docs at the time it is built.
 
 ## Core model (provider-independent)
 - `plans`, `prices` (monthly/annual/one-time/credit packs), with a per-provider product/price ID mapping.

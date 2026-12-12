@@ -8,7 +8,7 @@
 | Decisions | [decisions/register.md](decisions/register.md) · [ADR template](decisions/README.md) | Living |
 | Product | [product/requirements.md](product/requirements.md) | Confirmed scope, details Draft |
 | Current implementation | [architecture/current-state.md](architecture/current-state.md) | Audit, 2026-12-12 |
-| Environments | [architecture/environments.md](architecture/environments.md) | Proposed |
+| Environments | [architecture/environments.md](architecture/environments.md) | Confirmed, live |
 | Search | [architecture/search.md](architecture/search.md) | Principles Confirmed, design Proposed |
 | Data platform | [data/data-platform.md](data/data-platform.md) | Principles Confirmed, design Draft |
 | Data source registry | [data/data-sources.md](data/data-sources.md) | Empty, blocked on O-02 |
@@ -17,6 +17,8 @@
 | Brand & design | [brand/brand.md](brand/brand.md) | Colours Confirmed, system Proposed |
 | Security & privacy | [security/security-privacy.md](security/security-privacy.md) | Confirmed requirements |
 | Deployment runbook | [operations/deployment.md](operations/deployment.md) | Confirmed |
+| Backup & rollback | [operations/backup-and-rollback.md](operations/backup-and-rollback.md) | Confirmed |
+| Secrets & bindings | [operations/secrets-and-bindings.md](operations/secrets-and-bindings.md) | Reviewed 2026-12-12 |
 
 ## Conventions
 - External facts (limits, prices, API behaviour) include a source link and the date checked.

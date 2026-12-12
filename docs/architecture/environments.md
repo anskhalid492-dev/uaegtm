@@ -1,24 +1,32 @@
 # Environments
 
-Status: **Proposed** (P-04). Requirement C-04: environments must exist before real data is imported.
+Status: **Confirmed and live** (2026-12-12). Requirement C-04: environments exist before real data is imported.
 
-## Proposal
-| Environment | Worker | Branch | Resources | Data |
-|---|---|---|---|---|
-| Production | `uaegtm` | `main` | `uaegtm-db` (core), future `uaegtm-b2b`, `uaegtm-local`; `uaegtm-kv`; `uaegtm-files`; `uaegtm-jobs` | Real, published |
-| Staging | `uaegtm-staging` (Wrangler env `staging`) | `staging` | `uaegtm-staging-*` copies of every resource (EU) | Real samples for imports and benchmarks; never customer-facing |
-| Development | Worker Previews of `uaegtm-staging` (per branch) | feature branches | Bound to `uaegtm-dev-*` resources | Small anonymized or synthetic **test fixtures only**, clearly marked as such, never published |
+| | Production | Staging | Development |
+|---|---|---|---|
+| Worker | `uaegtm` | `uaegtm-staging` | Previews of `uaegtm-staging` (per feature branch) |
+| URL | `uaegtm.com`, `www.uaegtm.com` | `uaegtm-staging.uaegtm.workers.dev` | Preview URL per branch |
+| Branch | `main` | `staging` | any other branch |
+| Wrangler config | top level of `wrangler.jsonc` | `env.staging` | `env.staging.previews` |
+| `APP_ENV` | `production` | `staging` | `development` |
+| D1 | `uaegtm-db` (`b3a7918e…`) | `uaegtm-staging-db` (`18f5f378…`) | `uaegtm-dev-db` (`f6c5fbdc…`) |
+| KV | `uaegtm-kv` (`2322d56f…`) | `uaegtm-staging-kv` (`e37e8f59…`) | `uaegtm-dev-kv` (`98f62821…`) |
+| R2 (EU) | `uaegtm-files` | `uaegtm-staging-files` | `uaegtm-dev-files` |
+| Queue (EU) | `uaegtm-jobs` → DLQ `uaegtm-jobs-dlq` | `uaegtm-staging-jobs` → DLQ `uaegtm-staging-jobs-dlq` | `uaegtm-dev-jobs` (producer only; Previews have no consumer) |
+| Turnstile | Real widget `uaegtm` | Cloudflare **test** keys (always pass) | Test keys |
+| Email | Sent via Resend | **Skipped** unless `EMAIL_SEND_IN_NONPROD=true` | Skipped |
+| Build variable | `DEPLOY_TARGET=production` | `DEPLOY_TARGET=staging` | `DEPLOY_TARGET=staging` (Previews trigger) |
+| Previews toggle | **Off** | On only when dev previews are wanted | — |
 
-## Why
-- Cloudflare Worker Previews give each branch its own URL and configuration, **but a Preview bound to the same KV/D1/R2 as production shares its data**. Previews must be pointed at non-production resources explicitly.
-  Source: developers.cloudflare.com/workers/previews/resources (checked 2026-12-12).
-- Staging needs real-sized data for benchmarks (C-07), so it has its own databases.
+## How isolation is enforced
+1. **Config:** no production identifier appears inside `env.staging` or its `previews` block (audited by script, 2026-12-12). Wrangler `env` bindings are not inherited from the top level.
+2. **Build guard** (`scripts/build.mjs` → `scripts/lib/deploy-target.mjs`, unit-tested):
+   - production target is allowed **only** for branch `main`; any other branch on the production Worker **fails the build** before anything runs;
+   - staging Worker + `staging` → migrates the staging DB only;
+   - staging Worker + other branch → migrates the dev DB only (via `wrangler.preview-migrations.jsonc`);
+   - outside Workers Builds (laptop, GitHub Actions) → never touches remote databases.
+3. **Runtime:** `APP_ENV` gates behaviour (emails, deep health access).
+4. **Promotion:** work lands on `staging` first, is verified, then `staging` is fast-forwarded to `main`.
 
-## Rules
-- No environment except production ever binds production resources.
-- Migrations run per environment, from that environment's build only.
-- Secrets are set separately per environment; staging/dev use payment-provider **test** keys only.
-- Promote by merging `staging` → `main`; never deploy production by hand.
-
-## Founder steps (when approved)
-Creating the staging resources in the dashboard: one step at a time, same as for production.
+## Plan limits (Workers Free, checked 2026-12-12)
+D1: 500 MB per database, 7-day Time Travel, daily read/write caps. **Upgrade to Workers Paid before importing full datasets.**
