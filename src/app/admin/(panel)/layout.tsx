@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { AccessDenied } from "@/components/admin/access-denied";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { getAppEnv } from "@/lib/app-env";
-import { getAdminAccess } from "@/lib/admin/guard";
+import { getAdminAccess, getAdminAuthMode } from "@/lib/admin/guard";
 import { listNotifications } from "@/lib/admin/notifications";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +15,12 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
 
   const { env } = await getCloudflareContext({ async: true });
   return (
-    <AdminShell email={access.admin.email} appEnv={getAppEnv(env)} notifications={await listNotifications()}>
+    <AdminShell
+      email={access.admin.email}
+      appEnv={getAppEnv(env)}
+      notifications={await listNotifications()}
+      canSignOut={(await getAdminAuthMode()) === "password"}
+    >
       {children}
     </AdminShell>
   );

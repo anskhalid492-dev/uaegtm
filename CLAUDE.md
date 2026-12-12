@@ -86,7 +86,7 @@ Rules:
 - Secrets live only in Worker secrets (dashboard → Settings → Variables and Secrets). **Never** in the repo, in chat or in logs.
 - **Never reference a production resource from `env.staging` or its `previews`.** Bindings are not inherited between Wrangler environments, so every env lists all of its own.
 - `APP_ENV` (`production` | `staging` | `development`) gates runtime behaviour, e.g. emails are only sent in production.
-- **Admin access:** Cloudflare Access at the edge **plus** JWT + email allow-list verification in code on **every** admin page and `/api/admin/*` route (fail closed). Staging and previews are fully private. Runbook: [`docs/operations/admin-access.md`](docs/operations/admin-access.md).
+- **Admin access** (`ADMIN_AUTH_MODE`, fail closed everywhere): **production** = password + authenticator code (TOTP) at `/admin/login`, signed `__Host-` session cookie, Turnstile, attempt limits; **staging and previews** = Cloudflare Access at the edge **plus** JWT + email verification in code. Either way, **every** admin page and `/api/admin/*` route checks access itself, and state-changing admin requests must be same-origin. Admin secrets (`ADMIN_PASSWORD_HASH`, `ADMIN_TOTP_SECRET`, `ADMIN_SESSION_SECRET`) are created on `/admin/setup` in the browser and live only in Worker secrets. Runbook: [`docs/operations/admin-access.md`](docs/operations/admin-access.md).
 - Real data is imported into **staging** first; production gets data only via an approved, verified import.
 
 ## 5. Brand identity and design principles

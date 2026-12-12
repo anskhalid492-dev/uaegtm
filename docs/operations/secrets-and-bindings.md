@@ -6,6 +6,9 @@ Status: reviewed 2026-12-12. Values are never written here, only names and where
 | Name | Production `uaegtm` | Staging `uaegtm-staging` | Notes |
 |---|---|---|---|
 | `TURNSTILE_SECRET_KEY` | ✅ set (real widget secret) | n/a: public test secret is a plain var | ⚠️ The production value was pasted in chat on 2026-12-11; the founder chose not to rotate it. Rotate it if exposure is ever a concern |
+| `ADMIN_PASSWORD_HASH` | set by founder via `/admin/setup` | n/a (Access mode) | PBKDF2-SHA256 hash; the password itself is never stored |
+| `ADMIN_TOTP_SECRET` | set by founder via `/admin/setup` | n/a | Authenticator key (base32). Also in the founder's Authy |
+| `ADMIN_SESSION_SECRET` | set by founder via `/admin/setup` | n/a | Signs session cookies. Rotating it signs everyone out |
 | `RESEND_API_KEY` | ✅ set (sending access, `send.uaegtm.com`) | not set (email skipped outside prod) | |
 
 ## Plain variables (`wrangler.jsonc` `vars`; public by design)
@@ -17,6 +20,7 @@ Status: reviewed 2026-12-12. Values are never written here, only names and where
 | `ACCESS_TEAM_DOMAIN` | `uaegtm.cloudflareaccess.com` | same | same |
 | `ACCESS_AUD` | `b62ca9b4…` (production Access app) | `107a4452…` (Worker Access) | same as staging |
 | `ADMIN_EMAILS` | `support@munchreach.com` | same | same |
+| `ADMIN_AUTH_MODE` | `password` | `access` | `access` |
 
 ## Build variables (Worker → Settings → Build → Build variables; build-time only)
 | Name | Production | Staging (production trigger) | Staging (previews trigger) |

@@ -11,6 +11,8 @@ type Props = {
   email: string;
   appEnv: "production" | "staging" | "development";
   notifications: AdminNotification[];
+  /** Password sign-in: show "Sign out". (Cloudflare Access handles its own sessions.) */
+  canSignOut: boolean;
   children: React.ReactNode;
 };
 
@@ -41,7 +43,7 @@ function subscribeCollapse(cb: () => void) {
   };
 }
 
-export function AdminShell({ email, appEnv, notifications, children }: Props) {
+export function AdminShell({ email, appEnv, notifications, canSignOut, children }: Props) {
   const pathname = usePathname();
   const collapsed = useSyncExternalStore(subscribeCollapse, readCollapse, () => false);
   // The mobile drawer belongs to the page it was opened on, so navigating closes it.
@@ -142,6 +144,7 @@ export function AdminShell({ email, appEnv, notifications, children }: Props) {
           email={email}
           appEnv={appEnv}
           notifications={notifications}
+          canSignOut={canSignOut}
           onMenu={() => setMobileOpen(true)}
           onSearch={() => setSearchOpen(true)}
         />
@@ -164,6 +167,7 @@ function TopBar({
   email,
   appEnv,
   notifications,
+  canSignOut,
   onMenu,
   onSearch,
 }: {
@@ -171,6 +175,7 @@ function TopBar({
   email: string;
   appEnv: Props["appEnv"];
   notifications: AdminNotification[];
+  canSignOut: boolean;
   onMenu: () => void;
   onSearch: () => void;
 }) {
@@ -217,6 +222,14 @@ function TopBar({
       <span className="hidden max-w-48 truncate text-sm text-muted md:inline" title={email}>
         {email}
       </span>
+
+      {canSignOut && (
+        <form method="post" action="/api/admin/auth/logout">
+          <button type="submit" className="rounded px-2 py-1 text-sm text-muted hover:text-ink">
+            Sign out
+          </button>
+        </form>
+      )}
     </header>
   );
 }

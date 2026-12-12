@@ -25,7 +25,11 @@ export type AccessDenial =
   | "not_configured"
   | "missing_token"
   | "invalid_token"
-  | "email_not_allowed";
+  | "email_not_allowed"
+  /** Password mode: no valid session cookie → send to /admin/login. */
+  | "signed_out"
+  /** Password mode: secrets not set yet → /admin/setup explains what to add. */
+  | "setup_required";
 
 export type AccessResult =
   | { ok: true; admin: AdminIdentity }
