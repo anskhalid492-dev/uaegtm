@@ -40,8 +40,11 @@ Any failure exits non-zero, so Cloudflare does **not** run the deploy command an
 ## Verification endpoints
 | Endpoint | Production | Staging / dev |
 |---|---|---|
-| `/api/health` | Public, read-only: `{ok, env}` | same |
+| `/api/health` | Public, read-only: `{ok, env, build:{target, branch, commit}}` | same |
 | `/api/health/deep` | Needs `Authorization: Bearer <HEALTH_CHECK_TOKEN>`; 404 without it (and disabled until the secret is set) | Open; round-trips D1, KV, R2, Queue |
+
+## Verifying what is live
+Compare `build.commit` from `/api/health` with `git rev-parse --short HEAD` of the branch you pushed. `build.target` must be `production` on uaegtm.com and `staging` on the staging URL.
 
 ## Troubleshooting
 | Symptom | Likely cause |
@@ -52,4 +55,5 @@ Any failure exits non-zero, so Cloudflare does **not** run the deploy command an
 | "Could not find compiled Open Next config" | Build command ran plain `next build` |
 | `Cannot find name 'LayoutProps'` | Typecheck ran without `next typegen` |
 | "Trigger configuration … partially updated" | Queue/DLQ jurisdiction mismatch |
-| Site serves old code | A retry or manual deploy happened; push a new commit |
+| Site serves old code | A retry or manual deploy happened, or the build failed (check `build.commit`); push a new commit |
+| Staging shows `build.branch: main` | Staging Worker's production branch isn't `staging` (Settings → Build → Branch control) |
