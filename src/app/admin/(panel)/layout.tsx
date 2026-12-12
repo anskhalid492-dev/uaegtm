@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "UAEGTM Admin", robots: { index: fals
 
 export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   const access = await getAdminAccess();
-  if (!access.ok) return <AccessDenied reason={access.reason} email={access.email} />;
+  if (!access.ok) return <AccessDenied reason={access.reason} email={access.email} missing={access.missing} />;
 
   const { env } = await getCloudflareContext({ async: true });
   return (

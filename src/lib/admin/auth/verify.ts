@@ -2,7 +2,7 @@
 // Pure function of env + headers, so it's unit-tested without a Worker.
 
 import { accessConfigFromEnv, accessTokenFrom, verifyAdminAccess, type AccessResult } from "../access";
-import { authMode, passwordConfigFromEnv, passwordModeEmail, type AdminAuthEnv } from "./config";
+import { authMode, missingPasswordSecrets, passwordConfigFromEnv, passwordModeEmail, type AdminAuthEnv } from "./config";
 import { credentialVersion, readCookie, SESSION_COOKIE, verifySession } from "./session";
 
 export async function resolveAdmin(env: AdminAuthEnv, headers: Headers, nowMs = Date.now()): Promise<AccessResult> {
@@ -11,7 +11,11 @@ export async function resolveAdmin(env: AdminAuthEnv, headers: Headers, nowMs = 
   }
 
   const config = passwordConfigFromEnv(env);
-  if (!config) return { ok: false, reason: passwordModeEmail(env) ? "setup_required" : "not_configured" };
+  if (!config) {
+    return passwordModeEmail(env)
+      ? { ok: false, reason: "setup_required", missing: missingPasswordSecrets(env) }
+      : { ok: false, reason: "not_configured" };
+  }
 
   const session = await verifySession(
     readCookie(headers.get("cookie"), SESSION_COOKIE),

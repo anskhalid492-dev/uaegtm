@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export default async function SystemHealthPage() {
   const access = await getAdminAccess();
-  if (!access.ok) return <AccessDenied reason={access.reason} email={access.email} />;
+  if (!access.ok) return <AccessDenied reason={access.reason} email={access.email} missing={access.missing} />;
 
   return (
     <>

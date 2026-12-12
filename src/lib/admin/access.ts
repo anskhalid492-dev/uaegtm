@@ -33,7 +33,14 @@ export type AccessDenial =
 
 export type AccessResult =
   | { ok: true; admin: AdminIdentity }
-  | { ok: false; reason: AccessDenial; /** Verified email, only for email_not_allowed (shown to that same signed-in person). */ email?: string };
+  | {
+      ok: false;
+      reason: AccessDenial;
+      /** Verified email, only for email_not_allowed (shown to that same signed-in person). */
+      email?: string;
+      /** setup_required only: names (never values) of secrets that are missing or malformed. */
+      missing?: string[];
+    };
 
 export type AccessEnv = {
   ACCESS_TEAM_DOMAIN?: string;

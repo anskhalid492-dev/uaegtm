@@ -40,6 +40,7 @@ export function passwordModeEmail(env: AdminAuthEnv): string | null {
 }
 
 /** Names of the secrets that are missing or malformed. Empty = ready. */
+// Note: a missing secret and a malformed one are reported the same way.
 export function missingPasswordSecrets(env: AdminAuthEnv): string[] {
   const missing: string[] = [];
   if (!parsePasswordHash(env.ADMIN_PASSWORD_HASH)) missing.push("ADMIN_PASSWORD_HASH");

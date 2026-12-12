@@ -25,7 +25,7 @@ const copy: Record<Exclude<AccessDenial, "signed_out">, { title: string; body: s
   },
 };
 
-export function AccessDenied({ reason, email }: { reason: AccessDenial; email?: string }) {
+export function AccessDenied({ reason, email, missing }: { reason: AccessDenial; email?: string; missing?: string[] }) {
   if (reason === "signed_out") redirect("/admin/login");
   const c = copy[reason];
   return (
@@ -35,6 +35,16 @@ export function AccessDenied({ reason, email }: { reason: AccessDenial; email?: 
         <p className="text-sm text-muted">UAEGTM Admin</p>
         <h1 className="text-xl font-semibold">{c.title}</h1>
         <p className="text-sm text-muted">{c.body}</p>
+        {reason === "setup_required" && missing && missing.length > 0 && (
+          <div className="text-sm text-muted">
+            <p>The Worker can&apos;t read these secrets, or their values aren&apos;t in the expected format:</p>
+            <ul className="mt-1 list-disc pl-5 font-mono text-xs text-ink">
+              {missing.map((m) => (
+                <li key={m}>{m}</li>
+              ))}
+            </ul>
+          </div>
+        )}
         {reason === "setup_required" && (
           <Link href="/admin/setup" className="text-sm font-medium text-brand-green underline underline-offset-4 hover:text-brand-green-hover">
             Set up admin sign-in

@@ -215,7 +215,11 @@ describe("resolveAdmin (password mode)", () => {
   });
 
   it("stays locked until set up", async () => {
-    expect(await resolveAdmin({ ADMIN_AUTH_MODE: "password", ADMIN_EMAILS: "a@b.com" }, new Headers())).toEqual({ ok: false, reason: "setup_required" });
+    expect(await resolveAdmin({ ADMIN_AUTH_MODE: "password", ADMIN_EMAILS: "a@b.com" }, new Headers())).toEqual({
+      ok: false,
+      reason: "setup_required",
+      missing: ["ADMIN_PASSWORD_HASH", "ADMIN_TOTP_SECRET", "ADMIN_SESSION_SECRET"],
+    });
     expect(await resolveAdmin({ ADMIN_AUTH_MODE: "password" }, new Headers())).toEqual({ ok: false, reason: "not_configured" });
   });
 

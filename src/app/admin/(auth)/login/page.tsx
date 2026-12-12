@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { AccessDenied } from "@/components/admin/access-denied";
 import { AuthFrame } from "@/components/admin/auth-frame";
-import { authMode, passwordConfigFromEnv, type AdminAuthEnv } from "@/lib/admin/auth/config";
+import { authMode, missingPasswordSecrets, passwordConfigFromEnv, type AdminAuthEnv } from "@/lib/admin/auth/config";
 import { getAdminAccess } from "@/lib/admin/guard";
 import { LoginForm } from "./login-form";
 
@@ -16,7 +16,7 @@ export default async function AdminLoginPage() {
 
   // Environments on Cloudflare Access sign in at the edge; this page doesn't exist there.
   if (authMode(env) !== "password") notFound();
-  if (!passwordConfigFromEnv(env)) return <AccessDenied reason="setup_required" />;
+  if (!passwordConfigFromEnv(env)) return <AccessDenied reason="setup_required" missing={missingPasswordSecrets(env)} />;
   if ((await getAdminAccess()).ok) redirect("/admin");
 
   return (
