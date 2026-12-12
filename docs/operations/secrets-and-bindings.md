@@ -16,7 +16,7 @@ Status: reviewed 2026-12-12. Values are never written here, only names and where
 | `TURNSTILE_SECRET_KEY` | (secret, see above) | `1x0000000000000000000000000000000AA` (Cloudflare's public always-pass test secret) | test |
 | `ACCESS_TEAM_DOMAIN` | `uaegtm.cloudflareaccess.com` | same | same |
 | `ACCESS_AUD` | `b62ca9b4…` (production Access app) | `107a4452…` (Worker Access) | same as staging |
-| `ADMIN_EMAILS` | `anskhalid492@gmail.com,support@munchreach.com` | same | same |
+| `ADMIN_EMAILS` | `support@munchreach.com` | same | same |
 
 ## Build variables (Worker → Settings → Build → Build variables; build-time only)
 | Name | Production | Staging (production trigger) | Staging (previews trigger) |

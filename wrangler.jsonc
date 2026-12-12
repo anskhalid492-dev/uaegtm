@@ -53,7 +53,7 @@
     // Cloudflare Access app "UAEGTM Admin (production)": uaegtm.com + www, paths admin and api/admin.
     "ACCESS_TEAM_DOMAIN": "uaegtm.cloudflareaccess.com",
     "ACCESS_AUD": "b62ca9b46660572be0ceb676074396ab870f5810a0baf2f4444bf69393fdc658",
-    "ADMIN_EMAILS": "anskhalid492@gmail.com,support@munchreach.com"
+    "ADMIN_EMAILS": "support@munchreach.com"
   },
   "observability": { "enabled": true },
 
@@ -100,7 +100,7 @@
         // Not secrets: the AUD identifies the Access application; the app verifies the signed JWT.
         "ACCESS_TEAM_DOMAIN": "uaegtm.cloudflareaccess.com",
         "ACCESS_AUD": "107a445242141c4d415e8ff04f12214d266ed248edc46e5306e8d31fbc10b983",
-        "ADMIN_EMAILS": "anskhalid492@gmail.com,support@munchreach.com"
+        "ADMIN_EMAILS": "support@munchreach.com"
       },
       "observability": { "enabled": true },
 
@@ -125,7 +125,7 @@
           "TURNSTILE_SECRET_KEY": "1x0000000000000000000000000000000AA",
           "ACCESS_TEAM_DOMAIN": "uaegtm.cloudflareaccess.com",
           "ACCESS_AUD": "107a445242141c4d415e8ff04f12214d266ed248edc46e5306e8d31fbc10b983",
-          "ADMIN_EMAILS": "anskhalid492@gmail.com,support@munchreach.com"
+          "ADMIN_EMAILS": "support@munchreach.com"
         }
       }
     }

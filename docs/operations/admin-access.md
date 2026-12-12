@@ -17,7 +17,7 @@ Status: **Confirmed and live** (2026-12-12) · Code: `src/lib/admin/access.ts`, 
 | Staging + dev previews | Worker Access on `uaegtm-staging`, scope **All traffic** | Entire staging URL and all preview URLs | Cloudflare account members | `107a4452…0b983` |
 
 Team domain: `uaegtm.cloudflareaccess.com` (renamed from the generated `red-limit-da94` on 2026-12-12).
-Admin emails: `anskhalid492@gmail.com`, `support@munchreach.com` (the Cloudflare account login).
+Admin emails: `support@munchreach.com` (the Cloudflare account login). Changed 2026-12-12: the founder chose a single admin.
 
 ## Adding or removing an admin
 1. Update the Access policy (Zero Trust → Access → Applications → app → Policies).

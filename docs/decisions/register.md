@@ -30,7 +30,7 @@ Last updated: 2026-12-12 (Phase 1A). Only the founder moves items to **Confirmed
 | C-22 | Data provenance/licensing is handled by the founder outside development; development treats publish permission as a per-source flag that blocks publishing until set (supersedes O-02, O-08) | 2026-12-12 |
 | C-23 | Workers Free for now; upgrade to Workers Paid before importing full datasets | 2026-12-12 |
 | C-24 | Admin auth = Cloudflare Access + in-code JWT/email verification on every admin page and API (fail closed). Staging and previews fully private. Supersedes C-21's production token: detailed health is admin-only | 2026-12-12 |
-| C-25 | Admin emails: `anskhalid492@gmail.com`, `support@munchreach.com`. Access team domain `uaegtm.cloudflareaccess.com` | 2026-12-12 |
+| C-25 | Admin email: `support@munchreach.com` only. Access team domain `uaegtm.cloudflareaccess.com` | 2026-12-12 |
 | C-26 | Admin is a full application (sidebar, top bar, search and notification architectures, reusable tables/states); planned sections are visible but clearly unavailable | 2026-12-12 |
 | C-27 | Typeface: IBM Plex Sans (self-hosted; pairs with Plex Sans Arabic for future RTL); Plex Mono only for identifiers. Brand red only as the hoist band and marks | 2026-12-12 |
 | C-28 | Import Center scope for Phase 1B: CSV + XLSX first; XLS, TXT, ZIP later. Browser-side Excel conversion in Web Workers with size limits, plus a documented local-convert-to-CSV fallback; server-side conversion evaluated later | 2026-12-12 |
