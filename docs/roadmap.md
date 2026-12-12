@@ -34,7 +34,7 @@ Last updated: 2026-12-12 · Legend: ✅ done · 🟡 in progress · ⬜ not star
 | 1B.1 | Dev preview verification, admin authentication, admin application foundation | ✅ | Staging (Access) and production (password + authenticator, C-29) both verified by the founder 2026-12-12, incl. System health checks |
 | 1B.2 | Core data-operations schema, data sources, import job architecture | ✅ | Verified on staging (founder) and production (build `be5654b`, migration 0002 applied, admin secrets survived deploy). Admin: Data sources, Background jobs, Audit logs, Geographic management |
 | 1B.3 | File uploads, file analysis, column mapping | ✅ | Verified on staging by the founder (mapping saved); promoted to production (`7ef9528`) |
-| 1B.4 | Profiling, validation, preview, async import processing | 🔄 | Built and tested (C-32, ADR-0003): 136 tests; full flow verified in Chrome on a local Worker with Workflows (34 local + 70 B2B records staged, re-import detected as unchanged). Awaiting staging verification |
+| 1B.4 | Profiling, validation, preview, async import processing | 🔄 | Built and tested (C-32, ADR-0003): 135 tests; full flow verified in Chrome on a local Worker with Workflows (34 local + 70 B2B records staged, re-import detected as unchanged). Awaiting staging verification |
 | 1B.5 | Import reports, backup management, security review, automated testing | ⬜ | Incl. Turnstile secret rotation before launch |
 
 ## Phase 2: Core platform
