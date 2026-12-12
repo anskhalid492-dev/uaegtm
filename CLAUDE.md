@@ -107,7 +107,6 @@ The Next.js version is newer than most training data, so read `AGENTS.md` and `n
 - Queue `uaegtm-jobs` (EU) → producer binding `JOBS`; consumed by this same Worker (`queue` handler in `worker.ts` → `src/lib/jobs/consumer.ts`), 3 retries, then DLQ `uaegtm-jobs-dlq` (EU — a DLQ must be in the same jurisdiction as its queue)
 - Turnstile widget `uaegtm` → public var `TURNSTILE_SITE_KEY` (in `wrangler.jsonc`), secret `TURNSTILE_SECRET_KEY` (Worker secret, set in the dashboard). Verify tokens server-side with `verifyTurnstile()` in `src/lib/turnstile.ts` on every public form (signup, login, contact)
 - Resend (outbound email; no Cloudflare equivalent) → domain `send.uaegtm.com` (eu-west-1), DNS records on Cloudflare (DNS only), secret `RESEND_API_KEY` (Worker secret). Send with `sendEmail()` in `src/lib/email.ts`, from `noreply@send.uaegtm.com`. Root `uaegtm.com` keeps its null MX / `-all` SPF — don't send from the root domain
-- Queues are on the Workers plan the user has; Workers Paid upgrade is deferred
 
 **Custom Worker entry:** `wrangler.jsonc` `main` is `worker.ts`, which wraps OpenNext's generated `.open-next/worker.js` (fetch) and adds the Queue consumer. Add new non-HTTP handlers (queue, scheduled) there. Job message types live in `src/lib/jobs/types.ts`; messages carry IDs only.
 
