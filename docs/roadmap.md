@@ -31,7 +31,7 @@ Last updated: 2026-12-12 · Legend: ✅ done · 🟡 in progress · ⬜ not star
 ## Phase 1B: Data platform & admin (in progress)
 | # | Milestone | Status | Notes |
 |---|---|---|---|
-| 1B.1 | Dev preview verification, admin authentication, admin application foundation | 🔄 | Staging verified by founder. Production: password + authenticator sign-in built (C-29); awaiting founder setup and sign-in |
+| 1B.1 | Dev preview verification, admin authentication, admin application foundation | ✅ | Staging (Access) and production (password + authenticator, C-29) both verified by the founder 2026-12-12, incl. System health checks |
 | 1B.2 | Core data-operations schema, data sources, import job architecture | ⬜ | |
 | 1B.3 | File uploads, file analysis, column mapping | ⬜ | |
 | 1B.4 | Profiling, validation, preview, async import processing | ⬜ | |
@@ -56,5 +56,5 @@ Search engine migration if benchmarks require it; Opportunity Finder advanced si
 - 2026-12-12: Foundation docs created; Phase 0 complete; Phase 1 proposed.
 - 2026-12-12: Sample files profiled (1.5).
 - 2026-12-12: Phase 1B.1: admin foundation + Cloudflare Access (staging private).
-- 2026-12-12: Production admin sign-in switched to password + authenticator (C-29); staging stays on Access.
+- 2026-12-12: Production admin sign-in switched to password + authenticator (C-29); staging stays on Access. Phase 1B.1 complete.
 - 2026-12-12: Phase 1A closed (incl. dev preview verified via build stamp). Phase 1A complete: staging + dev environments, build guard, private deep health, tests/CI, backup & rollback runbook.

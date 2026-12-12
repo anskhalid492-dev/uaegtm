@@ -38,7 +38,7 @@ To reset: delete all three secrets, then repeat. Everyone is signed out.
 ### Access applications
 | | Access application | Protects | Login methods | AUD (`ACCESS_AUD`) |
 |---|---|---|---|---|
-| Production (**retired**, C-29) | Self-hosted `uaegtm.com` app on `uaegtm.com/admin`. Delete it once password sign-in works, or it blocks `/admin/login` | — | — | `b62ca9b4…dc658` |
+| Production (**deleted** 2026-12-12, C-29) | Was the self-hosted `uaegtm.com` app on `/admin` and `/api/admin`. Never recreate it: it would block `/admin/login` and the sign-in API | — | — | — |
 | Staging + dev previews | Worker Access on `uaegtm-staging`, scope **All traffic** | Entire staging URL and all preview URLs | Cloudflare account members | `107a4452…0b983` |
 
 Team domain: `uaegtm.cloudflareaccess.com` (renamed from the generated `red-limit-da94` on 2026-12-12).
