@@ -24,6 +24,7 @@ export type HealthEnv = {
   TURNSTILE_SITE_KEY?: string;
   TURNSTILE_SECRET_KEY?: string;
   RESEND_API_KEY?: string;
+  EMAIL_SEND_IN_NONPROD?: string;
   HEALTH_CHECK_TOKEN?: string;
 };
 
@@ -84,10 +85,14 @@ export async function deepHealth(env: HealthEnv, now = new Date()): Promise<{ ok
     ok: Boolean(env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY),
     detail: env.TURNSTILE_SECRET_KEY ? "site key + secret set" : "secret TURNSTILE_SECRET_KEY not set",
   };
-  checks.resend = {
-    ok: Boolean(env.RESEND_API_KEY),
-    detail: env.RESEND_API_KEY ? "api key set" : "secret RESEND_API_KEY not set",
-  };
+  // Outside production, email is skipped unless explicitly enabled (see email.ts),
+  // so a missing Resend key is only a failure where email is actually sent.
+  const emailRequired = getAppEnv(env) === "production" || env.EMAIL_SEND_IN_NONPROD === "true";
+  checks.resend = env.RESEND_API_KEY
+    ? { ok: true, detail: "api key set" }
+    : emailRequired
+      ? { ok: false, detail: "secret RESEND_API_KEY not set" }
+      : { ok: true, detail: "not required: email sending is disabled in this environment" };
 
   return { ok: Object.values(checks).every((c) => c.ok), env: getAppEnv(env), checks };
 }

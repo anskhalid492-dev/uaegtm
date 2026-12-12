@@ -71,6 +71,15 @@ describe("deepHealth", () => {
     expect(await env.FILES.get("health/deep_check.txt")).toBeNull();
   });
 
+  it("does not require a Resend key outside production when email is disabled", async () => {
+    const res = await deepHealth(fakeEnv({ APP_ENV: "staging", RESEND_API_KEY: undefined }));
+    expect(res.checks.resend.ok).toBe(true);
+    const enabled = await deepHealth(
+      fakeEnv({ APP_ENV: "staging", RESEND_API_KEY: undefined, EMAIL_SEND_IN_NONPROD: "true" }),
+    );
+    expect(enabled.checks.resend.ok).toBe(false);
+  });
+
   it("flags missing secrets", async () => {
     const res = await deepHealth(fakeEnv({ RESEND_API_KEY: undefined }));
     expect(res.ok).toBe(false);
