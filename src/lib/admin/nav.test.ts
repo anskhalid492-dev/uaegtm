@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest";
+import { ADMIN_NAV, allNavItems, breadcrumbsFor, findNavItem } from "./nav";
+import { listNotifications } from "./notifications";
+import { navigationSearchProvider, runSearch } from "./search";
+
+describe("admin navigation registry", () => {
+  it("has every section requested in the brief", () => {
+    expect(ADMIN_NAV.map((s) => s.label)).toEqual([
+      "Overview",
+      "Data management",
+      "Data operations",
+      "Customer management",
+      "Finance",
+      "System",
+    ]);
+  });
+
+  it("uses unique slugs", () => {
+    const slugs = allNavItems().map((i) => i.slug);
+    expect(new Set(slugs).size).toBe(slugs.length);
+  });
+
+  it("every planned item names its roadmap phase and purpose", () => {
+    for (const i of allNavItems()) {
+      expect(i.purpose.length).toBeGreaterThan(10);
+      if (i.status === "planned") expect(i.phase).toMatch(/^Phase /);
+    }
+  });
+
+  it("only implemented pages are marked available", () => {
+    const available = allNavItems().filter((i) => i.status === "available").map((i) => i.slug);
+    expect(available).toEqual(["", "system-health"]);
+  });
+
+  it("builds breadcrumbs", () => {
+    expect(breadcrumbsFor("/admin")).toEqual([{ label: "Admin" }, { label: "Dashboard" }]);
+    expect(breadcrumbsFor("/admin/imports")).toEqual([
+      { label: "Admin", href: "/admin" },
+      { label: "Data operations" },
+      { label: "Import center" },
+    ]);
+    expect(findNavItem("does-not-exist")).toBeUndefined();
+  });
+});
+
+describe("admin search", () => {
+  it("finds sections and labels planned ones", async () => {
+    const res = await runSearch([navigationSearchProvider], "import");
+    expect(res[0]).toMatchObject({ title: "Import center", href: "/admin/imports", badge: "Planned · Phase 1B.3" });
+  });
+
+  it("does not badge available sections", async () => {
+    const res = await runSearch([navigationSearchProvider], "system health");
+    expect(res[0]).toMatchObject({ title: "System health", href: "/admin/system-health" });
+    expect(res[0].badge).toBeUndefined();
+  });
+
+  it("returns nothing for nonsense", async () => {
+    expect(await runSearch([navigationSearchProvider], "zzqqxx")).toEqual([]);
+  });
+});
+
+describe("admin notifications", () => {
+  it("is empty when no sources are registered (never invented)", async () => {
+    expect(await listNotifications()).toEqual([]);
+  });
+
+  it("merges sources newest first", async () => {
+    const res = await listNotifications([
+      { id: "a", list: async () => [{ id: "1", level: "info", title: "old", createdAt: "2026-01-01T00:00:00Z", read: false }] },
+      { id: "b", list: async () => [{ id: "2", level: "error", title: "new", createdAt: "2026-02-01T00:00:00Z", read: false }] },
+    ]);
+    expect(res.map((n) => n.title)).toEqual(["new", "old"]);
+  });
+});

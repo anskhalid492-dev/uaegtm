@@ -3,7 +3,7 @@ import { shallowHealth, type HealthEnv } from "@/lib/health";
 
 export const dynamic = "force-dynamic";
 
-// Public, read-only liveness check. Detailed checks: /api/health/deep (restricted).
+// Public, read-only liveness check. Detailed checks: admin panel → System health (POST /api/admin/health).
 export async function GET() {
   const { env } = await getCloudflareContext({ async: true });
   const result = await shallowHealth(env as unknown as HealthEnv);

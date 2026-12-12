@@ -1,24 +1,51 @@
 @import "tailwindcss";
 
+/* UAEGTM design tokens. Source of truth: docs/brand/brand.md
+   Brand red is used ONLY for the hoist band and brand marks (4.0:1 on white,
+   so never for text). Errors use --color-danger. */
+@theme {
+  --color-ink: #171717;
+  --color-muted: #5a615e;
+  --color-subtle: #8a918d;
+  --color-surface: #f5f7f6;
+  --color-line: #e2e6e4;
+  --color-line-strong: #cdd3d0;
+
+  --color-brand-green: #00843d;
+  --color-brand-green-hover: #006b31;
+  --color-brand-green-tint: #e6f2ea;
+  --color-brand-red: #ff0000;
+
+  --color-danger: #b42318;
+  --color-danger-tint: #fdecea;
+  --color-warn: #8a5a00;
+  --color-warn-tint: #fff4db;
+
+  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  color-scheme: light;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  background: #ffffff;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-feature-settings: "tnum" 1; /* tabular figures: numbers line up in tables */
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand-green);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }

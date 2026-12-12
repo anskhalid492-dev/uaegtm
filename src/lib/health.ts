@@ -29,7 +29,6 @@ export type HealthEnv = {
   TURNSTILE_SECRET_KEY?: string;
   RESEND_API_KEY?: string;
   EMAIL_SEND_IN_NONPROD?: string;
-  HEALTH_CHECK_TOKEN?: string;
 };
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : "error");
@@ -102,27 +101,4 @@ export async function deepHealth(
       : { ok: true, detail: "not required: email sending is disabled in this environment" };
 
   return { ok: Object.values(checks).every((c) => c.ok), env: getAppEnv(env), build, checks };
-}
-
-/** Constant-time string comparison (avoids leaking the token via timing). */
-export function safeEqual(a: string, b: string): boolean {
-  const enc = new TextEncoder();
-  const x = enc.encode(a);
-  const y = enc.encode(b);
-  let diff = x.length ^ y.length;
-  const len = Math.max(x.length, y.length);
-  for (let i = 0; i < len; i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
-  return diff === 0;
-}
-
-/**
- * Who may run the deep check:
- *  - production: only with `Authorization: Bearer <HEALTH_CHECK_TOKEN>`; disabled if no token is configured.
- *  - staging/development: open (no customer data there), so builds can be verified.
- */
-export function deepHealthAllowed(env: HealthEnv, authorization: string | null): boolean {
-  if (getAppEnv(env) !== "production") return true;
-  const token = env.HEALTH_CHECK_TOKEN;
-  if (!token || !authorization?.startsWith("Bearer ")) return false;
-  return safeEqual(authorization.slice("Bearer ".length), token);
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { BUILD_INFO } from "@/generated/build-info";
-import { deepHealth, deepHealthAllowed, safeEqual, shallowHealth, type HealthEnv } from "./health";
+import { deepHealth, shallowHealth, type HealthEnv } from "./health";
 
 function fakeEnv(overrides: Partial<HealthEnv> = {}): HealthEnv & { writes: string[] } {
   const writes: string[] = [];
@@ -86,32 +86,6 @@ describe("deepHealth", () => {
     const res = await deepHealth(fakeEnv({ RESEND_API_KEY: undefined }));
     expect(res.ok).toBe(false);
     expect(res.checks.resend.ok).toBe(false);
-  });
-});
-
-describe("deepHealthAllowed", () => {
-  it("is disabled in production when no token is configured", () => {
-    expect(deepHealthAllowed(fakeEnv({ HEALTH_CHECK_TOKEN: undefined }), "Bearer anything")).toBe(false);
-  });
-  it("requires the exact bearer token in production", () => {
-    const env = fakeEnv({ HEALTH_CHECK_TOKEN: "s3cret-token" });
-    expect(deepHealthAllowed(env, null)).toBe(false);
-    expect(deepHealthAllowed(env, "Bearer wrong")).toBe(false);
-    expect(deepHealthAllowed(env, "s3cret-token")).toBe(false);
-    expect(deepHealthAllowed(env, "Bearer s3cret-token")).toBe(true);
-  });
-  it("is open in staging and development", () => {
-    expect(deepHealthAllowed(fakeEnv({ APP_ENV: "staging" }), null)).toBe(true);
-    expect(deepHealthAllowed(fakeEnv({ APP_ENV: undefined }), null)).toBe(true);
-  });
-});
-
-describe("safeEqual", () => {
-  it("compares correctly", () => {
-    expect(safeEqual("abc", "abc")).toBe(true);
-    expect(safeEqual("abc", "abd")).toBe(false);
-    expect(safeEqual("abc", "abcd")).toBe(false);
-    expect(safeEqual("", "")).toBe(true);
   });
 });
 

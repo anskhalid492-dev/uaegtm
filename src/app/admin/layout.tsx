@@ -1,0 +1,22 @@
+import { getCloudflareContext } from "@opennextjs/cloudflare";
+import type { Metadata } from "next";
+import { AccessDenied } from "@/components/admin/access-denied";
+import { AdminShell } from "@/components/admin/admin-shell";
+import { getAppEnv } from "@/lib/app-env";
+import { getAdminAccess } from "@/lib/admin/guard";
+import { listNotifications } from "@/lib/admin/notifications";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "UAEGTM Admin", robots: { index: false, follow: false } };
+
+export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
+  const access = await getAdminAccess();
+  if (!access.ok) return <AccessDenied reason={access.reason} />;
+
+  const { env } = await getCloudflareContext({ async: true });
+  return (
+    <AdminShell email={access.admin.email} appEnv={getAppEnv(env)} notifications={await listNotifications()}>
+      {children}
+    </AdminShell>
+  );
+}

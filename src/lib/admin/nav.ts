@@ -1,0 +1,104 @@
+// Single source of truth for the admin navigation.
+// `available` items have real, working pages. `planned` items only show a
+// "not available yet" page naming the roadmap phase. Never show fake data.
+
+export type NavStatus = "available" | "planned";
+
+export type NavItem = {
+  label: string;
+  /** Path under /admin. "" = dashboard. */
+  slug: string;
+  status: NavStatus;
+  /** Roadmap phase where this becomes available (planned items). */
+  phase?: string;
+  /** One plain sentence: what the section is for. */
+  purpose: string;
+};
+
+export type NavSection = { label: string; items: NavItem[] };
+
+export const ADMIN_NAV: NavSection[] = [
+  {
+    label: "Overview",
+    items: [
+      { label: "Dashboard", slug: "", status: "available", purpose: "Environment, build and system status at a glance." },
+      { label: "System health", slug: "system-health", status: "available", purpose: "Check that the database, storage, cache and job queue are working." },
+    ],
+  },
+  {
+    label: "Data management",
+    items: [
+      { label: "B2B people", slug: "b2b-people", status: "planned", phase: "Phase 3", purpose: "Browse and edit decision-maker records." },
+      { label: "B2B companies", slug: "b2b-companies", status: "planned", phase: "Phase 3", purpose: "Browse and edit company records." },
+      { label: "Local businesses", slug: "local-businesses", status: "planned", phase: "Phase 3", purpose: "Browse and edit local establishment records." },
+      { label: "Creators", slug: "creators", status: "planned", phase: "Phase 5", purpose: "Browse creator profiles once Creator Intelligence starts." },
+      { label: "Industries", slug: "industries", status: "planned", phase: "Phase 1B.3", purpose: "Manage the industry taxonomy used for B2B data." },
+      { label: "Business categories", slug: "business-categories", status: "planned", phase: "Phase 1B.3", purpose: "Manage categories for local businesses." },
+      { label: "Geographic management", slug: "geography", status: "planned", phase: "Phase 1B.2", purpose: "Emirates, areas and free zones used across all data." },
+    ],
+  },
+  {
+    label: "Data operations",
+    items: [
+      { label: "Import center", slug: "imports", status: "planned", phase: "Phase 1B.3", purpose: "Upload files, map columns, profile, validate and import." },
+      { label: "Data sources", slug: "data-sources", status: "planned", phase: "Phase 1B.2", purpose: "Register each database with its collection method and usage permission." },
+      { label: "Column mapping", slug: "column-mapping", status: "planned", phase: "Phase 1B.3", purpose: "Saved mapping templates reused across imports." },
+      { label: "Data quality", slug: "data-quality", status: "planned", phase: "Phase 1B.4", purpose: "Completeness, invalid formats and quality trends." },
+      { label: "Duplicate management", slug: "duplicates", status: "planned", phase: "Phase 3", purpose: "Review, merge and unmerge duplicate records." },
+      { label: "Verification center", slug: "verification", status: "planned", phase: "Phase 3", purpose: "Email and phone verification runs and results." },
+      { label: "Data refresh", slug: "data-refresh", status: "planned", phase: "Phase 3", purpose: "Re-import sources and track what changed." },
+      { label: "Background jobs", slug: "jobs", status: "planned", phase: "Phase 1B.2", purpose: "Queued and running work, retries and failures." },
+      { label: "Export management", slug: "exports", status: "planned", phase: "Phase 3", purpose: "Customer exports, limits and audit trail." },
+    ],
+  },
+  {
+    label: "Customer management",
+    items: [
+      { label: "Customers", slug: "customers", status: "planned", phase: "Phase 2", purpose: "Customer accounts and their activity." },
+      { label: "Workspaces", slug: "workspaces", status: "planned", phase: "Phase 2", purpose: "Workspaces, members and roles." },
+      { label: "Subscriptions", slug: "subscriptions", status: "planned", phase: "Phase 2", purpose: "Plans each workspace is on." },
+      { label: "Credit management", slug: "credits", status: "planned", phase: "Phase 2", purpose: "Credit balances and the credit ledger." },
+    ],
+  },
+  {
+    label: "Finance",
+    items: [
+      { label: "Transactions", slug: "transactions", status: "planned", phase: "Phase 2", purpose: "Payments across all providers." },
+      { label: "Payment gateways", slug: "payment-gateways", status: "planned", phase: "Phase 2", purpose: "Stripe and Dodo Payments settings, status and webhooks." },
+      { label: "Pricing plans", slug: "pricing-plans", status: "planned", phase: "Phase 2", purpose: "Plans, prices and credit packs." },
+      { label: "Refunds", slug: "refunds", status: "planned", phase: "Phase 2", purpose: "Refund requests and outcomes." },
+    ],
+  },
+  {
+    label: "System",
+    items: [
+      { label: "General settings", slug: "settings", status: "planned", phase: "Phase 2", purpose: "Platform-wide settings." },
+      { label: "Security", slug: "security", status: "planned", phase: "Phase 1B.5", purpose: "Admin access, sessions and security review results." },
+      { label: "Audit logs", slug: "audit-logs", status: "planned", phase: "Phase 1B.2", purpose: "Every administrative action, who did it and when." },
+      { label: "Backup management", slug: "backups", status: "planned", phase: "Phase 1B.5", purpose: "Scheduled database backups, history, retention and restores." },
+      { label: "API configuration", slug: "api-config", status: "planned", phase: "Phase 3", purpose: "Third-party API connections such as email verification." },
+      { label: "System emails", slug: "system-emails", status: "planned", phase: "Phase 2", purpose: "Transactional email templates and delivery status." },
+      { label: "Feature flags", slug: "feature-flags", status: "planned", phase: "Phase 2", purpose: "Turn features on or off per environment." },
+    ],
+  },
+];
+
+export const adminHref = (slug: string) => (slug ? `/admin/${slug}` : "/admin");
+
+export function allNavItems(): Array<NavItem & { section: string }> {
+  return ADMIN_NAV.flatMap((s) => s.items.map((i) => ({ ...i, section: s.label })));
+}
+
+export function findNavItem(slug: string) {
+  return allNavItems().find((i) => i.slug === slug);
+}
+
+/** Breadcrumb trail for an /admin pathname. */
+export function breadcrumbsFor(pathname: string): Array<{ label: string; href?: string }> {
+  const slug = pathname.replace(/^\/admin\/?/, "").split("/")[0] ?? "";
+  const crumbs: Array<{ label: string; href?: string }> = [{ label: "Admin", href: "/admin" }];
+  if (!slug) return [{ label: "Admin" }, { label: "Dashboard" }];
+  const item = findNavItem(slug);
+  if (item) crumbs.push({ label: item.section }, { label: item.label });
+  return crumbs;
+}
