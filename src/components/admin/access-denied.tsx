@@ -19,7 +19,7 @@ const copy: Record<AccessDenial, { title: string; body: string }> = {
   },
 };
 
-export function AccessDenied({ reason }: { reason: AccessDenial }) {
+export function AccessDenied({ reason, email }: { reason: AccessDenial; email?: string }) {
   const c = copy[reason];
   return (
     <main className="flex min-h-screen bg-white">
@@ -28,6 +28,17 @@ export function AccessDenied({ reason }: { reason: AccessDenial }) {
         <p className="text-sm text-muted">UAEGTM Admin</p>
         <h1 className="text-xl font-semibold">{c.title}</h1>
         <p className="text-sm text-muted">{c.body}</p>
+        {reason === "email_not_allowed" && (
+          <p className="text-sm text-muted">
+            {email ? (
+              <>
+                You&apos;re signed in as <span className="font-medium text-ink">{email}</span>.
+              </>
+            ) : (
+              "Your sign-in didn't include an email address."
+            )}
+          </p>
+        )}
       </div>
     </main>
   );

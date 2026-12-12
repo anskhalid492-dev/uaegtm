@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 // Planned sections: shows when the section arrives. Never placeholder data.
 export default async function PlannedSection({ params }: PageProps<"/admin/[...slug]">) {
   const access = await getAdminAccess();
-  if (!access.ok) return <AccessDenied reason={access.reason} />;
+  if (!access.ok) return <AccessDenied reason={access.reason} email={access.email} />;
 
   const { slug } = await params;
   const item = slug.length === 1 ? findNavItem(slug[0]) : undefined;

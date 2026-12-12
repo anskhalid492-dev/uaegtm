@@ -67,7 +67,12 @@ describe("verifyAdminAccess (fail closed)", () => {
   });
 
   it("rejects an email that is not on the allow-list even with a valid token", async () => {
-    const res = await verifyAdminAccess(await sign({ email: "someone@else.com" }), config, getKey);
+    const res = await verifyAdminAccess(await sign({ email: "Someone@else.com" }), config, getKey);
+    expect(res).toEqual({ ok: false, reason: "email_not_allowed", email: "someone@else.com" });
+  });
+
+  it("denies a valid token that carries no email", async () => {
+    const res = await verifyAdminAccess(await sign({ sub: "service" }), config, getKey);
     expect(res).toEqual({ ok: false, reason: "email_not_allowed" });
   });
 

@@ -27,7 +27,9 @@ export type AccessDenial =
   | "invalid_token"
   | "email_not_allowed";
 
-export type AccessResult = { ok: true; admin: AdminIdentity } | { ok: false; reason: AccessDenial };
+export type AccessResult =
+  | { ok: true; admin: AdminIdentity }
+  | { ok: false; reason: AccessDenial; /** Verified email, only for email_not_allowed (shown to that same signed-in person). */ email?: string };
 
 export type AccessEnv = {
   ACCESS_TEAM_DOMAIN?: string;
@@ -89,7 +91,9 @@ export async function verifyAdminAccess(
   }
 
   if (typeof email !== "string" || !config.adminEmails.includes(email.toLowerCase())) {
-    return { ok: false, reason: "email_not_allowed" };
+    return typeof email === "string"
+      ? { ok: false, reason: "email_not_allowed", email: email.toLowerCase() }
+      : { ok: false, reason: "email_not_allowed" };
   }
   return { ok: true, admin: { email: email.toLowerCase() } };
 }

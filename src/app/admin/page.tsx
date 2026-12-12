@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminDashboard() {
   const access = await getAdminAccess();
-  if (!access.ok) return <AccessDenied reason={access.reason} />;
+  if (!access.ok) return <AccessDenied reason={access.reason} email={access.email} />;
 
   const { env } = await getCloudflareContext({ async: true });
   const health = await shallowHealth(env as unknown as HealthEnv);
