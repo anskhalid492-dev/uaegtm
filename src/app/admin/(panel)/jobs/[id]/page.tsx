@@ -39,7 +39,15 @@ export default async function JobPage({ params }: PageProps<"/admin/jobs/[id]">)
 
   return (
     <>
-      <PageHeader title={`Import job ${job.id.slice(0, 8)}`} description={job.statusReason ?? undefined} />
+      <PageHeader
+        title={`Import job ${job.id.slice(0, 8)}`}
+        description={job.statusReason ?? undefined}
+        actions={
+          <Link href={`/admin/imports/${job.id}`} className="text-sm font-medium text-brand-green hover:text-brand-green-hover">
+            Open in Import center
+          </Link>
+        }
+      />
       <dl className="mb-10 grid max-w-3xl grid-cols-[9rem_1fr] gap-x-6 gap-y-2 text-sm">
         {facts.map(([k, v]) => (
           <div key={k} className="contents">

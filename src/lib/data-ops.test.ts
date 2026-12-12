@@ -38,6 +38,7 @@ describe("migrations", () => {
       "admin_audit_log",
       "data_sources",
       "emirates",
+      "import_file_parts",
       "import_files",
       "import_job_events",
       "import_jobs",

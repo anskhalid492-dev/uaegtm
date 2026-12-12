@@ -33,7 +33,7 @@ Last updated: 2026-12-12 · Legend: ✅ done · 🟡 in progress · ⬜ not star
 |---|---|---|---|
 | 1B.1 | Dev preview verification, admin authentication, admin application foundation | ✅ | Staging (Access) and production (password + authenticator, C-29) both verified by the founder 2026-12-12, incl. System health checks |
 | 1B.2 | Core data-operations schema, data sources, import job architecture | ✅ | Verified on staging (founder) and production (build `be5654b`, migration 0002 applied, admin secrets survived deploy). Admin: Data sources, Background jobs, Audit logs, Geographic management |
-| 1B.3 | File uploads, file analysis, column mapping | ⬜ | |
+| 1B.3 | File uploads, file analysis, column mapping | 🔄 | Built and tested (C-31, ADR-0002): 117 tests; end-to-end in Chrome with both founder sample files and a 25 MB / 273,688-row CSV; stored files byte-identical. Awaiting staging verification |
 | 1B.4 | Profiling, validation, preview, async import processing | ⬜ | |
 | 1B.5 | Import reports, backup management, security review, automated testing | ⬜ | Incl. Turnstile secret rotation before launch |
 
@@ -58,4 +58,5 @@ Search engine migration if benchmarks require it; Opportunity Finder advanced si
 - 2026-12-12: Phase 1B.1: admin foundation + Cloudflare Access (staging private).
 - 2026-12-12: Production admin sign-in switched to password + authenticator (C-29); staging stays on Access. Phase 1B.1 complete.
 - 2026-12-12: Phase 1B.2 complete: core DB (C-30), data sources, import job engine, audit log.
+- 2026-12-12: Phase 1B.3 built: Import Center uploads, analysis, mapping, templates (C-31).
 - 2026-12-12: Phase 1A closed (incl. dev preview verified via build stamp). Phase 1A complete: staging + dev environments, build guard, private deep health, tests/CI, backup & rollback runbook.

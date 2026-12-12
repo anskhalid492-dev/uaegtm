@@ -12,7 +12,12 @@ export type AuditAction =
   | "data_source.created"
   | "data_source.updated"
   | "import_job.created"
-  | "import_job.status_changed";
+  | "import_job.status_changed"
+  | "import_job.mapping_saved"
+  | "import_file.upload_started"
+  | "import_file.uploaded"
+  | "import_file.removed"
+  | "mapping_template.saved";
 
 export type AuditEntry = {
   actor: string;

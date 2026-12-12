@@ -72,7 +72,7 @@ export function SourcesTable({ sources }: { sources: SourceWithCounts[] }) {
   );
 }
 
-export function JobsTable({ jobs }: { jobs: ImportJob[] }) {
+export function JobsTable({ jobs, hrefBase = "/admin/jobs" }: { jobs: ImportJob[]; hrefBase?: string }) {
   return (
     <DataTable
       caption="Import jobs, newest first"
@@ -80,7 +80,12 @@ export function JobsTable({ jobs }: { jobs: ImportJob[] }) {
       rowKey={(j) => j.id}
       empty={{
         title: "No import jobs yet",
-        body: "Import jobs appear here once files are uploaded in the Import Center (Phase 1B.3). Each job shows its status, progress and full history.",
+        body: "Start one from the Import Center: choose a registered data source, upload its files, then review the analysis and map the columns.",
+        action: (
+          <Link href="/admin/imports/new" className="text-sm font-medium text-brand-green hover:text-brand-green-hover">
+            Start an import
+          </Link>
+        ),
       }}
       columns={[
         {
@@ -88,7 +93,7 @@ export function JobsTable({ jobs }: { jobs: ImportJob[] }) {
           header: "Job",
           mono: true,
           render: (j) => (
-            <Link href={`/admin/jobs/${j.id}`} className={linkClass}>
+            <Link href={`${hrefBase}/${j.id}`} className={linkClass}>
               {j.id.slice(0, 8)}
             </Link>
           ),
@@ -170,12 +175,23 @@ const ACTION_LABELS: Record<string, string> = {
   "data_source.updated": "Data source updated",
   "import_job.created": "Import job created",
   "import_job.status_changed": "Import job status changed",
+  "import_job.mapping_saved": "Column mapping saved",
+  "import_file.upload_started": "File upload started",
+  "import_file.uploaded": "File uploaded",
+  "import_file.removed": "File removed",
+  "mapping_template.saved": "Mapping template saved",
 };
 
 function targetLink(r: AuditRow) {
   if (!r.target_type || !r.target_id) return "—";
   const href =
-    r.target_type === "data_source" ? `/admin/data-sources/${r.target_id}` : r.target_type === "import_job" ? `/admin/jobs/${r.target_id}` : null;
+    r.target_type === "data_source"
+      ? `/admin/data-sources/${r.target_id}`
+      : r.target_type === "import_job"
+        ? `/admin/imports/${r.target_id}`
+        : r.target_type === "mapping_template"
+          ? "/admin/column-mapping"
+          : null;
   const label = `${r.target_type.replace("_", " ")} ${r.target_id.slice(0, 8)}`;
   return href ? (
     <Link href={href} className={linkClass}>
@@ -247,6 +263,38 @@ export function EmiratesTable({ emirates }: { emirates: EmirateRow[] }) {
           ),
         },
         { key: "code", header: "ISO 3166-2 code", mono: true, render: (e) => e.code },
+      ]}
+    />
+  );
+}
+
+export type TemplateRow = {
+  id: string;
+  name: string;
+  version: number;
+  product: keyof typeof PRODUCT_LABELS;
+  sourceName: string | null;
+  mapped: number;
+  extra: number;
+  ignored: number;
+  createdAt: string;
+  createdBy: string;
+};
+
+export function TemplatesTable({ templates }: { templates: TemplateRow[] }) {
+  return (
+    <DataTable
+      caption="Mapping templates (latest version of each)"
+      rows={templates}
+      rowKey={(t) => t.id}
+      empty={{ title: "No templates yet", body: "Save a mapping as a template from the mapping step of an import." }}
+      columns={[
+        { key: "name", header: "Template", sortValue: (t) => t.name.toLowerCase(), render: (t) => <span className="font-medium">{t.name}</span> },
+        { key: "version", header: "Version", align: "right", sortValue: (t) => t.version, render: (t) => t.version },
+        { key: "source", header: "Source", sortValue: (t) => t.sourceName ?? "", render: (t) => t.sourceName ?? "—" },
+        { key: "product", header: "Product", sortValue: (t) => t.product, render: (t) => PRODUCT_LABELS[t.product] },
+        { key: "cols", header: "Columns", render: (t) => `${t.mapped} mapped · ${t.extra} extra · ${t.ignored} ignored` },
+        { key: "created", header: "Saved", sortValue: (t) => t.createdAt, render: (t) => `${formatUaeTime(t.createdAt)} by ${t.createdBy}` },
       ]}
     />
   );
