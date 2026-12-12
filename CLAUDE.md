@@ -8,6 +8,8 @@ Permanent source of truth for building **uaegtm.com**. Read this file fully befo
 
 Detailed documentation lives in [`docs/`](docs/README.md). This file holds the rules; `docs/` holds the detail.
 
+**Admin panel:** `uaegtm.com/admin` (production) · `uaegtm-staging.uaegtm.workers.dev/admin` (staging). One registry (`src/lib/admin/nav.ts`) drives the sidebar, breadcrumbs, search and planned-section pages. Only implemented sections are marked available; planned ones name their phase. Never show fake data or statistics. Reuse `DataTable`, `StatusBadge`, `EmptyState`/`ErrorState`/`LoadingRows`, `PageHeader` (`src/components/admin/`). Every admin page starts with `getAdminAccess()`; every admin API with `requireAdminApi()`.
+
 ---
 
 ## 1. Product vision and business objectives
@@ -83,7 +85,8 @@ Rules:
 - Bindings are declared in `wrangler.jsonc`. After changing them run `npm run cf-typegen`. Read them via `getCloudflareContext()`.
 - Secrets live only in Worker secrets (dashboard → Settings → Variables and Secrets). **Never** in the repo, in chat or in logs.
 - **Never reference a production resource from `env.staging` or its `previews`.** Bindings are not inherited between Wrangler environments, so every env lists all of its own.
-- `APP_ENV` (`production` | `staging` | `development`) gates runtime behaviour: emails are only sent in production; the deep health check is token-protected in production.
+- `APP_ENV` (`production` | `staging` | `development`) gates runtime behaviour, e.g. emails are only sent in production.
+- **Admin access:** Cloudflare Access at the edge **plus** JWT + email allow-list verification in code on **every** admin page and `/api/admin/*` route (fail closed). Staging and previews are fully private. Runbook: [`docs/operations/admin-access.md`](docs/operations/admin-access.md).
 - Real data is imported into **staging** first; production gets data only via an approved, verified import.
 
 ## 5. Brand identity and design principles
@@ -185,7 +188,7 @@ Runbook: [`docs/operations/deployment.md`](docs/operations/deployment.md)
 - **Never use Retry** on a failed Cloudflare build, and never do manual dashboard/Wrangler deploys to fix things: both can put stale code live. Push a new commit.
 - Before every push: `npm run check` and `npm run build:cf`.
 - Every feature ships with tests for its domain logic. Billing, credits, permissions, suppression and import logic require tests.
-- Verify after deploy (`/api/health`; on staging `/api/health/deep`; plus the changed feature) and report what was verified, not what is assumed.
+- Verify after deploy: public `/api/health` build stamp (`build.commit` must match the pushed commit), plus the changed feature. Detailed checks: Admin → System health. Report what was verified, not what is assumed.
 - Tests live next to the code (`*.test.ts`) or in `scripts/**/*.test.mjs`; run with `npm test`.
 
 ## 13. Development workflow

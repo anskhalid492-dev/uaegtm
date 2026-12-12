@@ -40,8 +40,8 @@ Any failure exits non-zero, so Cloudflare does **not** run the deploy command an
 ## Verification endpoints
 | Endpoint | Production | Staging / dev |
 |---|---|---|
-| `/api/health` | Public, read-only: `{ok, env, build:{target, branch, commit}}` | same |
-| `/api/health/deep` | Needs `Authorization: Bearer <HEALTH_CHECK_TOKEN>`; 404 without it (and disabled until the secret is set) | Open; round-trips D1, KV, R2, Queue |
+| `/api/health` | Public, read-only: `{ok, env, build:{target, branch, commit}}` | Behind Cloudflare Access (staging is private) |
+| Admin → System health (`POST /api/admin/health`) | Admins only | Admins only |
 
 ## Verifying what is live
 Compare `build.commit` from `/api/health` with `git rev-parse --short HEAD` of the branch you pushed. `build.target` must be `production` on uaegtm.com and `staging` on the staging URL.

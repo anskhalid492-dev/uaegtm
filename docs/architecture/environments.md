@@ -13,6 +13,7 @@ Status: **Confirmed and live** (2026-12-12). Requirement C-04: environments exis
 | KV | `uaegtm-kv` (`2322d56f…`) | `uaegtm-staging-kv` (`e37e8f59…`) | `uaegtm-dev-kv` (`98f62821…`) |
 | R2 (EU) | `uaegtm-files` | `uaegtm-staging-files` | `uaegtm-dev-files` |
 | Queue (EU) | `uaegtm-jobs` → DLQ `uaegtm-jobs-dlq` | `uaegtm-staging-jobs` → DLQ `uaegtm-staging-jobs-dlq` | `uaegtm-dev-jobs` (producer only; Previews have no consumer) |
+| Access | `/admin`, `/api/admin` behind app `UAEGTM Admin (production)`; site public | **Whole Worker private** (Worker Access, All traffic) | Private (same Worker Access) |
 | Turnstile | Real widget `uaegtm` | Cloudflare **test** keys (always pass) | Test keys |
 | Email | Sent via Resend | **Skipped** unless `EMAIL_SEND_IN_NONPROD=true` | Skipped |
 | Build variable | `DEPLOY_TARGET=production` | `DEPLOY_TARGET=staging` | `DEPLOY_TARGET=staging` (Previews trigger) |

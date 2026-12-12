@@ -28,6 +28,15 @@ Last updated: 2026-12-12 · Legend: ✅ done · 🟡 in progress · ⬜ not star
 | 1.9 | Dedup / entity resolution v1 | ⬜ | |
 | 1.10 | Search service layer + benchmark on the real dataset (staging) | ⬜ | C-07 |
 
+## Phase 1B: Data platform & admin (in progress)
+| # | Milestone | Status | Notes |
+|---|---|---|---|
+| 1B.1 | Dev preview verification, admin authentication (Cloudflare Access), admin application foundation | ✅ | Staging verified by founder; production admin live after promotion |
+| 1B.2 | Core data-operations schema, data sources, import job architecture | ⬜ | |
+| 1B.3 | File uploads, file analysis, column mapping | ⬜ | |
+| 1B.4 | Profiling, validation, preview, async import processing | ⬜ | |
+| 1B.5 | Import reports, backup management, security review, automated testing | ⬜ | Incl. Turnstile secret rotation before launch |
+
 ## Phase 2: Core platform
 Auth, workspaces and roles; admin panel shell; credits ledger; billing core + first provider adapter (test mode); privacy/removal request flow; audit logging; design system v1.
 
@@ -46,4 +55,5 @@ Search engine migration if benchmarks require it; Opportunity Finder advanced si
 ## Change log
 - 2026-12-12: Foundation docs created; Phase 0 complete; Phase 1 proposed.
 - 2026-12-12: Sample files profiled (1.5).
+- 2026-12-12: Phase 1B.1: admin foundation + Cloudflare Access (staging private).
 - 2026-12-12: Phase 1A closed (incl. dev preview verified via build stamp). Phase 1A complete: staging + dev environments, build guard, private deep health, tests/CI, backup & rollback runbook.

@@ -49,7 +49,11 @@
   },
   "vars": {
     "APP_ENV": "production",
-    "TURNSTILE_SITE_KEY": "0x4AAAAAAGrAzO0MEKggy6Jf"
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAGrAzO0MEKggy6Jf",
+    // Cloudflare Access app "UAEGTM Admin (production)": uaegtm.com + www, paths admin and api/admin.
+    "ACCESS_TEAM_DOMAIN": "uaegtm.cloudflareaccess.com",
+    "ACCESS_AUD": "b62ca9b46660572be0ceb676074396ab870f5810a0baf2f4444bf69393fdc658",
+    "ADMIN_EMAILS": "anskhalid492@gmail.com,support@munchreach.com"
   },
   "observability": { "enabled": true },
 

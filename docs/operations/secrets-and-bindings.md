@@ -7,7 +7,6 @@ Status: reviewed 2026-12-12. Values are never written here, only names and where
 |---|---|---|---|
 | `TURNSTILE_SECRET_KEY` | ✅ set (real widget secret) | n/a: public test secret is a plain var | ⚠️ The production value was pasted in chat on 2026-12-11; the founder chose not to rotate it. Rotate it if exposure is ever a concern |
 | `RESEND_API_KEY` | ✅ set (sending access, `send.uaegtm.com`) | not set (email skipped outside prod) | |
-| `HEALTH_CHECK_TOKEN` | ⬜ optional, not set → deep health disabled in prod | not needed | Set a long random value to enable `/api/health/deep` in production |
 
 ## Plain variables (`wrangler.jsonc` `vars`; public by design)
 | Name | Production | Staging | Development (previews) |
@@ -15,6 +14,9 @@ Status: reviewed 2026-12-12. Values are never written here, only names and where
 | `APP_ENV` | `production` | `staging` | `development` |
 | `TURNSTILE_SITE_KEY` | `0x4AAAAAAGrAzO0MEKggy6Jf` | `1x00000000000000000000AA` (test) | test |
 | `TURNSTILE_SECRET_KEY` | (secret, see above) | `1x0000000000000000000000000000000AA` (Cloudflare's public always-pass test secret) | test |
+| `ACCESS_TEAM_DOMAIN` | `uaegtm.cloudflareaccess.com` | same | same |
+| `ACCESS_AUD` | `b62ca9b4…` (production Access app) | `107a4452…` (Worker Access) | same as staging |
+| `ADMIN_EMAILS` | `anskhalid492@gmail.com,support@munchreach.com` | same | same |
 
 ## Build variables (Worker → Settings → Build → Build variables; build-time only)
 | Name | Production | Staging (production trigger) | Staging (previews trigger) |

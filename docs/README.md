@@ -17,6 +17,7 @@
 | Brand & design | [brand/brand.md](brand/brand.md) | Colours Confirmed, system Proposed |
 | Security & privacy | [security/security-privacy.md](security/security-privacy.md) | Confirmed requirements |
 | Deployment runbook | [operations/deployment.md](operations/deployment.md) | Confirmed |
+| Admin access | [operations/admin-access.md](operations/admin-access.md) | Confirmed, live |
 | Backup & rollback | [operations/backup-and-rollback.md](operations/backup-and-rollback.md) | Confirmed |
 | Secrets & bindings | [operations/secrets-and-bindings.md](operations/secrets-and-bindings.md) | Reviewed 2026-12-12 |
 
