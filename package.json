@@ -12,7 +12,7 @@
     "upload": "echo 'Manual uploads are disabled. Push to a branch (see docs/operations/deployment.md).' && exit 1",
     "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
     "build:next": "next build",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "check": "npm run lint && npm run typecheck && npm run test"
   },
