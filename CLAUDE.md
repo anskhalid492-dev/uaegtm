@@ -103,7 +103,7 @@ The Next.js version is newer than most training data, so read `AGENTS.md` and `n
 - D1 `uaegtm-db` → binding `DB` (id `b3a7918e-b6ca-45c6-bd61-77080a6e51da`)
 - KV `uaegtm-kv` → binding `KV` (id `2322d56f47724a87a24c4f924665833f`)
 - R2 `uaegtm-files` (EU jurisdiction) → binding `FILES`
-- Queue `uaegtm-jobs` (EU) → producer binding `JOBS`; consumed by this same Worker (`queue` handler in `worker.ts` → `src/lib/jobs/consumer.ts`), 3 retries. DLQ `uaegtm-jobs-dlq` is not attached yet: a DLQ must be in the same jurisdiction (EU) as its queue
+- Queue `uaegtm-jobs` (EU) → producer binding `JOBS`; consumed by this same Worker (`queue` handler in `worker.ts` → `src/lib/jobs/consumer.ts`), 3 retries, then DLQ `uaegtm-jobs-dlq` (EU — a DLQ must be in the same jurisdiction as its queue)
 - Turnstile widget `uaegtm` → public var `TURNSTILE_SITE_KEY` (in `wrangler.jsonc`), secret `TURNSTILE_SECRET_KEY` (Worker secret, set in the dashboard). Verify tokens server-side with `verifyTurnstile()` in `src/lib/turnstile.ts` on every public form (signup, login, contact)
 - Resend → being connected
 
@@ -182,7 +182,7 @@ npx tsc --noEmit    # type check
 npm run build:cf    # build for Cloudflare (same as the deploy build)
 npm run cf-typegen  # regenerate Cloudflare binding types after editing wrangler.jsonc
 ```
-Deploying = pushing to `main`. Don't run `npm run deploy` by hand unless asked.
+Deploying = pushing to `main`. Don't run `npm run deploy` by hand unless asked. Never use **Retry** on a failed Cloudflare build or a manual dashboard/Wrangler deploy to fix things: retry rebuilds the old commit and can put stale code live. Push a new commit instead.
 
 ---
 
