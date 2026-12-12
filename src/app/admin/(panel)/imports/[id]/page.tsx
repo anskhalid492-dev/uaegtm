@@ -56,6 +56,11 @@ export default async function ImportPage({ params }: PageProps<"/admin/imports/[
         actions={
           <div className="flex items-center gap-3 text-sm">
             <StatusBadge tone={statusTone(job.status)}>{STATUS_LABELS[job.status]}</StatusBadge>
+            {(job.status === "processing" || job.status === "completed" || job.status === "failed" || job.status === "cancelled") && (
+              <Link href={`/admin/imports/${job.id}/records`} className="text-muted hover:text-ink">
+                Records
+              </Link>
+            )}
             <Link href={`/admin/jobs/${job.id}`} className="text-muted hover:text-ink">
               History
             </Link>

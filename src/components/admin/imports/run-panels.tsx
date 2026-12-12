@@ -370,9 +370,14 @@ export function ReportPanel({ jobId, report }: { jobId: string; report: ImportRe
           ))}
         </ul>
       )}
-      <a href={`/api/admin/imports/${jobId}/errors?run=import`} className={buttonSecondary}>
-        Download error report (CSV)
-      </a>
+      <div className="flex flex-wrap gap-3">
+        <a href={`/admin/imports/${jobId}/records`} className={buttonPrimary}>
+          View imported records
+        </a>
+        <a href={`/api/admin/imports/${jobId}/errors?run=import`} className={buttonSecondary}>
+          Download error report (CSV)
+        </a>
+      </div>
     </section>
   );
 }

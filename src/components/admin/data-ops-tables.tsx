@@ -180,6 +180,8 @@ const ACTION_LABELS: Record<string, string> = {
   "import_file.uploaded": "File uploaded",
   "import_file.removed": "File removed",
   "mapping_template.saved": "Mapping template saved",
+  "import_job.completed": "Import completed",
+  "import_job.records_exported": "Imported records downloaded",
 };
 
 function targetLink(r: AuditRow) {

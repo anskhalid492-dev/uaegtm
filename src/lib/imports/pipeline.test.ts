@@ -363,3 +363,35 @@ describe("import run", () => {
     expect(await startValidation({ core, intake, bucket, workflow: undefined }, jobId, admin)).toMatchObject({ ok: false, status: 503 });
   });
 });
+
+describe("imported records view and export", () => {
+  it("lists every stored column in mapping order and exports safe CSV", async () => {
+    const { recordColumns, listJobRecords, countJobRecords, displayValue, csvSafe, recordCsvLine, recordsCsvHeader } = await import("./records");
+    const ids = await setupJob();
+    await startValidation({ core, intake, bucket, workflow }, ids.jobId, admin);
+    await runAll(await loadPlan(core, ids.jobId, "validate"));
+    await startImport({ core, workflow }, ids.jobId, admin);
+    await runAll(await loadPlan(core, ids.jobId, "import"));
+
+    const mapping = JSON.parse((await core.prepare("SELECT mapping FROM import_jobs WHERE id = ?").bind(ids.jobId).first<{ mapping: string }>())!.mapping);
+    const cols = recordColumns("local", mapping);
+    expect(cols.map((c) => c.label)).toEqual(["Business name", "Phone", "Website", "Domain", "Emirate", "Main category", "Email", "Logo URL"]);
+    expect(cols.at(-1)?.kind).toBe("extra");
+
+    expect(await countJobRecords(intake, ids.jobId)).toBe(3);
+    const p1 = await listJobRecords(intake, ids.jobId, { limit: 2 });
+    const p2 = await listJobRecords(intake, ids.jobId, { limit: 2, after: p1.next! });
+    expect([...p1.records, ...p2.records].map((r) => r.rowNumber)).toEqual([1, 2, 7]);
+    expect(p2.next).toBeNull();
+    const first = p1.records[0];
+    expect(cols.map((c) => displayValue(c, first))).toEqual(["Gym A", "+97141111111", "https://gyma.ae", "gyma.ae", "Dubai", "Gym", "a@gyma.ae", "https://logo/a"]);
+
+    expect(csvSafe("=HYPERLINK(\"x\")")).toBe(`"'=HYPERLINK(""x"")"`);
+    expect(csvSafe("+971501234567")).toBe("'+971501234567");
+    expect(csvSafe("-5")).toBe("'-5");
+    expect(csvSafe("@cmd")).toBe("'@cmd");
+    expect(csvSafe("a,b")).toBe('"a,b"');
+    expect(recordsCsvHeader(cols)).toContain("Logo URL (extra)");
+    expect(recordCsvLine(cols, first)).toBe("1,Gym A,'+97141111111,https://gyma.ae,gyma.ae,Dubai,Gym,a@gyma.ae,https://logo/a\n");
+  });
+});

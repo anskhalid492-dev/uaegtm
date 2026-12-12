@@ -14,6 +14,9 @@ Files of up to ~1M rows must be validated, profiled and imported without timeout
 - **Cleaning:** phones to E.164 with libphonenumber (UAE default; `(212) 555-0100` style read as North American), emails, websites to URL + domain, LinkedIn URLs, emirates (EN/AR/variants → ISO codes), numbers, lists, dates (day first), coordinates. A value that can't be cleaned is left out and listed in the error report; the row is kept. Excel-damaged numbers (scientific notation) are refused, never guessed. Rows are rejected only without an identity.
 - **Suppression:** core `suppressions` holds SHA-256 hashes of normalised email / phone / LinkedIn. Matching rows are counted, not imported.
 
+## Viewing imported records
+Admin → import → **Records**: every stored column (mapped fields, then extra fields under their original headers), 50 per page, and a CSV download of all records. Admin-only; each download is written to the audit log. CSV cells starting with `=`, `+`, `-` or `@` get a leading apostrophe so spreadsheets never run them as formulas.
+
 ## Consequences
 - Profile distributions and duplicate counts are exact (scratch tables), at the cost of extra D1 writes during validation.
 - Cancelling during or after an import keeps the raw files and the records already staged (they're unpublished). Removing staged records of a cancelled job is a later admin tool.
