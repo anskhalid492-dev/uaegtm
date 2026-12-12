@@ -1,0 +1,63 @@
+// Test helper: a D1-compatible database backed by Node's built-in SQLite, with
+// every migration in /migrations applied in order. Lets tests exercise the real
+// schema (constraints, triggers, indexes) instead of mocks.
+
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import type { Db, DbRunResult, DbStatement } from "./types";
+
+type Param = string | number | bigint | null | Uint8Array;
+
+const MIGRATIONS = join(__dirname, "../../../migrations");
+
+class Stmt implements DbStatement {
+  constructor(
+    private readonly db: DatabaseSync,
+    private readonly sql: string,
+    private readonly params: Param[] = [],
+  ) {}
+
+  bind(...values: unknown[]): DbStatement {
+    for (const v of values) {
+      if (v === undefined) throw new Error("D1_TYPE_ERROR: undefined is not a supported bind value");
+    }
+    return new Stmt(this.db, this.sql, values.map((v) => (typeof v === "boolean" ? Number(v) : v)) as Param[]);
+  }
+  async first<T>(): Promise<T | null> {
+    return (this.db.prepare(this.sql).get(...this.params) as T | undefined) ?? null;
+  }
+  async all<T>(): Promise<{ results: T[] }> {
+    return { results: this.db.prepare(this.sql).all(...this.params) as T[] };
+  }
+  async run(): Promise<DbRunResult> {
+    return { meta: this.exec() };
+  }
+  exec() {
+    const r = this.db.prepare(this.sql).run(...this.params);
+    return { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) };
+  }
+}
+
+export function createTestDb(): Db & { raw: DatabaseSync } {
+  const raw = new DatabaseSync(":memory:");
+  raw.exec("PRAGMA foreign_keys = ON;");
+  for (const f of readdirSync(MIGRATIONS).filter((f) => f.endsWith(".sql")).sort()) {
+    raw.exec(readFileSync(join(MIGRATIONS, f), "utf8"));
+  }
+  return {
+    raw,
+    prepare: (sql) => new Stmt(raw, sql),
+    async batch(statements) {
+      raw.exec("BEGIN");
+      try {
+        const out = statements.map((s) => ({ meta: (s as Stmt).exec() }));
+        raw.exec("COMMIT");
+        return out;
+      } catch (e) {
+        raw.exec("ROLLBACK");
+        throw e;
+      }
+    },
+  };
+}

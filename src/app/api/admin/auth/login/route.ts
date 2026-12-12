@@ -1,4 +1,6 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { writeAudit, type AuditAction } from "@/lib/audit/log";
+import type { Db } from "@/lib/db/types";
 import { authMode, passwordConfigFromEnv, type AdminAuthEnv } from "@/lib/admin/auth/config";
 import { attemptLogin, type KVLike } from "@/lib/admin/auth/login";
 import { sessionCookie } from "@/lib/admin/auth/session";
@@ -7,7 +9,7 @@ import { verifyTurnstile } from "@/lib/turnstile";
 
 export const dynamic = "force-dynamic";
 
-type Env = AdminAuthEnv & { KV: KVLike; TURNSTILE_SECRET_KEY?: string };
+type Env = AdminAuthEnv & { KV: KVLike; DB: Db; TURNSTILE_SECRET_KEY?: string };
 
 const json = (body: unknown, status: number, extra?: HeadersInit) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store", ...extra } });
@@ -17,9 +19,16 @@ const field = (form: FormData, name: string, max: number) => {
   return typeof v === "string" ? v.slice(0, max) : "";
 };
 
-// Security event log: result and IP only. Never the email, password or code.
-const audit = (result: string, ip: string) =>
-  console.log(JSON.stringify({ event: "admin.login", result, ip, at: new Date().toISOString() }));
+// Sign-in attempts go to the admin audit log. Failed attempts are recorded as
+// "anonymous": never the typed email, password or code (a password typed into the
+// email box would otherwise end up in the log). An audit failure never blocks sign-in.
+async function audit(db: Db, action: AuditAction, ip: string, actor = "anonymous") {
+  try {
+    await writeAudit(db, { actor, action, ip });
+  } catch (e) {
+    console.error("audit write failed", action, e);
+  }
+}
 
 export async function POST(request: Request) {
   if (!isSameOrigin(request.headers)) return json({ error: "Forbidden" }, 403);
@@ -39,7 +48,7 @@ export async function POST(request: Request) {
 
   const human = await verifyTurnstile(field(form, "cf-turnstile-response", 4096), env.TURNSTILE_SECRET_KEY, ip);
   if (!human.ok) {
-    audit("turnstile_failed", ip);
+    await audit(env.DB, "admin.login.bot_check_failed", ip);
     return json({ error: "Bot check failed. Reload the page and try again." }, 400);
   }
 
@@ -49,12 +58,12 @@ export async function POST(request: Request) {
   );
 
   if (!result.ok) {
-    audit(result.reason, ip);
+    await audit(env.DB, result.reason === "locked" ? "admin.login.locked" : "admin.login.failed", ip);
     return result.reason === "locked"
       ? json({ error: "Too many failed attempts. Wait 15 minutes, then try again." }, 429)
       : json({ error: "Email, password or authenticator code is wrong." }, 401);
   }
 
-  audit("success", ip);
+  await audit(env.DB, "admin.login.success", ip, config.email);
   return json({ ok: true }, 200, { "Set-Cookie": sessionCookie(result.token) });
 }

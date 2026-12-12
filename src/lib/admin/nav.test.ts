@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ADMIN_NAV, allNavItems, breadcrumbsFor, findNavItem } from "./nav";
 import { listNotifications } from "./notifications";
@@ -29,11 +31,22 @@ describe("admin navigation registry", () => {
 
   it("only implemented pages are marked available", () => {
     const available = allNavItems().filter((i) => i.status === "available").map((i) => i.slug);
-    expect(available).toEqual(["", "system-health"]);
+    expect(available).toEqual(["", "system-health", "geography", "data-sources", "jobs", "audit-logs"]);
+    // "Available" must mean a real page exists, not the planned-section fallback.
+    for (const slug of available) {
+      expect(existsSync(join(__dirname, "../../app/admin/(panel)", slug, "page.tsx")), slug).toBe(true);
+    }
   });
 
   it("builds breadcrumbs", () => {
     expect(breadcrumbsFor("/admin")).toEqual([{ label: "Admin" }, { label: "Dashboard" }]);
+    expect(breadcrumbsFor("/admin/data-sources/new")).toEqual([
+      { label: "Admin", href: "/admin" },
+      { label: "Data operations" },
+      { label: "Data sources", href: "/admin/data-sources" },
+      { label: "New" },
+    ]);
+    expect(breadcrumbsFor("/admin/jobs/abc").at(-1)).toEqual({ label: "Details" });
     expect(breadcrumbsFor("/admin/imports")).toEqual([
       { label: "Admin", href: "/admin" },
       { label: "Data operations" },

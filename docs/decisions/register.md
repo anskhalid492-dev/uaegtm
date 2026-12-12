@@ -34,6 +34,7 @@ Last updated: 2026-12-12 (Phase 1A). Only the founder moves items to **Confirmed
 | C-26 | Admin is a full application (sidebar, top bar, search and notification architectures, reusable tables/states); planned sections are visible but clearly unavailable | 2026-12-12 |
 | C-27 | Typeface: IBM Plex Sans (self-hosted; pairs with Plex Sans Arabic for future RTL); Plex Mono only for identifiers. Brand red only as the hoist band and marks | 2026-12-12 |
 | C-29 | Production admin sign-in = password + authenticator app (TOTP), our own code, replacing Cloudflare Access in production (Access login kept refusing the allowed email; root cause not found). Staging and previews keep Cloudflare Access. See [ADR-0001](ADR-0001-production-admin-sign-in.md) | 2026-12-12 |
+| C-30 | `uaegtm-db` is the **core** DB. Migration 0002 drops the unused provisional B2B tables and adds data sources, import jobs/files/events, mapping templates, admin audit log and emirates. Intelligence records get separate DBs after profiling (supersedes P-05). See [core schema](../data/core-schema.md) | 2026-12-12 |
 | C-28 | Import Center scope for Phase 1B: CSV + XLSX first; XLS, TXT, ZIP later. Browser-side Excel conversion in Web Workers with size limits, plus a documented local-convert-to-CSV fallback; server-side conversion evaluated later | 2026-12-12 |
 
 ## Proposed (awaiting founder decision)
@@ -42,7 +43,6 @@ Last updated: 2026-12-12 (Phase 1A). Only the founder moves items to **Confirmed
 |---|---|---|---|
 | P-02 | Build the billing core + **one** adapter first (the MoR, since it handles tax without a registered entity), then add the second | Three adapters at once triples webhook/refund/tax edge cases before the first customer exists | [billing](../billing/payments.md) |
 | P-03 | Provider credentials stay in **Worker secrets**; the admin panel shows status, test connectivity and non-secret config (price IDs, enabled, default) but does not store raw API keys in D1 | Keeping secrets out of the database limits the blast radius of an SQL bug or a leaked backup. Alternative: encrypted-at-rest in D1 with a key in a Worker secret | [billing](../billing/payments.md) |
-| P-05 | Repurpose `uaegtm-db` as **core**; replace provisional migration 0001 (B2B-only, empty) with a core schema; create new `b2b` and `local` DBs once schemas are designed | Avoids mixing tenant data with intelligence data | [current state](../architecture/current-state.md) |
 | P-08 | Auth: email magic link + optional Google sign-in, library on D1 (e.g. Better Auth), Turnstile on sign-up | No Cloudflare customer-auth product; passwordless keeps the support load low | — |
 | P-10 | Playwright smoke tests against staging from Phase 2 (Vitest unit tests are live) | Catch UI regressions before production | [deployment](../operations/deployment.md) |
 | P-11 | Exact error-red token: `#B42318` (6.57:1 on white) | C-18 confirmed the principle; the value needs sign-off | [brand](../brand/brand.md) |

@@ -11,7 +11,8 @@
 | Environments | [architecture/environments.md](architecture/environments.md) | Confirmed, live |
 | Search | [architecture/search.md](architecture/search.md) | Principles Confirmed, design Proposed |
 | Data platform | [data/data-platform.md](data/data-platform.md) | Principles Confirmed, design Draft |
-| Data source registry | [data/data-sources.md](data/data-sources.md) | Empty, blocked on O-02 |
+| Data source registry | [data/data-sources.md](data/data-sources.md) (lives in Admin → Data sources) | Confirmed |
+| Core database schema | [data/core-schema.md](data/core-schema.md) | Confirmed |
 | Sample data profile | [data/sample-profile-2026-12-12.md](data/sample-profile-2026-12-12.md) | Factual record |
 | Billing & payments | [billing/payments.md](billing/payments.md) | Principles Confirmed, providers Proposed |
 | Brand & design | [brand/brand.md](brand/brand.md) | Colours Confirmed, system Proposed |

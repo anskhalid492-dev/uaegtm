@@ -9,7 +9,7 @@ Verified with `GET https://uaegtm.com/api/health` on 2026-12-12, all checks `ok:
 |---|---|
 | Deploy pipeline | Push to `main` → Cloudflare Workers Builds → `uaegtm` Worker. Build = `npm run build` (D1 migrations + OpenNext) |
 | Domains | `uaegtm.com`, `www.uaegtm.com` serve the Worker (coming-soon page) |
-| D1 `uaegtm-db` | Migration `0001_init` applied (13 tables + `d1_migrations`), **no data** |
+| D1 `uaegtm-db` | Core DB: migrations 0001 + 0002 (0002 replaced the provisional tables), see [core schema](../data/core-schema.md) |
 | KV `uaegtm-kv` | Read/write ok |
 | R2 `uaegtm-files` (EU) | Read/write ok |
 | Queue `uaegtm-jobs` (EU) + DLQ | Producer + consumer working (`worker.ts` → `src/lib/jobs/consumer.ts`); 3 retries → DLQ |
@@ -22,7 +22,7 @@ Verified with `GET https://uaegtm.com/api/health` on 2026-12-12, all checks `ok:
 | `worker.ts` | Custom Worker entry: OpenNext fetch + Queue consumer |
 | `wrangler.jsonc` | Bindings, queue consumer config |
 | `open-next.config.ts` | OpenNext config; `buildCommand: npm run build:next` |
-| `migrations/0001_init.sql` | Provisional B2B-only schema (to be replaced) |
+| `migrations/0001_init.sql`, `0002_core_data_operations.sql` | 0001's provisional tables are dropped by 0002 (never edit shipped migrations) |
 | `src/app/page.tsx` | Coming-soon landing page |
 | `src/app/api/health/route.ts` | Binding health checks |
 | `src/lib/turnstile.ts`, `src/lib/email.ts`, `src/lib/jobs/*` | Helpers |
@@ -33,7 +33,7 @@ Verified with `GET https://uaegtm.com/api/health` on 2026-12-12, all checks `ok:
 | 1 | No staging/dev environment | ✅ Fixed in Phase 1A (environments.md) |
 | 2 | Builds could migrate production from a preview | ✅ Fixed: build guard + env-scoped migrations |
 | 3 | Public `/api/health` wrote to KV/R2/Queues | ✅ Fixed: read-only public check; deep check protected |
-| 4 | Migration 0001 is a provisional B2B schema in what becomes the core DB | ⬜ Phase 1B (P-05) |
+| 4 | Migration 0001 is a provisional B2B schema in what becomes the core DB | ✅ Resolved by 0002 (C-30) |
 | 5 | Landing page claimed unbuilt capabilities | ✅ Fixed |
 | 6 | No tests | ✅ 30 Vitest tests + CI |
 | 7 | Manual `npm run deploy` could bypass the pipeline | ✅ Disabled |

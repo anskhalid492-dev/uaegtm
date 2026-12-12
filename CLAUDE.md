@@ -73,7 +73,7 @@ Production resources:
 | Resource | Binding | Notes |
 |---|---|---|
 | Worker `uaegtm` | — | Serves `uaegtm.com` + `www`. `main` entry is `worker.ts` (wraps OpenNext fetch + Queue consumer) |
-| D1 `uaegtm-db` | `DB` | id `b3a7918e-b6ca-45c6-bd61-77080a6e51da`. Holds **provisional** migration 0001 (no data). Planned to become the **core** DB |
+| D1 `uaegtm-db` | `DB` | id `b3a7918e-b6ca-45c6-bd61-77080a6e51da`. The **core** DB (C-30): data sources, import jobs, mapping templates, admin audit log, emirates. Schema: [`docs/data/core-schema.md`](docs/data/core-schema.md) |
 | KV `uaegtm-kv` | `KV` | id `2322d56f47724a87a24c4f924665833f` |
 | R2 `uaegtm-files` | `FILES` | EU jurisdiction |
 | Queue `uaegtm-jobs` + DLQ `uaegtm-jobs-dlq` | `JOBS` | Both EU. A DLQ must share its queue's jurisdiction |

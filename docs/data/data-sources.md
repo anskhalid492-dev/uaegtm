@@ -1,11 +1,14 @@
 # Data source registry
 
-Status: **empty**, populated after the sample review (O-01, O-02). A source must be registered **before** its data is imported.
+Status: **Confirmed** (2026-12-12). The registry now lives in the database, not in this file.
 
-| ID | Name | Product | Collected by / method | Collection period | Usage permission | Records (measured) | Refresh cadence | Raw location (R2) | Owner |
-|---|---|---|---|---|---|---|---|---|---|
-| — | — | — | — | — | — | — | — | — | — |
+Register every source in **Admin → Data operations → Data sources** (`/admin/data-sources`) **before** importing it. Each source records: name, product, owner, how the data was collected, collection date, usage permission, usage notes, refresh cadence and status. Schema: [core-schema.md](core-schema.md).
 
-Notes:
-- "Records (measured)" is filled from the actual import, never estimated.
-- Usage permission must state what is allowed (search, display, export, unlock) and any restrictions from the collection method (e.g. a third-party site's terms).
+Rules (enforced in code and in the database):
+- New sources start with usage **pending review** and publishing **blocked**.
+- Publishing can only be switched on when usage is **approved** (database CHECK constraint).
+- The product can't be changed after creation. Archived sources can't start new imports.
+- Every create and edit is written to the admin audit log, with the names of the changed fields.
+- Record counts shown in the admin come from actual imports, never estimates.
+
+Provenance and licensing decisions are made by the founder outside development (C-22). The registry records the outcome.

@@ -34,20 +34,20 @@ export const ADMIN_NAV: NavSection[] = [
       { label: "Creators", slug: "creators", status: "planned", phase: "Phase 5", purpose: "Browse creator profiles once Creator Intelligence starts." },
       { label: "Industries", slug: "industries", status: "planned", phase: "Phase 1B.3", purpose: "Manage the industry taxonomy used for B2B data." },
       { label: "Business categories", slug: "business-categories", status: "planned", phase: "Phase 1B.3", purpose: "Manage categories for local businesses." },
-      { label: "Geographic management", slug: "geography", status: "planned", phase: "Phase 1B.2", purpose: "Emirates, areas and free zones used across all data." },
+      { label: "Geographic management", slug: "geography", status: "available", purpose: "Emirates, areas and free zones used across all data." },
     ],
   },
   {
     label: "Data operations",
     items: [
       { label: "Import center", slug: "imports", status: "planned", phase: "Phase 1B.3", purpose: "Upload files, map columns, profile, validate and import." },
-      { label: "Data sources", slug: "data-sources", status: "planned", phase: "Phase 1B.2", purpose: "Register each database with its collection method and usage permission." },
+      { label: "Data sources", slug: "data-sources", status: "available", purpose: "Register each database with its collection method and usage permission." },
       { label: "Column mapping", slug: "column-mapping", status: "planned", phase: "Phase 1B.3", purpose: "Saved mapping templates reused across imports." },
       { label: "Data quality", slug: "data-quality", status: "planned", phase: "Phase 1B.4", purpose: "Completeness, invalid formats and quality trends." },
       { label: "Duplicate management", slug: "duplicates", status: "planned", phase: "Phase 3", purpose: "Review, merge and unmerge duplicate records." },
       { label: "Verification center", slug: "verification", status: "planned", phase: "Phase 3", purpose: "Email and phone verification runs and results." },
       { label: "Data refresh", slug: "data-refresh", status: "planned", phase: "Phase 3", purpose: "Re-import sources and track what changed." },
-      { label: "Background jobs", slug: "jobs", status: "planned", phase: "Phase 1B.2", purpose: "Queued and running work, retries and failures." },
+      { label: "Background jobs", slug: "jobs", status: "available", purpose: "Queued and running work, retries and failures." },
       { label: "Export management", slug: "exports", status: "planned", phase: "Phase 3", purpose: "Customer exports, limits and audit trail." },
     ],
   },
@@ -74,7 +74,7 @@ export const ADMIN_NAV: NavSection[] = [
     items: [
       { label: "General settings", slug: "settings", status: "planned", phase: "Phase 2", purpose: "Platform-wide settings." },
       { label: "Security", slug: "security", status: "planned", phase: "Phase 1B.5", purpose: "Admin access, sessions and security review results." },
-      { label: "Audit logs", slug: "audit-logs", status: "planned", phase: "Phase 1B.2", purpose: "Every administrative action, who did it and when." },
+      { label: "Audit logs", slug: "audit-logs", status: "available", purpose: "Every administrative action, who did it and when." },
       { label: "Backup management", slug: "backups", status: "planned", phase: "Phase 1B.5", purpose: "Scheduled database backups, history, retention and restores." },
       { label: "API configuration", slug: "api-config", status: "planned", phase: "Phase 3", purpose: "Third-party API connections such as email verification." },
       { label: "System emails", slug: "system-emails", status: "planned", phase: "Phase 2", purpose: "Transactional email templates and delivery status." },
@@ -99,6 +99,9 @@ export function breadcrumbsFor(pathname: string): Array<{ label: string; href?: 
   const crumbs: Array<{ label: string; href?: string }> = [{ label: "Admin", href: "/admin" }];
   if (!slug) return [{ label: "Admin" }, { label: "Dashboard" }];
   const item = findNavItem(slug);
-  if (item) crumbs.push({ label: item.section }, { label: item.label });
+  if (!item) return crumbs;
+  const deeper = pathname.replace(/\/$/, "").split("/").length > 3;
+  crumbs.push({ label: item.section }, { label: item.label, href: deeper ? adminHref(item.slug) : undefined });
+  if (deeper) crumbs.push({ label: pathname.endsWith("/new") ? "New" : "Details" });
   return crumbs;
 }

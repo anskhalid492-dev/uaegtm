@@ -32,7 +32,7 @@ Last updated: 2026-12-12 · Legend: ✅ done · 🟡 in progress · ⬜ not star
 | # | Milestone | Status | Notes |
 |---|---|---|---|
 | 1B.1 | Dev preview verification, admin authentication, admin application foundation | ✅ | Staging (Access) and production (password + authenticator, C-29) both verified by the founder 2026-12-12, incl. System health checks |
-| 1B.2 | Core data-operations schema, data sources, import job architecture | ⬜ | |
+| 1B.2 | Core data-operations schema, data sources, import job architecture | 🔄 | Built and tested (C-30); awaiting staging verification. Admin: Data sources, Background jobs, Audit logs, Geographic management |
 | 1B.3 | File uploads, file analysis, column mapping | ⬜ | |
 | 1B.4 | Profiling, validation, preview, async import processing | ⬜ | |
 | 1B.5 | Import reports, backup management, security review, automated testing | ⬜ | Incl. Turnstile secret rotation before launch |
