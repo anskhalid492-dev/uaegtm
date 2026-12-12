@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { BUILD_INFO } from "@/generated/build-info";
 import { deepHealth, deepHealthAllowed, safeEqual, shallowHealth, type HealthEnv } from "./health";
 
 function fakeEnv(overrides: Partial<HealthEnv> = {}): HealthEnv & { writes: string[] } {
@@ -42,7 +43,8 @@ describe("shallowHealth (public)", () => {
   it("is read-only: performs no KV, R2 or Queue writes", async () => {
     const env = fakeEnv();
     const res = await shallowHealth(env);
-    expect(res).toMatchObject({ ok: true, env: "production", build: { target: "local" } });
+    // The build stamp differs per environment (local / staging / production), so compare to the generated value.
+    expect(res).toEqual({ ok: true, env: "production", build: BUILD_INFO });
     expect(env.writes).toEqual([]);
   });
 
