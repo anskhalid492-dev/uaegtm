@@ -4,15 +4,17 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "npm run db:migrate && opennextjs-cloudflare build",
+    "build": "node scripts/build.mjs",
     "start": "next start",
     "lint": "eslint",
     "build:cf": "opennextjs-cloudflare build",
-    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
-    "upload": "opennextjs-cloudflare build && opennextjs-cloudflare upload",
+    "deploy": "echo 'Manual deploys are disabled. Push to main (see docs/operations/deployment.md).' && exit 1",
+    "upload": "echo 'Manual uploads are disabled. Push to a branch (see docs/operations/deployment.md).' && exit 1",
     "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
     "build:next": "next build",
-    "db:migrate": "wrangler d1 migrations apply DB --remote"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "npm run lint && npm run typecheck && npm run test"
   },
   "dependencies": {
     "@opennextjs/cloudflare": "^1.21.0",
@@ -22,13 +24,14 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^20",
+    "@types/node": "^22.20.8",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
     "tailwindcss": "4.3.3",
     "typescript": "^5",
+    "vitest": "^5.1.2",
     "wrangler": "^4.173.1"
   }
 }

@@ -16,12 +16,11 @@ export default function Home() {
           uaegtm.com · coming soon
         </p>
         <h1 className="mt-4 text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">
-          B2B sales intelligence built for the UAE.
+          Market intelligence built for the UAE.
         </h1>
         <p className="mt-6 text-lg leading-8 text-zinc-600">
-          Verified companies and decision-makers across every emirate, with
-          mainland licence and free zone data, Arabic name matching and live
-          hiring signals.
+          We&apos;re building a UAE-focused platform for B2B, local business and
+          creator intelligence, covering all seven emirates.
         </p>
         <ul className="mt-10 flex flex-wrap gap-2">
           {emirates.map((e) => (

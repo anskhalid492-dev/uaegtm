@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "UAE GTM — B2B sales intelligence for the UAE",
+  title: "UAEGTM — Market intelligence for the UAE",
   description:
-    "Verified UAE company and decision-maker data: emirate, free zone, mainland licence and hiring signals for B2B sales teams.",
+    "UAEGTM is building B2B, local business and creator intelligence for the UAE. Coming soon.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

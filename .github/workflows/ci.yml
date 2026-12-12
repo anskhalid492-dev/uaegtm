@@ -1,0 +1,27 @@
+# Quality checks on every push and pull request.
+# This workflow NEVER deploys. Deploys are done only by Cloudflare Workers Builds.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Lint, typecheck, unit tests
+        run: npm run check
+      - name: OpenNext build (no deploy, no remote migrations)
+        run: npm run build:cf

@@ -1,0 +1,88 @@
+// Decides which environment a build belongs to and which database it may migrate.
+// This is the safety gate that keeps preview/staging builds away from production.
+//
+// Inputs come from Cloudflare Workers Builds:
+//   WORKERS_CI=1            set on every Workers Builds run
+//   WORKERS_CI_BRANCH       the git branch being built
+//   DEPLOY_TARGET           build variable we set per Worker ("production" | "staging")
+//
+// Rules:
+//   - Outside Workers Builds (laptop, GitHub Actions): never touch remote databases.
+//   - production: only the `main` branch, only on the production Worker. Anything else fails the build.
+//   - staging Worker + `staging` branch: migrate the staging database.
+//   - staging Worker + any other branch: it's a development Preview, so migrate the development database.
+
+/**
+ * @typedef {"local" | "production" | "staging" | "development"} Target
+ * @typedef {{ target: Target, wranglerEnv: string | null, migrate: "none" | "production" | "staging" | "development" }} Resolution
+ */
+
+export const PRODUCTION_BRANCH = "main";
+export const STAGING_BRANCH = "staging";
+
+/**
+ * @param {{ isWorkersCI: boolean, branch?: string | null, deployTarget?: string | null }} input
+ * @returns {Resolution}
+ */
+export function resolveDeployTarget({ isWorkersCI, branch, deployTarget }) {
+  if (!isWorkersCI) {
+    return { target: "local", wranglerEnv: null, migrate: "none" };
+  }
+
+  const target =
+    (deployTarget && deployTarget.trim()) ||
+    (branch === PRODUCTION_BRANCH ? "production" : null);
+
+  if (!target) {
+    throw new Error(
+      `Refusing to build branch "${branch}" without a DEPLOY_TARGET build variable. ` +
+        `Non-production branches must be built by the staging Worker (DEPLOY_TARGET=staging).`,
+    );
+  }
+
+  if (target === "production") {
+    if (branch !== PRODUCTION_BRANCH) {
+      throw new Error(
+        `Refusing to build branch "${branch}" on the production Worker. ` +
+          `Only "${PRODUCTION_BRANCH}" may build against production resources. ` +
+          `Disable non-production branch builds on the production Worker.`,
+      );
+    }
+    return { target: "production", wranglerEnv: null, migrate: "production" };
+  }
+
+  if (target === "staging") {
+    if (branch === STAGING_BRANCH) {
+      return { target: "staging", wranglerEnv: "staging", migrate: "staging" };
+    }
+    return { target: "development", wranglerEnv: "staging", migrate: "development" };
+  }
+
+  throw new Error(`Unknown DEPLOY_TARGET "${target}". Expected "production" or "staging".`);
+}
+
+/**
+ * The wrangler arguments for applying D1 migrations for a resolution.
+ * @param {Resolution} r
+ * @returns {string[] | null}
+ */
+export function migrationArgs(r) {
+  switch (r.migrate) {
+    case "production":
+      return ["d1", "migrations", "apply", "DB", "--remote"];
+    case "staging":
+      return ["d1", "migrations", "apply", "DB", "--remote", "--env", "staging"];
+    case "development":
+      return [
+        "d1",
+        "migrations",
+        "apply",
+        "PREVIEW_DB",
+        "--remote",
+        "--config",
+        "wrangler.preview-migrations.jsonc",
+      ];
+    default:
+      return null;
+  }
+}
