@@ -1,5 +1,6 @@
 "use client";
 
+import { Logo, LogoSymbol } from "@/components/ui";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -85,12 +86,14 @@ export function AdminShell({ email, appEnv, notifications, canSignOut, children 
           ${mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}
       >
         <div className={`flex h-14 items-center border-b border-line px-4 ${collapsed ? "lg:justify-center lg:px-0" : ""}`}>
-          <Link href="/admin" className="font-semibold tracking-tight">
-            <span className={collapsed ? "lg:hidden" : ""}>UAEGTM</span>
-            <span className={`hidden ${collapsed ? "lg:inline" : ""}`} aria-hidden>
-              U
+          <Link href="/admin" className="inline-flex items-center gap-2">
+            <span className={collapsed ? "lg:hidden" : ""}>
+              <Logo size={16} />
             </span>
-            <span className={`ml-1.5 text-sm font-normal text-muted ${collapsed ? "lg:hidden" : ""}`}>Admin</span>
+            <span className={`hidden ${collapsed ? "lg:inline-flex" : ""}`}>
+              <LogoSymbol size={22} title="UAEGTM Admin" />
+            </span>
+            <span className={`text-sm text-muted ${collapsed ? "lg:hidden" : ""}`}>Admin</span>
           </Link>
         </div>
 

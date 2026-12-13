@@ -41,7 +41,7 @@ Last updated: 2026-12-13 · Legend: ✅ done · 🟡 in progress · ⬜ not star
 Admin panel and admin audit log already exist (1B) and are extended, not rebuilt.
 | # | Milestone | Status | Notes |
 |---|---|---|---|
-| 2.1 | Design system v1: tokens, type, buttons, forms, tables, states; English UI, logical CSS | 🟡 | Built on staging: `src/components/ui`, admin moved onto it, reference page, contrast tests, axe accessibility checks in e2e. Awaiting founder review. Logo/typeface choice open |
+| 2.1 | Design system v1: tokens, type, buttons, forms, tables, states; English UI, logical CSS | 🟡 | Built on staging: `src/components/ui`, admin moved onto it, reference page, contrast tests, axe accessibility checks in e2e. Logo C-37 (Hoist Monogram) approved 2026-12-13: full SVG/PNG asset set in `public/brand`, in admin, admin sign-in, homepage, favicon/app icons, Open Graph |
 | 2.2 | Customer sign-up / sign-in: email magic link + Google, Turnstile, sessions, sign out everywhere | ⬜ | C-34; ADR before building |
 | 2.3 | Workspaces and roles (owner / admin / member), email invites, `workspace_id` on customer rows | ⬜ | |
 | 2.4 | Credits ledger (double-entry, idempotent, no negative balances) + admin adjustments with reason | ⬜ | Tests required |
@@ -61,6 +61,7 @@ Data source decision (O-06), schema, discovery UI.
 Search engine migration if benchmarks require it; Opportunity Finder advanced signals; CRM integrations; Arabic UI.
 
 ## Change log
+- 2026-12-13: Logo approved (C-37, Hoist Monogram); brand assets and design system updated.
 - 2026-12-13: Phase 1B complete in production (backups verified, restore drill passed on staging). Phase 2 planned; C-34 (magic link + Google), C-35 (error red), C-36 (English-only UI).
 - 2026-12-12: Foundation docs created; Phase 0 complete; Phase 1 proposed.
 - 2026-12-12: Sample files profiled (1.5).

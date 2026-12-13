@@ -1,11 +1,16 @@
+import { Logo } from "@/components/ui";
+
 // Shared frame for the admin sign-in and setup pages (outside the admin shell).
 export function AuthFrame({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
   return (
     <main className="flex min-h-screen bg-white">
       <div aria-hidden className="w-1.5 shrink-0 bg-brand-red" />
       <div className="mx-auto w-full max-w-md px-6 py-16">
-        <p className="text-sm text-muted">UAEGTM Admin</p>
-        <h1 className="mt-1 text-xl font-semibold">{title}</h1>
+        <p className="flex items-center gap-2">
+          <Logo size={16} />
+          <span className="text-sm text-muted">Admin</span>
+        </p>
+        <h1 className="mt-6 text-xl font-semibold">{title}</h1>
         {description && <p className="mt-2 text-sm text-muted">{description}</p>}
         <div className="mt-8">{children}</div>
       </div>

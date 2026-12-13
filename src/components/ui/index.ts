@@ -11,3 +11,4 @@ export { StatusBadge, type StatusTone } from "./badge";
 export { EmptyState, ErrorState, LoadingRows } from "./states";
 export { DataTable, type Column } from "./data-table";
 export { ConfirmDialog } from "./confirm-dialog";
+export { Logo, LogoSymbol } from "./logo";

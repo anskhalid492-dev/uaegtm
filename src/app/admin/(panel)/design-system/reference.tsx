@@ -12,6 +12,8 @@ import {
   Field,
   Input,
   LoadingRows,
+  Logo,
+  LogoSymbol,
   Notice,
   Panel,
   Select,
@@ -73,6 +75,37 @@ export function DesignSystemReference() {
 
   return (
     <div className="max-w-5xl space-y-10 pb-16">
+      <Section id="ds-logo" title="Logo" rule="The Hoist Monogram (C-37): a U drawn with the red hoist stem, a green base and an ink stem cut at a rising angle. Use the files as they are: never recolour, stretch, outline, add effects or rebuild them.">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="flex h-40 items-center justify-center rounded border border-line">
+            <Logo size={30} />
+          </div>
+          <div className="flex h-40 items-center justify-center rounded bg-ink">
+            <Logo size={30} tone="dark" />
+          </div>
+          <div className="flex h-40 items-end justify-center gap-5 rounded border border-line pb-8">
+            <LogoSymbol size={16} title="Symbol at 16px" />
+            <LogoSymbol size={32} title="Symbol at 32px" />
+            <LogoSymbol size={64} title="Symbol at 64px" />
+          </div>
+        </div>
+        <ul className="grid gap-x-8 gap-y-1.5 text-sm text-muted sm:grid-cols-2">
+          <li>Clear space on every side: at least the width of the red stem.</li>
+          <li>Smallest sizes: symbol 16px, full logo 80px wide.</li>
+          <li>On dark backgrounds the ink stem turns white; red and green stay.</li>
+          <li>One-colour versions (black, white) only where colour isn&apos;t possible.</li>
+          <li>The symbol may stand alone (favicon, app icon, avatar); the wordmark never appears without the symbol in product UI.</li>
+          <li>Wordmark: IBM Plex Sans SemiBold, +0.02em, uppercase, one colour.</li>
+        </ul>
+        <div className="flex flex-wrap gap-2">
+          {["lockup.svg", "lockup-on-dark.svg", "symbol.svg", "symbol-on-dark.svg", "symbol-black.svg", "symbol-white.svg", "wordmark.svg", "app-icon.svg", "favicon.svg", "lockup-email@2x.png", "social-avatar.png", "og-image.png"].map((f) => (
+            <a key={f} href={`/brand/${f}`} download className={buttonClass({ variant: "secondary", size: "sm" })}>
+              {f}
+            </a>
+          ))}
+        </div>
+      </Section>
+
       <Section id="ds-colours" title="Colour" rule="White dominates. Green means 'you can act here'. Brand red is a signature, not a signal: errors use the separate danger red.">
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {COLOUR_TOKENS.map((c) => {
