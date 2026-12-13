@@ -18,10 +18,16 @@ export function withSecurityHeaders(res: Response, url: URL): Response {
   const out = new Response(res.body, res);
   for (const [k, v] of Object.entries(SECURITY_HEADERS)) if (!out.headers.has(k)) out.headers.set(k, v);
   if (url.protocol === "https:") out.headers.set("Strict-Transport-Security", HSTS);
-  if (url.pathname === "/admin" || url.pathname.startsWith("/admin/") || url.pathname.startsWith("/api/admin/")) {
-    // Admin pages and data must never be cached or indexed.
+  if (isPrivatePath(url.pathname)) {
+    // Admin and signed-in customer pages, and auth responses, must never be cached or indexed.
     out.headers.set("Cache-Control", "no-store");
     out.headers.set("X-Robots-Tag", "noindex, nofollow");
   }
   return out;
+}
+
+const PRIVATE_PREFIXES = ["/admin", "/api/admin", "/app", "/api/auth"];
+/** Paths that show personal or administrative data. */
+export function isPrivatePath(path: string): boolean {
+  return PRIVATE_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`));
 }

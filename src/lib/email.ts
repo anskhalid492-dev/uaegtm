@@ -8,7 +8,7 @@
 
 import { isProduction } from "./app-env";
 
-export const EMAIL_FROM = "UAE GTM <noreply@send.uaegtm.com>";
+export const EMAIL_FROM = "UAEGTM <noreply@send.uaegtm.com>";
 
 export type SendEmailInput = {
   to: string | string[];

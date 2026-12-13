@@ -14,12 +14,14 @@ describe("withSecurityHeaders", () => {
   });
 
   it("never caches or indexes admin pages and APIs", () => {
-    for (const p of ["/admin", "/admin/imports", "/api/admin/health"]) {
+    for (const p of ["/admin", "/admin/imports", "/api/admin/health", "/app", "/app/account", "/api/auth/get-session"]) {
       const h = apply(p, { headers: { "cache-control": "public, max-age=600" } });
       expect(h.get("cache-control")).toBe("no-store");
       expect(h.get("x-robots-tag")).toContain("noindex");
     }
     expect(apply("/administrator").get("x-robots-tag")).toBeNull();
+    expect(apply("/apps").get("x-robots-tag")).toBeNull();
+    expect(apply("/sign-in").get("x-robots-tag")).toBeNull();
   });
 
   it("sends HSTS only over https", () => {

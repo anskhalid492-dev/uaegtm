@@ -80,6 +80,8 @@
     "CF_ACCOUNT_ID": "4d98f031d7294625a7d3ff01ed41d4de",
     "RESTORE_DRILL_DB_ID": "d8bf3022-df75-4371-98ab-ef20de1e4ab2",
     "PUBLIC_ADMIN_URL": "https://uaegtm.com",
+    // Customer sign-in (C-38): links in emails and the Google redirect use this origin.
+    "PUBLIC_APP_URL": "https://uaegtm.com",
     "TURNSTILE_SITE_KEY": "0x4AAAAAAGrAzO0MEKggy6Jf",
     // Cloudflare Access app "UAEGTM Admin (production)": uaegtm.com + www, paths admin and api/admin.
     "ACCESS_TEAM_DOMAIN": "uaegtm.cloudflareaccess.com",
@@ -155,6 +157,7 @@
         "CF_ACCOUNT_ID": "4d98f031d7294625a7d3ff01ed41d4de",
         "RESTORE_DRILL_DB_ID": "aa2cf6e2-ff13-4b9e-afa8-bc612a8a1700",
         "PUBLIC_ADMIN_URL": "https://uaegtm-staging.uaegtm.workers.dev",
+        "PUBLIC_APP_URL": "https://uaegtm-staging.uaegtm.workers.dev",
         // Cloudflare's official always-pass Turnstile TEST keys (public by design):
         // https://developers.cloudflare.com/turnstile/troubleshooting/testing/
         "TURNSTILE_SITE_KEY": "1x00000000000000000000AA",

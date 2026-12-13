@@ -51,10 +51,13 @@ for (const db of ["DB", "B2B_DB", "LOCAL_DB"]) {
     process.exit(1);
   }
 }
-writeFileSync(".dev.vars", `${MARKER}, deleted by e2e/teardown.ts\nADMIN_PASSWORD_HASH="${passwordHash}"\nADMIN_TOTP_SECRET="${totpSecret}"\nADMIN_SESSION_SECRET="${sessionSecret}"\n`);
+writeFileSync(".dev.vars", `${MARKER}, deleted by e2e/teardown.ts\nADMIN_PASSWORD_HASH="${passwordHash}"\nADMIN_TOTP_SECRET="${totpSecret}"\nADMIN_SESSION_SECRET="${sessionSecret}"\nBETTER_AUTH_SECRET="${b64url(randomBytes(32))}"\nTURNSTILE_SECRET_KEY="1x0000000000000000000000000000000AA"\n`);
 writeFileSync("e2e/.auth.json", JSON.stringify({ email: EMAIL, token }));
 
-const child = spawn("npx", ["wrangler", "dev", "--local", "--port", String(PORT), "--persist-to", STATE], { stdio: "inherit" });
+// Customer auth runs in its guarded local test mode (src/lib/auth/config.ts e2eLocal): no Turnstile,
+// sign-in links go to a KV outbox the tests read. It needs a non-production APP_ENV and a localhost URL.
+const vars = ["APP_ENV:development", "E2E_MODE:local", `PUBLIC_APP_URL:http://localhost:${PORT}`].flatMap((v) => ["--var", v]);
+const child = spawn("npx", ["wrangler", "dev", "--local", "--port", String(PORT), "--persist-to", STATE, ...vars], { stdio: "inherit" });
 const cleanup = () => {
   rmSync(".dev.vars", { force: true });
   rmSync("e2e/.auth.json", { force: true });

@@ -19,6 +19,17 @@ Migration 0002 removed the 13 provisional B2B tables from 0001. They had never h
 | `suppressions` | People who asked to be removed: `kind` (email / phone / linkedin) + SHA-256 of the normalised value. No contact details stored | Checked on every import (rows matching are counted, not imported). Management screen comes with the privacy flow (Phase 2) |
 | `admin_audit_log` | Append-only admin actions and sign-in attempts | IDs and field names only. Failed sign-ins are logged as `anonymous` (no typed email/password) |
 
+## Customer authentication (0006, C-38)
+Tables required by Better Auth 1.7.30, named by the library (camelCase, singular `user`); `src/lib/auth/schema.test.ts` fails if they drift from what the library expects. Customer sign-in only; admin sign-in uses none of them.
+
+| Table | Holds | Notes |
+|---|---|---|
+| `user` | Customer: email (lower-case, unique), name, Google picture URL, `emailVerified` | Deleting a user deletes its sessions and accounts (cascade) |
+| `session` | One row per signed-in device: token, expiry, IP, user agent | 30 days, refreshed daily; expired rows deleted nightly |
+| `account` | Sign-in methods linked to a user (e.g. Google) | OAuth tokens encrypted at rest; no passwords |
+| `verification` | Pending magic links | Token stored hashed; 15 min, single use; deleted nightly |
+| `rateLimit` | Request counters per client IP and endpoint | Rows older than a day deleted nightly |
+
 ## Import job columns added in 0004
 `workflow_instance` (running Workflow), `profile` (validation result, aggregates only), `report` (final import report), `progress` (live progress of the running step).
 

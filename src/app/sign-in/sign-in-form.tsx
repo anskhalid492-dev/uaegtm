@@ -1,0 +1,116 @@
+"use client";
+
+import Script from "next/script";
+import { useRef, useState } from "react";
+import { Button, Field, Input, Notice } from "@/components/ui";
+import { MAGIC_LINK_TTL_SECONDS, TURNSTILE_ACTION } from "@/lib/auth/options";
+
+declare global {
+  interface Window {
+    turnstile?: { reset: (widget?: string) => void };
+  }
+}
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+async function post(path: string, body: unknown, captcha: string) {
+  const res = await fetch(`/api/auth${path}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-captcha-response": captcha },
+    body: JSON.stringify(body),
+  });
+  const data = (await res.json().catch(() => ({}))) as { url?: string; message?: string };
+  return { ok: res.ok, status: res.status, data };
+}
+
+function friendly(status: number, message?: string) {
+  if (status === 429) return "Too many attempts. Wait a few minutes, then try again.";
+  if (status === 403 || /captcha/i.test(message ?? "")) return "We couldn't confirm you're human. Wait for the check below to finish, then try again.";
+  return message && !/internal/i.test(message) ? message : "Something went wrong. Try again in a moment.";
+}
+
+export function SignInForm({ siteKey, googleEnabled, initialError }: { siteKey: string; googleEnabled: boolean; initialError: string | null }) {
+  const form = useRef<HTMLFormElement>(null);
+  const [email, setEmail] = useState("");
+  const [fieldError, setFieldError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialError);
+  const [busy, setBusy] = useState<"email" | "google" | null>(null);
+  const [sentTo, setSentTo] = useState<string | null>(null);
+
+  const captcha = () => new FormData(form.current!).get("cf-turnstile-response")?.toString() ?? "";
+
+  async function sendLink(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    if (!EMAIL.test(email.trim())) {
+      setFieldError("Enter your work email, like name@company.ae.");
+      return;
+    }
+    setFieldError(null);
+    setBusy("email");
+    const r = await post("/sign-in/magic-link", { email: email.trim(), callbackURL: "/app", errorCallbackURL: "/sign-in?error=link" }, captcha());
+    window.turnstile?.reset(); // a token works once
+    setBusy(null);
+    if (r.ok) setSentTo(email.trim());
+    else setError(friendly(r.status, r.data.message));
+  }
+
+  async function google() {
+    setError(null);
+    setBusy("google");
+    const r = await post("/sign-in/social", { provider: "google", callbackURL: "/app", errorCallbackURL: "/sign-in?error=google" }, captcha());
+    window.turnstile?.reset();
+    if (r.ok && r.data.url) {
+      window.location.assign(r.data.url);
+      return;
+    }
+    setBusy(null);
+    setError(friendly(r.status, r.data.message));
+  }
+
+  if (sentTo) {
+    return (
+      <div className="space-y-4" role="status">
+        <Notice tone="success" title="Check your email">
+          We sent a sign-in link to <strong className="font-medium">{sentTo}</strong>. It works once and expires in {MAGIC_LINK_TTL_SECONDS / 60} minutes.
+        </Notice>
+        <p className="text-sm text-muted">Nothing arrived after a few minutes? Check your spam folder, or send a new link.</p>
+        <Button variant="secondary" onClick={() => setSentTo(null)}>
+          Use a different email
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <form ref={form} onSubmit={sendLink} noValidate className="space-y-4">
+      <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer />
+      <Field label="Work email" error={fieldError}>
+        <Input type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.ae" />
+      </Field>
+      {error && <Notice tone="error" title={error} />}
+      <Button type="submit" busy={busy === "email"} disabled={busy !== null} className="w-full">
+        Email me a sign-in link
+      </Button>
+      {googleEnabled && (
+        <>
+          <div className="flex items-center gap-3 text-xs text-muted" aria-hidden>
+            <span className="h-px flex-1 bg-line" />
+            or
+            <span className="h-px flex-1 bg-line" />
+          </div>
+          <Button variant="secondary" onClick={google} busy={busy === "google"} disabled={busy !== null} className="w-full">
+            <svg aria-hidden width="16" height="16" viewBox="0 0 48 48">
+              <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z" />
+              <path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.7 6C44 38 46.5 31.8 46.5 24.5z" />
+              <path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.8l7.9-6.2z" />
+              <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.1 1.4-4.9 2.3-8.2 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.2C6.6 42.6 14.6 48 24 48z" />
+            </svg>
+            Continue with Google
+          </Button>
+        </>
+      )}
+      <div className="cf-turnstile min-h-[65px]" data-sitekey={siteKey} data-action={TURNSTILE_ACTION} data-size="flexible" />
+    </form>
+  );
+}
