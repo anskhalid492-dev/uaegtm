@@ -9,9 +9,9 @@ import { analyzeCsv, api, ApiError } from "@/lib/imports/browser/client";
 import { suggestMappings, type CatalogField } from "@/lib/imports/catalog";
 import { applyTemplate, initialFileMapping, toTemplate, type ColumnMapping, type FileMapping, type JobMapping } from "@/lib/imports/mapping";
 import type { MappingTemplate } from "@/lib/imports/workflow";
-import { StatusBadge } from "../status-badge";
+import { buttonClass, Notice, StatusBadge } from "@/components/ui";
 import { fileBlob } from "./analysis-panel";
-import { buttonPrimary, buttonSecondary, localSamples, type WorkspaceFile } from "./shared";
+import { localSamples, type WorkspaceFile } from "./shared";
 
 const DELIMITERS: Record<string, string> = { ",": "Comma", ";": "Semicolon", "\t": "Tab", "|": "Pipe" };
 const TYPE_LABELS: Record<string, string> = {
@@ -344,9 +344,7 @@ export function MappingPanel({
   return (
     <div className="space-y-12">
       {statusReason?.startsWith("Validation failed") && (
-        <p role="alert" className="rounded border border-danger bg-danger-tint px-3 py-2 text-sm text-danger">
-          {statusReason}
-        </p>
+        <Notice tone="error" title={statusReason} />
       )}
       {analysed.map((f) => (
         <section key={f.id} aria-labelledby={`f-${f.id}`} className="space-y-6">
@@ -392,7 +390,7 @@ export function MappingPanel({
               ))}
             </select>
           </label>
-          <button type="button" className={buttonSecondary} disabled={!templateId} onClick={applyChosenTemplate}>
+          <button type="button" className={buttonClass({ variant: "secondary", size: "sm" })} disabled={!templateId} onClick={applyChosenTemplate}>
             Apply
           </button>
         </div>
@@ -413,7 +411,7 @@ export function MappingPanel({
               </select>
             </label>
           )}
-          <button type="button" className={buttonSecondary} disabled={!templateName.trim() || savingTemplate} onClick={saveTemplate}>
+          <button type="button" className={buttonClass({ variant: "secondary", size: "sm" })} disabled={!templateName.trim() || savingTemplate} onClick={saveTemplate}>
             {savingTemplate ? "Saving…" : "Save template"}
           </button>
         </div>
@@ -427,22 +425,21 @@ export function MappingPanel({
 
       <div className="space-y-3 border-t border-line pt-4">
         {state.kind === "error" && (
-          <div role="alert" className="rounded border border-danger bg-danger-tint px-3 py-2 text-sm text-danger">
-            <p>{state.message}</p>
+          <Notice tone="error" title={state.message}>
             {state.details && (
-              <ul className="mt-1 list-disc pl-5">
+              <ul className="list-disc ps-5">
                 {state.details.map((d) => (
                   <li key={d}>{d}</li>
                 ))}
               </ul>
             )}
-          </div>
+          </Notice>
         )}
         <div className="flex flex-wrap items-center gap-4">
-          <button type="button" className={buttonPrimary} disabled={validating || state.kind === "saving"} onClick={runValidation}>
+          <button type="button" className={buttonClass()} disabled={validating || state.kind === "saving"} onClick={runValidation}>
             {validating ? "Starting validation…" : "Save and validate"}
           </button>
-          <button type="button" className={buttonSecondary} disabled={validating || state.kind === "saving"} onClick={save}>
+          <button type="button" className={buttonClass({ variant: "secondary", size: "sm" })} disabled={validating || state.kind === "saving"} onClick={save}>
             {state.kind === "saving" ? "Saving…" : "Save mapping only"}
           </button>
           {state.kind === "saved" ? (

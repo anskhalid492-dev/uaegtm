@@ -1,11 +1,11 @@
 "use client";
 
+import { Button, Choice, Field, Notice, Select } from "@/components/ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { PRODUCT_LABELS, type Product } from "@/lib/data-sources/model";
 import { api } from "@/lib/imports/browser/client";
-import { buttonPrimary } from "./shared";
 
 export function NewImportForm({ sources }: { sources: Array<{ id: string; name: string; product: Product }> }) {
   const router = useRouter();
@@ -30,57 +30,55 @@ export function NewImportForm({ sources }: { sources: Array<{ id: string; name: 
 
   return (
     <form onSubmit={start} className="max-w-xl space-y-6">
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">Product</legend>
+      <fieldset className="space-y-2.5">
+        <legend className="mb-1 text-sm font-medium">Product</legend>
         {(["b2b", "local", "creator"] as const).map((p) => (
-          <label key={p} className={`flex items-center gap-3 text-sm ${p === "creator" ? "text-subtle" : ""}`}>
-            <input
-              type="radio"
-              name="product"
-              value={p}
-              className="accent-brand-green"
-              checked={product === p}
-              disabled={p === "creator"}
-              onChange={() => {
-                setProduct(p);
-                setSourceId("");
-              }}
-            />
-            {PRODUCT_LABELS[p]}
-            {p === "creator" && <span className="text-xs">(Phase 5)</span>}
-          </label>
+          <Choice
+            key={p}
+            type="radio"
+            name="product"
+            value={p}
+            label={PRODUCT_LABELS[p]}
+            description={p === "creator" ? "Available in Phase 5" : undefined}
+            checked={product === p}
+            disabled={p === "creator"}
+            onChange={() => {
+              setProduct(p);
+              setSourceId("");
+            }}
+          />
         ))}
       </fieldset>
 
-      <label className="block space-y-1.5">
-        <span className="text-sm font-medium">Data source</span>
-        <select className="block w-full rounded border border-line-strong bg-white px-3 py-2 text-sm focus:border-brand-green focus:outline-none" value={sourceId} onChange={(e) => setSourceId(e.target.value)} required>
+      <Field
+        label="Data source"
+        required
+        hint={
+          options.length === 0 ? (
+            <>
+              No active sources for this product.{" "}
+              <Link href="/admin/data-sources/new" className="font-medium text-brand-green underline-offset-2 hover:underline">
+                Register one first
+              </Link>
+              .
+            </>
+          ) : undefined
+        }
+      >
+        <Select value={sourceId} onChange={(e) => setSourceId(e.target.value)}>
           <option value="">Choose a registered source…</option>
           {options.map((s) => (
             <option key={s.id} value={s.id}>
               {s.name}
             </option>
           ))}
-        </select>
-        {options.length === 0 && (
-          <span className="block text-xs text-muted">
-            No active sources for this product.{" "}
-            <Link href="/admin/data-sources/new" className="font-medium text-brand-green hover:text-brand-green-hover">
-              Register one first
-            </Link>
-            .
-          </span>
-        )}
-      </label>
+        </Select>
+      </Field>
 
-      {error && (
-        <p role="alert" className="rounded border border-danger bg-danger-tint px-3 py-2 text-sm text-danger">
-          {error}
-        </p>
-      )}
-      <button type="submit" className={buttonPrimary} disabled={!sourceId || busy}>
-        {busy ? "Starting…" : "Start import"}
-      </button>
+      {error && <Notice tone="error" title={error} />}
+      <Button type="submit" disabled={!sourceId} busy={busy}>
+        Start import
+      </Button>
     </form>
   );
 }

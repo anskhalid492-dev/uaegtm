@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AccessDenied } from "@/components/admin/access-denied";
 import { RecordsTable } from "@/components/admin/imports/records-table";
-import { PageHeader } from "@/components/admin/page-header";
+import { buttonClass, PageHeader } from "@/components/ui";
 import { getAdminAccess } from "@/lib/admin/guard";
 import { formatCount } from "@/lib/format";
 import { importEnv } from "@/lib/imports/env";
@@ -39,7 +39,7 @@ export default async function ImportRecordsPage({ params, searchParams }: PagePr
               Back to import
             </Link>
             {total > 0 && (
-              <a href={`/api/admin/imports/${id}/records`} className="rounded bg-brand-green px-3 py-1.5 font-medium text-white hover:bg-brand-green-hover">
+              <a href={`/api/admin/imports/${id}/records`} className={buttonClass()}>
                 Download CSV
               </a>
             )}

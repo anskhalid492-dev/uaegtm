@@ -66,7 +66,7 @@ export function DataTable<T>({
                   scope="col"
                   aria-sort={c.sortValue ? ariaSort : undefined}
                   style={c.width ? { width: c.width } : undefined}
-                  className={`whitespace-nowrap px-3 py-2 text-xs font-medium text-muted ${c.align === "right" ? "text-right" : "text-left"}`}
+                  className={`whitespace-nowrap px-3 py-2 text-xs font-medium text-muted ${c.align === "right" ? "text-end" : "text-start"}`}
                 >
                   {c.sortValue ? (
                     <button
@@ -102,7 +102,7 @@ export function DataTable<T>({
                 {columns.map((c) => (
                   <td
                     key={c.key}
-                    className={`px-3 py-2 align-top ${c.align === "right" ? "text-right" : ""} ${c.mono ? "font-mono text-xs" : ""}`}
+                    className={`px-3 py-2 align-top ${c.align === "right" ? "text-end" : ""} ${c.mono ? "font-mono text-xs" : ""}`}
                   >
                     {c.render(row)}
                   </td>

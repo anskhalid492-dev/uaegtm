@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/components/ui";
 import { useRouter } from "next/navigation";
 import Script from "next/script";
 import { useState } from "react";
@@ -66,9 +67,7 @@ export function LoginForm({ siteKey }: { siteKey: string }) {
         <div className="cf-turnstile" data-sitekey={siteKey} data-action="admin-login" />
 
         {error && (
-          <p role="alert" className="rounded border border-danger bg-danger-tint px-3 py-2 text-sm text-danger">
-            {error}
-          </p>
+          <Notice tone="error" title={error} />
         )}
 
         <button type="submit" disabled={busy} className={`${primaryButtonClass} w-full`}>

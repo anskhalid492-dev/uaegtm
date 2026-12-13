@@ -15,7 +15,7 @@ export function RecordsTable({ columns, rows }: { columns: RecordColumn[]; rows:
             {columns.map((c) => (
               <th key={`${c.kind}:${c.key}`} scope="col" className="whitespace-nowrap px-2 py-2 font-medium">
                 {c.label}
-                {c.kind === "extra" && <span className="ml-1 font-normal text-subtle">extra</span>}
+                {c.kind === "extra" && <span className="ml-1 font-normal text-muted">extra</span>}
               </th>
             ))}
           </tr>

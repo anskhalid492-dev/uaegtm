@@ -41,7 +41,7 @@ Last updated: 2026-12-13 · Legend: ✅ done · 🟡 in progress · ⬜ not star
 Admin panel and admin audit log already exist (1B) and are extended, not rebuilt.
 | # | Milestone | Status | Notes |
 |---|---|---|---|
-| 2.1 | Design system v1: tokens, type, buttons, forms, tables, states; English UI, logical CSS | 🟡 | C-35, C-36 |
+| 2.1 | Design system v1: tokens, type, buttons, forms, tables, states; English UI, logical CSS | 🟡 | Built on staging: `src/components/ui`, admin moved onto it, reference page, contrast tests, axe accessibility checks in e2e. Awaiting founder review. Logo/typeface choice open |
 | 2.2 | Customer sign-up / sign-in: email magic link + Google, Turnstile, sessions, sign out everywhere | ⬜ | C-34; ADR before building |
 | 2.3 | Workspaces and roles (owner / admin / member), email invites, `workspace_id` on customer rows | ⬜ | |
 | 2.4 | Credits ledger (double-entry, idempotent, no negative balances) + admin adjustments with reason | ⬜ | Tests required |

@@ -8,8 +8,7 @@ import { api } from "@/lib/imports/browser/client";
 import type { CatalogField } from "@/lib/imports/catalog";
 import type { Counts } from "@/lib/imports/pipeline";
 import type { ImportReport, Profile } from "@/lib/imports/runs";
-import { StatusBadge } from "../status-badge";
-import { buttonPrimary, buttonQuiet, buttonSecondary } from "./shared";
+import { buttonClass, Notice, StatusBadge } from "@/components/ui";
 
 export type Progress = { run: "validate" | "import"; rowsDone: number; bytesDone: number; bytesTotal: number; updatedAt: string } | null;
 
@@ -300,21 +299,19 @@ export function ProfilePanel({ jobId, product, catalog, profile }: { jobId: stri
 
       <div className="space-y-3 border-t border-line pt-4">
         {error && (
-          <p role="alert" className="rounded border border-danger bg-danger-tint px-3 py-2 text-sm text-danger">
-            {error}
-          </p>
+          <Notice tone="error" title={error} />
         )}
         <div className="flex flex-wrap items-center gap-3">
-          <button type="button" className={buttonPrimary} disabled={busy !== null || toImport === 0} onClick={() => act("approve")}>
+          <button type="button" className={buttonClass()} disabled={busy !== null || toImport === 0} onClick={() => act("approve")}>
             {busy === "approve" ? "Starting…" : `Approve and import ${formatCount(toImport)} record${toImport === 1 ? "" : "s"}`}
           </button>
-          <button type="button" className={buttonSecondary} disabled={busy !== null} onClick={() => act("back")}>
+          <button type="button" className={buttonClass({ variant: "secondary", size: "sm" })} disabled={busy !== null} onClick={() => act("back")}>
             Back to mapping
           </button>
-          <button type="button" className={buttonQuiet} disabled={busy !== null} onClick={() => act("rerun")}>
+          <button type="button" className={buttonClass({ variant: "quiet", size: "sm" })} disabled={busy !== null} onClick={() => act("rerun")}>
             Run validation again
           </button>
-          <a href={`/api/admin/imports/${jobId}/errors?run=validate`} className={buttonQuiet}>
+          <a href={`/api/admin/imports/${jobId}/errors?run=validate`} className={buttonClass({ variant: "quiet", size: "sm" })}>
             Download error report (CSV)
           </a>
         </div>
@@ -371,10 +368,10 @@ export function ReportPanel({ jobId, report }: { jobId: string; report: ImportRe
         </ul>
       )}
       <div className="flex flex-wrap gap-3">
-        <a href={`/admin/imports/${jobId}/records`} className={buttonPrimary}>
+        <a href={`/admin/imports/${jobId}/records`} className={buttonClass()}>
           View imported records
         </a>
-        <a href={`/api/admin/imports/${jobId}/errors?run=import`} className={buttonSecondary}>
+        <a href={`/api/admin/imports/${jobId}/errors?run=import`} className={buttonClass({ variant: "secondary", size: "sm" })}>
           Download error report (CSV)
         </a>
       </div>
@@ -399,16 +396,14 @@ export function FailedPanel({ jobId, reason }: { jobId: string; reason: string |
   return (
     <section className="max-w-2xl space-y-4">
       <h2 className="text-base font-semibold">The import stopped</h2>
-      <p role="alert" className="rounded border border-danger bg-danger-tint px-3 py-2 text-sm text-danger">
-        {reason ?? "The import failed after several retries."}
-      </p>
+      <Notice tone="error" title={reason ?? "The import failed after several retries."} />
       <p className="text-sm text-muted">Resuming continues from the last finished chunk. Rows already imported are not imported again.</p>
       {error && <p className="text-sm text-danger">{error}</p>}
       <div className="flex gap-3">
-        <button type="button" className={buttonPrimary} disabled={busy} onClick={resume}>
+        <button type="button" className={buttonClass()} disabled={busy} onClick={resume}>
           {busy ? "Resuming…" : "Resume import"}
         </button>
-        <a href={`/api/admin/imports/${jobId}/errors?run=import`} className={buttonQuiet}>
+        <a href={`/api/admin/imports/${jobId}/errors?run=import`} className={buttonClass({ variant: "quiet", size: "sm" })}>
           Download error report (CSV)
         </a>
       </div>

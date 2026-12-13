@@ -30,7 +30,7 @@ export function ErrorState({ title, body, onRetry }: { title: string; body?: str
 
 export function LoadingRows({ rows = 4, cols = 3 }: { rows?: number; cols?: number }) {
   return (
-    <div aria-busy="true" aria-label="Loading" className="divide-y divide-line">
+    <div role="status" aria-busy="true" aria-label="Loading" className="divide-y divide-line">
       {Array.from({ length: rows }).map((_, r) => (
         <div key={r} className="flex gap-6 px-4 py-3">
           {Array.from({ length: cols }).map((__, c) => (

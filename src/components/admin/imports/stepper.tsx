@@ -47,7 +47,7 @@ export function Stepper({ status }: { status: ImportStatus }) {
               className={`h-1 rounded-full ${state === "done" ? "bg-brand-green" : state === "current" ? "bg-ink" : "bg-line"}`}
               aria-hidden
             />
-            <span className={state === "current" ? "font-medium text-ink" : state === "done" ? "text-ink" : "text-subtle"}>
+            <span className={state === "current" ? "font-medium text-ink" : state === "done" ? "text-ink" : "text-muted"}>
               <span className="mr-1 tabular-nums">{i + 1}.</span>
               {s.label}
             </span>

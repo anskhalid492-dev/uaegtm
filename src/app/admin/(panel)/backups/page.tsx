@@ -1,6 +1,6 @@
 import { AccessDenied } from "@/components/admin/access-denied";
 import { BackupsPanel } from "@/components/admin/backups-panel";
-import { PageHeader } from "@/components/admin/page-header";
+import { PageHeader } from "@/components/ui";
 import { getAdminAccess } from "@/lib/admin/guard";
 import { DATABASE_LABELS, listRuns } from "@/lib/backups/backup";
 import { listDrills } from "@/lib/backups/drill";

@@ -1,5 +1,6 @@
 "use client";
 
+import { buttonClass } from "@/components/ui";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Product } from "@/lib/data-sources/model";
@@ -12,7 +13,7 @@ import type { ImportReport, Profile } from "@/lib/imports/runs";
 import { AnalysisPanel } from "./analysis-panel";
 import { MappingPanel } from "./mapping-panel";
 import { FailedPanel, ProfilePanel, ReportPanel, RunningPanel, type Progress } from "./run-panels";
-import { buttonQuiet, buttonSecondary, type WorkspaceFile } from "./shared";
+import { type WorkspaceFile } from "./shared";
 import { Stepper } from "./stepper";
 import { UploadPanel } from "./upload-panel";
 
@@ -87,15 +88,15 @@ export function ImportWorkspace(props: {
                   ? "Stop this import? Records already imported stay staged; the uploaded files are kept."
                   : "Cancel this import and delete its uploaded files?"}
               </span>
-              <button type="button" className={`${buttonSecondary} border-danger text-danger hover:border-danger`} onClick={cancelImport}>
+              <button type="button" className={`${buttonClass({ variant: "secondary", size: "sm" })} border-danger text-danger hover:border-danger`} onClick={cancelImport}>
                 Yes, cancel import
               </button>
-              <button type="button" className={buttonQuiet} onClick={() => setConfirming(false)}>
+              <button type="button" className={buttonClass({ variant: "quiet", size: "sm" })} onClick={() => setConfirming(false)}>
                 Keep it
               </button>
             </>
           ) : (
-            <button type="button" className={buttonQuiet} onClick={() => setConfirming(true)}>
+            <button type="button" className={buttonClass({ variant: "quiet", size: "sm" })} onClick={() => setConfirming(true)}>
               Cancel import
             </button>
           )}

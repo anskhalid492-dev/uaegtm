@@ -1,5 +1,5 @@
 import { AccessDenied } from "@/components/admin/access-denied";
-import { PageHeader } from "@/components/admin/page-header";
+import { PageHeader } from "@/components/ui";
 import { getAdminAccess } from "@/lib/admin/guard";
 import { HealthChecks } from "./health-checks";
 

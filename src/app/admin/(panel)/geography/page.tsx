@@ -1,7 +1,6 @@
 import { AccessDenied } from "@/components/admin/access-denied";
 import { EmiratesTable } from "@/components/admin/data-ops-tables";
-import { PageHeader } from "@/components/admin/page-header";
-import { StatusBadge } from "@/components/admin/status-badge";
+import { PageHeader, StatusBadge } from "@/components/ui";
 import { getAdminAccess } from "@/lib/admin/guard";
 import { getCoreDb } from "@/lib/db/core";
 

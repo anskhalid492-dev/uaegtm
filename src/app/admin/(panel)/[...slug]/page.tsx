@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AccessDenied } from "@/components/admin/access-denied";
-import { PageHeader } from "@/components/admin/page-header";
-import { StatusBadge } from "@/components/admin/status-badge";
+import { PageHeader, StatusBadge } from "@/components/ui";
 import { getAdminAccess } from "@/lib/admin/guard";
 import { findNavItem } from "@/lib/admin/nav";
 

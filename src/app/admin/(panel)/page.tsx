@@ -1,8 +1,7 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import Link from "next/link";
 import { AccessDenied } from "@/components/admin/access-denied";
-import { PageHeader } from "@/components/admin/page-header";
-import { StatusBadge } from "@/components/admin/status-badge";
+import { PageHeader, StatusBadge } from "@/components/ui";
 import { getAdminAccess } from "@/lib/admin/guard";
 import { ADMIN_NAV, adminHref } from "@/lib/admin/nav";
 import { shallowHealth, type HealthEnv } from "@/lib/health";
@@ -49,7 +48,7 @@ export default async function AdminDashboard() {
         <div className="grid gap-x-10 gap-y-6 md:grid-cols-2 xl:grid-cols-3">
           {ADMIN_NAV.map((s) => (
             <div key={s.label}>
-              <p className="mb-1.5 text-xs text-subtle">{s.label}</p>
+              <p className="mb-1.5 text-xs text-muted">{s.label}</p>
               <ul className="space-y-1 text-sm">
                 {s.items.map((i) => (
                   <li key={i.slug || "dashboard"} className="flex items-baseline justify-between gap-3">
@@ -59,7 +58,7 @@ export default async function AdminDashboard() {
                     {i.status === "available" ? (
                       <StatusBadge tone="ok">Ready</StatusBadge>
                     ) : (
-                      <span className="text-xs text-subtle">{i.phase}</span>
+                      <span className="text-xs text-muted">{i.phase}</span>
                     )}
                   </li>
                 ))}

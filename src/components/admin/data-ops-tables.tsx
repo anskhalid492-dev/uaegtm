@@ -10,8 +10,7 @@ import type { SourceWithCounts } from "@/lib/data-sources/repo";
 import { formatBytes, formatCount, formatUaeTime } from "@/lib/format";
 import type { ImportFile, ImportJob, ImportJobEvent } from "@/lib/imports/repo";
 import { STATUS_LABELS, statusTone } from "@/lib/imports/state";
-import { DataTable } from "./data-table";
-import { StatusBadge } from "./status-badge";
+import { DataTable, StatusBadge } from "@/components/ui";
 
 const linkClass = "font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink";
 

@@ -4,8 +4,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { formatBytes } from "@/lib/format";
 import { analyzeCsv, api } from "@/lib/imports/browser/client";
-import { StatusBadge } from "../status-badge";
-import { buttonSecondary, localFiles, localSamples, type WorkspaceFile } from "./shared";
+import { buttonClass, StatusBadge } from "@/components/ui";
+import { localFiles, localSamples, type WorkspaceFile } from "./shared";
 
 /** The file's contents: from this tab's memory if uploaded here, otherwise downloaded from private storage. */
 export async function fileBlob(jobId: string, fileId: string, signal?: AbortSignal): Promise<Blob> {
@@ -105,7 +105,7 @@ export function AnalysisPanel({ jobId, status, files }: { jobId: string; status:
         })}
       </ul>
       {anyError && (
-        <button type="button" className={buttonSecondary} onClick={() => setRun((n) => n + 1)}>
+        <button type="button" className={buttonClass({ variant: "secondary", size: "sm" })} onClick={() => setRun((n) => n + 1)}>
           Retry analysis
         </button>
       )}

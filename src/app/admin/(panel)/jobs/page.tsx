@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { AccessDenied } from "@/components/admin/access-denied";
 import { JobsTable } from "@/components/admin/data-ops-tables";
-import { PageHeader } from "@/components/admin/page-header";
+import { PageHeader } from "@/components/ui";
 import { getAdminAccess } from "@/lib/admin/guard";
 import { getCoreDb } from "@/lib/db/core";
 import { listJobs } from "@/lib/imports/repo";

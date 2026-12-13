@@ -1,6 +1,6 @@
 import { AccessDenied } from "@/components/admin/access-denied";
 import { NewImportForm } from "@/components/admin/imports/new-import-form";
-import { PageHeader } from "@/components/admin/page-header";
+import { PageHeader } from "@/components/ui";
 import { getAdminAccess } from "@/lib/admin/guard";
 import { listSources } from "@/lib/data-sources/repo";
 import { getCoreDb } from "@/lib/db/core";

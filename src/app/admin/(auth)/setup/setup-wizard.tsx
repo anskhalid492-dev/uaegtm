@@ -1,5 +1,6 @@
 "use client";
 
+import { Notice } from "@/components/ui";
 import QRCode from "qrcode";
 import { useState } from "react";
 import { inputClass, primaryButtonClass, secondaryButtonClass } from "@/components/admin/auth-frame";
@@ -103,9 +104,7 @@ export function SetupWizard({ email }: { email: string }) {
       )}
 
       {error && (
-        <p role="alert" className="rounded border border-danger bg-danger-tint px-3 py-2 text-danger">
-          {error}
-        </p>
+        <Notice tone="error" title={error} />
       )}
 
       {keys && codeOk && passwordHash && (
@@ -131,7 +130,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
   return (
     <section className="space-y-3">
       <h2 className="font-medium">
-        <span className="mr-2 text-subtle">{n}.</span>
+        <span className="mr-2 text-muted">{n}.</span>
         {title}
       </h2>
       {children}

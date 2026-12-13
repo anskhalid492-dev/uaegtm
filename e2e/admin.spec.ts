@@ -1,5 +1,6 @@
 import path from "node:path";
 import { readFileSync } from "node:fs";
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { b2bXlsx, localCsv, LOCAL_EXPECTED } from "./fixtures";
 
@@ -108,4 +109,26 @@ test("audit log records the imports and the export; backups page explains its se
   await page.goto("/admin/backups");
   await expect(page.getByText("Backups aren't set up in this environment yet.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Back up now" })).toBeDisabled();
+});
+
+test("design system page: every component passes automated accessibility checks", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/admin/design-system");
+  await expect(page.getByRole("heading", { name: "Design system", level: 1 })).toBeVisible();
+  if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/design-system.png", fullPage: true }); // for visual review
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+
+  // The confirm dialog traps focus, names its action and closes on Esc.
+  await page.getByRole("button", { name: "Delete example" }).click();
+  const dialog = page.getByRole("dialog", { name: "Delete this example?" });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+});
+
+test("admin sign-in page passes automated accessibility checks", async ({ page }) => {
+  await page.goto("/admin/login");
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).exclude("iframe").analyze();
+  expect(results.violations.map((v) => v.id)).toEqual([]);
 });

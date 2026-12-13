@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { AccessDenied } from "@/components/admin/access-denied";
-import { PageHeader } from "@/components/admin/page-header";
+import { PageHeader } from "@/components/ui";
 import { SourceForm } from "@/components/admin/source-form";
 import { getAdminAccess } from "@/lib/admin/guard";
 import { getSource } from "@/lib/data-sources/repo";

@@ -1,8 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { DataTable, type Column } from "@/components/admin/data-table";
-import { StatusBadge } from "@/components/admin/status-badge";
+import { buttonClass, DataTable, StatusBadge, type Column } from "@/components/ui";
 
 type Check = { ok: boolean; detail?: string };
 type Result = {
@@ -65,7 +64,7 @@ export function HealthChecks() {
           type="button"
           onClick={run}
           disabled={state === "loading"}
-          className="rounded bg-brand-green px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-green-hover disabled:opacity-60"
+          className={buttonClass()}
         >
           {state === "loading" ? "Running checks…" : result ? "Run checks again" : "Run checks"}
         </button>

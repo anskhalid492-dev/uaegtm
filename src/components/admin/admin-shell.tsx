@@ -97,7 +97,7 @@ export function AdminShell({ email, appEnv, notifications, canSignOut, children 
         <nav className="flex-1 overflow-y-auto px-2 py-3">
           {ADMIN_NAV.map((section) => (
             <div key={section.label} className="mb-4">
-              <p className={`px-2 pb-1 text-xs text-subtle ${collapsed ? "lg:sr-only" : ""}`}>{section.label}</p>
+              <p className={`px-2 pb-1 text-xs text-muted ${collapsed ? "lg:sr-only" : ""}`}>{section.label}</p>
               <ul>
                 {section.items.map((item) => {
                   const href = adminHref(item.slug);
@@ -110,7 +110,7 @@ export function AdminShell({ email, appEnv, notifications, canSignOut, children 
                         title={collapsed ? `${item.label}${planned ? ` (planned, ${item.phase})` : ""}` : undefined}
                         aria-current={active ? "page" : undefined}
                         className={`group flex items-center gap-2 rounded px-2 py-1.5 text-sm
-                          ${active ? "bg-brand-green-tint font-medium text-brand-green-hover" : planned ? "text-subtle hover:bg-white hover:text-muted" : "text-ink hover:bg-white"}
+                          ${active ? "bg-brand-green-tint font-medium text-brand-green-hover" : planned ? "text-muted hover:bg-white hover:text-ink" : "text-ink hover:bg-white"}
                           ${collapsed ? "lg:justify-center" : ""}`}
                       >
                         <span
@@ -118,7 +118,7 @@ export function AdminShell({ email, appEnv, notifications, canSignOut, children 
                           className={`h-1.5 w-1.5 shrink-0 rounded-full ${planned ? "border border-line-strong" : active ? "bg-brand-green" : "bg-ink/40"}`}
                         />
                         <span className={`flex-1 truncate ${collapsed ? "lg:sr-only" : ""}`}>{item.label}</span>
-                        {planned && <span className={`text-[11px] text-subtle ${collapsed ? "lg:hidden" : ""}`}>Later</span>}
+                        {planned && <span className={`text-xs text-muted ${collapsed ? "lg:hidden" : ""}`}>Later</span>}
                       </Link>
                     </li>
                   );
@@ -207,10 +207,10 @@ function TopBar({
       <button
         type="button"
         onClick={onSearch}
-        className="hidden items-center gap-6 rounded border border-line px-2.5 py-1.5 text-sm text-subtle hover:border-line-strong sm:flex"
+        className="hidden items-center gap-6 rounded border border-line px-2.5 py-1.5 text-sm text-muted hover:border-line-strong sm:flex"
       >
         Search admin
-        <kbd className="font-mono text-[11px] text-subtle">⌘K</kbd>
+        <kbd className="font-mono text-xs text-muted">⌘K</kbd>
       </button>
 
       <span className={`rounded border px-1.5 py-0.5 text-xs font-medium ${envStyles[appEnv]}`} title="Environment">
@@ -248,7 +248,7 @@ function NotificationsMenu({ notifications }: { notifications: AdminNotification
       >
         Notifications
         {unread > 0 && (
-          <span className="ml-1 rounded bg-danger px-1 text-[11px] font-medium text-white">{unread}</span>
+          <span className="ml-1 rounded bg-danger px-1 text-xs font-medium text-white">{unread}</span>
         )}
       </button>
       {open && (
@@ -350,12 +350,12 @@ function CommandSearch({ onClose }: { onClose: () => void }) {
                   {r.title}
                   {r.subtitle && <span className="ml-2 text-muted">{r.subtitle}</span>}
                 </span>
-                {r.badge && <span className="text-xs text-subtle">{r.badge}</span>}
+                {r.badge && <span className="text-xs text-muted">{r.badge}</span>}
               </li>
             ))
           )}
         </ul>
-        <p className="border-t border-line px-4 py-2 text-xs text-subtle">
+        <p className="border-t border-line px-4 py-2 text-xs text-muted">
           Searching sections for now. Records become searchable as each data area is built.
         </p>
       </div>

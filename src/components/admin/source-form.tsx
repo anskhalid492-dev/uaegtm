@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Button, Choice, Field, Input, Notice, Select, Textarea } from "@/components/ui";
 import {
   CADENCE_LABELS,
   PRODUCT_LABELS,
@@ -14,9 +15,6 @@ import {
   type SourceInput,
 } from "@/lib/data-sources/model";
 
-const field = "block w-full rounded border border-line-strong bg-white px-3 py-2 text-sm text-ink focus:border-brand-green focus:outline-none";
-const labelText = "text-sm font-medium";
-const hint = "text-xs text-muted";
 
 const blank: SourceInput = {
   name: "",
@@ -93,157 +91,107 @@ export function SourceForm({ source }: { source?: DataSource }) {
     setBusy(false);
   }
 
-  const err = (k: keyof FieldErrors) =>
-    errors[k] ? (
-      <p id={`${k}-error`} className="text-xs text-danger">
-        {errors[k]}
-      </p>
-    ) : null;
-  const described = (k: keyof FieldErrors) => (errors[k] ? `${k}-error` : undefined);
+  const e = (k: keyof FieldErrors) => errors[k] ?? null;
 
   return (
     <form onSubmit={submit} className="max-w-2xl space-y-8" noValidate>
       <fieldset className="space-y-5">
         <legend className="mb-1 text-base font-semibold">About the source</legend>
 
-        <label className="block space-y-1.5">
-          <span className={labelText}>Name</span>
-          <input className={field} value={values.name} onChange={(e) => set("name", e.target.value)} maxLength={120} required aria-describedby={described("name")} />
-          {err("name")}
-        </label>
+        <Field label="Name" error={e("name")} required>
+          <Input value={values.name} onChange={(ev) => set("name", ev.target.value)} maxLength={120} />
+        </Field>
 
-        <label className="block space-y-1.5">
-          <span className={labelText}>Product</span>
-          <select
-            className={field}
-            value={values.product}
-            onChange={(e) => set("product", e.target.value as SourceInput["product"])}
-            disabled={editing}
-            aria-describedby={described("product")}
-          >
+        <Field label="Product" error={e("product")} hint={editing ? "The product can't be changed after a source is created." : undefined}>
+          <Select value={values.product} onChange={(ev) => set("product", ev.target.value as SourceInput["product"])} disabled={editing}>
             {PRODUCTS.map((p) => (
               <option key={p} value={p}>
                 {PRODUCT_LABELS[p]}
               </option>
             ))}
-          </select>
-          {editing && <span className={hint}>The product can&apos;t be changed after a source is created.</span>}
-          {err("product")}
-        </label>
+          </Select>
+        </Field>
 
-        <label className="block space-y-1.5">
-          <span className={labelText}>Description <span className="font-normal text-muted">(optional)</span></span>
-          <textarea className={field} rows={2} value={values.description ?? ""} onChange={(e) => set("description", e.target.value || null)} maxLength={2000} />
-          {err("description")}
-        </label>
+        <Field label="Description" optional error={e("description")}>
+          <Textarea rows={2} value={values.description ?? ""} onChange={(ev) => set("description", ev.target.value || null)} maxLength={2000} />
+        </Field>
 
-        <label className="block space-y-1.5">
-          <span className={labelText}>Owner</span>
-          <input className={field} value={values.owner} onChange={(e) => set("owner", e.target.value)} maxLength={120} placeholder="Who is responsible for this data" aria-describedby={described("owner")} />
-          {err("owner")}
-        </label>
+        <Field label="Owner" error={e("owner")} required>
+          <Input value={values.owner} onChange={(ev) => set("owner", ev.target.value)} maxLength={120} placeholder="Who is responsible for this data" />
+        </Field>
       </fieldset>
 
       <fieldset className="space-y-5">
         <legend className="mb-1 text-base font-semibold">Collection</legend>
 
-        <label className="block space-y-1.5">
-          <span className={labelText}>How the data was collected</span>
-          <textarea
-            className={field}
-            rows={3}
-            value={values.collectionMethod}
-            onChange={(e) => set("collectionMethod", e.target.value)}
-            maxLength={2000}
-            aria-describedby={described("collectionMethod")}
-          />
-          {err("collectionMethod")}
-        </label>
+        <Field label="How the data was collected" error={e("collectionMethod")} required>
+          <Textarea rows={3} value={values.collectionMethod} onChange={(ev) => set("collectionMethod", ev.target.value)} maxLength={2000} />
+        </Field>
 
         <div className="grid gap-5 sm:grid-cols-2">
-          <label className="block space-y-1.5">
-            <span className={labelText}>Collected on <span className="font-normal text-muted">(optional)</span></span>
-            <input type="date" className={field} value={values.collectedOn ?? ""} onChange={(e) => set("collectedOn", e.target.value || null)} aria-describedby={described("collectedOn")} />
-            {err("collectedOn")}
-          </label>
-          <label className="block space-y-1.5">
-            <span className={labelText}>Refresh cadence</span>
-            <select className={field} value={values.refreshCadence} onChange={(e) => set("refreshCadence", e.target.value as SourceInput["refreshCadence"])}>
+          <Field label="Collected on" optional error={e("collectedOn")}>
+            <Input type="date" value={values.collectedOn ?? ""} onChange={(ev) => set("collectedOn", ev.target.value || null)} />
+          </Field>
+          <Field label="Refresh cadence" error={e("refreshCadence")}>
+            <Select value={values.refreshCadence} onChange={(ev) => set("refreshCadence", ev.target.value as SourceInput["refreshCadence"])}>
               {REFRESH_CADENCES.map((c) => (
                 <option key={c} value={c}>
                   {CADENCE_LABELS[c]}
                 </option>
               ))}
-            </select>
-            {err("refreshCadence")}
-          </label>
+            </Select>
+          </Field>
         </div>
       </fieldset>
 
       <fieldset className="space-y-5">
         <legend className="mb-1 text-base font-semibold">Usage and publishing</legend>
 
-        <label className="block space-y-1.5">
-          <span className={labelText}>Usage permission</span>
-          <select className={field} value={values.usagePermission} onChange={(e) => set("usagePermission", e.target.value as SourceInput["usagePermission"])}>
+        <Field label="Usage permission" error={e("usagePermission")}>
+          <Select value={values.usagePermission} onChange={(ev) => set("usagePermission", ev.target.value as SourceInput["usagePermission"])}>
             {USAGE_PERMISSIONS.map((u) => (
               <option key={u} value={u}>
                 {USAGE_LABELS[u]}
               </option>
             ))}
-          </select>
-          {err("usagePermission")}
-        </label>
+          </Select>
+        </Field>
 
-        <label className="block space-y-1.5">
-          <span className={labelText}>Usage notes <span className="font-normal text-muted">(optional)</span></span>
-          <textarea className={field} rows={2} value={values.usageNotes ?? ""} onChange={(e) => set("usageNotes", e.target.value || null)} maxLength={2000} />
-          {err("usageNotes")}
-        </label>
+        <Field label="Usage notes" optional error={e("usageNotes")}>
+          <Textarea rows={2} value={values.usageNotes ?? ""} onChange={(ev) => set("usageNotes", ev.target.value || null)} maxLength={2000} />
+        </Field>
 
-        <div className="space-y-1.5 rounded border border-line p-4">
-          <label className="flex items-start gap-3">
-            <input
-              type="checkbox"
-              className="mt-0.5 h-4 w-4 accent-brand-green"
-              checked={values.publishAllowed}
-              disabled={values.usagePermission !== "approved"}
-              onChange={(e) => set("publishAllowed", e.target.checked)}
-              aria-describedby="publish-hint"
-            />
-            <span className={labelText}>Allow records from this source to be published</span>
-          </label>
-          <p id="publish-hint" className={`${hint} pl-7`}>
-            {values.usagePermission === "approved"
-              ? "Published records become searchable and exportable by customers once the product launches."
-              : "Available once usage is approved. Until then, records from this source stay unpublished."}
-          </p>
-          {err("publishAllowed")}
+        <div className="space-y-2 rounded border border-line p-4">
+          <Choice
+            label="Allow records from this source to be published"
+            description={
+              values.usagePermission === "approved"
+                ? "Published records become searchable and exportable by customers once the product launches."
+                : "Available once usage is approved. Until then, records from this source stay unpublished."
+            }
+            checked={values.publishAllowed}
+            disabled={values.usagePermission !== "approved"}
+            onChange={(ev) => set("publishAllowed", ev.target.checked)}
+          />
+          {errors.publishAllowed && <p className="text-xs font-medium text-danger">{errors.publishAllowed}</p>}
         </div>
 
         {editing && (
-          <label className="flex items-center gap-3">
-            <input type="checkbox" className="h-4 w-4 accent-brand-green" checked={values.status === "archived"} onChange={(e) => set("status", e.target.checked ? "archived" : "active")} />
-            <span className={labelText}>Archived</span>
-            <span className={hint}>No new imports can be started for an archived source.</span>
-          </label>
+          <Choice
+            label="Archived"
+            description="No new imports can be started for an archived source."
+            checked={values.status === "archived"}
+            onChange={(ev) => set("status", ev.target.checked ? "archived" : "active")}
+          />
         )}
       </fieldset>
 
-      {errors.form && (
-        <p role="alert" className="rounded border border-danger bg-danger-tint px-3 py-2 text-sm text-danger">
-          {errors.form}
-        </p>
-      )}
+      {errors.form && <Notice tone="error" title={errors.form} />}
 
       <div className="flex items-center gap-4">
-        <button
-          type="submit"
-          disabled={busy}
-          className="rounded bg-brand-green px-4 py-2 text-sm font-medium text-white hover:bg-brand-green-hover disabled:opacity-60"
-        >
-          {busy ? "Saving…" : editing ? "Save changes" : "Add data source"}
-        </button>
+        <Button type="submit" busy={busy}>
+          {editing ? "Save changes" : "Add data source"}
+        </Button>
         {saved && (
           <span role="status" className="text-sm text-brand-green-hover">
             Changes saved

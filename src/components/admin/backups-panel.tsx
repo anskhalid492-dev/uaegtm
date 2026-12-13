@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { formatBytes, formatCount, formatUaeTime } from "@/lib/format";
 import { api } from "@/lib/imports/browser/client";
-import { StatusBadge } from "./status-badge";
+import { StatusBadge } from "@/components/ui";
 
 export type BackupRow = {
   id: string;

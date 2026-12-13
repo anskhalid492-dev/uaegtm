@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { AccessDenied } from "@/components/admin/access-denied";
 import { JobsTable } from "@/components/admin/data-ops-tables";
-import { PageHeader } from "@/components/admin/page-header";
+import { buttonClass, PageHeader } from "@/components/ui";
 import { getAdminAccess } from "@/lib/admin/guard";
 import { getCoreDb } from "@/lib/db/core";
 import { listJobs } from "@/lib/imports/repo";
@@ -20,7 +20,7 @@ export default async function ImportsPage({ searchParams }: PageProps<"/admin/im
         title="Import center"
         description="Upload a source's files, check what's in them and map their columns. Profiling, validation and the import itself arrive in Phase 1B.4."
         actions={
-          <Link href="/admin/imports/new" className="rounded bg-brand-green px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-green-hover">
+          <Link href="/admin/imports/new" className={buttonClass()}>
             New import
           </Link>
         }

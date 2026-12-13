@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { AccessDenied } from "@/components/admin/access-denied";
 import { AuditTable } from "@/components/admin/data-ops-tables";
-import { PageHeader } from "@/components/admin/page-header";
+import { PageHeader } from "@/components/ui";
 import { getAdminAccess } from "@/lib/admin/guard";
 import { listAudit } from "@/lib/audit/log";
 import { getCoreDb } from "@/lib/db/core";

@@ -5,8 +5,8 @@ import { useRef, useState } from "react";
 import { formatBytes } from "@/lib/format";
 import { api, convertXlsx, uploadFile, type UploadProgress } from "@/lib/imports/browser/client";
 import { MAX_CSV_BYTES, MAX_XLSX_BYTES } from "@/lib/imports/uploads";
-import { StatusBadge } from "../status-badge";
-import { buttonPrimary, buttonQuiet, buttonSecondary, localFiles, type WorkspaceFile } from "./shared";
+import { buttonClass, Notice, StatusBadge } from "@/components/ui";
+import { localFiles, type WorkspaceFile } from "./shared";
 
 type Item = {
   key: string;
@@ -204,7 +204,7 @@ export function UploadPanel({ jobId, files }: { jobId: string; files: WorkspaceF
           CSV up to 1 GB, Excel (.xlsx) up to 100 MB. Excel files are converted to CSV in this browser; both the original and the CSV are kept in private storage.
         </p>
         <input ref={inputRef} type="file" multiple accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only" onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
-        <button type="button" className={buttonSecondary} onClick={() => inputRef.current?.click()}>
+        <button type="button" className={buttonClass({ variant: "secondary", size: "sm" })} onClick={() => inputRef.current?.click()}>
           Choose files
         </button>
       </div>
@@ -220,12 +220,12 @@ export function UploadPanel({ jobId, files }: { jobId: string; files: WorkspaceF
                 {i.state === "error" && <StatusBadge tone="error">Failed</StatusBadge>}
                 {i.state === "cancelled" && <StatusBadge tone="neutral">Cancelled</StatusBadge>}
                 {(i.state === "uploading" || i.state === "converting") && (
-                  <button type="button" className={buttonQuiet} onClick={() => cancel(i)}>
+                  <button type="button" className={buttonClass({ variant: "quiet", size: "sm" })} onClick={() => cancel(i)}>
                     Cancel
                   </button>
                 )}
                 {i.state === "error" && !precheck(i.file) && (
-                  <button type="button" className={buttonSecondary} onClick={() => retry(i)}>
+                  <button type="button" className={buttonClass({ variant: "secondary", size: "sm" })} onClick={() => retry(i)}>
                     Retry
                   </button>
                 )}
@@ -256,13 +256,13 @@ export function UploadPanel({ jobId, files }: { jobId: string; files: WorkspaceF
               {f.status === "uploaded" && <StatusBadge tone="ok">Uploaded</StatusBadge>}
               {f.status === "failed" && <StatusBadge tone="error">Failed</StatusBadge>}
               {f.status === "uploading" && (
-                <label className={`${buttonSecondary} cursor-pointer`}>
+                <label className={`${buttonClass({ variant: "secondary", size: "sm" })} cursor-pointer`}>
                   Resume: choose the same file
                   <input type="file" className="sr-only" onChange={(e) => resume(f, e.target.files?.[0])} />
                 </label>
               )}
               {f.kind === "original" && (
-                <button type="button" className={buttonQuiet} onClick={() => remove(f.id)}>
+                <button type="button" className={buttonClass({ variant: "quiet", size: "sm" })} onClick={() => remove(f.id)}>
                   Remove
                 </button>
               )}
@@ -277,13 +277,11 @@ export function UploadPanel({ jobId, files }: { jobId: string; files: WorkspaceF
         </p>
       )}
       {error && (
-        <p role="alert" className="rounded border border-danger bg-danger-tint px-3 py-2 text-sm text-danger">
-          {error}
-        </p>
+        <Notice tone="error" title={error} />
       )}
 
       <div className="flex items-center gap-4 border-t border-line pt-4">
-        <button type="button" className={buttonPrimary} disabled={!canContinue || busy} onClick={continueToAnalysis}>
+        <button type="button" className={buttonClass()} disabled={!canContinue || busy} onClick={continueToAnalysis}>
           {busy ? "Starting analysis…" : "Continue to analysis"}
         </button>
         <span className="text-sm text-muted">The file list is locked after this step.</span>

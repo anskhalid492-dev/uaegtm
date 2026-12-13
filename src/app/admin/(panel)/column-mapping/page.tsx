@@ -1,6 +1,6 @@
 import { AccessDenied } from "@/components/admin/access-denied";
 import { TemplatesTable } from "@/components/admin/data-ops-tables";
-import { PageHeader } from "@/components/admin/page-header";
+import { PageHeader } from "@/components/ui";
 import { getAdminAccess } from "@/lib/admin/guard";
 import { getCoreDb } from "@/lib/db/core";
 import { listTemplates } from "@/lib/imports/workflow";
