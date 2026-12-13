@@ -71,6 +71,7 @@
     "APP_ENV": "production",
     // Database ids for the D1 export API (backups). Not secret.
     "D1_DATABASE_IDS": { "core": "b3a7918e-b6ca-45c6-bd61-77080a6e51da", "b2b": "1e0f0ec5-ec8d-4dc1-aebe-cc45a96a9724", "local": "c51ec3b7-84b0-4426-bdcc-61ce838e4584" },
+    "CF_ACCOUNT_ID": "4d98f031d7294625a7d3ff01ed41d4de",
     "PUBLIC_ADMIN_URL": "https://uaegtm.com",
     "TURNSTILE_SITE_KEY": "0x4AAAAAAGrAzO0MEKggy6Jf",
     // Cloudflare Access app "UAEGTM Admin (production)": uaegtm.com + www, paths admin and api/admin.
@@ -138,6 +139,7 @@
         "APP_ENV": "staging",
         // Database ids for the D1 export API (backups). Not secret.
         "D1_DATABASE_IDS": { "core": "18f5f378-8bc5-4797-bb15-f37c94adaa31", "b2b": "6f04217a-46bd-405b-abbb-72df8c551c0b", "local": "1d5888ef-7df5-40d3-86f2-7a786096fef8" },
+        "CF_ACCOUNT_ID": "4d98f031d7294625a7d3ff01ed41d4de",
         "PUBLIC_ADMIN_URL": "https://uaegtm-staging.uaegtm.workers.dev",
         // Cloudflare's official always-pass Turnstile TEST keys (public by design):
         // https://developers.cloudflare.com/turnstile/troubleshooting/testing/

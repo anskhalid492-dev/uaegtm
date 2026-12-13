@@ -10,7 +10,7 @@ Status: reviewed 2026-12-12. Values are never written here, only names and where
 | `ADMIN_TOTP_SECRET` | set by founder via `/admin/setup` | n/a | Authenticator key (base32). Also in the founder's Authy |
 | `ADMIN_SESSION_SECRET` | set by founder via `/admin/setup` | n/a | Signs session cookies. Rotating it signs everyone out |
 | `RESEND_API_KEY` | ✅ set (sending access, `send.uaegtm.com`) | not set (email skipped outside prod) | |
-| `CF_API_TOKEN` | ⬜ pending | ⬜ pending | Account API token `uaegtm-backups`, **D1 Edit only**. Used only by the backup Workflow. Rotate yearly. See [backups](backup-and-rollback.md) |
+| `CF_API_TOKEN` | ✅ set 2026-12-13 | ✅ set 2026-12-13 | User API token `uaegtm-backup`, **UAEGTM account, D1 Edit only**, no expiry. ⚠️ Value pasted in chat 2026-12-13, not rolled: roll before launch. Used only by the backup Workflow. Rotate yearly. See [backups](backup-and-rollback.md) |
 
 ## Plain variables (`wrangler.jsonc` `vars`; public by design)
 | Name | Production | Staging | Development (previews) |
@@ -24,7 +24,8 @@ Status: reviewed 2026-12-12. Values are never written here, only names and where
 | `ADMIN_AUTH_MODE` | `password` | `access` | `access` |
 | `D1_DATABASE_IDS` | core/b2b/local IDs | staging IDs | dev IDs |
 | `PUBLIC_ADMIN_URL` | `https://uaegtm.com` | `https://uaegtm-staging.uaegtm.workers.dev` | — |
-| `CF_ACCOUNT_ID`, `RESTORE_DRILL_DB_ID` | ⬜ pending | ⬜ pending | — (backups not used in previews) |
+| `CF_ACCOUNT_ID` | `4d98f031…` (UAEGTM) | same | — (backups not used in previews) |
+| `RESTORE_DRILL_DB_ID` | ⬜ pending | ⬜ pending | — |
 
 ## Build variables (Worker → Settings → Build → Build variables; build-time only)
 | Name | Production | Staging (production trigger) | Staging (previews trigger) |
