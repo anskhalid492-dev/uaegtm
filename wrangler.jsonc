@@ -32,6 +32,12 @@
       "database_name": "uaegtm-local-db",
       "database_id": "c51ec3b7-84b0-4426-bdcc-61ce838e4584",
       "migrations_dir": "migrations/local"
+    },
+    {
+      // Restore drills only: always emptied before a drill, never migrated (not in DATABASES of deploy-target.mjs).
+      "binding": "RESTORE_DRILL_DB",
+      "database_name": "uaegtm-restore-drill-db",
+      "database_id": "d8bf3022-df75-4371-98ab-ef20de1e4ab2"
     }
   ],
   "workflows": [
@@ -72,6 +78,7 @@
     // Database ids for the D1 export API (backups). Not secret.
     "D1_DATABASE_IDS": { "core": "b3a7918e-b6ca-45c6-bd61-77080a6e51da", "b2b": "1e0f0ec5-ec8d-4dc1-aebe-cc45a96a9724", "local": "c51ec3b7-84b0-4426-bdcc-61ce838e4584" },
     "CF_ACCOUNT_ID": "4d98f031d7294625a7d3ff01ed41d4de",
+    "RESTORE_DRILL_DB_ID": "d8bf3022-df75-4371-98ab-ef20de1e4ab2",
     "PUBLIC_ADMIN_URL": "https://uaegtm.com",
     "TURNSTILE_SITE_KEY": "0x4AAAAAAGrAzO0MEKggy6Jf",
     // Cloudflare Access app "UAEGTM Admin (production)": uaegtm.com + www, paths admin and api/admin.
