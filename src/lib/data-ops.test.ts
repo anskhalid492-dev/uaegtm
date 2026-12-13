@@ -35,6 +35,7 @@ describe("migrations", () => {
       .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
       .all<{ name: string }>();
     expect(results.map((r) => r.name)).toEqual([
+      "account", // customer sign-in (0006, Better Auth)
       "admin_audit_log",
       "app_settings",
       "backup_runs",
@@ -45,8 +46,12 @@ describe("migrations", () => {
       "import_job_events",
       "import_jobs",
       "mapping_templates",
+      "rateLimit",
       "restore_drills",
+      "session",
       "suppressions",
+      "user",
+      "verification",
     ]);
     const { results: em } = await db.prepare("SELECT code, name_en FROM emirates ORDER BY sort_order").all<{ code: string; name_en: string }>();
     expect(em.map((e) => e.name_en)).toEqual(["Abu Dhabi", "Dubai", "Sharjah", "Ajman", "Umm Al Quwain", "Ras Al Khaimah", "Fujairah"]);
