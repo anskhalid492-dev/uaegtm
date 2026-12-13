@@ -1,6 +1,6 @@
 # Decision register
 
-Last updated: 2026-12-12 (Phase 1A). Only the founder moves items to **Confirmed**.
+Last updated: 2026-12-13 (Phase 2 start). Only the founder moves items to **Confirmed**.
 
 ## Confirmed
 
@@ -34,6 +34,9 @@ Last updated: 2026-12-12 (Phase 1A). Only the founder moves items to **Confirmed
 | C-26 | Admin is a full application (sidebar, top bar, search and notification architectures, reusable tables/states); planned sections are visible but clearly unavailable | 2026-12-12 |
 | C-27 | Typeface: IBM Plex Sans (self-hosted; pairs with Plex Sans Arabic for future RTL); Plex Mono only for identifiers. Brand red only as the hoist band and marks | 2026-12-12 |
 | C-29 | Production admin sign-in = password + authenticator app (TOTP), our own code, replacing Cloudflare Access in production (Access login kept refusing the allowed email; root cause not found). Staging and previews keep Cloudflare Access. See [ADR-0001](ADR-0001-production-admin-sign-in.md) | 2026-12-12 |
+| C-36 | **Customer UI is English only.** No translations or Arabic UI planned. Arabic *data* (names, addresses) still displays, sorts and matches correctly, and layouts use logical CSS (start/end, not left/right) since it costs nothing; an i18n framework is not added (supersedes O-05's "RTL-ready" assumption) | 2026-12-13 |
+| C-35 | Error/destructive red is `#B42318` (6.57:1 on white), separate from brand red `#FF0000` (was P-11) | 2026-12-13 |
+| C-34 | Customer sign-in: **email magic link + Google**, no passwords. Turnstile on sign-up/sign-in; library and session design verified against official docs and Workers/D1 before use, recorded in an ADR. Separate from admin sign-in (C-29) (was P-08) | 2026-12-13 |
 | C-33 | Backups (1B.5): Time Travel (30 days) + **nightly SQL exports** of core/B2B/local DBs into private R2 via the D1 export API (Workflow, 02:00 UAE), with SHA-256, per-table row counts, retention 7–365 days (default 30, newest 3 always kept), failure alerts and **restore drills** into an empty drill DB. `CF_API_TOKEN` (D1 Edit) as a Worker Secret. Security headers on every response. Browser e2e tests in CI. See [ADR-0004](ADR-0004-database-backups.md) | 2026-12-13 |
 | C-32 | Import processing (1B.4): Cloudflare **Workflows** run validation (dry run + profile + preview + error report) and import, 1 MiB chunks, each chunk's data + checkpoint in one D1 transaction (exactly-once; resumable). Records go to **staged, unpublished** intake tables in new per-product D1 DBs (`B2B_DB`, `LOCAL_DB`); final schemas after full-file profiling (Phase 3). Source-scoped duplicate keys; suppression list stores SHA-256 hashes only. **Workers Paid active.** See [ADR-0003](ADR-0003-import-processing.md) | 2026-12-12 |
 | C-31 | Import Center (1B.3): files uploaded in 10 MB parts to private R2 (resumable, retried, cancellable); limits 1 GB CSV / 100 MB XLSX (founder-approved); XLSX converted to CSV **in the browser** (original + CSV both kept); analysis runs in the browser and stores aggregates only; mapping against a versioned field catalogue, unmapped columns kept as extra fields; templates versioned. See [ADR-0002](ADR-0002-import-center-uploads-and-analysis.md) | 2026-12-12 |
@@ -46,9 +49,7 @@ Last updated: 2026-12-12 (Phase 1A). Only the founder moves items to **Confirmed
 |---|---|---|---|
 | P-02 | Build the billing core + **one** adapter first (the MoR, since it handles tax without a registered entity), then add the second | Three adapters at once triples webhook/refund/tax edge cases before the first customer exists | [billing](../billing/payments.md) |
 | P-03 | Provider credentials stay in **Worker secrets**; the admin panel shows status, test connectivity and non-secret config (price IDs, enabled, default) but does not store raw API keys in D1 | Keeping secrets out of the database limits the blast radius of an SQL bug or a leaked backup. Alternative: encrypted-at-rest in D1 with a key in a Worker secret | [billing](../billing/payments.md) |
-| P-08 | Auth: email magic link + optional Google sign-in, library on D1 (e.g. Better Auth), Turnstile on sign-up | No Cloudflare customer-auth product; passwordless keeps the support load low | — |
 | P-10 | Playwright smoke tests against staging from Phase 2 (Vitest unit tests are live) | Catch UI regressions before production | [deployment](../operations/deployment.md) |
-| P-11 | Exact error-red token: `#B42318` (6.57:1 on white) | C-18 confirmed the principle; the value needs sign-off | [brand](../brand/brand.md) |
 
 ## Open (need input or evidence)
 
@@ -57,6 +58,5 @@ Last updated: 2026-12-12 (Phase 1A). Only the founder moves items to **Confirmed
 | O-01 | ~~Sample files~~ Received 2026-12-12 (70 B2B rows, 34 local rows), see [profile](../data/sample-profile-2026-12-12.md). Still needed: full-size files for staging benchmarks | Benchmarks |
 | O-03 | Pricing: plans, credit costs per action, trial | Billing implementation |
 | O-04 | First target customer segment (assumed: agencies) | Onboarding, positioning |
-| O-05 | Arabic UI at launch? (assumed: English first, RTL-ready) | Design system |
 | O-06 | Creator data source (official APIs vs a licensed provider) | Phase 5 |
 | O-07 | Search engine choice if D1 fails benchmarks (Postgres via Hyperdrive vs a dedicated engine) | Decided only after benchmarks |

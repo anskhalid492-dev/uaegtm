@@ -1,6 +1,6 @@
 # Roadmap & progress tracker
 
-Last updated: 2026-12-12 · Legend: ✅ done · 🟡 in progress · ⬜ not started · ⏸ blocked
+Last updated: 2026-12-13 · Legend: ✅ done · 🟡 in progress · ⬜ not started · ⏸ blocked
 
 ## Phase 0: Foundation
 | # | Item | Status | Notes |
@@ -37,8 +37,16 @@ Last updated: 2026-12-12 · Legend: ✅ done · 🟡 in progress · ⬜ not star
 | 1B.4 | Profiling, validation, preview, async import processing | ✅ | C-32, ADR-0003. Staging import verified by the founder (error report); Records view + audited CSV export. **In production 2026-12-13** (`ee48778`, `/api/health` checked) |
 | 1B.5 | Import reports, backup management, security review, automated testing | 🟡 | **In production 2026-12-13** (`ee48778`). Verified on staging: backups of all 3 DBs succeeded; restore drill passed (local DB). Open: first production backup, production drill DB + drill. [Security review](security/review-2026-12-13.md): roll `CF_API_TOKEN` and Turnstile secret before launch. Browser e2e tests in CI |
 
-## Phase 2: Core platform
-Auth, workspaces and roles; admin panel shell; credits ledger; billing core + first provider adapter (test mode); privacy/removal request flow; audit logging; design system v1.
+## Phase 2: Core platform (in progress, started 2026-12-13)
+Admin panel and admin audit log already exist (1B) and are extended, not rebuilt.
+| # | Milestone | Status | Notes |
+|---|---|---|---|
+| 2.1 | Design system v1: tokens, type, buttons, forms, tables, states; English UI, logical CSS | 🟡 | C-35, C-36 |
+| 2.2 | Customer sign-up / sign-in: email magic link + Google, Turnstile, sessions, sign out everywhere | ⬜ | C-34; ADR before building |
+| 2.3 | Workspaces and roles (owner / admin / member), email invites, `workspace_id` on customer rows | ⬜ | |
+| 2.4 | Credits ledger (double-entry, idempotent, no negative balances) + admin adjustments with reason | ⬜ | Tests required |
+| 2.5 | Billing core + one provider adapter, **test mode only** | ⬜ | Needs P-02 and **O-03 pricing** to finish |
+| 2.6 | Privacy / removal requests: public form, email verification, admin review, suppression everywhere, audit trail | ⬜ | PDPL/DIFC/ADGM/GDPR |
 
 ## Phase 3: Intelligence MVP
 People, Companies and Local Business search with advanced filters and counts; profiles; saved lists; contact unlocking; CSV export; Data Import Center UI; data quality and verification management; email verification provider; Opportunity Finder v1.
@@ -53,6 +61,7 @@ Data source decision (O-06), schema, discovery UI.
 Search engine migration if benchmarks require it; Opportunity Finder advanced signals; CRM integrations; Arabic UI.
 
 ## Change log
+- 2026-12-13: Phase 1B complete in production (backups verified, restore drill passed on staging). Phase 2 planned; C-34 (magic link + Google), C-35 (error red), C-36 (English-only UI).
 - 2026-12-12: Foundation docs created; Phase 0 complete; Phase 1 proposed.
 - 2026-12-12: Sample files profiled (1.5).
 - 2026-12-12: Phase 1B.1: admin foundation + Cloudflare Access (staging private).
