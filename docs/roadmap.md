@@ -54,6 +54,18 @@ People, Companies and Local Business search with advanced filters and counts; pr
 ## Phase 4: Commercial launch
 Second payment provider; pricing pages; transactional emails; marketing site; load and security review; explicit go-live approval for payments.
 
+### Launch checklist: customer sign-in in production (from Phase 2.2)
+Google project `UAEGTM Production` and its sign-in screen exist (2026-12-13, separate from staging as Google requires). Still to do, in order:
+- [ ] Homepage that describes the product (not only a sign-in page), linking the privacy policy
+- [ ] Privacy policy and terms of service pages on uaegtm.com (wording from the founder or a lawyer; must cover Google user data)
+- [ ] Verify uaegtm.com in Google Search Console
+- [ ] Google OAuth client `UAEGTM production` (origin `https://uaegtm.com`, redirect `https://uaegtm.com/api/auth/callback/google`)
+- [ ] Production Worker secrets: `BETTER_AUTH_SECRET` (new, not staging's), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (type Secret)
+- [ ] Submit brand verification (2-3 business days), then publish the Google app
+- [ ] Private beta test on uaegtm.com: Launch controls → Private beta with only founder addresses on the access list
+- [ ] Rotate `CF_API_TOKEN` and the Turnstile secret (security review O1/O2)
+- [ ] Open sign-in in Launch controls when approved
+
 ## Phase 5: Creator Intelligence
 Data source decision (O-06), schema, discovery UI.
 
