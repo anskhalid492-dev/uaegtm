@@ -194,6 +194,12 @@ const ACTION_LABELS: Record<AuditAction, string> = {
   "launch.controls_changed": "Launch controls changed",
   "launch.access_granted": "Customer access granted",
   "launch.access_revoked": "Customer access removed",
+  "workspace.limits_changed": "Workspace limits changed",
+  "workspace.suspended": "Workspace suspended",
+  "workspace.reactivated": "Workspace reactivated",
+  "admin_note.added": "Internal note added",
+  "invitation.platform_sent": "Beta invitation sent",
+  "invitation.platform_revoked": "Beta invitation revoked",
 };
 
 function targetLink(r: AuditRow) {

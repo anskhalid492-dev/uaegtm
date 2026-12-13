@@ -37,15 +37,18 @@ describe("migrations", () => {
     expect(results.map((r) => r.name)).toEqual([
       "account", // customer sign-in (0006, Better Auth)
       "admin_audit_log",
+      "admin_notes", // workspaces (0008)
       "app_settings",
       "backup_runs",
       "customer_access", // launch controls access list (0007)
+      "customer_profiles",
       "data_sources",
       "emirates",
       "import_file_parts",
       "import_files",
       "import_job_events",
       "import_jobs",
+      "invitations",
       "mapping_templates",
       "rateLimit",
       "restore_drills",
@@ -53,6 +56,9 @@ describe("migrations", () => {
       "suppressions",
       "user",
       "verification",
+      "workspace_events",
+      "workspace_members",
+      "workspaces",
     ]);
     const { results: em } = await db.prepare("SELECT code, name_en FROM emirates ORDER BY sort_order").all<{ code: string; name_en: string }>();
     expect(em.map((e) => e.name_en)).toEqual(["Abu Dhabi", "Dubai", "Sharjah", "Ajman", "Umm Al Quwain", "Ras Al Khaimah", "Fujairah"]);

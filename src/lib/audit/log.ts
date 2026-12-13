@@ -30,7 +30,13 @@ export type AuditAction =
   | "backup.drill_failed"
   | "launch.controls_changed"
   | "launch.access_granted"
-  | "launch.access_revoked";
+  | "launch.access_revoked"
+  | "workspace.limits_changed"
+  | "workspace.suspended"
+  | "workspace.reactivated"
+  | "admin_note.added"
+  | "invitation.platform_sent"
+  | "invitation.platform_revoked";
 
 export type AuditEntry = {
   actor: string;

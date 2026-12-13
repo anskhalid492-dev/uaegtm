@@ -2,7 +2,8 @@
 // Launch controls (C-39) are checked here first, then again inside Better Auth (options.ts gate).
 import { getAuth, getAuthEnv } from "@/lib/auth/server";
 import type { Db } from "@/lib/db/types";
-import { emailAllowed, gateAuthPath, getLaunchControls, hasAccess, normalizeEmail } from "@/lib/launch/controls";
+import { emailAllowed, gateAuthPath, getLaunchControls, normalizeEmail } from "@/lib/launch/controls";
+import { hasAnyAccess } from "@/lib/workspaces/access";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +37,7 @@ async function handle(request: Request) {
     const email = typeof body?.email === "string" ? normalizeEmail(body.email) : "";
     if (email) {
       const exists = Boolean(await core.prepare(`SELECT 1 AS x FROM "user" WHERE email = ?`).bind(email).first());
-      if (!emailAllowed(controls, { exists, hasAccess: await hasAccess(core, email) })) return Response.json({ status: true });
+      if (!emailAllowed(controls, { exists, hasAccess: await hasAnyAccess(core, email) })) return Response.json({ status: true });
     }
   }
   return auth.handler(request);
