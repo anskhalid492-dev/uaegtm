@@ -29,7 +29,20 @@ function friendly(status: number, message?: string) {
   return message && !/internal/i.test(message) ? message : "Something went wrong. Try again in a moment.";
 }
 
-export function SignInForm({ siteKey, googleEnabled, initialError }: { siteKey: string; googleEnabled: boolean; initialError: string | null }) {
+export function SignInForm({
+  siteKey,
+  magicLinkEnabled,
+  googleEnabled,
+  gated,
+  initialError,
+}: {
+  siteKey: string;
+  magicLinkEnabled: boolean;
+  googleEnabled: boolean;
+  /** Some addresses can't get in (private beta / invitation-only): don't promise an email. */
+  gated: boolean;
+  initialError: string | null;
+}) {
   const form = useRef<HTMLFormElement>(null);
   const [email, setEmail] = useState("");
   const [fieldError, setFieldError] = useState<string | null>(null);
@@ -48,7 +61,7 @@ export function SignInForm({ siteKey, googleEnabled, initialError }: { siteKey: 
     }
     setFieldError(null);
     setBusy("email");
-    const r = await post("/sign-in/magic-link", { email: email.trim(), callbackURL: "/app", errorCallbackURL: "/sign-in?error=link" }, captcha());
+    const r = await post("/sign-in/magic-link", { email: email.trim(), callbackURL: "/app", errorCallbackURL: "/sign-in" }, captcha());
     window.turnstile?.reset(); // a token works once
     setBusy(null);
     if (r.ok) setSentTo(email.trim());
@@ -58,7 +71,7 @@ export function SignInForm({ siteKey, googleEnabled, initialError }: { siteKey: 
   async function google() {
     setError(null);
     setBusy("google");
-    const r = await post("/sign-in/social", { provider: "google", callbackURL: "/app", errorCallbackURL: "/sign-in?error=google" }, captcha());
+    const r = await post("/sign-in/social", { provider: "google", callbackURL: "/app", errorCallbackURL: "/sign-in" }, captcha());
     window.turnstile?.reset();
     if (r.ok && r.data.url) {
       window.location.assign(r.data.url);
@@ -72,7 +85,8 @@ export function SignInForm({ siteKey, googleEnabled, initialError }: { siteKey: 
     return (
       <div className="space-y-4" role="status">
         <Notice tone="success" title="Check your email">
-          We sent a sign-in link to <strong className="font-medium">{sentTo}</strong>. It works once and expires in {MAGIC_LINK_TTL_SECONDS / 60} minutes.
+          {gated ? "If this address has access, we've sent a sign-in link to " : "We sent a sign-in link to "}
+          <strong className="font-medium">{sentTo}</strong>. It works once and expires in {MAGIC_LINK_TTL_SECONDS / 60} minutes.
         </Notice>
         <p className="text-sm text-muted">Nothing arrived after a few minutes? Check your spam folder, or send a new link.</p>
         <Button variant="secondary" onClick={() => setSentTo(null)}>
@@ -85,20 +99,26 @@ export function SignInForm({ siteKey, googleEnabled, initialError }: { siteKey: 
   return (
     <form ref={form} onSubmit={sendLink} noValidate className="space-y-4">
       <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer />
-      <Field label="Work email" error={fieldError}>
-        <Input type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.ae" />
-      </Field>
       {error && <Notice tone="error" title={error} />}
-      <Button type="submit" busy={busy === "email"} disabled={busy !== null} className="w-full">
-        Email me a sign-in link
-      </Button>
+      {magicLinkEnabled && (
+        <>
+          <Field label="Work email" error={fieldError}>
+            <Input type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.ae" />
+          </Field>
+          <Button type="submit" busy={busy === "email"} disabled={busy !== null} className="w-full">
+            Email me a sign-in link
+          </Button>
+        </>
+      )}
       {googleEnabled && (
         <>
-          <div className="flex items-center gap-3 text-xs text-muted" aria-hidden>
-            <span className="h-px flex-1 bg-line" />
-            or
-            <span className="h-px flex-1 bg-line" />
-          </div>
+          {magicLinkEnabled && (
+            <div className="flex items-center gap-3 text-xs text-muted" aria-hidden>
+              <span className="h-px flex-1 bg-line" />
+              or
+              <span className="h-px flex-1 bg-line" />
+            </div>
+          )}
           <Button variant="secondary" onClick={google} busy={busy === "google"} disabled={busy !== null} className="w-full">
             <svg aria-hidden width="16" height="16" viewBox="0 0 48 48">
               <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z" />

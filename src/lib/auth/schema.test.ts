@@ -1,6 +1,7 @@
 import { getMigrations } from "better-auth/db/migration";
 import { describe, expect, it } from "vitest";
 import { createTestDb } from "@/lib/db/sqlite-d1.testutil";
+import { dbGate } from "@/lib/launch/gate";
 import { authOptions } from "./options";
 
 const deps = {
@@ -15,7 +16,7 @@ const deps = {
 describe("customer auth schema (C-38)", () => {
   it("our migrations contain exactly what Better Auth needs (no drift)", async () => {
     const db = createTestDb("core");
-    const m = await getMigrations(authOptions({ ...deps, database: db.raw }));
+    const m = await getMigrations(authOptions({ ...deps, database: db.raw, gate: dbGate(db, { APP_ENV: "staging" }) }));
     expect(m.toBeCreated.map((t) => t.table)).toEqual([]);
     expect(m.toBeAdded.map((t) => t.table)).toEqual([]);
   });

@@ -3,6 +3,7 @@
 // Client tables for the data-operations pages. Server pages load the data and
 // pass plain objects in; column rendering lives here because DataTable is a client component.
 
+import type { AuditAction } from "@/lib/audit/log";
 import Link from "next/link";
 import type { AuditRow } from "@/lib/audit/log";
 import { CADENCE_LABELS, PRODUCT_LABELS, USAGE_LABELS } from "@/lib/data-sources/model";
@@ -165,7 +166,8 @@ export function JobFilesTable({ files }: { files: ImportFile[] }) {
   );
 }
 
-const ACTION_LABELS: Record<string, string> = {
+// Typed against every audit action: adding an action without a label fails the build.
+const ACTION_LABELS: Record<AuditAction, string> = {
   "admin.login.success": "Signed in",
   "admin.login.failed": "Failed sign-in",
   "admin.login.locked": "Sign-in blocked (too many attempts)",
@@ -181,6 +183,17 @@ const ACTION_LABELS: Record<string, string> = {
   "mapping_template.saved": "Mapping template saved",
   "import_job.completed": "Import completed",
   "import_job.records_exported": "Imported records downloaded",
+  "backup.settings_changed": "Backup settings changed",
+  "backup.requested": "Backup requested",
+  "backup.succeeded": "Backup succeeded",
+  "backup.failed": "Backup failed",
+  "backup.downloaded": "Backup downloaded",
+  "backup.drill_started": "Restore drill started",
+  "backup.drill_passed": "Restore drill passed",
+  "backup.drill_failed": "Restore drill failed",
+  "launch.controls_changed": "Launch controls changed",
+  "launch.access_granted": "Customer access granted",
+  "launch.access_revoked": "Customer access removed",
 };
 
 function targetLink(r: AuditRow) {
@@ -192,8 +205,11 @@ function targetLink(r: AuditRow) {
         ? `/admin/imports/${r.target_id}`
         : r.target_type === "mapping_template"
           ? "/admin/column-mapping"
-          : null;
-  const label = `${r.target_type.replace("_", " ")} ${r.target_id.slice(0, 8)}`;
+          : r.target_type === "customer_access" || r.target_id === "launch_controls"
+            ? "/admin/launch-controls"
+            : null;
+  // Access-list entries are identified by their email; everything else by a shortened id.
+  const label = r.target_type === "customer_access" ? r.target_id : `${r.target_type.replace("_", " ")} ${r.target_id.slice(0, 8)}`;
   return href ? (
     <Link href={href} className={linkClass}>
       {label}
@@ -231,7 +247,8 @@ export function AuditTable({ rows }: { rows: AuditRow[] }) {
           header: "Action",
           render: (r) => {
             const failed = r.action.startsWith("admin.login.") && r.action !== "admin.login.success";
-            return failed ? <StatusBadge tone="error">{ACTION_LABELS[r.action] ?? r.action}</StatusBadge> : (ACTION_LABELS[r.action] ?? r.action);
+            const label = (ACTION_LABELS as Record<string, string>)[r.action] ?? r.action; // rows from older code may hold other actions
+            return failed ? <StatusBadge tone="error">{label}</StatusBadge> : label;
           },
         },
         { key: "actor", header: "By", render: (r) => r.actor },

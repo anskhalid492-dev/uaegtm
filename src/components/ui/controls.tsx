@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { cx } from "./cx";
 import { useFieldProps } from "./field";
 
@@ -22,7 +23,10 @@ export function Select({ className, children, ...rest }: React.SelectHTMLAttribu
   );
 }
 
-/** Checkbox or radio with its own clickable label (not used inside Field). */
+/**
+ * Checkbox or radio with its own clickable label. The label is the control's name and the
+ * description is announced separately (aria-describedby), so names stay short and unambiguous.
+ */
 export function Choice({
   type = "checkbox",
   label,
@@ -30,12 +34,25 @@ export function Choice({
   className,
   ...rest
 }: Omit<React.InputHTMLAttributes<HTMLInputElement>, "type"> & { type?: "checkbox" | "radio"; label: React.ReactNode; description?: React.ReactNode }) {
+  const id = useId();
   return (
     <label className={cx("flex items-start gap-2.5 text-sm", rest.disabled ? "cursor-not-allowed text-subtle" : "cursor-pointer", className)}>
-      <input type={type} {...rest} className="mt-0.5 h-4 w-4 shrink-0 accent-brand-green" />
+      <input
+        type={type}
+        {...rest}
+        aria-labelledby={`${id}-label`}
+        aria-describedby={description ? `${id}-desc` : undefined}
+        className="mt-0.5 h-4 w-4 shrink-0 accent-brand-green"
+      />
       <span>
-        <span className="font-medium">{label}</span>
-        {description && <span className="block text-xs text-muted">{description}</span>}
+        <span id={`${id}-label`} className="font-medium">
+          {label}
+        </span>
+        {description && (
+          <span id={`${id}-desc`} className="block text-xs text-muted">
+            {description}
+          </span>
+        )}
       </span>
     </label>
   );

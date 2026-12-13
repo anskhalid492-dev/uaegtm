@@ -39,6 +39,7 @@ describe("migrations", () => {
       "admin_audit_log",
       "app_settings",
       "backup_runs",
+      "customer_access", // launch controls access list (0007)
       "data_sources",
       "emirates",
       "import_file_parts",

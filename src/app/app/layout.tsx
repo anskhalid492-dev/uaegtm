@@ -9,7 +9,8 @@ export const dynamic = "force-dynamic";
 const SOON = ["People", "Companies", "Local businesses", "Saved lists", "Exports"];
 
 export default async function CustomerLayout({ children }: { children: React.ReactNode }) {
-  const { session } = await getCustomerSession();
+  const { session, controls } = await getCustomerSession();
+  if (controls.maintenance) redirect("/sign-in");
   if (!session) redirect("/sign-in");
 
   return (
@@ -23,13 +24,13 @@ export default async function CustomerLayout({ children }: { children: React.Rea
             Home
           </Link>
           {SOON.map((n) => (
-            <span key={n} className="flex items-center justify-between gap-3 rounded px-2.5 py-2 text-sm text-muted">
+            <span key={n} className="hidden items-center justify-between gap-3 rounded px-2.5 py-2 text-sm text-muted lg:flex">
               {n}
               <span className="text-xs">Soon</span>
             </span>
           ))}
         </nav>
-        <div className="mt-auto hidden space-y-2 border-t border-line pt-4 lg:block">
+        <div className="space-y-2 border-t border-line pt-4 lg:mt-auto">
           <p className="truncate text-sm font-medium" title={session.user.email}>
             {session.user.email}
           </p>

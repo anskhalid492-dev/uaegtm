@@ -3,6 +3,8 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { betterAuth } from "better-auth";
 import { authConfig, type AuthEnv } from "./config";
 import { deliverMagicLink, type MailEnv, type OutboxKv } from "./mail";
+import type { Db } from "@/lib/db/types";
+import { dbGate } from "@/lib/launch/gate";
 import { authOptions } from "./options";
 
 type Env = AuthEnv & MailEnv & { DB: D1Database; KV?: OutboxKv };
@@ -28,6 +30,7 @@ export async function getAuth(requestOrigin?: string) {
       turnstileSecret: cfg.turnstile.secret,
       sendMagicLink: ({ email, url }) => deliverMagicLink(env, env.KV, email, url, cfg.e2e),
       waitUntil: (p) => ctx.waitUntil(p),
+      gate: dbGate(env.DB as unknown as Db, env),
     }),
   );
 }

@@ -9,9 +9,9 @@ Status: reviewed 2026-12-12. Values are never written here, only names and where
 | `ADMIN_PASSWORD_HASH` | set by founder via `/admin/setup` | n/a (Access mode) | PBKDF2-SHA256 hash; the password itself is never stored |
 | `ADMIN_TOTP_SECRET` | set by founder via `/admin/setup` | n/a | Authenticator key (base32). Also in the founder's Authy |
 | `ADMIN_SESSION_SECRET` | set by founder via `/admin/setup` | n/a | Signs session cookies. Rotating it signs everyone out |
-| `RESEND_API_KEY` | ✅ set (sending access, `send.uaegtm.com`) | ⬜ needed for sign-in links on staging (sent to `ADMIN_EMAILS` only) | |
-| `BETTER_AUTH_SECRET` | ⬜ pending | ⬜ pending | Customer sign-in (C-38). 48+ random characters, different per environment. Rotating it signs every customer out |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | ⬜ optional | ⬜ optional | One Google OAuth client per environment; without them the Google button is hidden and magic links still work |
+| `RESEND_API_KEY` | ✅ set (sending access, `send.uaegtm.com`) | ✅ own key `uaegtm-staging`, set 2026-12-13 (sign-in links to `ADMIN_EMAILS` only) | |
+| `BETTER_AUTH_SECRET` | ⬜ at launch | ✅ set 2026-12-13 | Customer sign-in (C-38). 48+ random characters, different per environment. Rotating it signs every customer out |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | ⬜ at launch (own client) | ⬜ in progress | One Google OAuth client per environment, type **Secret** for both (a Text var is wiped on deploy). Redirect URI `<PUBLIC_APP_URL>/api/auth/callback/google`. Without them the Google button is hidden |
 | `CF_API_TOKEN` | ✅ set 2026-12-13 | ✅ set 2026-12-13 | User API token `uaegtm-backup`, **UAEGTM account, D1 Edit only**, no expiry. ⚠️ Value pasted in chat 2026-12-13, not rolled: roll before launch. Used only by the backup Workflow. Rotate yearly. See [backups](backup-and-rollback.md) |
 
 ## Plain variables (`wrangler.jsonc` `vars`; public by design)

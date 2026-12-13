@@ -1,13 +1,26 @@
-// Server-only: the signed-in customer for this request, or null. Never grants admin access.
+// Server-only: the signed-in customer for this request, after launch controls (C-39).
+// Never grants admin access.
 import { headers } from "next/headers";
-import { getAuth } from "./server";
+import type { Db } from "@/lib/db/types";
+import { emailAllowed, getLaunchControls, hasAccess, type LaunchControls } from "@/lib/launch/controls";
+import { getAuth, getAuthEnv } from "./server";
+
+export async function getLaunchState(): Promise<LaunchControls> {
+  const { env } = await getAuthEnv();
+  return getLaunchControls(env.DB as unknown as Db, env);
+}
 
 export async function getCustomerSession() {
   const h = await headers();
   const host = h.get("host");
   const proto = h.get("x-forwarded-proto") ?? "https";
+  const controls = await getLaunchState();
   const auth = await getAuth(host ? `${proto}://${host}` : undefined);
-  if (!auth) return { configured: false as const, session: null };
-  const session = await auth.api.getSession({ headers: h }).catch(() => null);
-  return { configured: true as const, session, auth };
+  if (!auth) return { configured: false as const, controls, session: null };
+  const raw = await auth.api.getSession({ headers: h }).catch(() => null);
+  if (!raw) return { configured: true as const, controls, session: null, auth };
+  // An existing session stops working as soon as sign-in closes or beta access is removed.
+  const { env } = await getAuthEnv();
+  const ok = emailAllowed(controls, { exists: true, hasAccess: await hasAccess(env.DB as unknown as Db, raw.user.email) });
+  return { configured: true as const, controls, session: ok ? raw : null, auth };
 }

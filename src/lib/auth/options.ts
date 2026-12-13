@@ -4,6 +4,7 @@
 
 import type { BetterAuthOptions } from "better-auth";
 import { captcha, magicLink } from "better-auth/plugins";
+import { emailAllowed, type LaunchControls } from "@/lib/launch/controls";
 
 export const MAGIC_LINK_TTL_SECONDS = 15 * 60;
 export const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
@@ -14,6 +15,15 @@ export const TURNSTILE_ACTION = "customer-sign-in";
 export const CAPTCHA_ENDPOINTS = ["/sign-in/magic-link", "/sign-in/social"];
 
 export type MagicLinkMail = { email: string; url: string };
+
+/** Launch controls (C-39) as seen by Better Auth; enforced inside the library, not only at the route. */
+export type AuthGate = {
+  controls: () => Promise<LaunchControls>;
+  hasAccess: (email: string) => Promise<boolean>;
+  emailOfUser: (userId: string) => Promise<string | null>;
+};
+
+const DENIED = { error: "access_denied", errorDescription: "This account can't sign in right now." };
 
 export type AuthDeps = {
   /** D1 binding in the Worker; node:sqlite DatabaseSync in tests. */
@@ -26,6 +36,7 @@ export type AuthDeps = {
   google?: { clientId: string; clientSecret: string } | null;
   turnstileSecret: string;
   sendMagicLink: (mail: MagicLinkMail) => Promise<void>;
+  gate: AuthGate;
   /** Runs work after the response (ctx.waitUntil in the Worker). */
   waitUntil?: (p: Promise<unknown>) => void;
 };
@@ -46,8 +57,35 @@ export function authOptions(d: AuthDeps): BetterAuthOptions {
     account: {
       // We never call Google on the customer's behalf; any tokens Google returns are encrypted at rest.
       encryptOAuthTokens: true,
-      // Google and magic link on the same verified address are one account; nothing else links.
-      accountLinking: { enabled: true, trustedProviders: ["google"], allowDifferentEmails: false },
+      // One account per verified address: Google joins an existing account only when Google says the
+      // address is verified AND our account's address is verified (every magic-link account is).
+      // No provider is trusted blindly; different addresses never link.
+      accountLinking: { enabled: true, trustedProviders: [], requireLocalEmailVerified: true, allowDifferentEmails: false, disableImplicitLinking: false },
+    },
+    user: {
+      // Runs before create-user, link-account and OAuth sign-in, for every method.
+      validateUserInfo: async ({ user, source }) => {
+        const c = await d.gate.controls();
+        if (source.method === "oauth" && !c.googleSignIn) return DENIED;
+        // Only addresses Google itself has verified, for new accounts as well as linking.
+        if (source.method === "oauth" && user.emailVerified !== true) return { error: "email_not_verified", errorDescription: "Google hasn't verified this email address." };
+        if (source.method === "magic-link" && !c.magicLinkSignIn) return DENIED;
+        const email = typeof user.email === "string" ? user.email : "";
+        const allowed = emailAllowed(c, { exists: source.action !== "create-user", hasAccess: email ? await d.gate.hasAccess(email) : false });
+        return allowed ? undefined : DENIED;
+      },
+    },
+    databaseHooks: {
+      session: {
+        create: {
+          // Every new session, including returning magic-link sign-ins that validateUserInfo doesn't see.
+          before: async (session) => {
+            const c = await d.gate.controls();
+            const email = await d.gate.emailOfUser(String(session.userId));
+            if (!email || !emailAllowed(c, { exists: true, hasAccess: await d.gate.hasAccess(email) })) return false;
+          },
+        },
+      },
     },
     socialProviders: d.google
       ? {
@@ -65,7 +103,8 @@ export function authOptions(d: AuthDeps): BetterAuthOptions {
       window: 60,
       max: 60,
       customRules: {
-        "/sign-in/magic-link": { window: 300, max: 5 },
+        // 10 per 5 min per IP: tight against abuse, while a whole office behind one address can still sign in.
+        "/sign-in/magic-link": { window: 300, max: 10 },
         "/magic-link/verify": { window: 60, max: 10 },
         "/sign-in/social": { window: 60, max: 10 },
       },

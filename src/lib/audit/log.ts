@@ -27,7 +27,10 @@ export type AuditAction =
   | "backup.downloaded"
   | "backup.drill_started"
   | "backup.drill_passed"
-  | "backup.drill_failed";
+  | "backup.drill_failed"
+  | "launch.controls_changed"
+  | "launch.access_granted"
+  | "launch.access_revoked";
 
 export type AuditEntry = {
   actor: string;
