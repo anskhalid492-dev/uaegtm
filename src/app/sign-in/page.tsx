@@ -6,6 +6,7 @@ import { authConfig } from "@/lib/auth/config";
 import { getAuthEnv } from "@/lib/auth/server";
 import { getCustomerSession } from "@/lib/auth/session";
 import { isGated } from "@/lib/launch/controls";
+import { safeNext } from "@/lib/auth/next-path";
 import { SignInForm } from "./sign-in-form";
 
 export const dynamic = "force-dynamic";
@@ -42,12 +43,14 @@ function errorMessage(code: string): string {
   }
 }
 
-export default async function SignInPage({ searchParams }: { searchParams: Promise<{ error?: string | string[] }> }) {
+export default async function SignInPage({ searchParams }: { searchParams: Promise<{ error?: string | string[]; next?: string | string[] }> }) {
   const { session, controls } = await getCustomerSession();
-  if (session) redirect("/app");
+  const params = await searchParams;
+  const next = safeNext(params.next);
+  if (session) redirect(next);
   const { env } = await getAuthEnv();
   const cfg = authConfig(env, "http://localhost");
-  const raw = (await searchParams).error;
+  const raw = params.error;
   const error = Array.isArray(raw) ? raw.at(-1) : raw;
 
   return (
@@ -71,6 +74,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
                 googleEnabled={Boolean(cfg.google) && controls.googleSignIn}
                 gated={isGated(controls)}
                 initialError={error ? errorMessage(error) : null}
+                next={next}
               />
             )}
           </div>

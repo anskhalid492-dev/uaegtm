@@ -1,0 +1,106 @@
+"use client";
+// Sidebar workspace switcher: current workspace, your role, switch, create, settings.
+// Switching only records a preference; every server request re-checks membership.
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useId, useRef, useState } from "react";
+import { cx, Notice, Spinner } from "@/components/ui";
+import { act } from "./act";
+
+export type SwitcherWorkspace = { id: string; name: string; initials: string; role: string; suspended: boolean };
+
+export function WorkspaceAvatar({ initials, className }: { initials: string; className?: string }) {
+  return (
+    <span aria-hidden className={cx("inline-flex h-7 w-7 shrink-0 items-center justify-center rounded bg-ink text-xs font-semibold text-white", className)}>
+      {initials}
+    </span>
+  );
+}
+
+export function WorkspaceSwitcher({ current, all, canCreate }: { current: SwitcherWorkspace; all: SwitcherWorkspace[]; canCreate: boolean }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const panelId = useId();
+  const root = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [open]);
+
+  async function switchTo(id: string) {
+    setBusy(id);
+    setError(null);
+    const r = await act({ action: "switch_workspace", workspaceId: id });
+    setBusy(null);
+    if (!r.ok) return setError(r.error);
+    setOpen(false);
+    router.replace("/app");
+    router.refresh();
+  }
+
+  return (
+    <div ref={root} className="relative">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-center gap-2.5 rounded border border-line bg-white px-2.5 py-2 text-start hover:border-line-strong focus-visible:outline-2 focus-visible:outline-brand-green"
+      >
+        <WorkspaceAvatar initials={current.initials} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium">{current.name}</span>
+          <span className="block text-xs text-muted">{current.role}</span>
+        </span>
+        <svg aria-hidden viewBox="0 0 16 16" className="h-4 w-4 text-muted">
+          <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" />
+        </svg>
+        <span className="sr-only">Switch workspace</span>
+      </button>
+      {open && (
+        <div id={panelId} className="absolute inset-x-0 z-20 mt-1 rounded border border-line-strong bg-white py-1 shadow-lg">
+          <p className="px-3 pb-1 pt-2 text-xs text-muted">Your workspaces</p>
+          <ul>
+            {all.map((w) => (
+              <li key={w.id}>
+                <button
+                  type="button"
+                  disabled={w.id === current.id || w.suspended || busy !== null}
+                  aria-current={w.id === current.id ? "true" : undefined}
+                  onClick={() => switchTo(w.id)}
+                  className="flex w-full items-center gap-2.5 px-3 py-1.5 text-start text-sm hover:bg-surface disabled:cursor-default disabled:hover:bg-transparent"
+                >
+                  <WorkspaceAvatar initials={w.initials} className="h-6 w-6 text-[10px]" />
+                  <span className="min-w-0 flex-1 truncate">{w.name}</span>
+                  {busy === w.id ? <Spinner /> : w.id === current.id ? <span className="text-xs text-brand-green-hover">Current</span> : w.suspended ? <span className="text-xs text-muted">Suspended</span> : null}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {error && <Notice tone="error" className="mx-2 my-1">{error}</Notice>}
+          <div className="mt-1 border-t border-line pt-1">
+            <Link href="/app/settings" onClick={() => setOpen(false)} className="block px-3 py-1.5 text-sm hover:bg-surface">
+              Workspace settings
+            </Link>
+            {canCreate && (
+              <Link href="/app/workspaces/new" onClick={() => setOpen(false)} className="block px-3 py-1.5 text-sm hover:bg-surface">
+                Create workspace
+              </Link>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

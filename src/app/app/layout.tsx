@@ -1,28 +1,43 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Logo } from "@/components/ui";
-import { getCustomerSession } from "@/lib/auth/session";
+import { WorkspaceSwitcher, type SwitcherWorkspace } from "@/components/app/workspace-switcher";
+import { Logo, Notice } from "@/components/ui";
+import { canCreateWorkspace } from "@/lib/workspaces/access";
+import { can } from "@/lib/workspaces/authz";
+import { initials, ROLE_LABELS, type Workspace, type Role } from "@/lib/workspaces/model";
+import { requireWorkspacePage } from "@/lib/workspaces/server";
 import { SignOutButton } from "./sign-out-button";
 
 export const dynamic = "force-dynamic";
 
 const SOON = ["People", "Companies", "Local businesses", "Saved lists", "Exports"];
 
+const toSwitcher = (w: Workspace, role: Role): SwitcherWorkspace => ({ id: w.id, name: w.name, initials: initials(w.name), role: ROLE_LABELS[role], suspended: w.status !== "active" });
+
 export default async function CustomerLayout({ children }: { children: React.ReactNode }) {
-  const { session, controls } = await getCustomerSession();
-  if (controls.maintenance) redirect("/sign-in");
-  if (!session) redirect("/sign-in");
+  const { session, core, actor, controls, resolved } = await requireWorkspacePage();
+  if (!session.user.name?.trim()) redirect("/onboarding");
+
+  const all = resolved.all.map((m) => toSwitcher(m.workspace, m.role));
+  const current = resolved.kind === "ok" ? toSwitcher(resolved.context.workspace, resolved.context.role) : toSwitcher(resolved.workspace, resolved.all.find((m) => m.workspace.id === resolved.workspace.id)!.role);
+  const canCreate = await canCreateWorkspace(core, controls, actor.email);
+  const role = resolved.kind === "ok" ? resolved.context.role : null;
 
   return (
     <div className="flex min-h-screen flex-col bg-white lg:flex-row">
-      <aside aria-label="Product navigation" className="flex shrink-0 flex-col gap-6 border-b border-line bg-surface px-4 py-5 lg:min-h-screen lg:w-60 lg:border-b-0 lg:border-e">
-        <Link href="/app" aria-label="UAEGTM home">
+      <aside aria-label="Product navigation" className="flex shrink-0 flex-col gap-5 border-b border-line bg-surface px-4 py-5 lg:min-h-screen lg:w-64 lg:border-b-0 lg:border-e">
+        <Link href="/app" aria-label="UAEGTM home" className="self-start">
           <Logo size={17} />
         </Link>
-        <nav className="flex flex-wrap gap-1 lg:flex-col">
-          <Link href="/app" className="rounded px-2.5 py-2 text-sm font-medium text-brand-green-hover hover:bg-white">
-            Home
-          </Link>
+        <WorkspaceSwitcher current={current} all={all} canCreate={canCreate} />
+        <nav className="flex flex-wrap gap-1 lg:flex-col" aria-label="Workspace">
+          {resolved.kind === "ok" && (
+            <>
+              <NavLink href="/app">Home</NavLink>
+              {role && can(role, "members.view") && <NavLink href="/app/settings/team">Team</NavLink>}
+              <NavLink href="/app/settings">Settings</NavLink>
+            </>
+          )}
           {SOON.map((n) => (
             <span key={n} className="hidden items-center justify-between gap-3 rounded px-2.5 py-2 text-sm text-muted lg:flex">
               {n}
@@ -32,8 +47,9 @@ export default async function CustomerLayout({ children }: { children: React.Rea
         </nav>
         <div className="space-y-2 border-t border-line pt-4 lg:mt-auto">
           <p className="truncate text-sm font-medium" title={session.user.email}>
-            {session.user.email}
+            {session.user.name}
           </p>
+          <p className="truncate text-xs text-muted">{session.user.email}</p>
           <div className="flex gap-3 text-sm">
             <Link href="/app/account" className="text-muted hover:text-ink">
               Account
@@ -42,7 +58,26 @@ export default async function CustomerLayout({ children }: { children: React.Rea
           </div>
         </div>
       </aside>
-      <main className="min-w-0 flex-1 px-5 py-8 lg:px-10">{children}</main>
+      <main className="min-w-0 flex-1 px-5 py-8 lg:px-10">
+        {resolved.kind === "suspended" ? (
+          <div className="max-w-2xl">
+            <Notice tone="warn" title={`${resolved.workspace.name} is suspended`}>
+              Nobody can use this workspace until UAEGTM reactivates it. If you think this is a mistake, contact the UAEGTM team.
+              {all.some((w) => !w.suspended) ? " You can switch to another workspace from the menu." : ""}
+            </Notice>
+          </div>
+        ) : (
+          children
+        )}
+      </main>
     </div>
+  );
+}
+
+function NavLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <Link href={href} className="rounded px-2.5 py-2 text-sm font-medium text-ink hover:bg-white">
+      {children}
+    </Link>
   );
 }

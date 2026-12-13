@@ -15,6 +15,7 @@ export function ConfirmDialog({
   confirmLabel,
   tone = "danger",
   busy = false,
+  confirmDisabled = false,
   onConfirm,
   onCancel,
 }: {
@@ -24,6 +25,8 @@ export function ConfirmDialog({
   confirmLabel: string;
   tone?: "danger" | "primary";
   busy?: boolean;
+  /** Keeps the confirm button off until an extra step (a checkbox, typed name) is done. */
+  confirmDisabled?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -55,7 +58,7 @@ export function ConfirmDialog({
         <Button variant="secondary" onClick={onCancel} disabled={busy}>
           Cancel
         </Button>
-        <Button variant={tone} onClick={onConfirm} busy={busy} autoFocus={tone === "primary"}>
+        <Button variant={tone} onClick={onConfirm} busy={busy} disabled={confirmDisabled} autoFocus={tone === "primary"}>
           {confirmLabel}
         </Button>
       </div>

@@ -1,0 +1,114 @@
+// Customer workspace actions (C-41): one validated entry point behind POST /api/app/actions.
+// The route handles the session, same-origin and launch controls; this module validates the body
+// and calls the service, which re-checks membership, role and workspace status every time.
+
+import type { Db } from "@/lib/db/types";
+import type { LaunchControls } from "@/lib/launch/controls";
+import { canCreateWorkspace } from "./access";
+import { acceptInvitation, inviteToWorkspace, resendWorkspaceInvitation, revokeWorkspaceInvitation, type InvitationRow } from "./invitations";
+import { fail, ROLES, type Actor, type Fail, type Role } from "./model";
+import {
+  changeRole,
+  createWorkspace,
+  deleteWorkspace,
+  getMembership,
+  leaveWorkspace,
+  removeMember,
+  setFullName,
+  switchWorkspace,
+  transferOwnership,
+  updateWorkspace,
+  validateWorkspaceInput,
+} from "./service";
+
+export type ActionDeps = {
+  controls: LaunchControls;
+  sessionCreatedAt: Date | string;
+  /** Sends the invitation email (or records it in the local test outbox). */
+  sendInvitation: (invitation: InvitationRow, token: string, workspaceName: string, inviterName: string | null) => Promise<void>;
+};
+
+export type ActionResult = { ok: true; [k: string]: unknown } | Fail;
+
+const str = (v: unknown, max = 200) => (typeof v === "string" && v.length <= max ? v : "");
+const id = (v: unknown) => (typeof v === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(v) ? v : "");
+const role = (v: unknown): Role | null => ((ROLES as readonly string[]).includes(v as string) ? (v as Role) : null);
+
+export async function runAction(core: Db, actor: Actor, raw: unknown, deps: ActionDeps): Promise<ActionResult> {
+  if (!raw || typeof raw !== "object") return fail(400, "Invalid request.");
+  const b = raw as Record<string, unknown>;
+  const ws = id(b.workspaceId);
+
+  switch (b.action) {
+    case "onboard": {
+      // Name always; a workspace only when this person may create one (invited people join instead).
+      const n = await setFullName(core, actor.userId, b.fullName);
+      if (!n.ok) return n;
+      if (b.workspace === undefined || b.workspace === null) return { ok: true };
+      if (!(await canCreateWorkspace(core, deps.controls, actor.email))) return fail(403, "Creating workspaces needs an invitation during the private beta.");
+      const input = validateWorkspaceInput(b.workspace, { requirePrimaryUse: true });
+      if ("ok" in input) return input;
+      const r = await createWorkspace(core, actor, input);
+      return r.ok ? { ok: true, workspaceId: r.workspace.id } : r;
+    }
+    case "create_workspace": {
+      if (!(await canCreateWorkspace(core, deps.controls, actor.email))) return fail(403, "Creating workspaces needs an invitation during the private beta.");
+      const input = validateWorkspaceInput(b.workspace, { requirePrimaryUse: true });
+      if ("ok" in input) return input;
+      const r = await createWorkspace(core, actor, input);
+      return r.ok ? { ok: true, workspaceId: r.workspace.id } : r;
+    }
+    case "switch_workspace":
+      return switchWorkspace(core, actor, ws);
+    case "update_workspace": {
+      const input = validateWorkspaceInput(b.workspace, { requirePrimaryUse: false });
+      if ("ok" in input) return input;
+      return updateWorkspace(core, actor, ws, input);
+    }
+    case "delete_workspace":
+      return deleteWorkspace(core, actor, ws, str(b.confirmName, 100), deps.sessionCreatedAt);
+    case "invite": {
+      const r = role(b.role);
+      if (!r || r === "owner") return fail(400, "Choose Admin or Member.");
+      const res = await inviteToWorkspace(core, actor, ws, str(b.email, 254), r);
+      if (!res.ok) return res;
+      const m = await getMembership(core, actor.userId, ws);
+      await deps.sendInvitation(res.invitation, res.token, m!.workspace.name, await inviterName(core, actor.userId));
+      return { ok: true, invitationId: res.invitation.id };
+    }
+    case "resend_invitation": {
+      const res = await resendWorkspaceInvitation(core, actor, ws, id(b.invitationId));
+      if (!res.ok) return res;
+      const m = await getMembership(core, actor.userId, ws);
+      await deps.sendInvitation(res.invitation, res.token, m!.workspace.name, await inviterName(core, actor.userId));
+      return { ok: true };
+    }
+    case "revoke_invitation":
+      return revokeWorkspaceInvitation(core, actor, ws, id(b.invitationId));
+    case "change_role": {
+      const r = role(b.role);
+      if (!r) return fail(400, "Choose a role.");
+      return changeRole(core, actor, ws, id(b.userId), r);
+    }
+    case "remove_member":
+      return removeMember(core, actor, ws, id(b.userId));
+    case "leave_workspace":
+      return leaveWorkspace(core, actor, ws);
+    case "transfer_ownership":
+      return transferOwnership(core, actor, ws, id(b.userId), b.confirm === true, deps.sessionCreatedAt);
+    case "accept_invitation": {
+      const token = str(b.token, 100);
+      const invitationId = id(b.invitationId);
+      if (!token && !invitationId) return fail(400, "Invalid invitation.");
+      const r = await acceptInvitation(core, actor, token ? { token } : { id: invitationId });
+      return r.ok ? { ok: true, workspaceId: r.workspaceId } : r;
+    }
+    default:
+      return fail(400, "Unknown action.");
+  }
+}
+
+async function inviterName(core: Db, userId: string): Promise<string | null> {
+  const u = await core.prepare(`SELECT name FROM "user" WHERE id = ?`).bind(userId).first<{ name: string }>();
+  return u?.name?.trim() || null;
+}

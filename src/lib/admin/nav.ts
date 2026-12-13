@@ -54,8 +54,8 @@ export const ADMIN_NAV: NavSection[] = [
   {
     label: "Customer management",
     items: [
-      { label: "Customers", slug: "customers", status: "planned", phase: "Phase 2", purpose: "Customer accounts and their activity." },
-      { label: "Workspaces", slug: "workspaces", status: "planned", phase: "Phase 2", purpose: "Workspaces, members and roles." },
+      { label: "Customers", slug: "customers", status: "available", purpose: "Customer accounts, their workspaces, invitations, activity and internal notes." },
+      { label: "Workspaces", slug: "workspaces", status: "available", purpose: "Workspaces, members and invitations; suspend or reactivate; technical limits." },
       { label: "Subscriptions", slug: "subscriptions", status: "planned", phase: "Phase 2", purpose: "Plans each workspace is on." },
       { label: "Credit management", slug: "credits", status: "planned", phase: "Phase 2", purpose: "Credit balances and the credit ledger." },
     ],

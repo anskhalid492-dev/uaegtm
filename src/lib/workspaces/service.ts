@@ -55,7 +55,7 @@ function slugify(name: string): string {
 
 const WS_COLS = "w.id, w.name, w.slug, w.website, w.industry, w.company_size, w.primary_use, w.status, w.status_reason, w.created_by, w.created_at";
 
-/** Workspaces this person belongs to, active ones only (suspended ones are listed separately). */
+/** Workspaces this person belongs to, active and suspended (deleted ones are gone). */
 export async function listMemberships(core: Db, userId: string): Promise<Membership[]> {
   const { results } = await core
     .prepare(`SELECT ${WS_COLS}, m.role FROM workspace_members m JOIN workspaces w ON w.id = m.workspace_id WHERE m.user_id = ? AND w.status <> 'deleted' ORDER BY w.name COLLATE NOCASE`)

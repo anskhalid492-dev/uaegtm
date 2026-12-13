@@ -30,6 +30,18 @@ Tables required by Better Auth 1.7.30, named by the library (camelCase, singular
 | `verification` | Pending magic links | Token stored hashed; 15 min, single use; deleted nightly |
 | `rateLimit` | Request counters per client IP and endpoint | Rows older than a day deleted nightly |
 
+## Workspaces (0008, C-41, ADR-0006)
+| Table | What it holds | Rules |
+|---|---|---|
+| `workspaces` | Name, slug, optional website/industry/size, main use, `status` active / suspended / deleted (+ reason, who, when) | Deleted is a soft delete: members lose access, pending invitations are revoked. Suspension reason is internal |
+| `workspace_members` | (workspace, user) → role owner / admin / member | Triggers raise `last_owner` if a change would leave an active workspace without an owner, so concurrent requests can't bypass the rule |
+| `invitations` | `kind` workspace (with role) or platform (private beta); email, `token_hash` (SHA-256 of a 32-byte random token), status pending / accepted / revoked / expired, 7-day expiry, send count | One pending invitation per (kind, workspace, email). Accepting is a conditional update, so a token works once |
+| `customer_profiles` | Onboarding time, last workspace used | The last workspace is a preference only; membership is re-checked on every request |
+| `workspace_events` | Workspace activity: who did what, to which target | Shown to admins; not shown to customers yet |
+| `admin_notes` | Internal notes on customers and workspaces | Admin only; the audit log records that a note was added, not its text |
+
+Future customer resources (subscription, credits, lists, saved searches, unlocks, exports, usage, API keys) carry `workspace_id` and are checked through `authorize()` in `src/lib/workspaces/service.ts`.
+
 ## Import job columns added in 0004
 `workflow_instance` (running Workflow), `profile` (validation result, aggregates only), `report` (final import report), `progress` (live progress of the running step).
 

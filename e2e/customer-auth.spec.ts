@@ -1,60 +1,8 @@
-import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { blockTurnstile, onboard, outboxLinkOrNull, requestLink, setControls, WCAG } from "./helpers";
 
-// Customer sign-in (C-38) in the guarded local test mode: links land in a KV outbox (see e2e/serve.mjs).
-const ROOT = path.resolve(__dirname, "..");
-const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
-
-function outboxLinkOrNull(email: string): string | null {
-  try {
-    return outboxLink(email);
-  } catch {
-    return null;
-  }
-}
-
-function outboxLink(email: string): string {
-  const out = execFileSync("npx", ["wrangler", "kv", "key", "get", `e2e-outbox:${email.toLowerCase()}`, "--binding", "KV", "--local", "--persist-to", ".wrangler/e2e-state", "--text"], { cwd: ROOT, encoding: "utf8" });
-  const link = out.trim().split("\n").find((l) => l.startsWith("http"));
-  if (!link) throw new Error(`no sign-in link for ${email}`);
-  return link;
-}
-
-const adminToken = () => (JSON.parse(readFileSync(path.join(__dirname, ".auth.json"), "utf8")) as { token: string }).token;
-async function adminSignIn(page: Page) {
-  await page.context().addCookies([{ name: "__Host-uaegtm_admin", value: adminToken(), domain: "localhost", path: "/", secure: true, httpOnly: true, sameSite: "Strict" }]);
-}
-
-/** Changes launch controls through the admin page, as an admin would. */
-async function setControls(page: Page, change: (p: Page) => Promise<void>) {
-  await adminSignIn(page);
-  await page.goto("/admin/launch-controls");
-  await change(page);
-  await page.getByRole("button", { name: "Save launch controls" }).click();
-  await expect(page.getByText("Launch controls saved.")).toBeVisible();
-}
-
-let ipCounter = 0;
-async function blockTurnstile(page: Page) {
-  // Each visitor arrives from its own address, as real customers do (rate limits are per address).
-  await page.setExtraHTTPHeaders({ "cf-connecting-ip": `198.51.100.${(ipCounter = (ipCounter % 250) + 1)}` });
-  await page.route("https://challenges.cloudflare.com/**", (r) => r.abort()); // not reachable offline; test mode skips it
-}
-
-async function requestLink(page: Page, email: string) {
-  await blockTurnstile(page);
-  await page.goto("/sign-in");
-  await page.getByLabel("Work email").fill(email);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await expect(page.getByText("Check your email")).toBeVisible();
-  await expect(page.getByText(email)).toBeVisible();
-  if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/check-email.png" });
-  return outboxLink(email);
-}
-
+// Customer sign-in (C-38) and launch controls (C-39) in the guarded local test mode.
 test.describe.configure({ mode: "serial" });
 
 test("signed-out visitors are sent to sign-in; the page is accessible and validates email", async ({ page }) => {
@@ -73,9 +21,9 @@ test("signed-out visitors are sent to sign-in; the page is accessible and valida
 test("a magic link signs in once, and a customer session never opens the admin panel", async ({ page, browser }) => {
   const link = await requestLink(page, "First.Customer@Example.com");
   await page.goto(link);
-  await expect(page).toHaveURL(/\/app$/);
-  await expect(page.getByRole("heading", { name: "Welcome to UAEGTM" })).toBeVisible();
-  await expect(page.getByText("Signed in as first.customer@example.com.")).toBeVisible();
+  await expect(page).toHaveURL(/\/onboarding$/);
+  await expect(page.getByText("first.customer@example.com")).toBeVisible();
+  await onboard(page, "First Customer", "First Trading");
 
   const cookies = await page.context().cookies();
   const session = cookies.find((c) => c.name.endsWith("uaegtm.session_token"))!;
@@ -99,7 +47,7 @@ test("a magic link signs in once, and a customer session never opens the admin p
 test("account page lists devices; signing out other devices and everywhere works", async ({ page, browser }) => {
   const email = "devices@example.com";
   await page.goto(await requestLink(page, email));
-  await expect(page).toHaveURL(/\/app$/);
+  await onboard(page, "Device Tester", "Devices LLC");
 
   const other = await browser.newContext();
   const otherPage = await other.newPage();
@@ -136,7 +84,9 @@ test("works on a phone: sign-in, home and account fit the screen and stay access
   await page.goto("/sign-in");
   expect(await noSideScroll()).toBe(true);
   await page.goto(await requestLink(page, "mobile@example.com"));
-  await expect(page.getByRole("heading", { name: "Welcome to UAEGTM" })).toBeVisible();
+  await expect(page).toHaveURL(/\/onboarding$/);
+  expect(await noSideScroll()).toBe(true);
+  await onboard(page, "Mobile User", "Mobile Co");
   expect(await noSideScroll()).toBe(true);
   // Account and sign-out are reachable on a phone, not only on desktop.
   await page.getByRole("link", { name: "Account" }).first().click();
@@ -154,7 +104,7 @@ test("launch controls: closing sign-in is enforced on the server, including dire
   const customer = await browser.newContext();
   const cpage = await customer.newPage();
   await cpage.goto(await requestLink(cpage, "before-close@example.com"));
-  await expect(cpage).toHaveURL(/\/app$/);
+  await expect(cpage).toHaveURL(/\/onboarding$/);
 
   await setControls(page, async (p) => {
     const axe = await new AxeBuilder({ page: p }).withTags(WCAG).analyze();
@@ -203,7 +153,9 @@ test("launch controls: invitation-only registration sends links only to addresse
   await expect(page.getByRole("cell", { name: "invited@example.com" })).toBeVisible();
 
   await vpage.goto(await requestLink(vpage, "invited@example.com"));
-  await expect(vpage).toHaveURL(/\/app$/);
+  await expect(vpage).toHaveURL(/\/onboarding$/);
+  // On the access list, so they may create their own workspace during invitation-only.
+  await expect(vpage.getByRole("button", { name: "Create workspace" })).toBeVisible();
   await visitor.close();
 
   // Back to the environment default for any later tests.

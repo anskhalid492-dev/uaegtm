@@ -6,6 +6,8 @@ import { isProduction } from "@/lib/app-env";
 import { getCoreDb } from "@/lib/db/core";
 import { formatUaeTime } from "@/lib/format";
 import { getLaunchControls, listAccess } from "@/lib/launch/controls";
+import { BetaInvitations } from "@/components/admin/customer-admin";
+import { listPlatformInvitations } from "@/lib/workspaces/admin";
 import { LaunchControlsPanel } from "./panel";
 
 export const dynamic = "force-dynamic";
@@ -16,10 +18,11 @@ export default async function LaunchControlsPage() {
   const { env } = await getCloudflareContext({ async: true });
   const appEnv = env as unknown as { APP_ENV?: string };
   const core = await getCoreDb();
-  const [controls, list, saved] = await Promise.all([
+  const [controls, list, saved, beta] = await Promise.all([
     getLaunchControls(core, appEnv),
     listAccess(core),
     core.prepare("SELECT updated_at, updated_by FROM app_settings WHERE key = 'launch_controls'").first<{ updated_at: string; updated_by: string }>(),
+    listPlatformInvitations(core),
   ]);
   return (
     <>
@@ -33,6 +36,9 @@ export default async function LaunchControlsPage() {
         lastSaved={saved ? `${formatUaeTime(saved.updated_at)} by ${saved.updated_by}` : null}
         access={list.map((r) => ({ ...r, granted: formatUaeTime(r.granted_at) }))}
       />
+      <div className="mt-6">
+        <BetaInvitations rows={beta} />
+      </div>
     </>
   );
 }

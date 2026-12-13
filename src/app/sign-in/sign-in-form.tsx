@@ -35,6 +35,7 @@ export function SignInForm({
   googleEnabled,
   gated,
   initialError,
+  next = "/app",
 }: {
   siteKey: string;
   magicLinkEnabled: boolean;
@@ -42,6 +43,8 @@ export function SignInForm({
   /** Some addresses can't get in (private beta / invitation-only): don't promise an email. */
   gated: boolean;
   initialError: string | null;
+  /** Already checked by safeNext on the server. */
+  next?: string;
 }) {
   const form = useRef<HTMLFormElement>(null);
   const [email, setEmail] = useState("");
@@ -61,7 +64,7 @@ export function SignInForm({
     }
     setFieldError(null);
     setBusy("email");
-    const r = await post("/sign-in/magic-link", { email: email.trim(), callbackURL: "/app", errorCallbackURL: "/sign-in" }, captcha());
+    const r = await post("/sign-in/magic-link", { email: email.trim(), callbackURL: next, errorCallbackURL: "/sign-in" }, captcha());
     window.turnstile?.reset(); // a token works once
     setBusy(null);
     if (r.ok) setSentTo(email.trim());
@@ -71,7 +74,7 @@ export function SignInForm({
   async function google() {
     setError(null);
     setBusy("google");
-    const r = await post("/sign-in/social", { provider: "google", callbackURL: "/app", errorCallbackURL: "/sign-in" }, captcha());
+    const r = await post("/sign-in/social", { provider: "google", callbackURL: next, errorCallbackURL: "/sign-in" }, captcha());
     window.turnstile?.reset();
     if (r.ok && r.data.url) {
       window.location.assign(r.data.url);

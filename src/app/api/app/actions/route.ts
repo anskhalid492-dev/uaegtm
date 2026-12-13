@@ -1,0 +1,22 @@
+// All customer workspace actions (C-41). Checks: same origin, signed in, launch controls
+// (session reader), then the action's own membership/role/status checks in src/lib/workspaces.
+import { json, readJson } from "@/lib/http";
+import { runAction } from "@/lib/workspaces/actions";
+import { requireCustomerApi, sendInvitationEmail } from "@/lib/workspaces/server";
+
+export async function POST(request: Request) {
+  const c = await requireCustomerApi(request);
+  if (!c.ok) return c.response;
+  const body = await readJson(request);
+  try {
+    const r = await runAction(c.core, c.actor, body, {
+      controls: c.controls,
+      sessionCreatedAt: c.session.session.createdAt,
+      sendInvitation: sendInvitationEmail,
+    });
+    return r.ok ? json(r) : json({ error: r.error }, r.status);
+  } catch (e) {
+    console.error("workspace action failed", { action: (body as { action?: unknown })?.action, error: String((e as Error)?.message ?? e).slice(0, 200) });
+    return json({ error: "Something went wrong. Try again." }, 500);
+  }
+}
