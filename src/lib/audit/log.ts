@@ -19,7 +19,15 @@ export type AuditAction =
   | "import_file.removed"
   | "mapping_template.saved"
   | "import_job.completed"
-  | "import_job.records_exported";
+  | "import_job.records_exported"
+  | "backup.settings_changed"
+  | "backup.requested"
+  | "backup.succeeded"
+  | "backup.failed"
+  | "backup.downloaded"
+  | "backup.drill_started"
+  | "backup.drill_passed"
+  | "backup.drill_failed";
 
 export type AuditEntry = {
   actor: string;

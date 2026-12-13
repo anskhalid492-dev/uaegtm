@@ -5,6 +5,8 @@ import { AdminShell } from "@/components/admin/admin-shell";
 import { getAppEnv } from "@/lib/app-env";
 import { getAdminAccess, getAdminAuthMode } from "@/lib/admin/guard";
 import { listNotifications } from "@/lib/admin/notifications";
+import { backupNotificationSource } from "@/lib/backups/notifications";
+import { getCoreDb } from "@/lib/db/core";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "UAEGTM Admin", robots: { index: false, follow: false } };
@@ -18,7 +20,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
     <AdminShell
       email={access.admin.email}
       appEnv={getAppEnv(env)}
-      notifications={await listNotifications()}
+      notifications={await listNotifications([backupNotificationSource(await getCoreDb())]).catch(() => [])}
       canSignOut={(await getAdminAuthMode()) === "password"}
     >
       {children}

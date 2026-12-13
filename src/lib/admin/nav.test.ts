@@ -31,7 +31,7 @@ describe("admin navigation registry", () => {
 
   it("only implemented pages are marked available", () => {
     const available = allNavItems().filter((i) => i.status === "available").map((i) => i.slug);
-    expect(available).toEqual(["", "system-health", "geography", "imports", "data-sources", "column-mapping", "jobs", "audit-logs"]);
+    expect(available).toEqual(["", "system-health", "geography", "imports", "data-sources", "column-mapping", "jobs", "audit-logs", "backups"]);
     // "Available" must mean a real page exists, not the planned-section fallback.
     for (const slug of available) {
       expect(existsSync(join(__dirname, "../../app/admin/(panel)", slug, "page.tsx")), slug).toBe(true);
@@ -58,8 +58,8 @@ describe("admin navigation registry", () => {
 
 describe("admin search", () => {
   it("finds sections and labels planned ones", async () => {
-    const res = await runSearch([navigationSearchProvider], "backup");
-    expect(res[0]).toMatchObject({ title: "Backup management", href: "/admin/backups", badge: "Planned · Phase 1B.5" });
+    const res = await runSearch([navigationSearchProvider], "security");
+    expect(res[0]).toMatchObject({ title: "Security", href: "/admin/security", badge: "Planned · Phase 2" });
   });
 
   it("does not badge available sections", async () => {

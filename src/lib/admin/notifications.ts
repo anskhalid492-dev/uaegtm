@@ -1,6 +1,6 @@
 // Admin notifications architecture.
 // Notifications come from sources (e.g. failed backups, finished imports).
-// No source exists yet, so the list is honestly empty. Never invent notifications.
+// Sources read real records only (e.g. src/lib/backups/notifications.ts). Never invent notifications.
 
 export type NotificationLevel = "info" | "success" | "warning" | "error";
 
@@ -20,7 +20,7 @@ export interface NotificationSource {
   list(): Promise<AdminNotification[]>;
 }
 
-/** Registered sources. Phase 1B.5 adds backups; 1B.4 adds imports. */
+/** Default sources (none); the admin layout passes the live ones, such as backups. */
 export const notificationSources: NotificationSource[] = [];
 
 export async function listNotifications(sources: NotificationSource[] = notificationSources) {

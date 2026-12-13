@@ -36,6 +36,8 @@ describe("migrations", () => {
       .all<{ name: string }>();
     expect(results.map((r) => r.name)).toEqual([
       "admin_audit_log",
+      "app_settings",
+      "backup_runs",
       "data_sources",
       "emirates",
       "import_file_parts",
@@ -43,6 +45,7 @@ describe("migrations", () => {
       "import_job_events",
       "import_jobs",
       "mapping_templates",
+      "restore_drills",
       "suppressions",
     ]);
     const { results: em } = await db.prepare("SELECT code, name_en FROM emirates ORDER BY sort_order").all<{ code: string; name_en: string }>();
