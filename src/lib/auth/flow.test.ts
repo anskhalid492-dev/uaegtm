@@ -9,7 +9,7 @@ let sent: MagicLinkMail[] = [];
 let dbRef: ReturnType<typeof createTestDb>;
 let turnstile: { success: boolean; action?: string; hostname?: string } = { success: true, action: TURNSTILE_ACTION, hostname: "uaegtm.com" };
 
-function makeAuth() {
+function makeAuth(production = true) {
   const db = createTestDb("core");
   dbRef = db;
   const auth = betterAuth(
@@ -17,7 +17,7 @@ function makeAuth() {
       database: db.raw,
       baseURL: BASE,
       secret: "s".repeat(48),
-      production: true,
+      production,
       google: { clientId: "id", clientSecret: "secret" },
       turnstileSecret: "turnstile-secret",
       sendMagicLink: async (m) => {
@@ -64,6 +64,14 @@ describe("customer magic-link sign-in (C-38)", () => {
     turnstile = { success: true, action: TURNSTILE_ACTION, hostname: "evil.example" };
     expect((await requestLink(auth, "a@example.com")).status).toBeGreaterThanOrEqual(400);
     expect(sent).toHaveLength(0);
+  });
+
+  it("staging accepts Cloudflare test-key answers (no action, hostname example.com); production doesn't", async () => {
+    turnstile = { success: true, hostname: "example.com" }; // exactly what the test secret returns
+    expect((await requestLink(makeAuth(false).auth, "staging@example.com")).status).toBe(200);
+    expect((await requestLink(makeAuth(true).auth, "prod@example.com")).status).toBeGreaterThanOrEqual(400);
+    turnstile = { success: false, hostname: "example.com" };
+    expect((await requestLink(makeAuth(false).auth, "staging2@example.com")).status).toBeGreaterThanOrEqual(400);
   });
 
   it("emails a single-use link on our domain and signs in with a secure session cookie", async () => {

@@ -94,8 +94,10 @@ export function authOptions(d: AuthDeps): BetterAuthOptions {
               provider: "cloudflare-turnstile",
               secretKey: d.turnstileSecret,
               endpoints: CAPTCHA_ENDPOINTS,
-              expectedAction: TURNSTILE_ACTION,
-              ...(d.production ? { allowedHostnames: ["uaegtm.com", "www.uaegtm.com"] } : {}),
+              // Production uses real Turnstile keys, which report the action and hostname. Staging and
+              // previews use Cloudflare's test keys, whose answers have no action and say "example.com",
+              // so both checks apply in production only (developers.cloudflare.com/turnstile/troubleshooting/testing/).
+              ...(d.production ? { expectedAction: TURNSTILE_ACTION, allowedHostnames: ["uaegtm.com", "www.uaegtm.com"] } : {}),
             }),
           ]),
     ],
