@@ -48,6 +48,7 @@ Last updated: 2026-12-13 (Phase 2 start). Only the founder moves items to **Conf
 
 | ID | Proposal | Why | Doc |
 |---|---|---|---|
+| P-12 | Customer auth with **Better Auth** (pinned 1.7.x) on core D1: magic link 15 min single-use + Google, Turnstile on magic link, D1 rate limits, 30-day sessions, separate from admin; staging emails only `ADMIN_EMAILS` | Battle-tested auth beats hand-written for many users; fits D1 + our migrations | [ADR-0005](ADR-0005-customer-authentication.md) |
 | P-02 | Build the billing core + **one** adapter first (the MoR, since it handles tax without a registered entity), then add the second | Three adapters at once triples webhook/refund/tax edge cases before the first customer exists | [billing](../billing/payments.md) |
 | P-03 | Provider credentials stay in **Worker secrets**; the admin panel shows status, test connectivity and non-secret config (price IDs, enabled, default) but does not store raw API keys in D1 | Keeping secrets out of the database limits the blast radius of an SQL bug or a leaked backup. Alternative: encrypted-at-rest in D1 with a key in a Worker secret | [billing](../billing/payments.md) |
 | P-10 | Playwright smoke tests against staging from Phase 2 (Vitest unit tests are live) | Catch UI regressions before production | [deployment](../operations/deployment.md) |
