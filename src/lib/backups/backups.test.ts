@@ -57,6 +57,15 @@ beforeEach(() => {
   core = createTestDb("core");
 });
 
+
+/** Behaves like Workers' fetch: throws when called with any `this` other than the global (e.g. deps.fetchFn()). */
+function workersLike(f: typeof fetch): typeof fetch {
+  return function (this: unknown, input: RequestInfo | URL, init?: RequestInit) {
+    if (this !== undefined && this !== globalThis) throw new TypeError("Illegal invocation: function called with incorrect `this` reference.");
+    return f(input, init);
+  } as typeof fetch;
+}
+
 describe("dump row counting", () => {
   it("counts INSERTs per table however the stream is chunked, ignoring internal tables", () => {
     const expected = { people: 3, d1_migrations: 1, 'odd "name"': 1 };
@@ -80,11 +89,17 @@ describe("export and copy", () => {
     await expect(exportDatabase(failing, "db")).rejects.toThrow(/boom/);
   });
 
+  it("calls fetch like Workers requires (no method call on deps)", async () => {
+    const bad = workersLike((async () => new Response("x")) as unknown as typeof fetch);
+    const deps = { fetchFn: bad };
+    expect(() => deps.fetchFn("u")).toThrow(/Illegal invocation/); // the bug that failed staging on 2026-12-13
+  });
+
   it("streams the dump into storage with checksum, size and row counts", async () => {
     const bucket = memBucket();
     const bytes = enc.encode(DUMP);
     const fetchFn = (async () => new Response(bytes, { headers: { "content-length": String(bytes.length) } })) as unknown as typeof fetch;
-    const r = await copyDump({ fetchFn, bucket, hasher: nodeHasher, body: bufferBody }, "https://dl/x.sql", "backups/k.sql");
+    const r = await copyDump({ fetchFn: workersLike(fetchFn), bucket, hasher: nodeHasher, body: bufferBody }, "https://dl/x.sql", "backups/k.sql");
     expect(r.sizeBytes).toBe(bytes.length);
     expect(r.sha256).toBe(createHash("sha256").update(bytes).digest("hex"));
     expect(r.tables.people).toBe(3);
@@ -206,7 +221,7 @@ describe("restore drill", () => {
     const d = await createDrill(core, backupId, { email: "a@b.co" });
     if (!d.ok) throw new Error();
     expect(await createDrill(core, backupId, { email: "a@b.co" })).toMatchObject({ ok: false, status: 409 }); // one at a time
-    const first = await startImport({ api, bucket, hasher: nodeHasher, fetchFn }, "drill-db", "b.sql");
+    const first = await startImport({ api, bucket, hasher: nodeHasher, fetchFn: workersLike(fetchFn) }, "drill-db", "b.sql");
     await waitForImport(api, "drill-db", first, { sleep: async () => undefined });
     const v = await verifyCounts(drillDb, { people: 2 });
     expect(v).toEqual({ passed: true, detail: { people: { expected: 2, actual: 2 } } });

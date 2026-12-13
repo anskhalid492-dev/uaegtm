@@ -85,7 +85,8 @@ export async function startImport(
   const { uploadUrl, filename } = await deps.api.importInit(drillDatabaseId, etag);
   const second = await deps.bucket.get(r2Key);
   if (!second) throw new Error("The backup file is missing from storage.");
-  const put = await deps.fetchFn(uploadUrl, { method: "PUT", body: second.body, headers: { "Content-Length": String(second.size) }, duplex: "half" } as RequestInit);
+  const { fetchFn } = deps; // see copyDump: never call as a method
+  const put = await fetchFn(uploadUrl, { method: "PUT", body: second.body, headers: { "Content-Length": String(second.size) }, duplex: "half" } as RequestInit);
   if (!put.ok) throw new Error(`Uploading the backup for import failed (HTTP ${put.status}).`);
   const returned = put.headers.get("etag")?.replace(/"/g, "");
   if (returned && returned !== etag) throw new Error("The uploaded file's checksum doesn't match the backup.");

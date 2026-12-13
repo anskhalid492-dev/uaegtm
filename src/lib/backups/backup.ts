@@ -171,7 +171,8 @@ export async function copyDump(
   url: string,
   key: string,
 ): Promise<{ sizeBytes: number; sha256: string; tables: Record<string, number> }> {
-  const res = await deps.fetchFn(url);
+  const { fetchFn } = deps; // never call as deps.fetchFn(): Workers' fetch throws "Illegal invocation" when `this` isn't global
+  const res = await fetchFn(url);
   if (!res.ok || !res.body) throw new Error(`Downloading the export failed (HTTP ${res.status}).`);
   const length = Number(res.headers.get("content-length"));
   if (!Number.isInteger(length) || length <= 0) throw new Error("The export download has no size.");

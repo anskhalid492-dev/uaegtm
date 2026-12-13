@@ -10,6 +10,9 @@ import { getBackupSettings } from "../lib/backups/settings";
 import type { Db } from "../lib/db/types";
 import { sendEmail, type EmailEnv } from "../lib/email";
 
+/** Workers' fetch must be called with the global `this`; wrapping it makes that impossible to get wrong. */
+const globalFetch: typeof fetch = (input, init) => fetch(input, init);
+
 type Env = BackupEnvLike & EmailEnv & { DB: Db; FILES: BackupBucket; ADMIN_EMAILS?: string; PUBLIC_ADMIN_URL?: string };
 export type BackupParams =
   | { kind: "backup"; trigger: "scheduled" | "manual"; actor: string; databases?: DatabaseName[] }
@@ -38,7 +41,7 @@ export class BackupWorkflow extends WorkflowEntrypoint<Env, BackupParams> {
         await step.do(`copy ${db}`, LONG_STEP, async () => {
           const run = await getRun(env.DB, runId);
           const key = backupKey(getAppEnv(env), db, run!.startedAt, runId);
-          const r = await copyDump({ fetchFn: fetch, bucket: env.FILES, hasher: workersHasher, body: workersBody }, url, key);
+          const r = await copyDump({ fetchFn: globalFetch, bucket: env.FILES, hasher: workersHasher, body: workersBody }, url, key);
           await markSucceeded(env.DB, runId, { r2Key: key, ...r });
           return r.sizeBytes;
         });
@@ -75,7 +78,7 @@ export class BackupWorkflow extends WorkflowEntrypoint<Env, BackupParams> {
         return { r2Key: b.r2Key, tables: b.tables };
       });
       await step.do("empty drill database", () => emptyDatabase(drill.db));
-      const first = await step.do("upload", LONG_STEP, () => startImport({ api: cfg.api, bucket: env.FILES, hasher: workersHasher, fetchFn: fetch }, drill.id, backup.r2Key));
+      const first = await step.do("upload", LONG_STEP, () => startImport({ api: cfg.api, bucket: env.FILES, hasher: workersHasher, fetchFn: globalFetch }, drill.id, backup.r2Key));
       await step.do("import", LONG_STEP, async () => {
         await waitForImport(cfg.api, drill.id, first);
         return true;

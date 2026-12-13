@@ -16,7 +16,7 @@ export interface D1Api {
 
 type Envelope<T> = { success: boolean; errors?: Array<{ message?: string }>; result?: T };
 
-export function cloudflareD1Api(accountId: string, token: string, fetchFn: typeof fetch = fetch): D1Api {
+export function cloudflareD1Api(accountId: string, token: string, fetchFn: typeof fetch = (input, init) => fetch(input, init)): D1Api {
   const base = `https://api.cloudflare.com/client/v4/accounts/${accountId}/d1/database`;
   async function call<T>(databaseId: string, action: "export" | "import", body: unknown): Promise<T> {
     const res = await fetchFn(`${base}/${databaseId}/${action}`, {
