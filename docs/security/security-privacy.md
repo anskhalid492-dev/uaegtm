@@ -2,6 +2,9 @@
 
 Status: requirements **Confirmed**.
 
+## Reviews
+- [2026-12-13 — Phase 1B](review-2026-12-13.md): findings fixed, open items with owners (Turnstile rotation before launch).
+
 ## Access
 - Roles: platform admin (UAEGTM staff) separate from workspace roles (owner/admin/member).
 - Every data access is authorized server-side and scoped to the workspace.

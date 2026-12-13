@@ -14,7 +14,8 @@
     "build:next": "next build",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "check": "npm run lint && npm run typecheck && npm run test"
+    "check": "npm run lint && npm run typecheck && npm run test",
+    "e2e": "playwright test -c e2e/playwright.config.ts"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.3.2",
@@ -30,6 +31,7 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^22.20.8",
     "@types/qrcode": "^1.5.6",
@@ -41,5 +43,8 @@
     "typescript": "^5",
     "vitest": "^5.1.2",
     "wrangler": "^4.173.1"
+  },
+  "overrides": {
+    "terser": "^5.51.3"
   }
 }
