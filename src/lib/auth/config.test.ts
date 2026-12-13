@@ -46,6 +46,10 @@ describe("magic-link email delivery", () => {
     expect(deliveryFor(staging, "Support@Munchreach.com ")).toBe("send");
     expect(deliveryFor(staging, "customer@example.com")).toBe("skip");
     expect(deliveryFor({ APP_ENV: "development" }, "a@example.com", true)).toBe("outbox");
+    const withTesters = { ...staging, EMAIL_TEST_RECIPIENTS: " tester@gmail.com ,qa@agency.ae" };
+    expect(deliveryFor(withTesters, "Tester@Gmail.com")).toBe("send");
+    expect(deliveryFor(withTesters, "qa@agency.ae")).toBe("send");
+    expect(deliveryFor(withTesters, "stranger@example.com")).toBe("skip");
   });
 
   it("the email names the expiry, escapes the link and has a text version", () => {

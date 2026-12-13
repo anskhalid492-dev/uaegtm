@@ -3,7 +3,11 @@ import { isProduction } from "@/lib/app-env";
 import { sendEmail, type EmailEnv } from "@/lib/email";
 import { MAGIC_LINK_TTL_SECONDS } from "./options";
 
-export type MailEnv = EmailEnv & { ADMIN_EMAILS?: string };
+export type MailEnv = EmailEnv & {
+  ADMIN_EMAILS?: string;
+  /** Staging/previews only: extra comma-separated test addresses. A Worker Secret, so addresses stay out of the repo. */
+  EMAIL_TEST_RECIPIENTS?: string;
+};
 
 /** Minimal KV surface used for the local test outbox. */
 export type OutboxKv = { put(key: string, value: string, opts?: { expirationTtl?: number }): Promise<void> };
@@ -11,14 +15,14 @@ export type OutboxKv = { put(key: string, value: string, opts?: { expirationTtl?
 export type Delivery = "send" | "outbox" | "skip";
 
 /**
- * Production emails everyone. Staging and previews email only ADMIN_EMAILS, so testing never
- * reaches real people. In local end-to-end test mode (config.ts e2eLocal) the link goes to a KV
+ * Production emails everyone. Staging and previews email only ADMIN_EMAILS and
+ * EMAIL_TEST_RECIPIENTS, so testing never reaches real people. In local end-to-end test mode (config.ts e2eLocal) the link goes to a KV
  * outbox instead; that mode can't be on in production.
  */
 export function deliveryFor(env: MailEnv, to: string, e2e = false): Delivery {
   if (isProduction(env)) return "send";
   if (e2e) return "outbox";
-  const allowed = (env.ADMIN_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+  const allowed = `${env.ADMIN_EMAILS ?? ""},${env.EMAIL_TEST_RECIPIENTS ?? ""}`.split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
   return allowed.includes(to.trim().toLowerCase()) ? "send" : "skip";
 }
 

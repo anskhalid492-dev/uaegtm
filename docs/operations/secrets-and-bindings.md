@@ -12,6 +12,7 @@ Status: reviewed 2026-12-12. Values are never written here, only names and where
 | `RESEND_API_KEY` | ✅ set (sending access, `send.uaegtm.com`) | ✅ own key `uaegtm-staging`, set 2026-12-13 (sign-in links to `ADMIN_EMAILS` only) | |
 | `BETTER_AUTH_SECRET` | ⬜ at launch | ✅ set 2026-12-13 | Customer sign-in (C-38). 48+ random characters, different per environment. Rotating it signs every customer out |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | ⬜ at launch (own client) | ⬜ in progress | One Google OAuth client per environment, type **Secret** for both (a Text var is wiped on deploy). Redirect URI `<PUBLIC_APP_URL>/api/auth/callback/google`. Without them the Google button is hidden |
+| `EMAIL_TEST_RECIPIENTS` | — (never used) | optional | Staging only: extra comma-separated addresses that may receive sign-in emails, besides `ADMIN_EMAILS`. A Secret so personal addresses stay out of the repo |
 | `CF_API_TOKEN` | ✅ set 2026-12-13 | ✅ set 2026-12-13 | User API token `uaegtm-backup`, **UAEGTM account, D1 Edit only**, no expiry. ⚠️ Value pasted in chat 2026-12-13, not rolled: roll before launch. Used only by the backup Workflow. Rotate yearly. See [backups](backup-and-rollback.md) |
 
 ## Plain variables (`wrangler.jsonc` `vars`; public by design)
