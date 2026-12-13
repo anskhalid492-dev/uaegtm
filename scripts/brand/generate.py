@@ -1,24 +1,20 @@
-"""Generates the UAEGTM SVG brand assets (decision C-37: Hoist Monogram).
+"""Generates the UAEGTM SVG brand assets: Hoist Monogram symbol (C-37) + custom lowercase wordmark (C-42).
 
-Run: python3 scripts/brand/generate.py   (needs fonttools)
+Run: python3 scripts/brand/generate.py
 Then: node scripts/brand/rasterize.mjs   (PNG and ICO files)
 
-The wordmark is IBM Plex Sans SemiBold (OFL), converted to outlines so the
-files never depend on an installed font.
+The wordmark is custom drawn (scripts/brand/wordmark.py), so the files never depend on a font.
 """
+import sys
 from pathlib import Path
-from fontTools.ttLib import TTFont
-from fontTools.pens.svgPathPen import SVGPathPen
-from fontTools.pens.boundsPen import BoundsPen
-from fontTools.pens.transformPen import TransformPen
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from wordmark import GLYPHS, WM_X, WM_Y, WM_W, WM_H, SYM_SIZE, SYM_X, SYM_Y, LOCK_X, LOCK_Y, LOCK_W, LOCK_H  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "public" / "brand"
-FONT = ROOT / "node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff"
 
 INK, WHITE, RED, GREEN = "#171717", "#FFFFFF", "#FF0000", "#00843D"
-TRACKING = 0.02  # em
-TEXT = "UAEGTM"
 
 # --- symbol: 48-unit grid. Red hoist stem, green base, ink stem with a rising cut. ---
 def symbol_shapes(ink, red=RED, green=GREEN, s=1.0):
@@ -40,33 +36,11 @@ def svg(w, h, body, title):
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w:g} {h:g}" width="{w:g}" height="{h:g}" role="img" aria-label="{title}">'
             f'<title>{title}</title>{body}</svg>\n')
 
-# --- wordmark outlines ---
-font = TTFont(str(FONT))
-upm = font["head"].unitsPerEm
-cap = font["OS/2"].sCapHeight
-gs = font.getGlyphSet()
-cmap = font.getBestCmap()
-track = TRACKING * upm
-
-def wordmark_path():
-    pen = SVGPathPen(gs)
-    bounds = BoundsPen(gs)
-    x = 0.0
-    names = [cmap[ord(c)] for c in TEXT]
-    for i, n in enumerate(names):
-        # font units are y-up; flip to SVG y-down with the baseline at y = cap
-        t = (1, 0, 0, -1, x, cap)
-        gs[n].draw(TransformPen(pen, t))
-        gs[n].draw(TransformPen(bounds, t))
-        x += gs[n].width + (track if i < len(names) - 1 else 0)
-    xmin, ymin, xmax, ymax = bounds.bounds
-    return pen.getCommands(), xmin, ymin, xmax, ymax
-
-D, XMIN, YMIN, XMAX, YMAX = wordmark_path()
-WM_W, WM_H = XMAX - XMIN, YMAX - YMIN  # tight box incl. overshoot of G
-
-def wordmark_group(color, dx, dy, scale):
-    return f'<g transform="translate({dx:.2f} {dy:.2f}) scale({scale:.5f}) translate({-XMIN:.1f} {-YMIN:.1f})"><path d="{D}" fill="{color}"/></g>'
+# --- wordmark: custom paths in reference pixels, moved so the box starts at 0,0 ---
+def word_paths(ink, red=RED, green=GREEN, dx=0.0, dy=0.0):
+    colour = {"ink": ink, "red": red, "green": green}
+    paths = "".join(f'<path fill-rule="evenodd" fill="{colour[role]}" d="{d}"/>' for _, role, d in GLYPHS)
+    return f'<g transform="translate({dx:g} {dy:g})">{paths}</g>'
 
 def write(name, text):
     (OUT / name).write_text(text)
@@ -80,23 +54,20 @@ for name, ink, title in [("symbol.svg", INK, "UAEGTM"), ("symbol-on-dark.svg", W
 write("symbol-black.svg", svg(48, 48, symbol_shapes(INK, INK, INK), "UAEGTM"))
 write("symbol-white.svg", svg(48, 48, symbol_shapes(WHITE, WHITE, WHITE), "UAEGTM"))
 
-# Wordmark (cap height = 100 units in the file)
-s = 100 / cap
-ww, wh = WM_W * s, WM_H * s
-for name, col in [("wordmark.svg", INK), ("wordmark-on-dark.svg", WHITE)]:
-    write(name, svg(round(ww, 2), round(wh, 2), wordmark_group(col, 0, 0, s), "UAEGTM"))
+# Wordmark only: full colour (light, on dark) and one colour (black, white)
+WORDMARKS = [("wordmark.svg", (INK, RED, GREEN)), ("wordmark-on-dark.svg", (WHITE, RED, GREEN)),
+             ("wordmark-black.svg", (INK, INK, INK)), ("wordmark-white.svg", (WHITE, WHITE, WHITE))]
+for name, (ink, red, green) in WORDMARKS:
+    write(name, svg(WM_W, WM_H, word_paths(ink, red, green, -WM_X, -WM_Y), "UAEGTM"))
 
-# Horizontal lockup: symbol is 1.5x the cap height, centred on it; gap = 0.6x cap height.
-CAPH = 100
-SYM = 150
-GAP = 60
-sym_scale = SYM / 48
-lock_w = SYM + GAP + ww
-lock_h = SYM
-cap_top = (SYM - CAPH) / 2
-for name, ink in [("lockup.svg", INK), ("lockup-on-dark.svg", WHITE)]:
-    body = f'<g transform="scale({sym_scale:g})">{symbol_shapes(ink)}</g>' + wordmark_group(ink, SYM + GAP, cap_top + (YMIN - 0) * s, s)
-    write(name, svg(round(lock_w, 2), lock_h, body, "UAEGTM"))
+# Lockup: the unchanged symbol + wordmark, placed as in the approved reference
+LOCKUPS = [("lockup.svg", (INK, RED, GREEN)), ("lockup-on-dark.svg", (WHITE, RED, GREEN)),
+           ("lockup-black.svg", (INK, INK, INK)), ("lockup-white.svg", (WHITE, WHITE, WHITE))]
+k = SYM_SIZE / 48
+for name, (ink, red, green) in LOCKUPS:
+    body = (f'<g transform="translate({SYM_X - LOCK_X:g} {SYM_Y - LOCK_Y:g}) scale({k:.6f})">{symbol_shapes(ink, red, green)}</g>'
+            + word_paths(ink, red, green, -LOCK_X, -LOCK_Y))
+    write(name, svg(LOCK_W, LOCK_H, body, "UAEGTM"))
 
 # App icon: symbol at 62% on a rounded tile (light and dark)
 for name, bg, ink in [("app-icon.svg", WHITE, INK), ("app-icon-dark.svg", INK, WHITE)]:
@@ -113,3 +84,13 @@ fav = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">'
 write("favicon.svg", fav)
 for px in (16, 32):
     write(f"favicon-{px}.svg", svg(px, px, symbol_snapped(px, INK), "UAEGTM"))
+
+# The <Logo> component draws the same paths inline (no image request, crisp at any size).
+ts = ["// Generated by scripts/brand/generate.py from scripts/brand/wordmark.py. Don't edit by hand.",
+      f"export const LOCKUP = {{ x: {LOCK_X}, y: {LOCK_Y}, width: {LOCK_W}, height: {LOCK_H}, symbol: {{ x: {SYM_X}, y: {SYM_Y}, size: {SYM_SIZE} }} }} as const;",
+      f"export const WORDMARK_BOX = {{ x: {WM_X}, y: {WM_Y}, width: {WM_W}, height: {WM_H} }} as const;",
+      "export const WORDMARK_GLYPHS: readonly { glyph: string; role: \"ink\" | \"red\" | \"green\"; d: string }[] = ["]
+ts += [f'  {{ glyph: "{g}", role: "{r}", d: "{d}" }},' for g, r, d in GLYPHS]
+ts += ["];", ""]
+(ROOT / "src/components/ui/logo-paths.ts").write_text("\n".join(ts))
+print("src/components/ui/logo-paths.ts")

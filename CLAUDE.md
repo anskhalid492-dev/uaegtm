@@ -105,6 +105,7 @@ Full guide: [`docs/brand/brand.md`](docs/brand/brand.md).
 | Typography | Black `#171717` | 17.93:1 on white |
 | Selective brand accent | Red `#FF0000` | **4.0:1 on white fails AA for normal text.** Use only for large display text, brand marks and decorative accents, never for body text or small labels |
 
+- **Logo:** Hoist symbol (C-37) + custom lowercase `uaegtm` wordmark (C-42). Use `<Logo>`/`<LogoSymbol>` or `public/brand/` files; shapes come only from `scripts/brand/` (never retype the wordmark in a font).
 - Feel: premium, modern, internationally competitive SaaS built for the UAE. **Not** a government site, not an email-list vendor, not a generic AI dashboard.
 - One design system across the marketing site, dashboard, admin, emails and future products.
 - Error/destructive states use a **separate** semantic red, so the brand accent is never confused with "something went wrong" (proposed; see the brand doc).

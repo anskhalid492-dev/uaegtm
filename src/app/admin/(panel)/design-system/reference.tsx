@@ -75,30 +75,66 @@ export function DesignSystemReference() {
 
   return (
     <div className="max-w-5xl space-y-10 pb-16">
-      <Section id="ds-logo" title="Logo" rule="The Hoist Monogram (C-37): a U drawn with the red hoist stem, a green base and an ink stem cut at a rising angle. Use the files as they are: never recolour, stretch, outline, add effects or rebuild them.">
-        <div className="grid gap-3 sm:grid-cols-3">
-          <div className="flex h-40 items-center justify-center rounded border border-line">
+      <Section id="ds-logo" title="Logo" rule="The Hoist Monogram symbol (C-37) with the custom lowercase uaegtm wordmark (C-42): uae in ink, gtm in green, a red triangle inside the open a. Use the files as they are: never recolour, stretch, retype, outline, add effects or rebuild them.">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="flex h-36 items-center justify-center rounded border border-line">
             <Logo size={30} />
           </div>
-          <div className="flex h-40 items-center justify-center rounded bg-ink">
+          <div className="flex h-36 items-center justify-center rounded bg-ink">
             <Logo size={30} tone="dark" />
           </div>
-          <div className="flex h-40 items-end justify-center gap-5 rounded border border-line pb-8">
+          <div className="flex h-28 items-center justify-center rounded border border-line">
+            {/* eslint-disable-next-line @next/next/no-img-element -- static brand file shown as-is */}
+            <img src="/brand/lockup-black.svg" alt="UAEGTM, one colour black" className="h-8 w-auto" />
+          </div>
+          <div className="flex h-28 items-center justify-center rounded bg-ink">
+            {/* eslint-disable-next-line @next/next/no-img-element -- static brand file shown as-is */}
+            <img src="/brand/lockup-white.svg" alt="UAEGTM, one colour white" className="h-8 w-auto" />
+          </div>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="flex h-28 items-end justify-center gap-5 rounded border border-line pb-6">
             <LogoSymbol size={16} title="Symbol at 16px" />
             <LogoSymbol size={32} title="Symbol at 32px" />
             <LogoSymbol size={64} title="Symbol at 64px" />
           </div>
+          <div className="flex h-28 items-center justify-center gap-6 rounded border border-line">
+            <Logo size={13} />
+            <Logo size={17} />
+          </div>
         </div>
         <ul className="grid gap-x-8 gap-y-1.5 text-sm text-muted sm:grid-cols-2">
+          <li>Construction: the symbol is as tall as the t&apos;s ascender to just below the baseline; the gap to the u is one third of the symbol&apos;s height.</li>
+          <li>Colours: ink #171717 (uae), green #00843D (gtm), red #FF0000 (triangle). On dark, ink turns white; red and green stay.</li>
           <li>Clear space on every side: at least the width of the red stem.</li>
-          <li>Smallest sizes: symbol 16px, full logo 80px wide.</li>
-          <li>On dark backgrounds the ink stem turns white; red and green stay.</li>
+          <li>Smallest sizes: full logo 96px wide on screen (25mm in print), symbol 16px. Smaller than that, use the symbol alone.</li>
           <li>One-colour versions (black, white) only where colour isn&apos;t possible.</li>
           <li>The symbol may stand alone (favicon, app icon, avatar); the wordmark never appears without the symbol in product UI.</li>
-          <li>Wordmark: IBM Plex Sans SemiBold, +0.02em, uppercase, one colour.</li>
         </ul>
+        <div>
+          <p className="mb-2 text-sm font-medium text-ink">Don&apos;t</p>
+          <div className="grid gap-3 sm:grid-cols-4">
+            {[
+              { label: "Stretch or squash it", el: <span className="inline-block origin-center scale-x-125"><Logo size={14} /></span> },
+              { label: "Recolour it", el: <span className="inline-block hue-rotate-90"><Logo size={14} /></span> },
+              { label: "Retype it in a font", el: <span className="flex items-center gap-2"><LogoSymbol size={22} /><span className="text-xl font-semibold text-ink">uaegtm</span></span> },
+              { label: "Add shadows or effects", el: <span className="inline-block drop-shadow-[2px_3px_2px_rgba(0,0,0,0.45)]"><Logo size={14} /></span> },
+            ].map((d) => (
+              <figure key={d.label} className="rounded border border-line">
+                <div className="flex h-20 items-center justify-center overflow-hidden opacity-80" aria-hidden>{d.el}</div>
+                <figcaption className="border-t border-line px-3 py-2 text-xs text-danger">✕ {d.label}</figcaption>
+              </figure>
+            ))}
+          </div>
+        </div>
         <div className="flex flex-wrap gap-2">
-          {["lockup.svg", "lockup-on-dark.svg", "symbol.svg", "symbol-on-dark.svg", "symbol-black.svg", "symbol-white.svg", "wordmark.svg", "app-icon.svg", "favicon.svg", "lockup-email@2x.png", "social-avatar.png", "og-image.png"].map((f) => (
+          {[
+            "lockup.svg", "lockup-on-dark.svg", "lockup-black.svg", "lockup-white.svg",
+            "lockup-1200.png", "lockup-on-dark-1200.png", "lockup-black-1200.png", "lockup-white-1200.png",
+            "wordmark.svg", "wordmark-on-dark.svg", "wordmark-black.svg", "wordmark-white.svg",
+            "symbol.svg", "symbol-on-dark.svg", "symbol-black.svg", "symbol-white.svg",
+            "app-icon.svg", "favicon.svg", "lockup-email@2x.png", "social-avatar.png", "og-image.png",
+          ].map((f) => (
             <a key={f} href={`/brand/${f}`} download className={buttonClass({ variant: "secondary", size: "sm" })}>
               {f}
             </a>

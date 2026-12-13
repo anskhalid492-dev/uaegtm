@@ -19,6 +19,11 @@ const jobs = [
   ["social-avatar-dark.png", 800, 800, "#171717", img("symbol-on-dark.svg", "width:400px;height:400px")],
   // Email clients don't show SVG: 2x PNG, shown at 28px tall
   ["lockup-email@2x.png", 0, 56, "transparent", img("lockup.svg", "height:56px")],
+  // Transparent lockups for slides, documents and partners (1200 px wide)
+  ["lockup-1200.png", 1200, 217, "transparent", img("lockup.svg", "width:1200px;height:217px")],
+  ["lockup-on-dark-1200.png", 1200, 217, "transparent", img("lockup-on-dark.svg", "width:1200px;height:217px")],
+  ["lockup-black-1200.png", 1200, 217, "transparent", img("lockup-black.svg", "width:1200px;height:217px")],
+  ["lockup-white-1200.png", 1200, 217, "transparent", img("lockup-white.svg", "width:1200px;height:217px")],
   ["symbol-48@2x.png", 96, 96, "transparent", img("symbol.svg", "width:96px;height:96px")],
   ["favicon-16.png", 16, 16, "transparent", img("favicon-16.svg", "width:16px;height:16px")],
   ["favicon-32.png", 32, 32, "transparent", img("favicon-32.svg", "width:32px;height:32px")],
