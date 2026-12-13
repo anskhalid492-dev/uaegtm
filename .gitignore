@@ -45,3 +45,8 @@ next-env.d.ts
 /.wrangler/
 .dev.vars*
 !.env.example
+
+# end-to-end test artefacts
+e2e/.auth.json
+test-results/
+playwright-report/

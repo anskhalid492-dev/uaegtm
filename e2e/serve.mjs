@@ -1,0 +1,63 @@
+// Starts a local copy of the production Worker for the end-to-end tests:
+// fresh local databases (all migrations), throwaway admin secrets in .dev.vars,
+// and a signed admin session for the tests (e2e/.auth.json). Nothing here is real.
+// Requires `npm run build:cf` first.
+
+import { spawn, spawnSync } from "node:child_process";
+import { createHash, createHmac, pbkdf2Sync, randomBytes } from "node:crypto";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+
+const PORT = 8799;
+const STATE = ".wrangler/e2e-state";
+const EMAIL = "support@munchreach.com"; // ADMIN_EMAILS of the production config
+
+const MARKER = "# e2e only";
+if (existsSync(".dev.vars") && readFileSync(".dev.vars", "utf8").startsWith(MARKER)) rmSync(".dev.vars"); // left by an interrupted run
+if (existsSync(".dev.vars")) {
+  console.error("e2e: .dev.vars already exists; remove it first so real values are never overwritten.");
+  process.exit(1);
+}
+
+const b64url = (b) => Buffer.from(b).toString("base64url");
+const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+const base32 = (bytes) => {
+  let bits = 0, value = 0, out = "";
+  for (const b of bytes) {
+    value = (value << 8) | b;
+    bits += 8;
+    while (bits >= 5) {
+      out += B32[(value >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+  }
+  return bits ? out + B32[(value << (5 - bits)) & 31] : out;
+};
+
+// Same formats as src/lib/admin/auth/{password,session,totp}.ts.
+const salt = randomBytes(16);
+const passwordHash = `pbkdf2-sha256$100000$${b64url(salt)}$${b64url(pbkdf2Sync(randomBytes(24).toString("hex"), salt, 100000, 32, "sha256"))}`;
+const totpSecret = base32(randomBytes(20));
+const sessionSecret = b64url(randomBytes(32));
+const cv = b64url(createHash("sha256").update(`${passwordHash}|${totpSecret}`).digest().subarray(0, 12));
+const now = Math.floor(Date.now() / 1000);
+const body = b64url(JSON.stringify({ sub: EMAIL, iat: now, exp: now + 6 * 3600, cv }));
+const token = `${body}.${b64url(createHmac("sha256", sessionSecret).update(body).digest())}`;
+
+rmSync(STATE, { recursive: true, force: true });
+for (const db of ["DB", "B2B_DB", "LOCAL_DB"]) {
+  const r = spawnSync("npx", ["wrangler", "d1", "migrations", "apply", db, "--local", "--persist-to", STATE], { stdio: "ignore" });
+  if (r.status !== 0) {
+    console.error(`e2e: migrating ${db} failed`);
+    process.exit(1);
+  }
+}
+writeFileSync(".dev.vars", `${MARKER}, deleted by e2e/teardown.ts\nADMIN_PASSWORD_HASH="${passwordHash}"\nADMIN_TOTP_SECRET="${totpSecret}"\nADMIN_SESSION_SECRET="${sessionSecret}"\n`);
+writeFileSync("e2e/.auth.json", JSON.stringify({ email: EMAIL, token }));
+
+const child = spawn("npx", ["wrangler", "dev", "--local", "--port", String(PORT), "--persist-to", STATE], { stdio: "inherit" });
+const cleanup = () => {
+  rmSync(".dev.vars", { force: true });
+  rmSync("e2e/.auth.json", { force: true });
+};
+for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => (child.kill(sig), cleanup(), process.exit(0)));
+child.on("exit", (code) => (cleanup(), process.exit(code ?? 0)));
