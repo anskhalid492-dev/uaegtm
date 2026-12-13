@@ -76,6 +76,7 @@ Production resources:
 | D1 `uaegtm-db` | `DB` | id `b3a7918e-b6ca-45c6-bd61-77080a6e51da`. The **core** DB (C-30): data sources, import jobs, mapping templates, admin audit log, emirates. Schema: [`docs/data/core-schema.md`](docs/data/core-schema.md) |
 | D1 `uaegtm-b2b-db` / `uaegtm-local-db` | `B2B_DB` / `LOCAL_DB` | ids `1e0f0ec5-…` / `c51ec3b7-…`. Staged (unpublished) intake records + import bookkeeping. Final schemas after profiling (Phase 3) |
 | Workflow `uaegtm-import` | `IMPORT_WORKFLOW` | Class `ImportWorkflow` (`src/workflows/`), exported from `worker.ts`. Runs validation and import chunk by chunk |
+| Workflow `uaegtm-backup` + Cron `0 22 * * *` | `BACKUP_WORKFLOW` | Class `BackupWorkflow`. Nightly SQL exports of core/B2B/local to R2 `backups/`, retention, alerts, restore drills (ADR-0004). Needs secret `CF_API_TOKEN` (D1 Edit), vars `CF_ACCOUNT_ID`, `D1_DATABASE_IDS`, and the empty `RESTORE_DRILL_DB`. Runbook: [`docs/operations/backup-and-rollback.md`](docs/operations/backup-and-rollback.md) |
 | KV `uaegtm-kv` | `KV` | id `2322d56f47724a87a24c4f924665833f` |
 | R2 `uaegtm-files` | `FILES` | EU jurisdiction |
 | Queue `uaegtm-jobs` + DLQ `uaegtm-jobs-dlq` | `JOBS` | Both EU. A DLQ must share its queue's jurisdiction |
@@ -192,6 +193,8 @@ Runbook: [`docs/operations/deployment.md`](docs/operations/deployment.md)
 - Every feature ships with tests for its domain logic. Billing, credits, permissions, suppression and import logic require tests.
 - Verify after deploy: public `/api/health` build stamp (`build.commit` must match the pushed commit), plus the changed feature. Detailed checks: Admin → System health. Report what was verified, not what is assumed.
 - Tests live next to the code (`*.test.ts`) or in `scripts/**/*.test.mjs`; run with `npm test`.
+- Browser end-to-end tests: `e2e/` (Playwright), run with `npm run e2e` after `npm run build:cf`. Local Worker, fresh local DBs, throwaway secrets, **synthetic fixtures only** (never founder data). Runs in CI.
+- Every response carries security headers (`src/lib/security-headers.ts`, applied in `worker.ts`).
 
 ## 13. Development workflow
 

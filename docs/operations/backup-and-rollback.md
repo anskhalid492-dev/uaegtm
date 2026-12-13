@@ -1,33 +1,56 @@
 # Backup & rollback
 
-Status: **Confirmed** · Last reviewed: 2026-12-12 · Plan: Workers **Free** (upgrade to Paid planned before full data import)
+Status: **Confirmed** · Last reviewed: 2026-12-13 · Plan: Workers **Paid** · Decision: [ADR-0004](../decisions/ADR-0004-database-backups.md)
 
-## What protects us automatically
+## What protects us
 | Layer | Protection | Notes |
 |---|---|---|
 | Code | Git history on GitHub (`main`, `staging`) | Every deploy is a commit |
-| Deploys | Failed builds never deploy | `npm run build` runs lint + typecheck + tests first; any failure stops the deploy step |
-| Worker versions | Cloudflare keeps previous Worker versions | Rollback in the dashboard (below) |
-| D1 | **Time Travel** point-in-time restore | **7 days on Free, 30 days on Paid** (developers.cloudflare.com/d1/platform/limits, checked 2026-12-12) |
-| D1 (before migrations) | Each production build logs a Time Travel bookmark (`wrangler d1 time-travel info DB`) **before** applying migrations | Look for it in the build log to restore to just before a bad migration |
-| R2 | None by default | Raw import files will be written once and never overwritten (import IDs in the key) |
-| KV | None | Holds only caches and health markers, so it's rebuildable |
+| Deploys | Failed builds never deploy | `npm run build` runs lint + typecheck + tests first |
+| Worker versions | Cloudflare keeps previous versions | Dashboard rollback (below) |
+| D1 layer 1 | **Time Travel**: restore any minute of the last **30 days** | Automatic on Paid ([D1 limits](https://developers.cloudflare.com/d1/platform/limits/), checked 2026-12-12). A restore can itself be undone |
+| D1 layer 2 | **Nightly SQL backups** of core, B2B and local DBs into private R2 | 02:00 UAE (cron `0 22 * * *` UTC). Admin → Backups. SHA-256 + per-table row counts recorded |
+| D1 (before migrations) | Production build logs a Time Travel bookmark before migrating | Restore to just before a bad migration |
+| R2 | Raw import files are written once, never overwritten | Import IDs in the key |
+| KV | None | Caches and limits only; rebuildable |
 
-## Rollback: bad code (no database change involved)
-Preferred: **revert the commit and push** (`git revert <sha>` → push to `main`). The normal pipeline runs and the fix is recorded.
-Emergency (site down, revert too slow): Cloudflare → Workers & Pages → `uaegtm` → **Deployments** → previous good version → **Rollback**. Then immediately push a revert commit, so the next push doesn't re-deploy the bad code.
-> This dashboard rollback is the **only** allowed manual production action, and only in an emergency. Retrying failed builds stays forbidden.
+### Nightly backups (Admin → Backups)
+- Each database is exported with Cloudflare's D1 export API, streamed into R2 at `backups/{env}/{db}/{date}/…sql`, checksummed and its INSERT rows counted per table.
+- ⚠️ A database is **unavailable for the few seconds to minutes its export runs** (Cloudflare limitation). That's why it runs at 02:00 UAE.
+- **Retention:** default 30 days (7–365, set in Admin → Backups). The 3 newest successful backups per database are always kept.
+- **Failure:** admin notification + email to `ADMIN_EMAILS` (production only). A failed export is retried twice.
+- **Restore drill:** Admin → Backups → *Restore drill* imports a backup into the empty drill database and compares row counts per table. Run one after setup and then monthly. The drill database is wiped at the start of each drill; it's never a live database (enforced in code).
+- **Off-platform copy:** download one backup a month (audit-logged) and keep it offline.
 
-## Rollback: bad migration / data damage
-1. Find the bookmark: the production build log line from `wrangler d1 time-travel info DB` (taken just before migrations), or pick a timestamp.
-2. Restore **staging first** if you need to rehearse: `npx wrangler d1 time-travel restore uaegtm-staging-db --timestamp=<ISO time> --env staging`.
-3. Production: `npx wrangler d1 time-travel restore uaegtm-db --bookmark=<bookmark>`.
-   ⚠️ Restoring overwrites the current database state. Founder approval is required.
-4. Push a commit that removes or fixes the bad migration, so it isn't re-applied.
+### Setup (one time per environment)
+| Item | Where | Value |
+|---|---|---|
+| `CF_API_TOKEN` | Worker → Settings → Variables and Secrets, type **Secret** | Account API token `uaegtm-backups`, permission **Account → D1 → Edit** only |
+| `CF_ACCOUNT_ID` | `wrangler.jsonc` var | Cloudflare account ID |
+| `D1_DATABASE_IDS` | `wrangler.jsonc` var | Already set per environment |
+| `RESTORE_DRILL_DB` + `RESTORE_DRILL_DB_ID` | `wrangler.jsonc` binding + var | `uaegtm-restore-drill-db` / `uaegtm-staging-restore-drill-db` (EU, empty, no migrations) |
 
-## Manual export (extra safety before risky operations)
-`npx wrangler d1 export uaegtm-db --remote --output=backup-YYYYMMDD.sql`, then store the file in R2 `uaegtm-files/backups/` (later: automated by a scheduled job; see roadmap).
+Until everything is set, Admin → Backups lists what's missing and "Back up now" is disabled. Time Travel works regardless.
 
-## Gaps (tracked)
-- No automated off-platform D1 export yet → planned scheduled export to R2 (Phase 1B).
-- Time Travel is only 7 days on Free → upgrade to Workers Paid before importing real data.
+## Rollback: bad code (no database change)
+Preferred: **revert the commit and push** (`git revert <sha>` → staging → `main`).
+Emergency (site down): Cloudflare → Workers & Pages → `uaegtm` → **Deployments** → previous good version → **Rollback**, then immediately push a revert commit.
+> This dashboard rollback is the **only** allowed manual production action, and only in an emergency. Never Retry a failed build.
+
+## Restore: data damage, option A (Time Travel, preferred within 30 days)
+1. Pick the moment: the build log bookmark (before a bad migration) or an ISO timestamp just before the damage.
+2. Rehearse on staging if possible: `npx wrangler d1 time-travel restore uaegtm-staging-db --timestamp=<ISO> --env staging`.
+3. Production (**founder approval required**; overwrites current state): `npx wrangler d1 time-travel restore uaegtm-db --bookmark=<bookmark>`. Same for `uaegtm-b2b-db` / `uaegtm-local-db` if affected.
+4. The command prints the previous bookmark: keep it, it undoes the restore.
+5. Push a commit that fixes the cause (e.g. removes the bad migration).
+
+## Restore: option B (SQL backup, older than 30 days or a whole database lost)
+Never import a backup into a live database. Restore into a **new** database, check it, then switch.
+1. Admin → Backups → **Download** the backup. Check its SHA-256 matches the one shown (`shasum -a 256 file.sql`).
+2. Create a new EU D1 database, e.g. `uaegtm-db-restored-YYYYMMDD`.
+3. `npx wrangler d1 execute uaegtm-db-restored-YYYYMMDD --remote --file=file.sql`
+4. Compare row counts against the backup's table counts in Admin → Backups.
+5. **Founder approval**, then point the binding's `database_id` in `wrangler.jsonc` at the new database and push via staging → `main`. Keep the old database until the new one is verified in production.
+
+## Manual export (before a risky one-off operation)
+Admin → Backups → **Back up now**. It runs the same checked export as the nightly job.

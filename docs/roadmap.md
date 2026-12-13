@@ -35,7 +35,7 @@ Last updated: 2026-12-12 · Legend: ✅ done · 🟡 in progress · ⬜ not star
 | 1B.2 | Core data-operations schema, data sources, import job architecture | ✅ | Verified on staging (founder) and production (build `be5654b`, migration 0002 applied, admin secrets survived deploy). Admin: Data sources, Background jobs, Audit logs, Geographic management |
 | 1B.3 | File uploads, file analysis, column mapping | ✅ | Verified on staging by the founder (mapping saved); promoted to production (`7ef9528`) |
 | 1B.4 | Profiling, validation, preview, async import processing | 🔄 | Built and tested (C-32, ADR-0003): 136 tests; full flow verified in Chrome on a local Worker with Workflows (34 local + 70 B2B records staged, re-import detected as unchanged). Staging import verified by the founder (error report). Records view + audited CSV export added. Awaiting final staging check |
-| 1B.5 | Import reports, backup management, security review, automated testing | ⬜ | Incl. Turnstile secret rotation before launch |
+| 1B.5 | Import reports, backup management, security review, automated testing | 🟡 | Code on staging. Waiting: backup token, account ID and drill DBs from founder, then a live backup + drill on staging. [Security review](security/review-2026-12-13.md); Turnstile rotation before launch |
 
 ## Phase 2: Core platform
 Auth, workspaces and roles; admin panel shell; credits ledger; billing core + first provider adapter (test mode); privacy/removal request flow; audit logging; design system v1.

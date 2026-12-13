@@ -10,6 +10,7 @@ Status: reviewed 2026-12-12. Values are never written here, only names and where
 | `ADMIN_TOTP_SECRET` | set by founder via `/admin/setup` | n/a | Authenticator key (base32). Also in the founder's Authy |
 | `ADMIN_SESSION_SECRET` | set by founder via `/admin/setup` | n/a | Signs session cookies. Rotating it signs everyone out |
 | `RESEND_API_KEY` | ✅ set (sending access, `send.uaegtm.com`) | not set (email skipped outside prod) | |
+| `CF_API_TOKEN` | ⬜ pending | ⬜ pending | Account API token `uaegtm-backups`, **D1 Edit only**. Used only by the backup Workflow. Rotate yearly. See [backups](backup-and-rollback.md) |
 
 ## Plain variables (`wrangler.jsonc` `vars`; public by design)
 | Name | Production | Staging | Development (previews) |
@@ -21,6 +22,9 @@ Status: reviewed 2026-12-12. Values are never written here, only names and where
 | `ACCESS_AUD` | `b62ca9b4…` (production Access app) | `107a4452…` (Worker Access) | same as staging |
 | `ADMIN_EMAILS` | `support@munchreach.com` | same | same |
 | `ADMIN_AUTH_MODE` | `password` | `access` | `access` |
+| `D1_DATABASE_IDS` | core/b2b/local IDs | staging IDs | dev IDs |
+| `PUBLIC_ADMIN_URL` | `https://uaegtm.com` | `https://uaegtm-staging.uaegtm.workers.dev` | — |
+| `CF_ACCOUNT_ID`, `RESTORE_DRILL_DB_ID` | ⬜ pending | ⬜ pending | — (backups not used in previews) |
 
 ## Build variables (Worker → Settings → Build → Build variables; build-time only)
 | Name | Production | Staging (production trigger) | Staging (previews trigger) |
