@@ -25,7 +25,7 @@ Status: reviewed 2026-12-12. Values are never written here, only names and where
 | `D1_DATABASE_IDS` | core/b2b/local IDs | staging IDs | dev IDs |
 | `PUBLIC_ADMIN_URL` | `https://uaegtm.com` | `https://uaegtm-staging.uaegtm.workers.dev` | — |
 | `CF_ACCOUNT_ID` | `4d98f031…` (UAEGTM) | same | — (backups not used in previews) |
-| `RESTORE_DRILL_DB_ID` | ⬜ pending | ⬜ pending | — |
+| `RESTORE_DRILL_DB_ID` | ⬜ pending | `aa2cf6e2-…` (`uaegtm-staging-restore-drill-db`) | — |
 
 ## Build variables (Worker → Settings → Build → Build variables; build-time only)
 | Name | Production | Staging (production trigger) | Staging (previews trigger) |

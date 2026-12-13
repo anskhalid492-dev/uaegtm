@@ -111,6 +111,12 @@
           "database_name": "uaegtm-staging-local-db",
           "database_id": "1d5888ef-7df5-40d3-86f2-7a786096fef8",
           "migrations_dir": "migrations/local"
+        },
+        {
+          // Restore drills only: always emptied before a drill, never migrated (not in DATABASES of deploy-target.mjs).
+          "binding": "RESTORE_DRILL_DB",
+          "database_name": "uaegtm-staging-restore-drill-db",
+          "database_id": "aa2cf6e2-ff13-4b9e-afa8-bc612a8a1700"
         }
       ],
       "workflows": [
@@ -140,6 +146,7 @@
         // Database ids for the D1 export API (backups). Not secret.
         "D1_DATABASE_IDS": { "core": "18f5f378-8bc5-4797-bb15-f37c94adaa31", "b2b": "6f04217a-46bd-405b-abbb-72df8c551c0b", "local": "1d5888ef-7df5-40d3-86f2-7a786096fef8" },
         "CF_ACCOUNT_ID": "4d98f031d7294625a7d3ff01ed41d4de",
+        "RESTORE_DRILL_DB_ID": "aa2cf6e2-ff13-4b9e-afa8-bc612a8a1700",
         "PUBLIC_ADMIN_URL": "https://uaegtm-staging.uaegtm.workers.dev",
         // Cloudflare's official always-pass Turnstile TEST keys (public by design):
         // https://developers.cloudflare.com/turnstile/troubleshooting/testing/
