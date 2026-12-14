@@ -5,7 +5,7 @@ import type { Product } from "../data-sources/model";
 import type { PipelineBucket } from "./pipeline";
 import type { WorkflowStarter } from "./runs";
 
-type NormalizeStarter = { create(o: { id: string; params: { batchId: string; actor: string } }): Promise<unknown> };
+type NormalizeStarter = { create(o: { id: string; params: { batchId: string; actor: string } | { kind: "maintenance"; actor: string } }): Promise<unknown> };
 type ImportEnv = { DB: Db; B2B_DB: Db; LOCAL_DB: Db; FILES: PipelineBucket; IMPORT_WORKFLOW?: WorkflowStarter; IDENTITY_DB?: Db; NORMALIZE_WORKFLOW?: NormalizeStarter };
 
 export async function importEnv() {

@@ -196,9 +196,10 @@ export async function normalizeChunk(deps: NormalizeDeps, batchId: string, limit
   }
   const allKeys = [...candidatesByValue.values()].flat();
   const { results: found } = allKeys.length
-    ? await deps.identity.prepare("SELECT id, dedup_key FROM contact_points WHERE dedup_key IN (SELECT value FROM json_each(?))").bind(j(allKeys)).all<{ id: string; dedup_key: string }>()
+    ? await deps.identity.prepare("SELECT id, dedup_key, value_enc FROM contact_points WHERE dedup_key IN (SELECT value FROM json_each(?))").bind(j(allKeys)).all<{ id: string; dedup_key: string; value_enc: string }>()
     : { results: [] };
   const idByKey = new Map(found.map((r) => [r.dedup_key, r.id]));
+  const erased = new Set(found.filter((r) => r.value_enc === "").map((r) => r.id));
   const idStmts: DbStatement[] = [];
   const cpIdByValue = new Map<string, string>();
   for (const c of allContacts) {
@@ -207,6 +208,12 @@ export async function normalizeChunk(deps: NormalizeDeps, batchId: string, limit
     const existing = candidatesByValue.get(k)!.map((h) => idByKey.get(h)).find(Boolean);
     if (existing) {
       cpIdByValue.set(k, existing);
+      // Erased earlier (retention, or a suppression since lifted) and permitted again: this chunk's
+      // suppression check passed, so the value is stored again.
+      if (erased.has(existing)) {
+        const enc = await encryptValue(deps.contactKeys, c.kind as ContactKind, c.value);
+        idStmts.push(deps.identity.prepare("UPDATE contact_points SET value_enc = ?, enc_key_version = ?, updated_at = ? WHERE id = ? AND value_enc = ''").bind(enc.enc, enc.version, at, existing));
+      }
       continue;
     }
     const dk = await dedupKey(deps.contactKeys, c.kind as ContactKind, c.value);

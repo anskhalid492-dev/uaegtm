@@ -1,0 +1,120 @@
+// Reconciliation, privacy sweep, retention, readiness and publishing (Phase 3.1), synthetic data only.
+import { describe, expect, it } from "vitest";
+import { createTestDb } from "@/lib/db/sqlite-d1.testutil";
+import type { Db } from "@/lib/db/types";
+import { importCsvForTest } from "@/lib/imports/testkit.testutil";
+import { cancelNormalize, normalizeChunk, startNormalize } from "@/lib/normalize/batch";
+import { publicationReadiness, publishBatch } from "@/lib/normalize/publish";
+import { memoryJournal } from "@/lib/privacy/journal";
+import { applySuppression } from "@/lib/privacy/suppression";
+import { testContactKeys } from "./crypto";
+import { decideCandidate, listCandidates } from "./review";
+import { lastRuns, privacySweep, reconcile, retention } from "./operations";
+
+const CSV = [
+  "Name,Category,Emirate,Area,Phone,Email,Website,Place ID,Latitude,Longitude",
+  "Gym One,Gym,Dubai,Al Barsha,+971505550101,info@gym-one.example,https://gym-one.example,SYN-1,25.1,55.2",
+  "GYM ONE,Gym,Dubai,Al Barsha,+971505550101,,,SYN-2,25.1001,55.2001",
+  "Yoga House,Yoga studio,Dubai,Al Barsha,+971505550102,hello@yoga.example,,SYN-3,25.12,55.22",
+  "Quiet Studio,Gym,Sharjah,Al Nahda,+97165550103,,,SYN-4,25.3,55.37",
+].join("\n");
+const n = async (db: Db, sql: string, ...a: unknown[]) => (await db.prepare(sql).bind(...a).first<{ n: number }>())!.n;
+
+async function setup(finish = true) {
+  const imp = await importCsvForTest(CSV);
+  const identity = createTestDb("identity");
+  const contactKeys = await testContactKeys();
+  const deps = { core: imp.core, local: imp.intake, identity, contactKeys, privacy: imp.privacy, actor: "t" };
+  const s = await startNormalize(deps, imp.jobId, "t");
+  if (!s.ok) throw new Error(s.error);
+  if (finish) for (let i = 0; i < 20; i++) if ((await normalizeChunk(deps, s.batchId)).done) break;
+  return { ...deps, imp, batchId: s.batchId };
+}
+const loc = async (local: Db, name: string) => (await local.prepare("SELECT id, origin_source_id, origin_record_key FROM locations WHERE name = ?").bind(name).first<{ id: string; origin_source_id: string; origin_record_key: string }>())!;
+
+describe("privacy sweep", () => {
+  it("erases suppressed contact values, withdraws suppressed records, and never brings them back", async () => {
+    const d = await setup();
+    await applySuppression(d.privacy, { target: { kind: "email", value: "hello@yoga.example" }, effect: "suppress", basis: "removal_request", reason: "Synthetic removal" }, "admin");
+    const quiet = await loc(d.local, "Quiet Studio");
+    await applySuppression(d.privacy, { target: { kind: "source_record", ref: `${quiet.origin_source_id}:${quiet.origin_record_key}` }, effect: "suppress", basis: "objection", reason: "Synthetic objection" }, "admin");
+    const r = await privacySweep(d, "admin");
+    expect(r).toMatchObject({ status: "ok", contactPointsErased: 1, locationsWithdrawn: 1, linksRemoved: 1 });
+    expect(await n(d.identity, "SELECT COUNT(*) AS n FROM contact_points WHERE value_enc = ''")).toBe(1);
+    expect(await n(d.identity, "SELECT COUNT(*) AS n FROM contact_point_erasures WHERE reason = 'suppressed'")).toBe(1);
+    expect(await n(d.local, "SELECT COUNT(*) AS n FROM locations WHERE id = ? AND publish_status = 'withdrawn'", quiet.id)).toBe(1);
+    // Re-normalising doesn't restore the erased value (the suppression check drops it first).
+    await d.local.prepare("UPDATE normalize_batches SET status = 'running', next_staged_id = 0").run();
+    for (let i = 0; i < 20; i++) if ((await normalizeChunk(d, d.batchId)).done) break;
+    expect(await n(d.identity, "SELECT COUNT(*) AS n FROM contact_points WHERE value_enc = ''")).toBe(1);
+    // Fails closed when the suppression journal can't be read; the failure is recorded.
+    await expect(privacySweep({ ...d, privacy: { ...d.privacy, journal: Object.assign(memoryJournal(), { failReads: true }) } }, "admin")).rejects.toThrow();
+    expect((await lastRuns(d.local)).find((x) => x.kind === "privacy_sweep")?.status).toBe("failed");
+  });
+});
+
+describe("reconciliation", () => {
+  it("finds missing and merged organisations, dangling links and batch mismatches", async () => {
+    const d = await setup();
+    expect(await reconcile(d, "admin")).toMatchObject({ status: "ok", locations: 4, missingOrganizations: 0, batchMismatches: 0 });
+    const gym = (await d.local.prepare("SELECT id, organization_id FROM locations WHERE name = 'Gym One'").first<{ id: string; organization_id: string }>())!;
+    const yoga = (await d.local.prepare("SELECT id, organization_id FROM locations WHERE name = 'Yoga House'").first<{ id: string; organization_id: string }>())!;
+    // A merged organisation is followed; a lost one is reported and hidden from search.
+    await d.identity.prepare("UPDATE organizations SET status = 'merged', merged_into = ? WHERE id = ?").bind(yoga.organization_id, gym.organization_id).run();
+    const second = (await d.local.prepare("SELECT id, organization_id FROM locations WHERE name = 'GYM ONE'").first<{ id: string; organization_id: string }>())!;
+    await d.local.prepare("INSERT INTO search_locations (location_id, name, name_normalized, updated_at) VALUES (?, 'GYM ONE', 'gym 1', 'x')").bind(second.id).run();
+    await d.identity.prepare("DELETE FROM organizations WHERE id = ?").bind(second.organization_id).run(); // a lost identity write
+    const quiet = await loc(d.local, "Quiet Studio"); // a lost product write (e.g. local DB restored)
+    for (const t of ["location_categories", "opening_hours", "social_profiles", "external_ids", "location_attributes", "field_provenance"]) await d.local.prepare(`DELETE FROM ${t} WHERE location_id = ?`).bind(quiet.id).run();
+    await d.local.prepare("DELETE FROM locations WHERE id = ?").bind(quiet.id).run();
+    const r = await reconcile(d, "admin");
+    expect(r).toMatchObject({ status: "issues", repointedMerged: 1, missingOrganizations: 1, hiddenFromSearch: 1, danglingContactLinks: 1, danglingEntityLinks: 1, batchMismatches: 1 });
+    expect(await n(d.local, "SELECT suppressed AS n FROM search_locations WHERE location_id = ?", second.id)).toBe(1);
+    expect(await n(d.local, "SELECT COUNT(*) AS n FROM locations WHERE id = ? AND organization_id = ?", gym.id, yoga.organization_id)).toBe(1);
+    expect(JSON.stringify(r)).not.toMatch(/555|@/); // ids and counts only
+  });
+});
+
+describe("retention", () => {
+  it("removes drafts of cancelled normalisations after the retention period and erases unlinked values", async () => {
+    const d = await setup(false);
+    await normalizeChunk(d, d.batchId, 2);
+    await cancelNormalize(d.local, d.batchId);
+    expect((await retention(d, "admin")).draftsDeleted).toBe(0); // too recent
+    const later = () => new Date(Date.now() + 31 * 86400_000);
+    const r = await retention({ ...d, now: later }, "admin");
+    expect(r.draftsDeleted).toBe(2);
+    expect(r.unlinkedContactValuesErased).toBeGreaterThan(0);
+    expect(await n(d.local, "SELECT COUNT(*) AS n FROM locations")).toBe(0);
+    expect(await n(d.identity, "SELECT COUNT(*) AS n FROM contact_links")).toBe(0);
+    expect(await n(d.identity, "SELECT COUNT(*) AS n FROM contact_points WHERE value_enc <> ''")).toBe(0);
+  });
+});
+
+describe("publication", () => {
+  it("is blocked for synthetic data and while L3 and C-09 are open", async () => {
+    const d = await setup();
+    const r = await publicationReadiness(d, d.batchId);
+    expect(r.ok).toBe(false);
+    expect(Object.fromEntries(r.checks.map((c) => [c.key, c.ok]))).toMatchObject({ normalized: true, real: false, l3: false, identity: true });
+    expect(await publishBatch(d, d.batchId, "admin", r)).toEqual({ ok: false, error: "Publishing is blocked: see the readiness checks." });
+    expect(await n(d.local, "SELECT COUNT(*) AS n FROM locations WHERE publish_status = 'published'")).toBe(0);
+  });
+
+  it("mechanics (forced ready): search rows without contact values; duplicates and suppressed records excluded; repeatable", async () => {
+    const d = await setup();
+    const dup = (await listCandidates(d.identity, d.local)).find((c) => c.kind === "possible_duplicate")!;
+    await decideCandidate(d, dup.id, "duplicate", "Same listing twice", { email: "r@example.com" });
+    const quiet = await loc(d.local, "Quiet Studio");
+    await applySuppression(d.privacy, { target: { kind: "source_record", ref: `${quiet.origin_source_id}:${quiet.origin_record_key}` }, effect: "suppress", basis: "objection", reason: "Synthetic objection" }, "admin");
+    const r = await publishBatch(d, d.batchId, "admin", { ok: true });
+    expect(r).toEqual({ ok: true, published: 2, excluded: 2 });
+    const rows = (await d.local.prepare("SELECT * FROM search_locations ORDER BY name").all()).results;
+    // A (the kept record) is published, B (its duplicate) and the suppressed record are not.
+    expect(rows.map((x) => (x as { name: string }).name).sort()).toEqual([dup.a!.name, "Yoga House"].sort());
+    expect(rows.find((x) => (x as { name: string }).name === "Yoga House")).toMatchObject({ has_phone: 1, has_email: 1, has_website: 0, suppressed: 0 });
+    expect(JSON.stringify(rows)).not.toMatch(/555|@/);
+    expect(await publishBatch(d, d.batchId, "admin", { ok: true })).toEqual({ ok: true, published: 2, excluded: 2 });
+    expect(await n(d.local, "SELECT COUNT(*) AS n FROM search_locations")).toBe(2);
+  });
+});

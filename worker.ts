@@ -55,6 +55,9 @@ export default {
       return;
     }
     if (db) ctx.waitUntil(cleanupAuth(db).catch((e) => console.error("auth cleanup failed", { error: String(e) })));
+    // Identity checks (Phase 3.1, staging and previews only): privacy sweep, retention, reconciliation.
+    const nw = (env as unknown as { NORMALIZE_WORKFLOW?: { create(o: { id: string; params: { kind: "maintenance"; actor: string } }): Promise<unknown> } }).NORMALIZE_WORKFLOW;
+    if (nw) ctx.waitUntil(nw.create({ id: `maintenance-${new Date(controller.scheduledTime).toISOString().slice(0, 10)}`, params: { kind: "maintenance", actor: "system" } }).catch(() => undefined));
     const wf = (env as unknown as { BACKUP_WORKFLOW?: BackupStarter }).BACKUP_WORKFLOW;
     if (!wf) return;
     const day = new Date(controller.scheduledTime).toISOString().slice(0, 10);

@@ -1,4 +1,7 @@
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { requireAdminApi } from "@/lib/admin/guard";
+import type { JournalStore } from "@/lib/privacy/journal";
+import { loadPrivacyKeys, type PrivacyKeyEnv } from "@/lib/privacy/keys";
 import { clientIp, json, readJson } from "@/lib/http";
 import { importEnv } from "@/lib/imports/env";
 import { resolveItem, runChecks, type ResolveInput } from "@/lib/datamgmt/review";
@@ -6,6 +9,8 @@ import type { Product } from "@/lib/data-sources/model";
 import { decideCandidate, undoDecision, type Decision } from "@/lib/identity/review";
 import { cancelNormalize, startNormalize } from "@/lib/normalize/batch";
 import { correctField, type CorrectableField } from "@/lib/normalize/records";
+import { publicationReadiness, publishBatch } from "@/lib/normalize/publish";
+import { auditStatement } from "@/lib/audit/log";
 
 export const dynamic = "force-dynamic";
 
@@ -50,6 +55,24 @@ export async function POST(request: Request) {
   if (b.action === "record.correct") {
     const r = await correctField({ local: env.intakeFor("local"), core: env.core }, str(b.id), str(b.field) as CorrectableField, typeof b.value === "string" ? b.value : null, str(b.reason), Number(b.version), actor);
     return r.ok ? json(r) : json({ error: r.error }, r.status);
+  }
+  if (b.action === "identity.checks") {
+    if (!env.identity || !env.normalizeWorkflow) return json({ error: "The identity database exists on staging only for now." }, 503);
+    await env.normalizeWorkflow.create({ id: `maintenance-${Date.now()}`, params: { kind: "maintenance", actor: auth.email } });
+    await auditStatement(env.core, { actor: auth.email, action: "identity.operation_run", ip: actor.ip, detail: { kinds: ["privacy_sweep", "retention", "reconcile"] } }).run();
+    return json({ ok: true });
+  }
+  if (b.action === "normalize.publish") {
+    // Readiness is always computed here on the server; nothing from the browser can bypass it.
+    const local = env.intakeFor("local");
+    const ready = await publicationReadiness({ core: env.core, local, identity: env.identity }, str(b.batchId));
+    if (!ready.ok || !env.identity) return json({ error: "Publishing is blocked: see the readiness checks.", checks: ready.checks }, 409);
+    const { env: raw } = await getCloudflareContext({ async: true });
+    const keys = await loadPrivacyKeys(raw as unknown as PrivacyKeyEnv);
+    if (!keys.ok) return json({ error: `Privacy keys unavailable: ${keys.reason}` }, 503);
+    const privacy = { core: env.core, keys: keys.keys, journal: (raw as unknown as { FILES: JournalStore }).FILES };
+    const r = await publishBatch({ core: env.core, local, identity: env.identity, privacy }, str(b.batchId), auth.email, ready);
+    return r.ok ? json(r) : json({ error: r.error }, 409);
   }
   return json({ error: "Unknown action." }, 400);
 }

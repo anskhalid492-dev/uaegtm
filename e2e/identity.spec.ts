@@ -50,6 +50,25 @@ test("synthetic data: import, normalise, review duplicates and branches, correct
   await axe(page);
   await shot(page, "p31-normalise");
 
+  // Publication readiness: synthetic data and open legal decisions block publishing, on the server too.
+  await expect(page.getByRole("heading", { name: "Publication readiness" })).toBeVisible();
+  await expect(page.getByText("Synthetic test data is never published to customers")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Publish" })).toBeDisabled();
+  const forced = await page.request.post("/api/admin/datamgmt", { data: { action: "normalize.publish", batchId: "anything" }, headers: { origin: "http://localhost:8799" } });
+  expect(forced.status()).toBe(409);
+
+  // Identity checks: run on demand; each records counts only.
+  await page.goto("/admin/data-overview");
+  await page.getByRole("button", { name: "Run checks now" }).click();
+  await expect(page.getByText(/Started/)).toBeVisible();
+  await expect(async () => {
+    await page.reload();
+    await expect(page.locator("li", { hasText: "Reconciliation" }).getByText("ok", { exact: true })).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 90_000 });
+  await expect(page.locator("li", { hasText: "Privacy sweep" }).getByText(/contact points checked \d+/)).toBeVisible();
+  await axe(page);
+  await shot(page, "p31-identity-checks");
+
   // Duplicates & branches: decide a duplicate, then undo it.
   await page.goto("/admin/duplicates?kind=possible_duplicate");
   await expect(page.getByRole("heading", { name: "Duplicates & branches" })).toBeVisible();

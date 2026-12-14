@@ -1,9 +1,11 @@
 import { AccessDenied } from "@/components/admin/access-denied";
+import { IdentityChecks } from "@/components/admin/datamgmt/identity-checks";
 import { OverviewTable } from "@/components/admin/datamgmt/overview-table";
 import { PageHeader } from "@/components/ui";
 import { getAdminAccess } from "@/lib/admin/guard";
 import { listDatasets } from "@/lib/datamgmt/overview";
 import { formatUaeTime } from "@/lib/format";
+import { lastRuns } from "@/lib/identity/operations";
 import { importEnv } from "@/lib/imports/env";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +28,9 @@ export default async function DataOverviewPage() {
   const sum = (f: (r: (typeof rows)[number]) => number) => rows.reduce((a, r) => a + f(r), 0);
   const n = (x: number) => x.toLocaleString("en-US");
   const checked = rows.filter((r) => r.summary);
+  const local = env.intakeFor("local");
+  const published = await local.prepare("SELECT COUNT(*) AS n FROM locations WHERE publish_status = 'published' AND duplicate_of IS NULL").first<{ n: number }>();
+  const runs = env.identity ? await lastRuns(local) : [];
 
   return (
     <>
@@ -39,7 +44,7 @@ export default async function DataOverviewPage() {
         <Stat label="Rejected rows" value={n(sum((r) => r.job?.rejected ?? 0))} hint="in latest imports" />
         <Stat label="Open review items" value={n(sum((r) => r.openTotal))} />
         <Stat label="Duplicate/branch candidates" value={n(sum((r) => (r.open.duplicate_candidate ?? 0) + (r.open.branch_candidate ?? 0)))} />
-        <Stat label="Ready to publish" value="0" hint="publishing arrives in Phase 3.1" />
+        <Stat label="Published records" value={n(published?.n ?? 0)} hint="publishing is blocked until L3 and C-09" />
       </dl>
       <OverviewTable
         rows={rows.map((r) => ({
@@ -59,6 +64,7 @@ export default async function DataOverviewPage() {
         }))}
       />
       {checked.length === 0 && rows.length > 0 && <p className="mt-3 text-sm text-muted">No dataset has been checked yet.</p>}
+      {env.identity && <div className="mt-6"><IdentityChecks available={!!env.normalizeWorkflow} runs={runs.map((r) => ({ ...r, when: formatUaeTime(r.started_at) }))} /></div>}
     </>
   );
 }

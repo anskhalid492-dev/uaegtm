@@ -6,6 +6,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button, Notice, Panel, StatusBadge } from "@/components/ui";
+import type { Check } from "@/lib/normalize/publish";
 import type { NormalizeStatus } from "@/lib/normalize/status";
 import { adminPost } from "./api";
 
@@ -20,7 +21,7 @@ const STATUS: Record<string, { label: string; tone: "ok" | "warn" | "error" | "n
 };
 const CANDIDATE: Record<string, string> = { possible_duplicate: "Possible duplicates", possible_branch: "Possible branches", conflicting_identity: "Conflicting identities" };
 
-export function NormalizePanel({ status, available }: { status: NormalizeStatus; available: boolean }) {
+export function NormalizePanel({ status, available, readiness }: { status: NormalizeStatus; available: boolean; readiness: { ok: boolean; checks: Check[] } | null }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -109,6 +110,27 @@ export function NormalizePanel({ status, available }: { status: NormalizeStatus;
                 <p className="mt-1 text-muted">None. Nothing is ever merged automatically.</p>
               )}
             </div>
+            {readiness && (b.status === "normalized" || b.status === "published") && (
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-medium">Publication readiness</h3>
+                  <Button size="sm" disabled={busy || !readiness.ok || b.status === "published"} onClick={() => act({ action: "normalize.publish", batchId: b.batch_id })}>
+                    {b.status === "published" ? "Published" : "Publish"}
+                  </Button>
+                </div>
+                <ul className="mt-1 divide-y divide-line">
+                  {readiness.checks.map((c) => (
+                    <li key={c.key} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
+                      <span>
+                        {c.label}
+                        <span className="block text-muted">{c.detail}</span>
+                      </span>
+                      <StatusBadge tone={c.ok ? "ok" : "warn"}>{c.ok ? "Pass" : "Blocked"}</StatusBadge>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {problems.length > 0 && (
               <div>
                 <h3 className="font-medium">Reported by the rules</h3>

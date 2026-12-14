@@ -12,6 +12,7 @@ import { KIND_LABEL, REVIEW_KINDS } from "@/lib/datamgmt/review";
 import { formatUaeTime } from "@/lib/format";
 import { importEnv } from "@/lib/imports/env";
 import { emirateName } from "@/lib/imports/transform";
+import { publicationReadiness } from "@/lib/normalize/publish";
 import { normalizeStatus } from "@/lib/normalize/status";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +29,7 @@ export default async function DataProfilingPage({ params }: PageProps<"/admin/da
   const ds = (await listDatasets(env.core, env.intakeFor)).find((d) => d.sourceId === id);
   const rows = p.dataRows;
   const norm = p.source.product === "local" ? await normalizeStatus(env.core, env.intakeFor("local"), env.identity, id) : null;
+  const publish = norm?.batch ? await publicationReadiness({ core: env.core, local: env.intakeFor("local"), identity: env.identity }, norm.batch.batch_id) : null;
   const c = p.checks?.summary;
   const damagedCols = p.columns.filter((x) => x.scientific > 0);
   const readiness: Array<{ label: string; ok: boolean; detail: string }> = [
@@ -38,7 +40,7 @@ export default async function DataProfilingPage({ params }: PageProps<"/admin/da
     { label: "Places mapped", ok: !!c && c.geography.review === 0, detail: c ? `${n(c.geography.matched)} of ${n(c.records)} records` : "Run checks" },
     { label: "Categories mapped", ok: !!c && c.category.review === 0, detail: c ? `${n(c.category.matched)} of ${n(c.records)} records` : "Run checks" },
     { label: "Normalised records", ok: norm?.batch?.status === "normalized", detail: norm?.batch ? `Normalise step: ${norm.batch.status}` : p.source.product === "local" ? "Not normalised yet" : "B2B arrives in Phase 3.7" },
-    { label: "Publishing", ok: false, detail: "Arrives in Phase 3.1c, after the checks above pass" },
+    { label: "Publishing", ok: !!publish?.ok, detail: publish ? (publish.ok ? "Ready" : `Blocked: ${publish.checks.filter((x) => !x.ok).map((x) => x.label).join(", ")}`) : "Normalise first" },
   ];
 
   return (
@@ -89,7 +91,7 @@ export default async function DataProfilingPage({ params }: PageProps<"/admin/da
             </ul>
           </Panel>
 
-          {norm && <NormalizePanel status={norm} available={!!env.identity && !!env.normalizeWorkflow} />}
+          {norm && <NormalizePanel status={norm} available={!!env.identity && !!env.normalizeWorkflow} readiness={publish} />}
 
           <Panel title={`Columns (${p.columns.length})`} description="Fill rate, type, damage and mapping for every source column, with its privacy and licence class.">
             <ColumnsTable

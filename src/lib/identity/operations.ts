@@ -1,0 +1,191 @@
+// Background checks across the identity and Local Business databases (Phase 3.1, ADR-0009 §3).
+// D1 has no cross-database transactions, so these jobs find and repair what a lost write, a restore
+// or a later removal request leaves behind. All are paged, idempotent, and record a summary with
+// counts and ids only (operation_runs). They run nightly and on demand from Admin → Data overview.
+//
+//   reconcile     product rows ↔ identity rows: missing / merged organisations, dangling links,
+//                 per-batch counts. Missing organisations hide the record from search until fixed.
+//   privacySweep  applies suppressions to data that already exists: erases suppressed contact
+//                 values (decrypted in memory to compare, never stored) and withdraws suppressed
+//                 source records. Fails closed if the suppression list can't be read.
+//   retention     deletes drafts of failed/cancelled normalisations after RETENTION_DAYS, and erases
+//                 contact values no longer linked to anything.
+
+import type { Db } from "@/lib/db/types";
+import { checkSubjects, type PrivacyCtx, type Subject } from "@/lib/privacy/suppression";
+import { decryptValue, type ContactKeys, type ContactKind } from "./crypto";
+
+export const RETENTION_DAYS = 30;
+const PAGE = 200;
+const j = (v: unknown) => JSON.stringify(v);
+type Kind = "reconcile" | "privacy_sweep" | "retention";
+export type RunSummary = Record<string, number | string[]>;
+
+async function recordRun<T extends RunSummary>(local: Db, kind: Kind, actor: string, now: () => Date, work: () => Promise<{ summary: T; issues: boolean }>): Promise<T & { status: string }> {
+  const id = crypto.randomUUID();
+  await local.prepare("INSERT INTO operation_runs (id, kind, started_at, status, actor) VALUES (?, ?, ?, 'running', ?)").bind(id, kind, now().toISOString(), actor).run();
+  try {
+    const { summary, issues } = await work();
+    const status = issues ? "issues" : "ok";
+    await local.prepare("UPDATE operation_runs SET finished_at = ?, status = ?, summary = ? WHERE id = ?").bind(now().toISOString(), status, j(summary), id).run();
+    return { ...summary, status };
+  } catch (e) {
+    await local.prepare("UPDATE operation_runs SET finished_at = ?, status = 'failed', summary = ? WHERE id = ?").bind(now().toISOString(), j({ error: e instanceof Error ? e.message.slice(0, 300) : "failed" }), id).run();
+    throw e;
+  }
+}
+
+export async function lastRuns(local: Db): Promise<{ kind: Kind; started_at: string; finished_at: string | null; status: string; summary: RunSummary; actor: string }[]> {
+  const { results } = await local
+    .prepare("SELECT r.kind, r.started_at, r.finished_at, r.status, r.summary, r.actor FROM operation_runs r WHERE r.started_at = (SELECT MAX(started_at) FROM operation_runs x WHERE x.kind = r.kind)")
+    .all<{ kind: Kind; started_at: string; finished_at: string | null; status: string; summary: string; actor: string }>();
+  return results.map((r) => ({ ...r, summary: JSON.parse(r.summary) as RunSummary }));
+}
+
+type Deps = { local: Db; identity: Db; now?: () => Date };
+
+export async function reconcile(deps: Deps, actor: string) {
+  const now = deps.now ?? (() => new Date());
+  return recordRun(deps.local, "reconcile", actor, now, async () => {
+    const s = { locations: 0, missingOrganizations: 0, repointedMerged: 0, hiddenFromSearch: 0, danglingContactLinks: 0, danglingEntityLinks: 0, batchMismatches: 0, examples: [] as string[] };
+    // Product → identity: every location's organisation must exist (merged ones are followed).
+    for (let after = ""; ; ) {
+      const { results: locs } = await deps.local.prepare("SELECT id, organization_id FROM locations WHERE id > ? ORDER BY id LIMIT ?").bind(after, PAGE).all<{ id: string; organization_id: string | null }>();
+      if (!locs.length) break;
+      after = locs[locs.length - 1].id;
+      s.locations += locs.length;
+      const orgIds = [...new Set(locs.map((l) => l.organization_id).filter((x): x is string => !!x))];
+      const { results: orgs } = await deps.identity.prepare("SELECT id, status, merged_into FROM organizations WHERE id IN (SELECT value FROM json_each(?))").bind(j(orgIds)).all<{ id: string; status: string; merged_into: string | null }>();
+      const byId = new Map(orgs.map((o) => [o.id, o]));
+      for (const l of locs) {
+        if (!l.organization_id) continue;
+        const o = byId.get(l.organization_id);
+        if (!o) {
+          s.missingOrganizations++;
+          if (s.examples.length < 20) s.examples.push(`location ${l.id}: organisation ${l.organization_id} missing`);
+          const r = await deps.local.prepare("UPDATE search_locations SET suppressed = 1, updated_at = ? WHERE location_id = ? AND suppressed = 0").bind(now().toISOString(), l.id).run();
+          s.hiddenFromSearch += r.meta?.changes ?? 0;
+        } else if (o.status === "merged" && o.merged_into) {
+          await deps.local.prepare("UPDATE locations SET organization_id = ?, version = version + 1 WHERE id = ? AND organization_id = ?").bind(o.merged_into, l.id, l.organization_id).run();
+          s.repointedMerged++;
+        }
+      }
+    }
+    // Identity → product: links to locations that no longer exist (e.g. after restoring the local DB).
+    for (const [table, col, key] of [["contact_links", "owner_ref", "danglingContactLinks"], ["entity_links", "entity_ref", "danglingEntityLinks"]] as const) {
+      for (let after = ""; ; ) {
+        const { results: refs } = await deps.identity.prepare(`SELECT DISTINCT ${col} AS ref FROM ${table} WHERE ${col} LIKE 'local:%' AND ${col} > ? ORDER BY ${col} LIMIT ?`).bind(after, PAGE).all<{ ref: string }>();
+        if (!refs.length) break;
+        after = refs[refs.length - 1].ref;
+        const { results: found } = await deps.local.prepare("SELECT id FROM locations WHERE id IN (SELECT value FROM json_each(?))").bind(j(refs.map((r) => r.ref.slice(6)))).all<{ id: string }>();
+        const have = new Set(found.map((f) => `local:${f.id}`));
+        for (const r of refs)
+          if (!have.has(r.ref)) {
+            s[key]++;
+            if (s.examples.length < 20) s.examples.push(`${table}: ${r.ref} has no location`);
+          }
+      }
+    }
+    // Per batch: what each database says it received.
+    const { results: batches } = await deps.local.prepare("SELECT batch_id, (SELECT COUNT(*) FROM locations l WHERE l.batch_id = b.batch_id) AS n FROM normalize_batches b WHERE status IN ('normalized','published')").all<{ batch_id: string; n: number }>();
+    if (batches.length) {
+      const { results: ib } = await deps.identity.prepare("SELECT batch_id, records FROM identity_batches WHERE batch_id IN (SELECT value FROM json_each(?))").bind(j(batches.map((b) => b.batch_id))).all<{ batch_id: string; records: number }>();
+      const rec = new Map(ib.map((x) => [x.batch_id, x.records]));
+      for (const b of batches)
+        if (rec.get(b.batch_id) !== b.n) {
+          s.batchMismatches++;
+          if (s.examples.length < 20) s.examples.push(`batch ${b.batch_id}: local ${b.n}, identity ${rec.get(b.batch_id) ?? "missing"}`);
+        }
+    }
+    return { summary: s, issues: s.missingOrganizations + s.danglingContactLinks + s.danglingEntityLinks + s.batchMismatches > 0 };
+  });
+}
+
+async function eraseContactPoints(identity: Db, ids: string[], reason: "suppressed" | "retention" | "admin", at: string): Promise<number> {
+  if (!ids.length) return 0;
+  const res = await identity.batch(
+    ids.flatMap((id) => [
+      identity.prepare("UPDATE contact_points SET value_enc = '', updated_at = ? WHERE id = ? AND value_enc <> ''").bind(at, id),
+      identity.prepare("INSERT INTO contact_point_erasures (contact_point_id, erased_at, reason) VALUES (?, ?, ?) ON CONFLICT DO NOTHING").bind(id, at, reason),
+    ]),
+  );
+  return res.filter((_, i) => i % 2 === 0).reduce((n, r) => n + (r.meta?.changes ?? 0), 0);
+}
+
+export async function privacySweep(deps: Deps & { contactKeys: ContactKeys; privacy: PrivacyCtx }, actor: string) {
+  const now = deps.now ?? (() => new Date());
+  return recordRun(deps.local, "privacy_sweep", actor, now, async () => {
+    const s = { contactPointsChecked: 0, contactPointsErased: 0, locationsChecked: 0, locationsWithdrawn: 0, linksRemoved: 0 };
+    // 1. Contact values. A suppression is keyed by a hash of the value, so each value is decrypted in
+    //    memory to ask the suppression service (batched per page). checkSubjects fails closed.
+    for (let after = ""; ; ) {
+      const { results } = await deps.identity
+        .prepare("SELECT id, kind, value_enc, enc_key_version FROM contact_points WHERE id > ? AND value_enc <> '' ORDER BY id LIMIT ?")
+        .bind(after, PAGE)
+        .all<{ id: string; kind: ContactKind; value_enc: string; enc_key_version: number }>();
+      if (!results.length) break;
+      after = results[results.length - 1].id;
+      const subjects = new Map<string, Subject>();
+      for (const c of results) subjects.set(c.id, { identifiers: [{ kind: c.kind === "email" ? "email" : "phone", value: await decryptValue(deps.contactKeys, c.kind, c.value_enc, c.enc_key_version) }] });
+      s.contactPointsChecked += results.length;
+      const blocked = await checkSubjects(deps.privacy, subjects);
+      s.contactPointsErased += await eraseContactPoints(deps.identity, [...blocked].filter(([, b]) => b === "all").map(([id]) => id), "suppressed", now().toISOString());
+    }
+    // 2. Whole source records: withdrawn, hidden from search, and unlinked from their contact points.
+    for (let after = ""; ; ) {
+      const { results } = await deps.local
+        .prepare("SELECT id, origin_source_id, origin_record_key FROM locations WHERE id > ? AND publish_status <> 'withdrawn' ORDER BY id LIMIT ?")
+        .bind(after, PAGE)
+        .all<{ id: string; origin_source_id: string; origin_record_key: string }>();
+      if (!results.length) break;
+      after = results[results.length - 1].id;
+      s.locationsChecked += results.length;
+      const blocked = await checkSubjects(deps.privacy, new Map(results.map((l) => [l.id, { sourceRecords: [`${l.origin_source_id}:${l.origin_record_key}`] }])));
+      const ids = [...blocked].filter(([, b]) => b === "all").map(([id]) => id);
+      if (!ids.length) continue;
+      const at = now().toISOString();
+      await deps.local.batch(ids.flatMap((id) => [deps.local.prepare("UPDATE locations SET publish_status = 'withdrawn', version = version + 1, updated_at = ? WHERE id = ?").bind(at, id), deps.local.prepare("UPDATE search_locations SET suppressed = 1, updated_at = ? WHERE location_id = ?").bind(at, id)]));
+      const r = await deps.identity.prepare("DELETE FROM contact_links WHERE owner_ref IN (SELECT value FROM json_each(?))").bind(j(ids.map((i) => `local:${i}`))).run();
+      s.locationsWithdrawn += ids.length;
+      s.linksRemoved += r.meta?.changes ?? 0;
+    }
+    return { summary: s, issues: false };
+  });
+}
+
+export async function retention(deps: Deps, actor: string) {
+  const now = deps.now ?? (() => new Date());
+  return recordRun(deps.local, "retention", actor, now, async () => {
+    const s = { draftsDeleted: 0, unlinkedContactValuesErased: 0 };
+    const cutoff = new Date(now().getTime() - RETENTION_DAYS * 86400_000).toISOString();
+    // Drafts left by failed or cancelled normalisations: never published, safe to remove.
+    for (;;) {
+      const { results } = await deps.local
+        .prepare("SELECT l.id FROM locations l JOIN normalize_batches b ON b.batch_id = l.batch_id WHERE l.publish_status = 'draft' AND b.status IN ('failed','cancelled') AND b.updated_at < ? LIMIT ?")
+        .bind(cutoff, PAGE)
+        .all<{ id: string }>();
+      if (!results.length) break;
+      const ids = j(results.map((r) => r.id));
+      const at = now().toISOString();
+      await deps.identity.batch([
+        deps.identity.prepare("DELETE FROM contact_links WHERE owner_ref IN (SELECT 'local:' || value FROM json_each(?))").bind(ids),
+        deps.identity.prepare("UPDATE entity_links SET unlinked_at = ?, unlinked_by = 'retention', unlink_reason = 'Draft from a failed or cancelled normalisation' WHERE entity_ref IN (SELECT 'local:' || value FROM json_each(?)) AND unlinked_at IS NULL").bind(at, ids),
+      ]);
+      await deps.local.batch([
+        ...["location_categories", "opening_hours", "social_profiles", "external_ids", "location_attributes", "location_signals", "field_provenance", "location_corrections", "search_locations"].map((t) => deps.local.prepare(`DELETE FROM ${t} WHERE location_id IN (SELECT value FROM json_each(?))`).bind(ids)),
+        deps.local.prepare("DELETE FROM locations WHERE id IN (SELECT value FROM json_each(?)) AND publish_status = 'draft'").bind(ids),
+      ]);
+      s.draftsDeleted += results.length;
+    }
+    // Contact values that nothing links to any more are erased (the row and its history stay).
+    for (;;) {
+      const { results } = await deps.identity
+        .prepare("SELECT c.id FROM contact_points c WHERE c.value_enc <> '' AND c.updated_at < ? AND NOT EXISTS (SELECT 1 FROM contact_links l WHERE l.contact_point_id = c.id) LIMIT ?")
+        .bind(cutoff, PAGE)
+        .all<{ id: string }>();
+      if (!results.length) break;
+      s.unlinkedContactValuesErased += await eraseContactPoints(deps.identity, results.map((r) => r.id), "retention", now().toISOString());
+    }
+    return { summary: s, issues: false };
+  });
+}

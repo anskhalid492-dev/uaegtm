@@ -48,7 +48,8 @@ const token = `${body}.${b64url(createHmac("sha256", sessionSecret).update(body)
 // only): a local identity database and the Normalise workflow. Generated, never committed.
 const CONFIG = ".wrangler-e2e.json";
 const { rawConfig } = experimental_readRawConfig({ config: "wrangler.jsonc" });
-const { env: _envs, ...top } = rawConfig;
+const top = { ...rawConfig };
+delete top.env; // the production (top-level) Worker only
 writeFileSync(
   CONFIG,
   JSON.stringify({
