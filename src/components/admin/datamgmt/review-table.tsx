@@ -14,6 +14,7 @@ export type ReviewRow = {
   field: string;
   value: string | null;
   detail: string;
+  suggested: string[];
   status: "open" | "resolved" | "dismissed";
   resolution: string | null;
   closed: string | null;
@@ -43,9 +44,19 @@ function Actions({ row, places, categories }: { row: ReviewRow; places: Option[]
         <div className="flex gap-2">
           <Select aria-label="Place" value={choice} onChange={(e) => setChoice(e.target.value)} className="h-8 w-52">
             <option value="">Map to place…</option>
-            {places.map((p) => (
-              <option key={p.id} value={p.id}>{p.label}</option>
-            ))}
+            {row.suggested.length > 0 && (
+              <optgroup label="Closest names">
+                {row.suggested.map((id) => {
+                  const p = places.find((x) => x.id === id);
+                  return p ? <option key={`s-${id}`} value={id}>{p.label}</option> : null;
+                })}
+              </optgroup>
+            )}
+            <optgroup label="All places">
+              {places.map((p) => (
+                <option key={p.id} value={p.id}>{p.label}</option>
+              ))}
+            </optgroup>
           </Select>
           <Button size="sm" variant="secondary" disabled={!choice || busy} onClick={() => send({ action: "map_place", placeId: choice })}>Map</Button>
         </div>

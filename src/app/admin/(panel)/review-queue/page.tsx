@@ -17,8 +17,11 @@ const fieldLabel = (f: string) => FIELD_LABEL[f] ?? (f.startsWith("term:") ? "Ca
 function describe(i: ReviewItem): string {
   const d = i.detail ?? {};
   switch (i.kind) {
-    case "unknown_geography":
-      return Array.isArray(d.candidates) ? `${d.reason}: ${(d.candidates as string[]).join(", ")}` : String(d.reason ?? "");
+    case "unknown_geography": {
+      if (Array.isArray(d.candidates)) return `${d.reason}: ${(d.candidates as string[]).join(", ")}`;
+      const sug = (d.suggestions as Array<{ name: string; score: number }> | undefined) ?? [];
+      return sug.length ? `${d.reason}. Closest: ${sug.map((x) => `${x.name} (${Math.round(x.score * 100)}%)`).join(", ")}. Choose one only if it's right.` : String(d.reason ?? "");
+    }
     case "unmapped_category":
       return i.recordKey ? `No mapped category among: ${((d.terms as string[]) ?? []).join(", ") || "none"}` : `Used by ${d.records} record(s). Mapping it fixes them all.`;
     case "damaged_value":
@@ -91,7 +94,7 @@ export default async function ReviewQueuePage({ searchParams }: PageProps<"/admi
         truncated={items.length > 500}
         rows={items.slice(0, 500).map((i) => ({
           id: i.id, kind: i.kind, kindLabel: KIND_LABEL[i.kind], sourceName: i.sourceName, record: i.recordLabel, field: fieldLabel(i.field), value: i.value,
-          detail: describe(i), status: i.status, resolution: i.resolution, closed: i.resolvedAt ? formatUaeTime(i.resolvedAt) : null,
+          detail: describe(i), suggested: ((i.detail?.suggestions as Array<{ id: string }> | undefined) ?? []).map((x) => x.id), status: i.status, resolution: i.resolution, closed: i.resolvedAt ? formatUaeTime(i.resolvedAt) : null,
         }))}
         places={places.filter((p) => p.status === "active").map((p) => ({ id: p.id, label: `${p.nameEn} (${PLACE_KIND[p.kind]}, ${emirateName(p.emirateCode)})` }))}
         categories={nodes.filter((n) => n.kind === "category" && n.status === "active").map((n) => ({ id: n.id, label: paths.get(n.id) ?? n.nameEn }))}

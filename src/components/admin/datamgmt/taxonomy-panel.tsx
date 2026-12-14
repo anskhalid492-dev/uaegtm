@@ -6,6 +6,7 @@ import { Button, DataTable, Field, Input, Notice, Panel, Select, StatusBadge, ty
 import { adminPost } from "./api";
 
 export type NodeRow = { id: string; parentId: string | null; kind: "industry" | "category"; nameEn: string; status: "active" | "inactive" | "merged"; mergedInto: string | null; sortOrder: number; version: number; mappings: number; path: string; depth: number };
+export type AliasRow = { id: string; nodeId: string; alias: string };
 export type MappingRow = { id: string; term: string; action: "map" | "ignore"; target: string | null; updated: string };
 
 function useAction() {
@@ -23,6 +24,45 @@ function useAction() {
     return true;
   }
   return { busy, msg, run };
+}
+
+function NodeDetails({ node, aliases }: { node: NodeRow; aliases: AliasRow[] }) {
+  const { busy, msg, run } = useAction();
+  const [alias, setAlias] = useState("");
+  const [history, setHistory] = useState<Array<{ version: number; action: string; nameEn: string; status: string; at: string; by: string }> | null>(null);
+  return (
+    <div className="mt-4 grid gap-4 border-t border-line pt-4 md:grid-cols-2">
+      <div className="space-y-2 text-sm">
+        <h3 className="font-medium">Aliases</h3>
+        <ul className="flex flex-wrap gap-1.5">
+          {aliases.map((a) => (
+            <li key={a.id} className="inline-flex items-center gap-1 rounded border border-line px-2 py-0.5">
+              {a.alias}
+              <button type="button" aria-label={`Remove alias ${a.alias}`} className="text-muted hover:text-danger" disabled={busy} onClick={() => run({ action: "node.alias.remove", id: a.id }, "Alias removed.")}>×</button>
+            </li>
+          ))}
+          {aliases.length === 0 && <li className="text-muted">No aliases</li>}
+        </ul>
+        <form className="flex gap-2" onSubmit={async (e) => { e.preventDefault(); if (await run({ action: "node.alias.add", id: node.id, alias }, "Alias added.")) setAlias(""); }}>
+          <Input aria-label={`New alias for ${node.nameEn}`} value={alias} onChange={(e) => setAlias(e.target.value)} className="h-8 w-56" />
+          <Button size="sm" variant="secondary" type="submit" disabled={busy || !alias.trim()}>Add alias</Button>
+        </form>
+        {msg && <p className={msg.tone === "error" ? "text-xs text-danger" : "text-xs text-muted"}>{msg.text}</p>}
+      </div>
+      <div className="space-y-2 text-sm">
+        <h3 className="font-medium">Version history</h3>
+        {history ? (
+          <ol className="max-h-56 space-y-1 overflow-y-auto">
+            {history.map((h) => (
+              <li key={`${h.version}-${h.at}`} className="text-xs"><span className="font-medium">v{h.version}</span> {h.action}: {h.nameEn} ({h.status}) · <span className="text-muted">{h.at.slice(0, 16).replace("T", " ")} UTC · {h.by}</span></li>
+            ))}
+          </ol>
+        ) : (
+          <Button size="sm" variant="quiet" onClick={async () => { const r = await adminPost<{ history: typeof history }>("/api/admin/reference", { action: "node.history", id: node.id }); if (r.ok) setHistory(r.data.history); }}>Show history</Button>
+        )}
+      </div>
+    </div>
+  );
 }
 
 function NodeEditor({ nodes, editing, onDone }: { nodes: NodeRow[]; editing: NodeRow | null; onDone: () => void }) {
@@ -63,7 +103,7 @@ function NodeEditor({ nodes, editing, onDone }: { nodes: NodeRow[]; editing: Nod
   );
 }
 
-export function TaxonomyPanel({ nodes, mappings }: { nodes: NodeRow[]; mappings: MappingRow[] }) {
+export function TaxonomyPanel({ nodes, mappings, aliases }: { nodes: NodeRow[]; mappings: MappingRow[]; aliases: AliasRow[] }) {
   const { busy, msg, run } = useAction();
   const [editing, setEditing] = useState<NodeRow | null>(null);
   const [merging, setMerging] = useState<{ from: NodeRow; into: string } | null>(null);
@@ -105,6 +145,7 @@ export function TaxonomyPanel({ nodes, mappings }: { nodes: NodeRow[]; mappings:
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
       <Panel title={editing ? `Edit ${editing.nameEn}` : "Add an industry or category"} description="Industries sit at the top; categories sit under an industry or another category, to any depth.">
         <NodeEditor key={editing?.id ?? "new"} nodes={nodes} editing={editing} onDone={() => setEditing(null)} />
+        {editing && <NodeDetails key={`d-${editing.id}`} node={editing} aliases={aliases.filter((a) => a.nodeId === editing.id)} />}
       </Panel>
       {merging && (
         <Panel title={`Merge ${merging.from.nameEn}`} description="Its source terms and subcategories move to the item you choose; it stays listed as merged.">

@@ -146,7 +146,7 @@ export async function runChecks(core: Db, intake: Db, sourceId: string, actor: A
           if (m.status === "matched") summary.geography.matched++;
           else {
             summary.geography.review++;
-            items.push({ recordKey: r.record_key, recordLabel: label, kind: "unknown_geography", field: "business.area", value: area, detail: m.status === "ambiguous" ? { reason: "Matches more than one place", candidates: m.candidates.map((c) => c.name) } : { reason: "No place with this name or alias" } });
+            items.push({ recordKey: r.record_key, recordLabel: label, kind: "unknown_geography", field: "business.area", value: area, detail: m.status === "ambiguous" ? { reason: "Matches more than one place", candidates: m.candidates.map((c) => c.name) } : { reason: "No place with this name or alias", suggestions: m.suggestions.map((x) => ({ id: x.place.placeId, name: x.place.name, score: x.score })) } });
           }
         }
 

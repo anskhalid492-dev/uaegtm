@@ -60,8 +60,8 @@ Architecture based on the real UAE Fitness Centers file: [phase-3-architecture.m
 
 | Step | Scope | Status | Notes |
 |---|---|---|---|
-| 3.0 | Geography reference, taxonomy + source-term mappings, field classes, dataset checks + review queue, Data management admin (overview, profiling, review, taxonomy, geography, field-mapping details) | 🟡 | Built on staging 2026-12-14 (migration 0013); awaiting founder review. Real file: 32/34 categories mapped, places await an official list |
-| 3.1 | Identity DB, normalised local schema, matching, retention | ⬜ | Schema proposed (architecture §13), awaiting approval | Profile: [fitness-centers-profile-2026-12-14.md](data/fitness-centers-profile-2026-12-14.md).
+| 3.0 | Geography reference, taxonomy + source-term mappings, field classes, dataset checks + review queue, Data management admin (overview, profiling, review, taxonomy, geography, field-mapping details) | ✅ | Accepted 2026-12-14 (C-48), subject to the geographic files and manual review items |
+| 3.1 | Identity DB, normalised local schema, normalise/match/publish pipeline, provenance, retention | 🟡 | **3.1a done on staging:** ADR-0009, identity + normalised local schemas (migrations identity/0001, local/0002), place types incl. municipality/community/industrial area, importer for CSV/GeoJSON/ArcGIS JSON with parents and duplicate warnings, match suggestions, category aliases + version history, P3-D11 mappings (0014). **Next (3.1b):** normalisation rule engine, identity matching, review/approve/publish steps in the Import Center, encryption, reconciliation | Profile: [fitness-centers-profile-2026-12-14.md](data/fitness-centers-profile-2026-12-14.md).
 People, Companies and Local Business search with advanced filters and counts; profiles; saved lists; contact unlocking; CSV export; Data Import Center UI; data quality and verification management; email verification provider; Opportunity Finder v1.
 
 ## Phase 4: Commercial launch

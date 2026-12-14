@@ -11,7 +11,7 @@ type Param = string | number | bigint | null | Uint8Array;
 
 const MIGRATIONS = join(__dirname, "../../../migrations");
 
-export type MigrationSet = "core" | "b2b" | "local";
+export type MigrationSet = "core" | "b2b" | "local" | "identity";
 
 class Stmt implements DbStatement {
   constructor(

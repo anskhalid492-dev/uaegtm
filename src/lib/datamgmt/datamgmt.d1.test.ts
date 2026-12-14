@@ -60,7 +60,7 @@ describe("Phase 3.0 on real D1", () => {
     await local.batch([
       rec(1, { "business.name": "Gym One", "business.emirate": "AE-DU", "business.area": "الكرامة", "business.category": "Gym", "business.domain": "one.example" }),
       rec(2, { "business.name": "Gym One Branch", "business.emirate": "AE-DU", "business.area": "Unknown Place", "business.category": "Gym", "business.domain": "one.example" }),
-      rec(3, { "business.name": "Clinic", "business.emirate": "AE-DU", "business.area": "Mankhool", "business.category": "Medical Center" }),
+      rec(3, { "business.name": "Clinic", "business.emirate": "AE-DU", "business.area": "Mankhool", "business.category": "Business center" }),
     ]);
     const r = await runChecks(core, local, s.source.id, admin);
     if (!r.ok) throw new Error(r.error);

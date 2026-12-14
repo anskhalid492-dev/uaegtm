@@ -3,7 +3,7 @@ import { getCoreDb } from "@/lib/db/core";
 import { clientIp, json, readJson } from "@/lib/http";
 import { saveClass } from "@/lib/reference/classify";
 import { addAlias, importPlaces, removeAlias, savePlace, setPlaceStatus, type PlaceImport, type PlaceInput } from "@/lib/reference/geography";
-import { deleteMapping, mergeNode, saveNode, setMapping, setNodeStatus, type NodeInput } from "@/lib/reference/taxonomy";
+import { addNodeAlias, deleteMapping, mergeNode, nodeHistory, removeNodeAlias, saveNode, setMapping, setNodeStatus, type NodeInput } from "@/lib/reference/taxonomy";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +38,12 @@ export async function POST(request: Request) {
         return setMapping(core, b.term, typeof b.nodeId === "string" && b.nodeId ? b.nodeId : null, actor);
       case "mapping.delete":
         return deleteMapping(core, id, actor);
+      case "node.alias.add":
+        return addNodeAlias(core, id, b.alias, actor);
+      case "node.alias.remove":
+        return removeNodeAlias(core, id, actor);
+      case "node.history":
+        return { ok: true as const, history: await nodeHistory(core, id) };
       case "class.save":
         return saveClass(core, typeof b.sourceId === "string" ? b.sourceId : "", b.header, b.privacy, b.licence, b.note, actor);
       default:

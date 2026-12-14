@@ -74,6 +74,8 @@ describe("migrations", () => {
       "source_field_classes", // 0013
       "suppression_events", // 0011
       "suppression_registry", // 0011 (replaces suppressions)
+      "taxonomy_aliases", // 0014
+      "taxonomy_history", // 0014
       "taxonomy_nodes", // 0013
       "trial_attempts",
       "unlocks",

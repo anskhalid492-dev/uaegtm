@@ -226,7 +226,7 @@ On staging, open Admin → Data overview → Run checks on "UAE Fitness Centers 
 
 **Infrastructure cost change:** none. No new services or databases; a few small tables in the core DB.
 
-## 13. Proposed Phase 3.1 schema (for approval)
+## 13. Phase 3.1 schema (approved, P3-D9; built as migrations identity/0001 and local/0002; details and consistency rules in ADR-0009)
 **Global identity (amendment 4.2).** One new D1 database, `uaegtm-identity-db` (EU), holds what must be the same across products:
 
 | Table | Holds |

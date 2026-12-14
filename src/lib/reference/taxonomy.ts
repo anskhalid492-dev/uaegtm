@@ -195,3 +195,49 @@ export async function buildCategoryIndex(core: Db): Promise<CategoryIndex> {
     .all<{ term_normalized: string; action: "map" | "ignore"; node_id: string | null; status: string | null; merged_into: string | null }>();
   return new Map(results.map((r) => [r.term_normalized, { action: r.action, nodeId: r.status === "merged" ? r.merged_into : r.node_id }]));
 }
+
+// ---------- category aliases and version history ----------
+
+export type NodeAlias = { id: string; nodeId: string; alias: string };
+
+export async function listNodeAliases(core: Db): Promise<NodeAlias[]> {
+  const { results } = await core.prepare("SELECT id, node_id, alias FROM taxonomy_aliases ORDER BY alias COLLATE NOCASE").all<{ id: string; node_id: string; alias: string }>();
+  return results.map((r) => ({ id: r.id, nodeId: r.node_id, alias: r.alias }));
+}
+
+export async function addNodeAlias(core: Db, nodeId: string, raw: unknown, actor: Actor): Promise<{ ok: true } | Fail> {
+  const alias = str(raw, 120);
+  if (!alias || !normalizeTerm(alias)) return fail(400, "Enter the alias.");
+  if (!(await core.prepare("SELECT 1 FROM taxonomy_nodes WHERE id = ? AND status <> 'merged'").bind(nodeId).first())) return fail(404, "Not found.");
+  const at = nowIso();
+  await core.batch([
+    core.prepare("INSERT INTO taxonomy_aliases (id, node_id, alias, alias_normalized, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (node_id, alias_normalized) DO NOTHING").bind(newId(), nodeId, alias, normalizeTerm(alias), at, actor.email),
+    auditStatement(core, { actor: actor.email, action: "reference.taxonomy_saved", targetType: "taxonomy_node", targetId: nodeId, ip: actor.ip, detail: { aliasAdded: alias } }, at),
+  ]);
+  return { ok: true };
+}
+
+export async function removeNodeAlias(core: Db, aliasId: string, actor: Actor): Promise<{ ok: true } | Fail> {
+  const a = await core.prepare("SELECT node_id, alias FROM taxonomy_aliases WHERE id = ?").bind(aliasId).first<{ node_id: string; alias: string }>();
+  if (!a) return fail(404, "Alias not found.");
+  const at = nowIso();
+  await core.batch([
+    core.prepare("DELETE FROM taxonomy_aliases WHERE id = ?").bind(aliasId),
+    auditStatement(core, { actor: actor.email, action: "reference.taxonomy_saved", targetType: "taxonomy_node", targetId: a.node_id, ip: actor.ip, detail: { aliasRemoved: a.alias } }, at),
+  ]);
+  return { ok: true };
+}
+
+export type NodeHistory = { nodeId: string; version: number; action: string; nameEn: string; status: string; parentId: string | null; at: string; by: string };
+
+/** Version history written by database triggers (migration 0014); newest first. */
+export async function nodeHistory(core: Db, nodeId: string): Promise<NodeHistory[]> {
+  const { results } = await core
+    .prepare("SELECT node_id, version, action, snapshot, at, by FROM taxonomy_history WHERE node_id = ? ORDER BY seq DESC LIMIT 50")
+    .bind(nodeId)
+    .all<{ node_id: string; version: number; action: string; snapshot: string; at: string; by: string }>();
+  return results.map((r) => {
+    const s = JSON.parse(r.snapshot) as { name_en: string; status: string; parent_id: string | null };
+    return { nodeId: r.node_id, version: r.version, action: r.action, nameEn: s.name_en, status: s.status, parentId: s.parent_id, at: r.at, by: r.by };
+  });
+}

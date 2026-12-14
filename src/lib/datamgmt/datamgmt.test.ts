@@ -5,6 +5,7 @@ import { createTestDb } from "@/lib/db/sqlite-d1.testutil";
 import { importCsvForTest } from "@/lib/imports/testkit.testutil";
 import { suggestClass } from "@/lib/reference/classify";
 import { addAlias, buildGeoIndex, importPlaces, matchPlace, savePlace } from "@/lib/reference/geography";
+import { addNodeAlias, nodeHistory } from "@/lib/reference/taxonomy";
 import { buildCategoryIndex, listNodes, mergeNode, saveNode, setMapping } from "@/lib/reference/taxonomy";
 import { listDatasets } from "./overview";
 import { listReview, resolveItem, runChecks } from "./review";
@@ -35,8 +36,8 @@ describe("geography", () => {
     const idx = await buildGeoIndex(core);
     expect(matchPlace(idx, "Al Souq Al Kabeer - Al Fahidi Historical", "AE-DU")).toMatchObject({ status: "matched", via: "part" });
     expect(matchPlace(idx, "الكرامة", "AE-DU")).toMatchObject({ status: "matched", via: "name" });
-    expect(matchPlace(idx, "Al Karama", "AE-SH")).toEqual({ status: "unknown" }); // wrong emirate
-    expect(matchPlace(idx, "بر دبي", "AE-DU")).toEqual({ status: "unknown" });
+    expect(matchPlace(idx, "Al Karama", "AE-SH")).toMatchObject({ status: "unknown" }); // wrong emirate
+    expect(matchPlace(idx, "بر دبي", "AE-DU")).toMatchObject({ status: "unknown" });
   });
 
   it("validates places: names, emirate, coordinates inside the UAE, parent in the same emirate, no cycles", async () => {
@@ -53,6 +54,34 @@ describe("geography", () => {
   });
 });
 
+describe("Phase 3.1 reference additions", () => {
+  it("imports places with parents, reports cross-type duplicates, and suggests close names without assigning them", async () => {
+    const core = createTestDb("core");
+    await savePlace(core, { emirateCode: "AE-AZ", kind: "city", nameEn: "Al Ain" }, admin);
+    const r = await importPlaces(core, {
+      source: { name: "Synthetic districts", licence: "Test only" }, emirateCode: "AE-AZ", kind: "district", parentKind: "municipality",
+      rows: [{ nameEn: "Al Jimi", parentEn: "Al Ain Municipality" }, { nameEn: "Al Ain", parentEn: "Al Ain Municipality" }, { nameEn: "Khalifa City", parentEn: "Abu Dhabi Municipality", parentAr: "بلدية أبوظبي" }],
+    }, admin);
+    expect(r).toMatchObject({ ok: true, created: 3, parentsCreated: 2, possibleDuplicates: ["Al Ain ↔ Al Ain (city)"] });
+    const parent = core.raw.prepare("SELECT p.name_en AS parent FROM geo_places c JOIN geo_places p ON p.id = c.parent_id WHERE c.name_en = 'Khalifa City'").get();
+    expect(parent).toEqual({ parent: "Abu Dhabi Municipality" });
+    const idx = await buildGeoIndex(core);
+    const m = matchPlace(idx, "Khalifah City", "AE-AZ");
+    expect(m.status).toBe("unknown"); // never assigned automatically
+    if (m.status === "unknown") expect(m.suggestions[0]).toMatchObject({ place: { name: "Khalifa City" } });
+    expect(await importPlaces(core, { source: { name: "x", licence: "Test" }, emirateCode: "AE-AZ", kind: "district", parentKind: "district", rows: [{ nameEn: "A" }] }, admin)).toMatchObject({ ok: false });
+  });
+
+  it("keeps category history (database triggers) and aliases", async () => {
+    const core = createTestDb("core");
+    await saveNode(core, { id: "cat-yoga", version: 0, parentId: "ind-fitness", nameEn: "Yoga and pilates" }, admin);
+    const h = await nodeHistory(core, "cat-yoga");
+    expect(h.map((x) => [x.action, x.nameEn])).toEqual([["changed", "Yoga and pilates"], ["created", "Yoga"]]);
+    expect(await addNodeAlias(core, "cat-yoga", "Pilates studio", admin)).toEqual({ ok: true });
+    await expect(core.prepare("DELETE FROM taxonomy_history").run()).rejects.toThrow(/append_only/);
+  });
+});
+
 describe("taxonomy", () => {
   it("seeds the founder's industries; merging moves mappings and children and follows merges", async () => {
     const core = createTestDb("core");
@@ -60,7 +89,8 @@ describe("taxonomy", () => {
     expect(nodes.filter((n) => n.kind === "industry")).toHaveLength(15);
     const idx = await buildCategoryIndex(core);
     expect(idx.get("gym")).toEqual({ action: "map", nodeId: "cat-gyms" });
-    expect(idx.get("medical center")).toBeUndefined(); // deliberately left for review
+    expect(idx.get("medical center")).toEqual({ action: "map", nodeId: "cat-medical-centers" }); // P3-D11
+    expect(idx.get("business center")).toBeUndefined(); // still for review (P3-D11 pending choice)
     const sub = (await saveNode(core, { parentId: "cat-yoga", nameEn: "Hot yoga" }, admin)) as { id: string };
     expect(await mergeNode(core, "cat-yoga", "cat-group-fitness", admin)).toEqual({ ok: true });
     const after = await buildCategoryIndex(core);
@@ -89,11 +119,11 @@ describe("dataset checks and review queue", () => {
     await importPlaces(core, { source: { name: "Synthetic", licence: "Test only" }, emirateCode: "AE-DU", kind: "area", rows: [{ nameEn: "Al Fahidi" }, { nameEn: "Al Karama" }, { nameEn: "Mankhool" }] }, admin);
     const r = await runChecks(core, intake, sourceId, admin);
     if (!r.ok) throw new Error(r.error);
-    expect(r.summary).toMatchObject({ records: 4, geography: { matched: 3, review: 1 }, category: { matched: 3, review: 1 } });
+    expect(r.summary).toMatchObject({ records: 4, geography: { matched: 3, review: 1 }, category: { matched: 4, review: 0 } });
     const items = await listReview(core, { sourceId, status: "open" });
     const kinds = (k: string) => items.filter((i) => i.kind === k);
     expect(kinds("unknown_geography").map((i) => i.value)).toEqual(["بر دبي"]);
-    expect(kinds("unmapped_category").map((i) => i.value).sort()).toEqual(["Business center", "Medical Center", "Medical Center"]);
+    expect(kinds("unmapped_category").map((i) => i.value).sort()).toEqual(["Business center"]);
     expect(kinds("damaged_value")).toMatchObject([{ field: "International Phone", detail: { count: 3 } }]);
     expect(kinds("branch_candidate")).toHaveLength(1); // shared website domain
     expect(kinds("branch_candidate")[0].detail).toMatchObject({ signal: "shared website domain" });

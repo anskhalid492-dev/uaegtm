@@ -6,9 +6,9 @@ import { auditStatement } from "@/lib/audit/log";
 import { newId, nowIso, type Db, type DbStatement } from "@/lib/db/types";
 import { isArabic, nameParts, normalizeName } from "./normalize";
 
-export const PLACE_KINDS = ["city", "district", "area", "neighbourhood", "free_zone"] as const;
+export const PLACE_KINDS = ["city", "municipality", "district", "community", "area", "neighbourhood", "free_zone", "industrial_area"] as const;
 export type PlaceKind = (typeof PLACE_KINDS)[number];
-export const KIND_LABEL: Record<PlaceKind, string> = { city: "City", district: "District", area: "Area", neighbourhood: "Neighbourhood", free_zone: "Free zone" };
+export const KIND_LABEL: Record<PlaceKind, string> = { city: "City", municipality: "Municipality", district: "District", community: "Community", area: "Area", neighbourhood: "Neighbourhood", free_zone: "Free zone", industrial_area: "Industrial area" };
 export const EMIRATE_CODES = ["AE-AZ", "AE-DU", "AE-SH", "AE-AJ", "AE-UQ", "AE-RK", "AE-FU"] as const;
 
 export type Actor = { email: string; ip?: string | null };
@@ -187,11 +187,13 @@ export async function removeAlias(core: Db, aliasId: string, actor: Actor): Prom
 
 // ---------- importing a reference list ----------
 
-export type ImportRow = { nameEn: string; nameAr?: string; code?: string; lat?: string; lng?: string };
+export type ImportRow = { nameEn: string; nameAr?: string; code?: string; lat?: string; lng?: string; parentEn?: string; parentAr?: string };
 export type PlaceImport = {
   source: { name: string; publisher?: string; url?: string; licence: string; retrievedOn?: string; notes?: string };
   emirateCode: string;
   kind: string;
+  /** Type of the parent places named in rows (e.g. "municipality"); parents are found or created. */
+  parentKind?: string;
   rows: ImportRow[];
 };
 
@@ -200,7 +202,7 @@ export type PlaceImport = {
  * Pulse). The source and its licence are recorded first; rows are matched by the source's own code,
  * else by emirate + type + name, so importing a newer version updates instead of duplicating.
  */
-export async function importPlaces(core: Db, raw: PlaceImport, actor: Actor): Promise<{ ok: true; sourceId: string; created: number; updated: number; skipped: Array<{ row: number; reason: string }> } | Fail> {
+export async function importPlaces(core: Db, raw: PlaceImport, actor: Actor): Promise<{ ok: true; sourceId: string; created: number; updated: number; parentsCreated: number; skipped: Array<{ row: number; reason: string }>; possibleDuplicates: string[] } | Fail> {
   const s = raw.source ?? ({} as PlaceImport["source"]);
   const name = str(s.name, 200);
   const licence = str(s.licence, 300);
@@ -210,6 +212,8 @@ export async function importPlaces(core: Db, raw: PlaceImport, actor: Actor): Pr
   if (retrievedOn && !/^\d{4}-\d{2}-\d{2}$/.test(retrievedOn)) return fail(400, "Retrieved date must be YYYY-MM-DD.");
   if (!EMIRATE_CODES.includes(raw.emirateCode as (typeof EMIRATE_CODES)[number])) return fail(400, "Choose the emirate these places are in.");
   if (!PLACE_KINDS.includes(raw.kind as PlaceKind)) return fail(400, "Choose the place type.");
+  if (raw.parentKind && !PLACE_KINDS.includes(raw.parentKind as PlaceKind)) return fail(400, "Choose the type of the parent places.");
+  if (raw.parentKind === raw.kind) return fail(400, "Parent places must be a different type.");
   if (!Array.isArray(raw.rows) || raw.rows.length === 0) return fail(400, "The file has no rows.");
   if (raw.rows.length > 5000) return fail(400, "Import at most 5,000 places at a time.");
 
@@ -229,6 +233,37 @@ export async function importPlaces(core: Db, raw: PlaceImport, actor: Actor): Pr
   const byName = new Map(results.map((r) => [r.name_normalized, r.id]));
   const byCode = new Map(results.filter((r) => r.external_code).map((r) => [r.external_code!, r.id]));
 
+  // Parents named in the file (e.g. a municipality column): reuse existing ones, create the rest.
+  const parentIds = new Map<string, string>();
+  let parentsCreated = 0;
+  if (raw.parentKind) {
+    const { results: parents } = await core.prepare("SELECT id, name_normalized FROM geo_places WHERE emirate_code = ? AND kind = ?").bind(raw.emirateCode, raw.parentKind).all<{ id: string; name_normalized: string }>();
+    for (const p of parents) parentIds.set(p.name_normalized, p.id);
+    const pstmts: DbStatement[] = [];
+    for (const r of raw.rows) {
+      const pn = str(r.parentEn, 200);
+      const key = normalizeName(pn);
+      if (!pn || !key || parentIds.has(key)) continue;
+      const id = newId();
+      parentIds.set(key, id);
+      parentsCreated++;
+      const pa = optStr(r.parentAr, 200);
+      pstmts.push(
+        core
+          .prepare("INSERT INTO geo_places (id, emirate_code, kind, name_en, name_ar, name_normalized, source_id, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+          .bind(id, raw.emirateCode, raw.parentKind, pn, pa && isArabic(pa) ? pa : null, key, sourceId, at, actor.email, at, actor.email),
+      );
+    }
+    for (let i = 0; i < pstmts.length; i += 50) await core.batch(pstmts.slice(i, i + 50));
+  }
+  // Same name already used by another type of place in this emirate: reported, not merged.
+  const { results: others } = await core
+    .prepare("SELECT name_normalized, name_en, kind FROM geo_places WHERE emirate_code = ? AND kind <> ?")
+    .bind(raw.emirateCode, raw.kind)
+    .all<{ name_normalized: string; name_en: string; kind: string }>();
+  const otherNames = new Map(others.map((o) => [o.name_normalized, `${o.name_en} (${o.kind})`]));
+  const possibleDuplicates: string[] = [];
+
   let created = 0;
   let updated = 0;
   const skipped: Array<{ row: number; reason: string }> = [];
@@ -246,30 +281,32 @@ export async function importPlaces(core: Db, raw: PlaceImport, actor: Actor): Pr
     const lng = optNum(r.lng);
     const coordsOk = lat !== "bad" && lng !== "bad" && lat !== null && lng !== null && lat >= 22 && lat <= 27 && lng >= 51 && lng <= 57;
     const existing = (code && byCode.get(code)) || byName.get(norm);
+    const parentId = raw.parentKind ? (parentIds.get(normalizeName(str(r.parentEn, 200))) ?? null) : null;
+    if (!existing && otherNames.has(norm) && possibleDuplicates.length < 50) possibleDuplicates.push(`${nameEn} ↔ ${otherNames.get(norm)}`);
     if (existing) {
       updated++;
       stmts.push(
         core
           .prepare(
-            "UPDATE geo_places SET name_en = ?, name_ar = COALESCE(?, name_ar), name_normalized = ?, external_code = COALESCE(?, external_code), lat = COALESCE(?, lat), lng = COALESCE(?, lng), source_id = ?, version = version + 1, updated_at = ?, updated_by = ? WHERE id = ?",
+            "UPDATE geo_places SET name_en = ?, name_ar = COALESCE(?, name_ar), name_normalized = ?, external_code = COALESCE(?, external_code), lat = COALESCE(?, lat), lng = COALESCE(?, lng), parent_id = COALESCE(?, parent_id), source_id = ?, version = version + 1, updated_at = ?, updated_by = ? WHERE id = ?",
           )
-          .bind(nameEn, nameAr && isArabic(nameAr) ? nameAr : null, norm, code, coordsOk ? lat : null, coordsOk ? lng : null, sourceId, at, actor.email, existing),
+          .bind(nameEn, nameAr && isArabic(nameAr) ? nameAr : null, norm, code, coordsOk ? lat : null, coordsOk ? lng : null, parentId, sourceId, at, actor.email, existing),
       );
     } else {
       created++;
       stmts.push(
         core
           .prepare(
-            `INSERT INTO geo_places (id, emirate_code, kind, name_en, name_ar, name_normalized, external_code, lat, lng, source_id, created_at, created_by, updated_at, updated_by)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO geo_places (id, parent_id, emirate_code, kind, name_en, name_ar, name_normalized, external_code, lat, lng, source_id, created_at, created_by, updated_at, updated_by)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           )
-          .bind(newId(), raw.emirateCode, raw.kind, nameEn, nameAr && isArabic(nameAr) ? nameAr : null, norm, code, coordsOk ? lat : null, coordsOk ? lng : null, sourceId, at, actor.email, at, actor.email),
+          .bind(newId(), parentId, raw.emirateCode, raw.kind, nameEn, nameAr && isArabic(nameAr) ? nameAr : null, norm, code, coordsOk ? lat : null, coordsOk ? lng : null, sourceId, at, actor.email, at, actor.email),
       );
     }
   });
   for (let i = 0; i < stmts.length; i += 50) await core.batch(stmts.slice(i, i + 50));
-  await auditStatement(core, { actor: actor.email, action: "reference.places_imported", targetType: "reference_source", targetId: sourceId, ip: actor.ip, detail: { name, emirate: raw.emirateCode, kind: raw.kind, created, updated, skipped: skipped.length } }, at).run();
-  return { ok: true, sourceId, created, updated, skipped };
+  await auditStatement(core, { actor: actor.email, action: "reference.places_imported", targetType: "reference_source", targetId: sourceId, ip: actor.ip, detail: { name, emirate: raw.emirateCode, kind: raw.kind, created, updated, parentsCreated, skipped: skipped.length } }, at).run();
+  return { ok: true, sourceId, created, updated, parentsCreated, skipped, possibleDuplicates };
 }
 
 // ---------- matching imported values ----------
@@ -304,7 +341,43 @@ export async function buildGeoIndex(core: Db): Promise<GeoIndex> {
   return idx;
 }
 
-export type GeoMatch = { status: "matched"; place: GeoEntry; via: "name" | "part" } | { status: "ambiguous"; candidates: GeoEntry[] } | { status: "unknown" };
+export type GeoMatch =
+  | { status: "matched"; place: GeoEntry; via: "name" | "part" }
+  | { status: "ambiguous"; candidates: GeoEntry[] }
+  | { status: "unknown"; suggestions: Array<{ place: GeoEntry; score: number }> };
+
+/** Similarity of two normalised names, 0–1 (character bigrams, Dice coefficient). */
+export function similarity(a: string, b: string): number {
+  const grams = (s: string) => {
+    const t = ` ${s} `;
+    const m = new Map<string, number>();
+    for (let i = 0; i < t.length - 1; i++) m.set(t.slice(i, i + 2), (m.get(t.slice(i, i + 2)) ?? 0) + 1);
+    return m;
+  };
+  const A = grams(a);
+  const B = grams(b);
+  let inter = 0;
+  let total = 0;
+  for (const [g, n] of A) inter += Math.min(n, B.get(g) ?? 0);
+  for (const n of A.values()) total += n;
+  for (const n of B.values()) total += n;
+  return total ? (2 * inter) / total : 0;
+}
+
+/** Closest names for a person to choose from. Suggestions only: never assigned automatically. */
+function suggest(idx: GeoIndex, value: string, emirateCode?: string | null): Array<{ place: GeoEntry; score: number }> {
+  const v = normalizeName(value);
+  const best = new Map<string, { place: GeoEntry; score: number }>();
+  for (const [key, entries] of idx) {
+    const score = Math.round(similarity(v, key) * 100) / 100;
+    if (score < 0.6) continue;
+    for (const e of entries) {
+      if (emirateCode && e.emirateCode !== emirateCode) continue;
+      if ((best.get(e.placeId)?.score ?? 0) < score) best.set(e.placeId, { place: e, score });
+    }
+  }
+  return [...best.values()].sort((a, b) => b.score - a.score).slice(0, 3);
+}
 
 /**
  * Matches a source value ("Al Souq Al Kabeer - Al Fahidi") to one place, within the record's emirate
@@ -317,9 +390,9 @@ export function matchPlace(idx: GeoIndex, value: string, emirateCode?: string | 
   if (whole.length > 1) return { status: "ambiguous", candidates: whole };
   const found = new Map<string, GeoEntry>();
   for (const part of nameParts(value)) for (const e of pick(normalizeName(part))) found.set(e.placeId, e);
-  if (found.size === 0) return { status: "unknown" };
+  if (found.size === 0) return { status: "unknown", suggestions: suggest(idx, value, emirateCode) };
   // Several parts may name a place and its parent area; prefer the most specific kind.
-  const order: PlaceKind[] = ["neighbourhood", "area", "district", "free_zone", "city"];
+  const order: PlaceKind[] = ["neighbourhood", "community", "area", "industrial_area", "free_zone", "district", "municipality", "city"];
   const sorted = [...found.values()].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
   if (sorted.length === 1 || order.indexOf(sorted[0].kind) < order.indexOf(sorted[1].kind)) return { status: "matched", place: sorted[0], via: "part" };
   return { status: "ambiguous", candidates: sorted };

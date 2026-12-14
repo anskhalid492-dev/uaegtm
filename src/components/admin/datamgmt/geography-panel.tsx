@@ -8,7 +8,7 @@ import { adminPost } from "./api";
 
 export type PlaceRow = { id: string; emirateCode: string; emirate: string; parentId: string | null; parentName: string | null; kind: string; kindLabel: string; nameEn: string; nameAr: string | null; externalCode: string | null; lat: number | null; lng: number | null; sourceName: string | null; status: "active" | "inactive"; version: number; aliases: Array<{ id: string; alias: string; origin: string }> };
 type Opt = { code: string; name: string };
-const KINDS = [["city", "City"], ["district", "District"], ["area", "Area"], ["neighbourhood", "Neighbourhood"], ["free_zone", "Free zone"]] as const;
+const KINDS = [["city", "City"], ["municipality", "Municipality"], ["district", "District"], ["community", "Community"], ["area", "Area"], ["neighbourhood", "Neighbourhood"], ["free_zone", "Free zone"], ["industrial_area", "Industrial area"]] as const;
 
 function useAction() {
   const router = useRouter();
@@ -63,35 +63,70 @@ function ImportForm({ emirates }: { emirates: Opt[] }) {
   const { busy, msg, run } = useAction();
   const [rows, setRows] = useState<string[][] | null>(null);
   const [fileName, setFileName] = useState("");
-  const [cols, setCols] = useState({ en: "", ar: "", code: "", lat: "", lng: "" });
-  const [meta, setMeta] = useState({ name: "", publisher: "", url: "", licence: "", retrievedOn: "", emirateCode: "AE-DU", kind: "area" });
+  const [cols, setCols] = useState({ en: "", ar: "", code: "", lat: "", lng: "", parentEn: "", parentAr: "" });
+  const [meta, setMeta] = useState({ name: "", publisher: "", url: "", licence: "", retrievedOn: "", emirateCode: "AE-DU", kind: "community", parentKind: "municipality" });
+  const [loadErr, setLoadErr] = useState<string | null>(null);
   const headers = rows?.[0] ?? [];
+  /** CSV, GeoJSON (features[].properties) or ArcGIS JSON (features[].attributes) → header row + rows. */
+  function tabular(text: string, name: string): string[][] {
+    const t = text.replace(/^\uFEFF/, "");
+    if (/\.(geo)?json$/i.test(name) || t.trimStart().startsWith("{")) {
+      const j = JSON.parse(t) as { features?: Array<{ properties?: Record<string, unknown>; attributes?: Record<string, unknown> }> };
+      const feats = (j.features ?? []).map((f) => f.properties ?? f.attributes ?? {});
+      const keys = [...new Set(feats.flatMap((f) => Object.keys(f)))];
+      return [keys, ...feats.map((f) => keys.map((k) => (f[k] === null || f[k] === undefined ? "" : String(f[k]))))];
+    }
+    return parseCsv(t).rows;
+  }
   async function load(file: File) {
-    const parsed = parseCsv((await file.text()).replace(/^﻿/, ""));
-    setRows(parsed.rows.filter((r) => r.some((c) => c.trim())));
+    setLoadErr(null);
+    let all: string[][];
+    try {
+      all = tabular(await file.text(), file.name).filter((r) => r.some((c) => c.trim()));
+    } catch {
+      setRows(null);
+      return setLoadErr("That file couldn't be read. Upload a CSV, GeoJSON or ArcGIS JSON file.");
+    }
+    setRows(all);
     setFileName(file.name);
-    const h = parsed.rows[0] ?? [];
+    const h = all[0] ?? [];
     const find = (re: RegExp) => String(h.findIndex((x) => re.test(x)));
-    setCols({ en: find(/name.*(en|english)|^name$/i), ar: find(/name.*(ar|arabic)/i), code: find(/code|number|id$/i), lat: find(/^lat/i), lng: find(/^(lng|lon)/i) });
+    setCols({
+      en: find(/^(cname_e|english_name|name_en)$|name.*(en|english)$|^name$/i),
+      ar: find(/^(cname_a|arabic_name|name_ar)$|name.*(ar|arabic)$/i),
+      code: find(/^(comm_num|area_id|municipality_number|code)$|code$|number$/i),
+      lat: find(/^lat/i),
+      lng: find(/^(lng|lon)/i),
+      parentEn: find(/^mun_name_en$|municipality.*(en|english)$/i),
+      parentAr: find(/^mun_name_ar$|municipality.*(ar|arabic)$/i),
+    });
   }
   const pick = (r: string[], i: string) => (i !== "" && i !== "-1" ? (r[Number(i)] ?? "") : "");
   return (
     <div className="space-y-3">
-      <p className="text-sm text-muted">Upload an official list (CSV), e.g. Dubai Municipality&apos;s community list from Dubai Pulse. Record where it came from and its licence; re-importing a newer version updates places instead of duplicating them.</p>
-      <input type="file" accept=".csv,text/csv" aria-label="Reference list CSV" onChange={(e) => e.target.files?.[0] && load(e.target.files[0])} className="text-sm" />
+      <p className="text-sm text-muted">Upload an official list as CSV, GeoJSON or ArcGIS JSON (e.g. Dubai&apos;s community list from Dubai Pulse, or Abu Dhabi&apos;s districts from the AD-SDI open data service). Record where it came from and its licence; re-importing a newer version updates places instead of duplicating them. Parents named in the file (e.g. a municipality column) are linked, and created if they don&apos;t exist yet.</p>
+      {loadErr && <Notice tone="error">{loadErr}</Notice>}
+      <input type="file" accept=".csv,text/csv,.json,.geojson,application/json" aria-label="Reference list file" onChange={(e) => e.target.files?.[0] && load(e.target.files[0])} className="text-sm" />
       {rows && (
         <form
           className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
           onSubmit={async (e) => {
             e.preventDefault();
-            const data = rows.slice(1).map((r) => ({ nameEn: pick(r, cols.en), nameAr: pick(r, cols.ar), code: pick(r, cols.code), lat: pick(r, cols.lat), lng: pick(r, cols.lng) }));
-            const ok = await run({ action: "places.import", import: { source: meta, emirateCode: meta.emirateCode, kind: meta.kind, rows: data } }, (d) => `Imported ${fileName}: ${d.created} added, ${d.updated} updated, ${(d.skipped as unknown[]).length} skipped.`);
+            const withParent = cols.parentEn !== "" && cols.parentEn !== "-1";
+            const data = rows.slice(1).map((r) => ({ nameEn: pick(r, cols.en), nameAr: pick(r, cols.ar), code: pick(r, cols.code), lat: pick(r, cols.lat), lng: pick(r, cols.lng), parentEn: pick(r, cols.parentEn), parentAr: pick(r, cols.parentAr) }));
+            const ok = await run(
+              { action: "places.import", import: { source: meta, emirateCode: meta.emirateCode, kind: meta.kind, parentKind: withParent ? meta.parentKind : undefined, rows: data } },
+              (d) => {
+                const dups = (d.possibleDuplicates as string[]) ?? [];
+                return `Imported ${fileName}: ${d.created} added, ${d.updated} updated, ${d.parentsCreated} parent places added, ${(d.skipped as unknown[]).length} skipped.${dups.length ? ` Check possible duplicates of other place types: ${dups.slice(0, 10).join("; ")}${dups.length > 10 ? "…" : ""}` : ""}`;
+              },
+            );
             if (ok) setRows(null);
           }}
         >
           <p className="text-sm sm:col-span-2 lg:col-span-4">{fileName}: {rows.length - 1} rows, {headers.length} columns.</p>
-          {(["en", "ar", "code", "lat", "lng"] as const).map((k) => (
-            <Field key={k} label={{ en: "English name column", ar: "Arabic name column", code: "Code column", lat: "Latitude column", lng: "Longitude column" }[k]} optional={k !== "en"}>
+          {(["en", "ar", "code", "lat", "lng", "parentEn", "parentAr"] as const).map((k) => (
+            <Field key={k} label={{ en: "English name column", ar: "Arabic name column", code: "Code column", lat: "Latitude column", lng: "Longitude column", parentEn: "Parent name column (English)", parentAr: "Parent name column (Arabic)" }[k]} optional={k !== "en"}>
               <Select value={cols[k]} onChange={(e) => setCols((p) => ({ ...p, [k]: e.target.value }))} required={k === "en"}>
                 <option value="-1">{k === "en" ? "Choose…" : "None"}</option>
                 {headers.map((h, i) => <option key={i} value={String(i)}>{h}</option>)}
@@ -100,6 +135,7 @@ function ImportForm({ emirates }: { emirates: Opt[] }) {
           ))}
           <Field label="Emirate of these places"><Select value={meta.emirateCode} onChange={(e) => setMeta({ ...meta, emirateCode: e.target.value })}>{emirates.map((e) => <option key={e.code} value={e.code}>{e.name}</option>)}</Select></Field>
           <Field label="Type of these places"><Select value={meta.kind} onChange={(e) => setMeta({ ...meta, kind: e.target.value })}>{KINDS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Field>
+          <Field label="Type of the parent places" optional hint="Used when a parent column is chosen"><Select value={meta.parentKind} onChange={(e) => setMeta({ ...meta, parentKind: e.target.value })}>{KINDS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Field>
           <Field label="Source name"><Input value={meta.name} onChange={(e) => setMeta({ ...meta, name: e.target.value })} required placeholder="e.g. Dubai Municipality communities" /></Field>
           <Field label="Publisher" optional><Input value={meta.publisher} onChange={(e) => setMeta({ ...meta, publisher: e.target.value })} /></Field>
           <Field label="Source URL" optional><Input value={meta.url} onChange={(e) => setMeta({ ...meta, url: e.target.value })} /></Field>
