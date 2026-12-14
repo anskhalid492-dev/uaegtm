@@ -181,6 +181,36 @@ describe("integrity", () => {
     expect(await one(ws, user)).toMatchObject({ ok: false, code: "member_limit_reached" });
   });
 
+  it("regression: simultaneous charges can't take a member past their monthly limit", async () => {
+    const { ws, user } = await workspace();
+    await give(ws, 100);
+    await setMemberLimit(db, ws, user.id!, "owner", { spendingEnabled: true, monthlyLimit: 5 });
+    const rs = await Promise.all(Array.from({ length: 12 }, () => one(ws, user)));
+    expect(rs.filter((r) => r.ok)).toHaveLength(5);
+    expect(rs.filter((r) => !r.ok).every((r) => !r.ok && r.code === "member_limit_reached")).toBe(true);
+    expect((await creditSummary(db, ws)).available).toBe(95);
+    // Holds count toward the limit; releasing or refunding gives the usage back.
+    const fresh = await workspace();
+    await give(fresh.ws, 100);
+    await setMemberLimit(db, fresh.ws, fresh.user.id!, "owner", { spendingEnabled: true, monthlyLimit: 4 });
+    const h = (await hold(db, { workspaceId: fresh.ws, actor: fresh.user, line: { actionKey: "b2b.email_reveal", quantity: 4 }, idempotencyKey: key(), minutes: 15 })) as { holdId: string };
+    expect(await one(fresh.ws, fresh.user)).toMatchObject({ ok: false, code: "member_limit_reached" });
+    await settleHold(db, h.holdId, 1); // 3 returned → usage 1
+    const three = await Promise.all([one(fresh.ws, fresh.user), one(fresh.ws, fresh.user), one(fresh.ws, fresh.user), one(fresh.ws, fresh.user)]);
+    expect(three.filter((r) => r.ok)).toHaveLength(3);
+    const spent = three.find((r) => r.ok) as { entryIds: string[] };
+    await refund(db, ADMIN, fresh.ws, spent.entryIds[0], "Bounced email", key());
+    expect((await one(fresh.ws, fresh.user)).ok).toBe(true);
+    expect(db.raw.prepare("SELECT used FROM credit_member_usage WHERE workspace_id = ?").get(fresh.ws)).toEqual({ used: 4 });
+    // Spending turned off between the early check and the charge: the database still refuses it.
+    await setMemberLimit(db, fresh.ws, fresh.user.id!, "owner", { spendingEnabled: false, monthlyLimit: null });
+    expect(await one(fresh.ws, fresh.user)).toMatchObject({ ok: false, code: "member_spending_disabled" });
+    expect(() =>
+      db.raw.prepare("UPDATE credit_member_usage SET used = used + 1 WHERE workspace_id = ?").run(fresh.ws),
+    ).toThrow(/member_spending_disabled/);
+    await balanced(fresh.ws);
+  });
+
   it("disabled actions and free actions", async () => {
     const { ws, user } = await workspace();
     await changePrice(db, ADMIN, "b2b.signals", { credits: 2, description: "Paused for tests", enabled: false, isTest: true, effectiveAt: "", reason: "Pause" });

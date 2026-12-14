@@ -207,6 +207,8 @@ async function run<R>(
     } catch (e) {
       const msg = String((e as Error)?.message ?? e);
       if (msg.includes("hold_closed")) return creditFail("hold_closed", "These reserved credits were already settled or released.", 409);
+      if (msg.includes("member_spending_disabled")) return logFail(core, ws, failure, MEMBER_DISABLED);
+      if (msg.includes("member_limit")) return logFail(core, ws, failure, MEMBER_LIMIT);
       if (!RETRYABLE.test(msg)) throw e;
       // Someone else changed this workspace's credits (or used the same key) in between: re-read.
     }
@@ -317,10 +319,31 @@ export type ChargeInput = {
 
 export type ChargeResult = { entryIds: string[]; charged: number; balanceAfter: number; priceIds: string[] };
 
-/** UAE calendar month start, for member monthly limits. */
-function dubaiMonthStart(now: Date): string {
-  const d = new Date(now.getTime() + 4 * 3_600_000);
-  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) - 4 * 3_600_000).toISOString();
+/** UAE calendar month ("YYYY-MM") of an instant, for member monthly limits. */
+export const dubaiMonth = (d: Date | string) => new Date(new Date(d).getTime() + 4 * 3_600_000).toISOString().slice(0, 7);
+
+/**
+ * Adds a customer's charge or reservation to their monthly usage, in the same transaction as
+ * the charge. Database triggers refuse the increase if spending is off for them or it would pass
+ * their monthly limit, so concurrent charges can never exceed it.
+ */
+function usageUp(core: Db, ws: string, actor: CreditActor, credits: number, at: string): DbStatement[] {
+  if (actor.type !== "customer" || !actor.id || credits <= 0) return [];
+  return [
+    core
+      .prepare("INSERT INTO credit_member_usage (workspace_id, user_id, month, used, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (workspace_id, user_id, month) DO UPDATE SET used = used + excluded.used, updated_at = excluded.updated_at")
+      .bind(ws, actor.id, dubaiMonth(at), credits, at),
+  ];
+}
+
+/** Gives back usage (release, unused part of a hold, refund) in the month it was counted. Never fails. */
+function usageDown(core: Db, ws: string, userId: string | null, credits: number, month: string, at: string): DbStatement[] {
+  if (!userId || credits <= 0) return [];
+  return [
+    core
+      .prepare("UPDATE credit_member_usage SET used = MAX(used - ?, 0), updated_at = ? WHERE workspace_id = ? AND user_id = ? AND month = ?")
+      .bind(credits, at, ws, userId, month),
+  ];
 }
 
 async function priceLines(core: Db, lines: ChargeLine[]) {
@@ -335,17 +358,21 @@ async function priceLines(core: Db, lines: ChargeLine[]) {
   return out;
 }
 
+const MEMBER_DISABLED = creditFail("member_spending_disabled", "Your workspace owner has turned off credit spending for your account.", 403);
+const MEMBER_LIMIT = creditFail("member_limit_reached", "This would go over your monthly credit limit in this workspace.", 403);
+
 async function memberCheck(core: Db, ws: string, actor: CreditActor, credits: number, now: Date): Promise<CreditFail | null> {
   if (actor.type !== "customer" || !actor.id || credits === 0) return null;
   const lim = await core.prepare("SELECT spending_enabled, monthly_limit FROM credit_member_limits WHERE workspace_id = ? AND user_id = ?").bind(ws, actor.id).first<{ spending_enabled: number; monthly_limit: number | null }>();
   if (!lim) return null;
-  if (!lim.spending_enabled) return creditFail("member_spending_disabled", "Your workspace owner has turned off credit spending for your account.", 403);
+  if (!lim.spending_enabled) return MEMBER_DISABLED;
   if (lim.monthly_limit !== null) {
+    // A friendly early answer; the database triggers are what actually enforce the limit.
     const used = await core
-      .prepare("SELECT COALESCE(SUM(charged), 0) AS n FROM credit_ledger WHERE workspace_id = ? AND actor_id = ? AND created_at >= ?")
-      .bind(ws, actor.id, dubaiMonthStart(now))
+      .prepare("SELECT used AS n FROM credit_member_usage WHERE workspace_id = ? AND user_id = ? AND month = ?")
+      .bind(ws, actor.id, dubaiMonth(now))
       .first<{ n: number }>();
-    if ((used?.n ?? 0) + credits > lim.monthly_limit) return creditFail("member_limit_reached", "This would go over your monthly credit limit in this workspace.", 403, { limit: lim.monthly_limit, used: used?.n ?? 0 });
+    if ((used?.n ?? 0) + credits > lim.monthly_limit) return { ...MEMBER_LIMIT, detail: { limit: lim.monthly_limit, used: used?.n ?? 0 } };
   }
   return null;
 }
@@ -411,7 +438,7 @@ export async function spend(core: Db, c: ChargeInput): Promise<Ok<ChargeResult> 
       const due0 = s.lots.filter((l) => due(l, s.at)).reduce((n, l) => n + l.remaining, 0);
       return {
         entries,
-        after: c.after ? (es) => c.after!(es.map((e) => e.id), priced.map((l) => l.priceId)) : undefined,
+        after: (es) => [...usageUp(core, c.workspaceId, c.actor, total, s.at), ...(c.after ? c.after(es.map((e) => e.id), priced.map((l) => l.priceId)) : [])],
         result: { entryIds: entries.map((e) => e.id), charged: total, balanceAfter: s.account.balance - due0 - total, priceIds: priced.map((l) => l.priceId) },
       };
     },
@@ -468,6 +495,7 @@ export async function hold(core: Db, c: Omit<ChargeInput, "after" | "lines"> & {
           },
         ],
         after: () => [
+          ...usageUp(core, c.workspaceId, c.actor, l.credits, s.at),
           core
             .prepare("INSERT INTO credit_holds (id, workspace_id, entry_id, amount, action, product, price_id, actor_id, resource_type, resource_id, deadline, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
             .bind(holdId, c.workspaceId, entryId, l.credits, l.actionKey, l.product, l.priceId, c.actor.id, c.resourceType ?? null, c.resourceId ?? null, deadline, s.at),
@@ -480,7 +508,7 @@ export async function hold(core: Db, c: Omit<ChargeInput, "after" | "lines"> & {
   );
 }
 
-type HoldRow = { id: string; workspace_id: string; entry_id: string; amount: number; status: string; action: string; product: Product; price_id: string | null; actor_id: string | null; deadline: string };
+type HoldRow = { id: string; workspace_id: string; entry_id: string; amount: number; status: string; action: string; product: Product; price_id: string | null; actor_id: string | null; deadline: string; created_at: string };
 
 /** A running job calls this to keep its hold (heartbeat). Fails once the hold was closed. */
 export async function extendHold(core: Db, holdId: string, minutes: number): Promise<{ ok: true; deadline: string } | CreditFail> {
@@ -545,7 +573,11 @@ async function closeHold(core: Db, holdId: string, mode: "settled" | "released" 
           },
         ],
         before: [core.prepare("UPDATE credit_holds SET status = ?, charged = ?, closed_at = ?, closed_entry_id = ? WHERE id = ?").bind(mode, charged, s.at, entryId, holdId)],
-        after: audit ? auditAfter(core, audit, "credits.hold_released", h.workspace_id, { holdId, reason }, s.at) : undefined,
+        // The member's monthly usage counted the whole hold; give back what wasn't charged.
+        after: () => [
+          ...usageDown(core, h.workspace_id, h.actor_id, h.amount - charged, dubaiMonth(h.created_at), s.at),
+          ...(audit ? auditAfter(core, audit, "credits.hold_released", h.workspace_id, { holdId, reason }, s.at)() : []),
+        ],
         result: { entryId, returned: back.returned, forfeited: back.forfeited },
       };
     },
@@ -576,9 +608,13 @@ async function netDrawn(core: Db, entryIds: string[]) {
 export async function refund(core: Db, a: { email: string; ip?: string | null }, workspaceId: string, entryId: string, reason: unknown, idempotencyKey: string) {
   if (!reasonOk(reason)) return creditFail("invalid", "Give a reason (3 to 500 characters).");
   const orig = await core
-    .prepare("SELECT id, type, charged, product, action, hold_id, related_entry_id FROM credit_ledger WHERE id = ? AND workspace_id = ?")
+    .prepare(
+      `SELECT e.id, e.type, e.charged, e.product, e.action, e.hold_id, e.related_entry_id, e.actor_type, e.actor_id,
+              COALESCE((SELECT h.created_at FROM credit_ledger h WHERE h.id = e.related_entry_id AND e.type = 'settle'), e.created_at) AS counted_at
+         FROM credit_ledger e WHERE e.id = ? AND e.workspace_id = ?`,
+    )
     .bind(entryId, workspaceId)
-    .first<{ id: string; type: EntryType; charged: number; product: Product | null; action: string | null; hold_id: string | null; related_entry_id: string | null }>();
+    .first<{ id: string; type: EntryType; charged: number; product: Product | null; action: string | null; hold_id: string | null; related_entry_id: string | null; actor_type: string; actor_id: string | null; counted_at: string }>();
   if (!orig || !["spend", "settle"].includes(orig.type) || orig.charged <= 0) return creditFail("not_found", "Only charges can be refunded.", 404);
   const done = await core.prepare("SELECT id FROM credit_ledger WHERE related_entry_id = ? AND type = 'refund'").bind(entryId).first();
   if (done) return creditFail("conflict", "This charge was already refunded.", 409);
@@ -610,7 +646,10 @@ export async function refund(core: Db, a: { email: string; ip?: string | null },
             moves: back.moves,
           },
         ],
-        after: auditAfter(core, a, "credits.refunded", workspaceId, { entryId, credits: orig.charged, returned: back.returned, forfeited: back.forfeited, reason: reason.trim() }, s.at),
+        after: () => [
+          ...(orig.actor_type === "customer" ? usageDown(core, workspaceId, orig.actor_id, orig.charged, dubaiMonth(orig.counted_at), s.at) : []),
+          ...auditAfter(core, a, "credits.refunded", workspaceId, { entryId, credits: orig.charged, returned: back.returned, forfeited: back.forfeited, reason: reason.trim() }, s.at)(),
+        ],
         result: { entryId: newEntry, returned: back.returned, forfeited: back.forfeited },
       };
     },
@@ -821,5 +860,11 @@ export async function sweepCredits(core: Db, opts: { graceMinutes: number; now?:
     if (r.ok) released++;
   }
   await core.prepare("DELETE FROM credit_failures WHERE created_at < ?").bind(new Date(now.getTime() - 90 * 86_400_000).toISOString()).run();
-  return { expiredWorkspaces, releasedHolds: released };
+  const result = { expiredWorkspaces, releasedHolds: released };
+  // Last run, shown in Admin → System health so the schedule can be verified.
+  await core
+    .prepare("INSERT INTO app_settings (key, value, updated_at, updated_by) VALUES ('credit_sweep_last', ?, ?, 'system') ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at")
+    .bind(JSON.stringify({ at, ...result }), nowIso())
+    .run();
+  return result;
 }

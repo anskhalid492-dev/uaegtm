@@ -48,6 +48,7 @@ describe("migrations", () => {
       "credit_lot_moves",
       "credit_lots",
       "credit_member_limits",
+      "credit_member_usage",
       "credit_prices",
       "credit_shortfalls",
       "customer_access", // launch controls access list (0007)

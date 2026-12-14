@@ -55,6 +55,7 @@ Invariants (checked by Admin → Credit management → Reconciliation): `credit_
 | `credit_actions` / `credit_prices` | Billable actions and their **versioned** prices (credits, description, enabled, test flag, effective date, reason, author) | Prices append-only; current = highest version already effective; seeded as disabled test values |
 | `unlocks` | Workspace entitlements to an entity's field | Primary key (workspace, product, record type, record id, field): charged once, even under concurrency |
 | `credit_member_limits` | Per-member spending on/off and monthly limit (foundation; owner screens later) | Enforced by the credit service |
+| `credit_member_usage` | Per member, per UAE month: credits charged plus currently reserved (0010) | Triggers refuse increases past the member's monthly limit or while spending is off, so concurrent charges can't pass it |
 | `credit_shortfalls` | Credits a chargeback couldn't recover | Never a negative balance; resolved by an admin with a note |
 | `credit_failures` | Refused attempts (codes and IDs only) | Kept 90 days |
 | `trial_attempts` | Every trial decision (granted, override, denied and why) | One automatic trial per person (unique partial index) |

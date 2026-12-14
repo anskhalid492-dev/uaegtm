@@ -164,7 +164,7 @@ No payments, no prices, no real costs, and no search. Nothing in the product spe
   - Nothing is exposed for spending yet: the unlock quote/confirm service is ready for Phase 3, which adds the endpoints and the record availability check.
   - Customers never see admin reasons or admin identities; entries by UAEGTM show as "UAEGTM".
 - **Known limits:**
-  - Member monthly limits are checked when credits are charged, so two charges at the same instant could pass a limit by one charge. The workspace balance itself can never be overspent.
+  - ~~Member monthly limits could be passed by one charge under concurrency~~ **Fixed 2026-12-14** (migration 0010): every customer charge and hold adds to `credit_member_usage` in the same transaction, and triggers refuse any increase past the member's limit or while their spending is off. Releases, unused hold credits and refunds give usage back in the month it was counted. Regression tests run on SQLite and on the real D1 engine.
   - Reports read live tables; at Phase 3 volumes we'll benchmark and add summaries if needed.
 
 ## Consequences

@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getPlatformProxy } from "wrangler";
 import type { Db } from "@/lib/db/types";
 import { createWorkspace } from "@/lib/workspaces/service";
-import { extendHold, grant, hold, releaseHold, settleHold, spend, sweepCredits } from "./ledger";
+import { extendHold, grant, hold, releaseHold, setMemberLimit, settleHold, spend, sweepCredits } from "./ledger";
 import { changePrice, listPricedActions } from "./prices";
 import { creditSummary, reconcile } from "./reports";
 import { confirmUnlock, quoteUnlock, type AvailabilityCheck } from "./unlocks";
@@ -146,6 +146,17 @@ describe("credits on the real D1 engine", () => {
     await sweepCredits(db, { graceMinutes: 5, now: new Date(Date.now() + 10 * 60_000) });
     expect(await db.prepare("SELECT status FROM credit_holds WHERE id = ?").bind(running.holdId).first()).toEqual({ status: "held" });
     expect(await db.prepare("SELECT status FROM credit_holds WHERE id = ?").bind(abandoned.holdId).first()).toEqual({ status: "timed_out" });
+    await ok(ws);
+  });
+
+  it("regression: 15 simultaneous charges never take a member past a monthly limit of 4", async () => {
+    const { ws, user } = await workspace();
+    await give(ws, 50);
+    await setMemberLimit(db, ws, user.id, "owner", { spendingEnabled: true, monthlyLimit: 4 });
+    const rs = await Promise.all(Array.from({ length: 15 }, () => spend(db, { workspaceId: ws, actor: user, lines: [{ actionKey: "b2b.email_reveal", quantity: 1 }], idempotencyKey: key() })));
+    expect(rs.filter((r) => r.ok)).toHaveLength(4);
+    expect(rs.filter((r) => !r.ok).every((r) => !r.ok && r.code === "member_limit_reached")).toBe(true);
+    expect(await db.prepare("SELECT used FROM credit_member_usage WHERE workspace_id = ? AND user_id = ?").bind(ws, user.id).first()).toEqual({ used: 4 });
     await ok(ws);
   });
 
