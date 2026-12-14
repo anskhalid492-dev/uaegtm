@@ -8,7 +8,7 @@ import { checkSubjects, guardStatement, type PrivacyCtx, type Subject } from "./
 
 export const recordRef = (r: RecordRef) => `${r.product}:${r.recordType}:${r.recordId}`;
 
-export function unlockPrivacy(ctx: Pick<PrivacyCtx, "core" | "keys">, identify?: (refs: RecordRef[]) => Promise<Map<string, Subject["identifiers"]>>): PrivacyPort {
+export function unlockPrivacy(ctx: PrivacyCtx, identify?: (refs: RecordRef[]) => Promise<Map<string, Subject["identifiers"]>>): PrivacyPort {
   async function subjects(refs: RecordRef[]) {
     const ids = identify ? await identify(refs) : new Map();
     return new Map(refs.map((r) => [refKey(r), { contactIds: [recordRef(r)], identifiers: ids.get(refKey(r)) ?? [] } satisfies Subject]));

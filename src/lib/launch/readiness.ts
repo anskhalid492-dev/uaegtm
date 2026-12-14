@@ -6,12 +6,13 @@ import { reconcile } from "@/lib/credits/reports";
 import { getTrialSettings } from "@/lib/credits/settings";
 import { getLaunchControls } from "./controls";
 import type { KeyStatus } from "@/lib/privacy/keys";
+import { dbLatestChange, readHead, type JournalStore } from "@/lib/privacy/journal";
 
 export type ReadinessCheck = { key: string; label: string; ok: boolean; detail: string };
 
-export const EXPECTED_LATEST_MIGRATION = "0011_suppression.sql";
+export const EXPECTED_LATEST_MIGRATION = "0012_suppression_journal.sql";
 
-export async function readinessChecks(core: Db, appEnv: string, now = new Date(), privacyKeys?: KeyStatus): Promise<ReadinessCheck[]> {
+export async function readinessChecks(core: Db, appEnv: string, now = new Date(), privacyKeys?: KeyStatus, journal?: JournalStore): Promise<ReadinessCheck[]> {
   const out: ReadinessCheck[] = [];
 
   // Migrations applied by the build (Wrangler's d1_migrations table).
@@ -84,6 +85,21 @@ export async function readinessChecks(core: Db, appEnv: string, now = new Date()
     const legacy = results.filter((r) => r.scheme === "sha256-legacy").reduce((a, r) => a + r.n, 0);
     const active = results.reduce((a, r) => a + r.n, 0);
     out.push({ key: "suppressions", label: "Suppression list", ok: true, detail: `${active} active entries${legacy ? `, ${legacy} still on the previous unsalted hash (re-keyed when seen again)` : ""}` });
+  }
+  if (journal) {
+    const pending = (await core.prepare("SELECT COUNT(*) AS n FROM suppression_registry WHERE journaled_at IS NULL").first<{ n: number }>())?.n ?? 0;
+    let detail: string;
+    let ok: boolean;
+    try {
+      const head = await readHead(journal);
+      const db = await dbLatestChange(core);
+      ok = db >= head && pending === 0;
+      detail = db < head ? "Database is behind the journal: privacy checks will reconcile it before serving anything" : pending ? `${pending} changes not yet in the journal (the 15-minute job retries)` : "Database and journal agree";
+    } catch {
+      ok = false;
+      detail = "Journal unreadable: privacy checks fail closed until it is reachable";
+    }
+    out.push({ key: "privacy_journal", label: "Suppression journal (restore protection)", ok, detail });
   }
 
   return out;

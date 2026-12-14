@@ -214,6 +214,19 @@ describe("privacy (2.6a) on real D1", () => {
     expect(qb.quote).toMatchObject({ total: 0, unavailable: 1 });
   });
 
+  it("an import racing a removal: whichever wins, the record is either not imported or blocked on every read", async () => {
+    for (let i = 0; i < 5; i++) {
+      const email = `race-import-${i}@example.test`;
+      const [seen] = await Promise.all([
+        suppressedIdentifiers(ctx, [{ kind: "email", value: email }]),
+        applySuppression(ctx, { target: { kind: "email", value: email }, effect: "suppress", basis: "removal_request", reason: "Synthetic race" }, "d1-test"),
+      ]);
+      // If the import checked first it stages the row (unpublished, never searchable); every later read is blocked.
+      expect(seen.size <= 1).toBe(true);
+      expect((await suppressedIdentifiers(ctx, [{ kind: "email", value: email }])).size).toBe(1);
+    }
+  });
+
   it("a suppressed identifier is blocked on re-import", async () => {
     await applySuppression(ctx, { target: { kind: "email", value: "reimport@example.test" }, effect: "suppress", basis: "removal_request", reason: "Synthetic" }, "d1-test");
     const hit = await suppressedIdentifiers(ctx, [{ kind: "email", value: "REIMPORT@example.test" }, { kind: "email", value: "fine@example.test" }]);

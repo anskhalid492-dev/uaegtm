@@ -211,3 +211,22 @@ These go through the existing transactional layout and are kept separate from ma
 - **Audit** `privacy.suppression_applied/lifted/replayed`: suppression id, kind, basis and fields only.
 - **Tests**: unit (keys, rotation, hashing, field-level, restrictions, immutability, guard, journal replay, migration of legacy rows) and real D1 (removal racing a reveal, cross-workspace, re-import blocked).
 - **Not yet:** admin screens (2.6c), request intake (2.6b), notices (2.6d), retention (2.6e). Phase 3 record reads must call `unlockPrivacy`/`checkSubjects`.
+
+### 8.1 Additional safeguards (founder review 2026-12-14; staging)
+| Requirement | How it is met | Test |
+|---|---|---|
+| No window after a restore | R2 keeps a **head** marker (time of the newest change, advanced only by conditional writes). **Every** privacy check first compares it with the database's newest change; if the database is behind, it is reconciled from the journal **before answering**. The 15-minute cron is a backstop, not the protection | `a restored database serves nothing removed` |
+| Reconcile before serving | Same check; if reconciliation can't catch up, the check throws `PrivacyUnavailable` and the caller serves nothing | `fails closed when … can't catch up` |
+| Fail closed without storage or secrets | Journal unreadable → `PrivacyUnavailable`; missing/malformed key → imports refuse, System health "Check" | unit + readiness tests |
+| Failed writes between database and journal | Journal-then-database for new suppressions: journal fails → suppression still applied now, `journaled_at` NULL, cron journals it (head can't pass it); database fails after journal → next read reconciles it in. Lifts: database first; journal failure leaves `journalPending`, a restore would re-apply the suppression until the cron journals the lift (errs to protection) | 3 tests |
+| Restrictions survive restores | Journal rows carry `restrict_until`; replay restores it unchanged; the restriction still ends on its own | `temporary restrictions keep their end date` |
+| Older entries never override newer decisions | Replay never overwrites an existing row and applies entries in time order, so a lift or re-key always lands after the suppression it changes | `an older journal entry never overrides` |
+| Key rotation | Entries keep their key version; all versions are tried | `after rotation, entries made with the old key still match` |
+| Concurrency | Removal vs reveal and removal vs import tested on real D1; cross-workspace and earlier unlocks tested; refused reveals charge nothing | D1 + unit tests |
+| Exports | Not built yet (Phase 3). The export job must call `checkSubjects` when generating the file; a test is part of 3.6 acceptance | — |
+
+**Permissions.** Hash keys are Worker secrets (write-only in the dashboard; readable only by the Worker). The journal lives in the private EU bucket `uaegtm-files` (no public access, no `r2.dev` URL, no custom domain; to be confirmed on the dashboard, see the secrets doc). Only the Worker binding writes it. Anyone with Cloudflare account access can read R2 and secrets, so account access stays limited to the founder, with 2FA. `CF_API_TOKEN` (D1 Edit) must be rolled before launch.
+
+**Remaining exposure of legacy unsalted hashes.** Rows migrated from the old list are SHA-256 of the bare value. Anyone with a database or backup copy can test guesses: UAE mobile numbers (about 60 million possibilities) can be recovered in seconds, and common email patterns quickly. They can't be converted (originals were never stored), so they're replaced when the same identifier is seen again, and System health shows how many remain. The old list had no admin screen, so production is expected to hold few or none; the count will confirm it once 2.6 is deployed. If any remain at launch, options are: keep (exposure as above) or ask the people concerned again through the request flow.
+
+**Import race.** If an import's check runs just before a removal, that row can still be written to the *staging* intake table. Staged rows are never searchable or exportable, every read checks the registry, and Phase 3 publishing must re-check before a record goes live.

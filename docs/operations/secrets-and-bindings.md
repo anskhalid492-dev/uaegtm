@@ -44,3 +44,7 @@ See the table in [environments.md](../architecture/environments.md). Audited 202
 - Secrets only in Worker secrets. Never in the repo, chat, logs or API responses.
 - Wrangler deploys keep dashboard secrets, but **overwrite dashboard plain vars** with `wrangler.jsonc`. Put plain vars in the config only.
 - New secrets: add them to `.env.example` (name only) and to this table.
+
+## Checks to do on the dashboard (privacy, ADR-0008 §8.1)
+- R2 → `uaegtm-files` and `uaegtm-staging-files` → Settings: **Public access** off, **r2.dev subdomain** disabled, no custom domain. The suppression journal (`privacy/`) and backups must never be reachable by URL.
+- Account → Members: only the founder, with two-factor authentication.

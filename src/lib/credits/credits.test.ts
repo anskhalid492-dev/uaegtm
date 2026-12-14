@@ -466,6 +466,19 @@ describe("unlocks", () => {
     expect(q2.quote).toMatchObject({ newFields: 1, restrictedFields: 1, unavailable: 0 });
   });
 
+  it("a reveal refused by the privacy guard charges nothing and unlocks nothing", async () => {
+    const { ws, user } = await workspace();
+    await give(ws, 10);
+    // The quote saw the record as available; a removal lands before commit, so the guard aborts every attempt.
+    const blockedAtCommit: PrivacyPort = { check: async () => new Map(), guard: async () => db.prepare("INSERT INTO privacy_guard (blocked) VALUES (1)") };
+    const q = (await quoteUnlock(db, ws, people(["p9"]), none)) as { quote: { token: string } };
+    const r = await confirmUnlock(db, user, ws, people(["p9"]), q.quote.token, key(), blockedAtCommit);
+    expect(r.ok).toBe(false);
+    expect((await creditSummary(db, ws)).available).toBe(10);
+    expect(await db.prepare("SELECT COUNT(*) AS n FROM unlocks WHERE workspace_id = ?").bind(ws).first()).toEqual({ n: 0 });
+    await balanced(ws);
+  });
+
   it("insufficient credits are reported before anything is charged", async () => {
     const { ws, user } = await workspace();
     await give(ws, 1);

@@ -5,6 +5,7 @@ import { getAppEnv } from "@/lib/app-env";
 import { getCoreDb } from "@/lib/db/core";
 import { readinessChecks } from "@/lib/launch/readiness";
 import { loadPrivacyKeys, type PrivacyKeyEnv } from "@/lib/privacy/keys";
+import type { JournalStore } from "@/lib/privacy/journal";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { HealthChecks } from "./health-checks";
 import { PrivacyKeyGenerator } from "./privacy-key";
@@ -17,7 +18,7 @@ export default async function SystemHealthPage() {
   const { env } = await getCloudflareContext({ async: true });
   const appEnv = getAppEnv(env as { APP_ENV?: string });
   const keys = await loadPrivacyKeys(env as unknown as PrivacyKeyEnv);
-  const checks = await readinessChecks(await getCoreDb(), appEnv, new Date(), keys);
+  const checks = await readinessChecks(await getCoreDb(), appEnv, new Date(), keys, (env as unknown as { FILES?: JournalStore }).FILES);
   const nextVersion = keys.ok ? Math.max(...keys.versions) + 1 : 1;
   const worker = appEnv === "production" ? "uaegtm" : "uaegtm-staging";
 

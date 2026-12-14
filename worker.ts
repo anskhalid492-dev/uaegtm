@@ -6,7 +6,7 @@
 import { default as handler } from "./.open-next/worker.js";
 import { cleanupAuth } from "./src/lib/auth/cleanup";
 import { sweepCredits } from "./src/lib/credits/ledger";
-import { replayJournal, type JournalStore } from "./src/lib/privacy/journal";
+import { journalPending, replayJournal, type JournalStore } from "./src/lib/privacy/journal";
 import { getPolicies } from "./src/lib/credits/settings";
 import type { Db } from "./src/lib/db/types";
 import { handleJobBatch } from "./src/lib/jobs/consumer";
@@ -45,7 +45,9 @@ export default {
       const files = (env as unknown as { FILES?: JournalStore }).FILES;
       if (db && files)
         ctx.waitUntil(
-          replayJournal(db, files, "system:journal-replay")
+          journalPending(db, files)
+            .then((n) => n && console.log("suppression changes journalled late", { count: n }))
+            .then(() => replayJournal(db, files, "system:journal-replay"))
             .then((r) => (r.restored || r.lifted || r.superseded) && console.log("suppression journal replay", r))
             .catch((e) => console.error("suppression journal replay failed", { error: String(e) })),
         );

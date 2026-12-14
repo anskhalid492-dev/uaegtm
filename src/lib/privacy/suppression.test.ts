@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { createTestDb, wrapTestDb } from "../db/sqlite-d1.testutil";
 import type { Db } from "../db/types";
 import { loadPrivacyKeys, sha256Hex, testPrivacyKeys } from "./keys";
-import { memoryJournal, replayJournal, JOURNAL_PREFIX } from "./journal";
+import { HEAD_KEY, journalPending, memoryJournal, PrivacyUnavailable, replayJournal, JOURNAL_PREFIX } from "./journal";
 import { applySuppression, checkSubjects, guardStatement, isBlocked, liftSuppression, suppressedIdentifiers, type PrivacyCtx } from "./suppression";
 
 let core: Db & { raw: DatabaseSync };
@@ -37,7 +37,7 @@ describe("keys", () => {
     const after = await loadPrivacyKeys({ PRIVACY_HASH_KEY_1: k1, PRIVACY_HASH_KEY_2: k2 });
     if (!before.ok || !after.ok) throw new Error("keys");
     await applySuppression({ ...ctx, keys: before.keys }, { target: { kind: "email", value: "rot@example.test" }, effect: "suppress", basis: "opt_out", reason: "Synthetic" }, "a");
-    expect((await checkSubjects({ core, keys: after.keys }, sub("rot@example.test"))).size).toBe(1);
+    expect((await checkSubjects({ ...ctx, keys: after.keys }, sub("rot@example.test"))).size).toBe(1);
   });
 });
 
@@ -52,7 +52,7 @@ describe("suppression registry", () => {
     expect(dump.toLowerCase()).not.toContain("person.one");
     expect(isBlocked((await checkSubjects(ctx, sub(" person.one@example.test "))).get("s"))).toBe(true);
     expect((await checkSubjects(ctx, sub("someone.else@example.test"))).size).toBe(0);
-    expect(ctx.journal.data.size).toBe(1);
+    expect([...ctx.journal.data.keys()].filter((k) => k.startsWith(JOURNAL_PREFIX))).toHaveLength(1);
     // Idempotent.
     expect(await applySuppression(ctx, { target: { kind: "email", value: "person.one@example.test" }, effect: "suppress", basis: "removal_request", reason: "Again" }, "a")).toMatchObject({ ok: true, existing: true });
   });
@@ -109,7 +109,7 @@ describe("persistence across a database restore", () => {
     expect((await checkSubjects(rctx, sub("b@example.test"))).size).toBe(0);
     // Running it again changes nothing.
     expect(await replayJournal(restored, ctx.journal, "again")).toMatchObject({ restored: 0, lifted: 0 });
-    expect([...ctx.journal.data.keys()].every((k) => k.startsWith(JOURNAL_PREFIX))).toBe(true);
+    expect([...ctx.journal.data.keys()].every((k) => k.startsWith(JOURNAL_PREFIX) || k === HEAD_KEY)).toBe(true);
   });
 });
 
@@ -120,7 +120,8 @@ describe("migration of the old suppression list (0011)", () => {
     const dir = join(__dirname, "../../../migrations/core");
     const files = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
     for (const f of files.filter((f) => f < "0011")) raw.exec(readFileSync(join(dir, f), "utf8"));
-    return { raw, m0011: readFileSync(join(dir, files.find((f) => f.startsWith("0011"))!), "utf8") };
+    // 0011 and every later migration, applied after the legacy rows are in place.
+    return { raw, m0011: files.filter((f) => f >= "0011").map((f) => readFileSync(join(dir, f), "utf8")).join("\n") };
   }
 
   it("keeps every legacy entry, still blocks it, and re-keys it when the identifier is seen again", async () => {
@@ -146,5 +147,79 @@ describe("migration of the old suppression list (0011)", () => {
     // Still blocked after the re-key; the phone entry is untouched and still blocks.
     expect((await suppressedIdentifiers(mctx, [{ kind: "email", value: "legacy@example.test" }])).size).toBe(1);
     expect((await suppressedIdentifiers(mctx, [{ kind: "phone", value: "+971501112233" }])).size).toBe(1);
+  });
+});
+
+describe("2.6a safeguards", () => {
+  const apply = (c: PrivacyCtx, email: string, extra: Partial<Parameters<typeof applySuppression>[1]> = {}) =>
+    applySuppression(c, { target: { kind: "email", value: email }, effect: "suppress", basis: "removal_request", reason: "Synthetic", ...extra }, "a");
+
+  it("a restored database serves nothing removed: the very first check reconciles it (no window)", async () => {
+    await apply(ctx, "gone@example.test");
+    const restored = createTestDb("core"); // as if restored from before the removal
+    const rctx = { ...ctx, core: restored };
+    // No cron involved: the first read reconciles before answering.
+    expect(isBlocked((await checkSubjects(rctx, sub("gone@example.test"))).get("s"))).toBe(true);
+    expect(await restored.prepare("SELECT COUNT(*) AS n FROM suppression_events WHERE action = 'replayed'").first()).toEqual({ n: 1 });
+  });
+
+  it("fails closed when the journal can't be read, or the database can't catch up", async () => {
+    await apply(ctx, "x@example.test");
+    ctx.journal.failReads = true;
+    await expect(checkSubjects(ctx, sub("anyone@example.test"))).rejects.toBeInstanceOf(PrivacyUnavailable);
+    ctx.journal.failReads = false;
+    // A head newer than anything in the journal (e.g. a lost entry): reconciliation can't catch up → closed.
+    ctx.journal.data.set(HEAD_KEY, JSON.stringify({ at: "2999-01-01T00:00:00.000Z" }));
+    await expect(checkSubjects(ctx, sub("anyone@example.test"))).rejects.toThrow(/behind/);
+  });
+
+  it("journal write failure: the suppression still applies at once, and the cron journals it later", async () => {
+    ctx.journal.failWrites = true;
+    expect(await apply(ctx, "late@example.test")).toMatchObject({ ok: true });
+    ctx.journal.failWrites = false;
+    expect(isBlocked((await checkSubjects(ctx, sub("late@example.test"))).get("s"))).toBe(true);
+    expect(await core.prepare("SELECT COUNT(*) AS n FROM suppression_registry WHERE journaled_at IS NULL").first()).toEqual({ n: 1 });
+    expect(await journalPending(core, ctx.journal)).toBe(1);
+    // Now a restore keeps it.
+    expect(isBlocked((await checkSubjects({ ...ctx, core: createTestDb("core") }, sub("late@example.test"))).get("s"))).toBe(true);
+  });
+
+  it("database write failure after the journal write over-protects, never under-protects", async () => {
+    const broken = { ...ctx, core: { ...core, batch: async () => Promise.reject(new Error("D1 down (test)")) } };
+    await expect(apply(broken, "half@example.test")).rejects.toThrow(/D1 down/);
+    // The journal has it, so the next read reconciles it in.
+    expect(isBlocked((await checkSubjects(ctx, sub("half@example.test"))).get("s"))).toBe(true);
+  });
+
+  it("a lift whose journal write fails stays lifted now; a restore re-applies the suppression (safe side)", async () => {
+    const r = (await apply(ctx, "lift@example.test")) as { id: string };
+    ctx.journal.failWrites = true;
+    expect(await liftSuppression(ctx, r.id, "Withdrawn objection (synthetic)", "Test", "a")).toEqual({ ok: true, journalPending: true });
+    ctx.journal.failWrites = false;
+    expect((await checkSubjects(ctx, sub("lift@example.test"))).size).toBe(0);
+    expect((await checkSubjects({ ...ctx, core: createTestDb("core") }, sub("lift@example.test"))).size).toBe(1);
+    await journalPending(core, ctx.journal);
+    expect((await checkSubjects({ ...ctx, core: createTestDb("core") }, sub("lift@example.test"))).size).toBe(0);
+  });
+
+  it("temporary restrictions keep their end date through a restore", async () => {
+    const until = new Date(Date.now() + 3 * 86400_000).toISOString();
+    await apply(ctx, "temp@example.test", { effect: "restrict", restrictUntil: until, basis: "restriction" });
+    const restored = createTestDb("core");
+    expect((await checkSubjects({ ...ctx, core: restored }, sub("temp@example.test"))).size).toBe(1);
+    expect(await restored.prepare("SELECT restrict_until FROM suppression_registry").first()).toEqual({ restrict_until: until });
+    expect((await checkSubjects({ ...ctx, core: restored }, sub("temp@example.test"), new Date(Date.now() + 4 * 86400_000))).size).toBe(0);
+  });
+
+  it("an older journal entry never overrides a newer decision in the database", async () => {
+    const r = (await apply(ctx, "order@example.test")) as { id: string };
+    await liftSuppression(ctx, r.id, "Consent given again (synthetic)", "Test", "a");
+    // Replaying everything again (as after a partial restore) must leave it lifted, not re-activate it.
+    await replayJournal(core, ctx.journal, "test");
+    expect(await core.prepare("SELECT status FROM suppression_registry WHERE id = ?").bind(r.id).first()).toEqual({ status: "lifted" });
+    // And a fresh restore ends lifted too (entries applied in time order).
+    const restored = createTestDb("core");
+    await replayJournal(restored, ctx.journal, "test");
+    expect(await restored.prepare("SELECT status FROM suppression_registry WHERE id = ?").bind(r.id).first()).toEqual({ status: "lifted" });
   });
 });

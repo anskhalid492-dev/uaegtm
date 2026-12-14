@@ -12,7 +12,7 @@ import { auditStatement } from "@/lib/audit/log";
 import { newId, nowIso, type Db, type DbStatement } from "@/lib/db/types";
 import { email as normEmail, linkedin as normLinkedin, phone as normPhone } from "@/lib/imports/normalize";
 import { hmacHex, sha256Hex, type PrivacyKeys } from "./keys";
-import { journalWrite, type JournalStore } from "./journal";
+import { ensureReconciled, journalWrite, type JournalStore } from "./journal";
 
 export type IdentifierKind = "email" | "phone" | "linkedin" | "identity";
 export type Identifier = { kind: IdentifierKind; value: string };
@@ -130,17 +130,26 @@ export async function applySuppression(ctx: PrivacyCtx, input: SuppressionInput,
   const id = newId();
   const at = nowIso();
   const row = { id, kind, scheme, key_version: keyVersion, value_hash: valueHash, ref, fields: fieldsJson, effect: input.effect, restrict_until: restrictUntil, basis: input.basis, request_ref: input.requestRef ?? null, created_at: at, created_by: actor };
-  await journalWrite(ctx.journal, { action: "applied", at, row });
+  // Journal first: if the database write then fails, a replay can only add a suppression that was
+  // asked for (over-protecting). If the journal is down, the suppression is still applied now
+  // (protection never waits for backup storage) and the cron journals it later (journaled_at NULL).
+  let journaledAt: string | null = null;
+  try {
+    await journalWrite(ctx.journal, { action: "applied", at, row });
+    journaledAt = nowIso();
+  } catch (e) {
+    console.error("suppression journal write failed; applying anyway, will retry", { id, error: String(e).slice(0, 120) });
+  }
   try {
     await ctx.core.batch([
       ctx.core
         .prepare(
-          "INSERT INTO suppression_registry (id, kind, scheme, key_version, value_hash, ref, fields, effect, restrict_until, basis, request_ref, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+          "INSERT INTO suppression_registry (id, kind, scheme, key_version, value_hash, ref, fields, effect, restrict_until, basis, request_ref, created_at, created_by, journaled_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
-        .bind(id, kind, scheme, keyVersion, valueHash, ref, fieldsJson, input.effect, restrictUntil, input.basis, input.requestRef ?? null, at, actor),
+        .bind(id, kind, scheme, keyVersion, valueHash, ref, fieldsJson, input.effect, restrictUntil, input.basis, input.requestRef ?? null, at, actor, journaledAt),
       ctx.core.prepare("INSERT INTO suppression_events (suppression_id, action, actor, reason, at) VALUES (?, 'applied', ?, ?, ?)").bind(id, actor, reason, at),
       // Audit: the suppression id and kind only, never the identifier.
-      auditStatement(ctx.core, { actor, action: "privacy.suppression_applied", targetType: "suppression", targetId: id, ip, detail: { kind, effect: input.effect, basis: input.basis, fields, requestRef: input.requestRef ?? null } }, at),
+      auditStatement(ctx.core, { actor, action: "privacy.suppression_applied", targetType: "suppression", targetId: id, ip, detail: { kind, effect: input.effect, basis: input.basis, fields, requestRef: input.requestRef ?? null, journaled: Boolean(journaledAt) } }, at),
     ]);
   } catch (e) {
     if (String(e).includes("UNIQUE")) {
@@ -161,7 +170,7 @@ export async function applySuppression(ctx: PrivacyCtx, input: SuppressionInput,
  * The database changes first, then the journal: if the journal write fails the lift is reported
  * as failed to journal and a later replay could re-apply it (over-protecting, never exposing).
  */
-export async function liftSuppression(ctx: PrivacyCtx, id: string, basis: string, reason: string, actor: string, ip?: string | null): Promise<{ ok: true } | Fail> {
+export async function liftSuppression(ctx: PrivacyCtx, id: string, basis: string, reason: string, actor: string, ip?: string | null): Promise<{ ok: true; journalPending?: true } | Fail> {
   const b = basis?.trim() ?? "";
   const r = reason?.trim() ?? "";
   if (b.length < 3 || b.length > 300) return fail("invalid", "State the legal basis for lifting this suppression.");
@@ -180,7 +189,14 @@ export async function liftSuppression(ctx: PrivacyCtx, id: string, basis: string
     if (String(e).includes("suppression_closed")) return fail("conflict", "This suppression is no longer active.");
     throw e;
   }
-  await journalWrite(ctx.journal, { action: "lifted", at, id, closed_by: actor, close_basis: b });
+  try {
+    await journalWrite(ctx.journal, { action: "lifted", at, id, closed_by: actor, close_basis: b });
+  } catch {
+    // The lift is in effect. Until the journal has it, a restore would re-apply the suppression
+    // (over-protecting, never exposing). Mark it for the cron to journal.
+    await ctx.core.prepare("UPDATE suppression_registry SET journaled_at = NULL WHERE id = ?").bind(id).run();
+    return { ok: true, journalPending: true };
+  }
   return { ok: true };
 }
 
@@ -214,7 +230,9 @@ const ACTIVE = "r.status = 'active' AND (r.effect = 'suppress' OR r.restrict_unt
  * What's blocked for each subject (only blocked subjects are returned). Used by every read path:
  * search results, previews, reveals, earlier unlocks, lists, exports, API, enrichment.
  */
-export async function checkSubjects(ctx: Pick<PrivacyCtx, "core" | "keys">, subjects: Map<string, Subject>, now = new Date()): Promise<Map<string, Blocked>> {
+export async function checkSubjects(ctx: PrivacyCtx, subjects: Map<string, Subject>, now = new Date()): Promise<Map<string, Blocked>> {
+  // Fail closed: if the journal can't be read or the database is behind it, this throws.
+  await ensureReconciled(ctx.core, ctx.journal);
   const hashed = await hashSubjects(ctx.keys, subjects);
   const blocked = new Map<string, Blocked>();
   const allHashes = [...new Set(hashed.flatMap((h) => h.hashes))];
@@ -257,7 +275,8 @@ export const isBlocked = (b: Blocked | undefined, field?: string) => Boolean(b &
  * these subjects or fields is suppressed at commit time. This is what makes a reveal and a removal
  * arriving at the same moment safe: whichever commits second sees the other.
  */
-export async function guardStatement(ctx: Pick<PrivacyCtx, "core" | "keys">, subjects: { subject: Subject; fields: string[] }[], now = new Date()): Promise<DbStatement | null> {
+export async function guardStatement(ctx: PrivacyCtx, subjects: { subject: Subject; fields: string[] }[], now = new Date()): Promise<DbStatement | null> {
+  await ensureReconciled(ctx.core, ctx.journal);
   const map = new Map(subjects.map((s, i) => [String(i), s.subject]));
   const hashed = await hashSubjects(ctx.keys, map);
   const hashes = [...new Set(hashed.flatMap((h) => h.hashes))];
@@ -316,7 +335,11 @@ async function rekeyLegacy(ctx: PrivacyCtx, idents: Identifier[], actor: string)
         ctx.core.prepare("UPDATE suppression_registry SET status = 'superseded', closed_at = ?, closed_by = ?, close_basis = 'Re-keyed to a keyed hash', superseded_by = ? WHERE id = ? AND status = 'active'").bind(at, actor, added.id, old.id),
         ctx.core.prepare("INSERT INTO suppression_events (suppression_id, action, actor, reason, at) VALUES (?, 'superseded', ?, ?, ?)").bind(old.id, actor, `Replaced by ${added.id}`, at),
       ]);
-      await journalWrite(ctx.journal, { action: "superseded", at, id: old.id, closed_by: actor, superseded_by: added.id });
+      try {
+        await journalWrite(ctx.journal, { action: "superseded", at, id: old.id, closed_by: actor, superseded_by: added.id });
+      } catch {
+        await ctx.core.prepare("UPDATE suppression_registry SET journaled_at = NULL WHERE id = ?").bind(old.id).run();
+      }
     }
   }
 }
