@@ -559,7 +559,9 @@ async function closeHold(core: Db, holdId: string, mode: "settled" | "released" 
             amount: back.returned,
             heldChange: -h.amount,
             charged,
-            actor,
+            // Charged credits belong to the member who started the job (usage reports, monthly
+            // limits, refunds); who closed the hold is kept in the detail.
+            actor: mode === "settled" && h.actor_id ? { type: "customer", id: h.actor_id } : actor,
             product: h.product,
             action: h.action,
             priceId: h.price_id,
@@ -568,7 +570,7 @@ async function closeHold(core: Db, holdId: string, mode: "settled" | "released" 
             holdId,
             relatedEntryId: h.entry_id,
             reason,
-            detail: { held: h.amount, charged, returned: back.returned, forfeited: back.forfeited, timedOut: mode === "timed_out" },
+            detail: { held: h.amount, charged, returned: back.returned, forfeited: back.forfeited, timedOut: mode === "timed_out", closedBy: actor.type === "admin" ? actor.id : actor.type },
             moves: back.moves,
           },
         ],

@@ -211,6 +211,52 @@ describe("integrity", () => {
     await balanced(fresh.ws);
   });
 
+  it("member usage: a settled job counts exactly once; releases, timeouts and refunds give back only what they should", async () => {
+    const { ws, user } = await workspace();
+    await give(ws, 100);
+    await setMemberLimit(db, ws, user.id!, "owner", { spendingEnabled: true, monthlyLimit: 10 });
+    const used = () => (db.raw.prepare("SELECT used FROM credit_member_usage WHERE workspace_id = ?").get(ws) as { used: number }).used;
+    const holdOf = async (q: number, minutes = 15) =>
+      (await hold(db, { workspaceId: ws, actor: user, line: { actionKey: "b2b.email_reveal", quantity: q }, idempotencyKey: key(), minutes })) as { holdId: string };
+
+    // Hold 4 → usage 4 while running; settle 3 → counts 3 (not 4, not 3+4, not 0).
+    const a = await holdOf(4);
+    expect(used()).toBe(4);
+    expect((await settleHold(db, a.holdId, 3)).ok).toBe(true);
+    expect(used()).toBe(3);
+    // Settling again (retried job) changes nothing.
+    expect((await settleHold(db, a.holdId, 3)).ok).toBe(true);
+    expect(await settleHold(db, a.holdId, 1)).toMatchObject({ ok: false, code: "hold_closed" });
+    expect(used()).toBe(3);
+
+    // Settling the full amount counts it fully.
+    const b = await holdOf(2);
+    await settleHold(db, b.holdId, 2);
+    expect(used()).toBe(5);
+
+    // Cancelled (released) jobs and timed-out jobs give everything back.
+    const c = await holdOf(3);
+    await releaseHold(db, c.holdId, "Provider error");
+    expect(used()).toBe(5);
+    const d = await holdOf(2, 1);
+    await sweepCredits(db, { graceMinutes: 1, now: new Date(Date.now() + 5 * 60_000) });
+    expect(db.raw.prepare("SELECT status FROM credit_holds WHERE id = ?").get(d.holdId)).toEqual({ status: "timed_out" });
+    expect(used()).toBe(5);
+
+    // Refunding a settled job gives back exactly what it charged, once.
+    const settle = (db.raw.prepare("SELECT id FROM credit_ledger WHERE hold_id = ? AND type = 'settle'").get(a.holdId) as { id: string }).id;
+    expect((await refund(db, ADMIN, ws, settle, "Bad data", key())).ok).toBe(true);
+    expect(used()).toBe(2);
+    expect((await refund(db, ADMIN, ws, settle, "Again", key())).ok).toBe(false);
+    expect(used()).toBe(2);
+
+    // The allowance left is exactly limit − counted usage.
+    const rs = await Promise.all(Array.from({ length: 12 }, () => one(ws, user)));
+    expect(rs.filter((r) => r.ok)).toHaveLength(8);
+    expect(used()).toBe(10);
+    await balanced(ws);
+  });
+
   it("disabled actions and free actions", async () => {
     const { ws, user } = await workspace();
     await changePrice(db, ADMIN, "b2b.signals", { credits: 2, description: "Paused for tests", enabled: false, isTest: true, effectiveAt: "", reason: "Pause" });
