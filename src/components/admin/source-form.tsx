@@ -17,6 +17,7 @@ import {
 
 
 const blank: SourceInput = {
+  dataKind: "real",
   name: "",
   product: "b2b",
   description: null,
@@ -32,6 +33,7 @@ const blank: SourceInput = {
 
 function fromSource(s: DataSource): SourceInput {
   return {
+    dataKind: s.dataKind,
     name: s.name,
     product: s.product,
     description: s.description,
@@ -109,6 +111,17 @@ export function SourceForm({ source }: { source?: DataSource }) {
                 {PRODUCT_LABELS[p]}
               </option>
             ))}
+          </Select>
+        </Field>
+
+        <Field
+          label="Real or synthetic"
+          error={e("dataKind")}
+          hint={editing ? "Can't be changed after a source is created." : "Synthetic = fictional test records only. Until the legal review (L3), only synthetic data can be normalised."}
+        >
+          <Select value={values.dataKind ?? "real"} onChange={(ev) => set("dataKind", ev.target.value as SourceInput["dataKind"])} disabled={editing}>
+            <option value="real">Real data</option>
+            <option value="synthetic">Synthetic test data (fictional)</option>
           </Select>
         </Field>
 

@@ -36,13 +36,13 @@ function memoryBucket(): PipelineBucket {
   };
 }
 
-export async function importCsvForTest(csv: string, opts: { name?: string; core?: ReturnType<typeof createTestDb>; intake?: Db } = {}) {
+export async function importCsvForTest(csv: string, opts: { name?: string; core?: ReturnType<typeof createTestDb>; intake?: Db; dataKind?: "real" | "synthetic" } = {}) {
   const core = opts.core ?? createTestDb("core");
   const intake = opts.intake ?? createTestDb("local");
   const bucket = memoryBucket();
   const privacy: PrivacyCtx = { core, keys: await testPrivacyKeys(), journal: memoryJournal() };
   const workflow: WorkflowStarter = { create: async () => undefined };
-  const s = await createSource(core, { name: opts.name ?? "Test businesses", product: "local", description: null, owner: "Team", collectionMethod: "Test", collectedOn: null, usagePermission: "pending", usageNotes: null, publishAllowed: false, refreshCadence: "one_off", status: "active" }, admin);
+  const s = await createSource(core, { dataKind: opts.dataKind ?? "synthetic", name: opts.name ?? "Test businesses", product: "local", description: null, owner: "Team", collectionMethod: "Test", collectedOn: null, usagePermission: "pending", usageNotes: null, publishAllowed: false, refreshCadence: "one_off", status: "active" }, admin);
   if (!s.ok) throw new Error("source");
   const j = await createJob(core, s.source.id, admin);
   if (!j.ok) throw new Error("job");

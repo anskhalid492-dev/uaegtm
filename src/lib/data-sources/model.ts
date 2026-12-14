@@ -29,8 +29,14 @@ export const CADENCE_LABELS: Record<RefreshCadence, string> = {
   ad_hoc: "As needed",
 };
 
+/** C-49: real data or fictional test data. Fixed at creation. Until L3 is reviewed only synthetic
+ * sources may be normalised (contact values stored in the identity database). */
+export const DATA_KINDS = ["real", "synthetic"] as const;
+export type DataKind = (typeof DATA_KINDS)[number];
+
 export type DataSource = {
   id: string;
+  dataKind: DataKind;
   name: string;
   product: Product;
   description: string | null;
@@ -49,8 +55,10 @@ export type DataSource = {
   updatedBy: string;
 };
 
-/** Editable fields. Product is fixed after creation. */
+/** Editable fields. Product and data kind are fixed after creation. */
 export type SourceInput = {
+  /** Defaults to "real" (the safe choice). */
+  dataKind?: DataKind;
   name: string;
   product: Product;
   description: string | null;
@@ -119,12 +127,14 @@ export function validateSourceInput(raw: unknown, today = new Date().toISOString
 
   if (!oneOf(REFRESH_CADENCES, r.refreshCadence)) errors.refreshCadence = "Choose a refresh cadence.";
   if (!oneOf(SOURCE_STATUSES, r.status)) errors.status = "Choose a status.";
+  if (r.dataKind !== undefined && !oneOf(DATA_KINDS, r.dataKind)) errors.dataKind = "Choose real or synthetic data.";
 
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return {
     ok: true,
     value: {
       name: name!,
+      dataKind: (r.dataKind as DataKind | undefined) ?? "real",
       product: r.product as Product,
       description: description ?? null,
       owner: owner!,

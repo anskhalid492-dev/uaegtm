@@ -115,8 +115,14 @@ describe("normalise step", () => {
     expect(await count(first.identity, "SELECT COUNT(*) AS n FROM match_candidates WHERE kind = 'conflicting_identity'")).toBe(1);
   });
 
-  it("only completed Local Business imports can be normalised", async () => {
+  it("only completed Local Business imports can be normalised, and never a real dataset while L3 is open (C-49)", async () => {
     const { deps } = await setup();
     expect(await startNormalize(deps, "missing", "a")).toEqual({ ok: false, error: "Import not found." });
+    const real = await importCsvForTest(CSV, { name: "Real-looking", dataKind: "real" });
+    const r = await startNormalize({ core: real.core, local: real.intake }, real.jobId, "a");
+    expect(r).toMatchObject({ ok: false, error: expect.stringMatching(/legal review \(L3\)/) });
+    expect(await count(real.intake, "SELECT COUNT(*) AS n FROM normalize_batches")).toBe(0);
+    // The label is fixed: a real source can't be relabelled as synthetic to get past the check.
+    await expect(real.core.prepare("UPDATE data_sources SET data_kind = 'synthetic' WHERE id = ?").bind(real.sourceId).run()).rejects.toThrow(/data_kind_fixed/);
   });
 });

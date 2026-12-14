@@ -21,6 +21,13 @@ import { buildCategoryIndex } from "@/lib/reference/taxonomy";
 import { normalizeLocal, type ContactDraft, type LocationDraft } from "./local";
 import { RULESET_VERSION } from "./rules";
 
+/**
+ * C-49 (founder, 2026-12-14): real personal data is not normalised into the identity database until
+ * L3 is reviewed and the permitted scope is confirmed. Changing this needs the founder's approval
+ * and a decision-register entry.
+ */
+export const REAL_DATA_PROCESSING_APPROVED = false;
+
 export type NormalizeDeps = { core: Db; local: Db; identity: Db; contactKeys: ContactKeys; privacy: PrivacyCtx; actor: string; now?: () => Date };
 
 export type BatchCounts = {
@@ -47,10 +54,13 @@ const j = (v: unknown) => JSON.stringify(v);
 /** Starts (or resumes) normalising a completed Local Business import with the current rule set. */
 export async function startNormalize(deps: { core: Db; local: Db; now?: () => Date }, jobId: string, actor: string): Promise<{ ok: true; batchId: string; status: BatchStatus } | { ok: false; error: string }> {
   const job = await deps.core
-    .prepare("SELECT j.id, j.status, j.source_id, s.product FROM import_jobs j JOIN data_sources s ON s.id = j.source_id WHERE j.id = ?")
+    .prepare("SELECT j.id, j.status, j.source_id, s.product, s.data_kind FROM import_jobs j JOIN data_sources s ON s.id = j.source_id WHERE j.id = ?")
     .bind(jobId)
-    .first<{ id: string; status: string; source_id: string; product: string }>();
+    .first<{ id: string; status: string; source_id: string; product: string; data_kind: string }>();
   if (!job) return { ok: false, error: "Import not found." };
+  // C-49 / L3: storing contact values in the identity database is real personal data processing.
+  if (job.data_kind !== "synthetic" && !REAL_DATA_PROCESSING_APPROVED)
+    return { ok: false, error: "This is a real dataset. Contact-level processing of real data waits for the legal review (L3); only synthetic test data can be normalised for now." };
   if (job.product !== "local") return { ok: false, error: "Only Local Business imports can be normalised so far (B2B comes in Phase 3.7)." };
   if (job.status !== "completed") return { ok: false, error: "Only a completed import can be normalised." };
   const batchId = await deterministicId("nb", jobId, String(RULESET_VERSION));

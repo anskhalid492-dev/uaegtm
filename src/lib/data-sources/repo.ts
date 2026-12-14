@@ -6,6 +6,7 @@ type Row = {
   id: string;
   name: string;
   product: DataSource["product"];
+  data_kind: DataSource["dataKind"];
   description: string | null;
   owner: string;
   collection_method: string;
@@ -26,6 +27,7 @@ const fromRow = (r: Row): DataSource => ({
   id: r.id,
   name: r.name,
   product: r.product,
+  dataKind: r.data_kind ?? "real",
   description: r.description,
   owner: r.owner,
   collectionMethod: r.collection_method,
@@ -72,17 +74,17 @@ export async function createSource(db: Db, input: SourceInput, actor: Actor): Pr
       db
         .prepare(
           `INSERT INTO data_sources (id, name, product, description, owner, collection_method, collected_on,
-             usage_permission, usage_notes, publish_allowed, refresh_cadence, status, created_at, created_by, updated_at, updated_by)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             usage_permission, usage_notes, publish_allowed, refresh_cadence, status, created_at, created_by, updated_at, updated_by, data_kind)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .bind(
           id, input.name, input.product, input.description, input.owner, input.collectionMethod, input.collectedOn,
           input.usagePermission, input.usageNotes, input.publishAllowed ? 1 : 0, input.refreshCadence, input.status,
-          at, actor.email, at, actor.email,
+          at, actor.email, at, actor.email, input.dataKind ?? "real",
         ),
       auditStatement(
         db,
-        { actor: actor.email, action: "data_source.created", targetType: "data_source", targetId: id, ip: actor.ip, detail: { product: input.product } },
+        { actor: actor.email, action: "data_source.created", targetType: "data_source", targetId: id, ip: actor.ip, detail: { product: input.product, dataKind: input.dataKind ?? "real" } },
         at,
       ),
     ]);
@@ -110,6 +112,8 @@ export async function updateSource(
     return { ok: false, status: 409, errors: { form: "Someone else changed this source. Reload the page to see the latest version." } };
   if (input.product !== before.product)
     return { ok: false, status: 400, errors: { product: "The product can't be changed after a source is created." } };
+  if ((input.dataKind ?? before.dataKind) !== before.dataKind)
+    return { ok: false, status: 400, errors: { dataKind: "Real or synthetic can't be changed after a source is created." } };
 
   const changed = changedFields(before, input);
   if (changed.length === 0) return { ok: true, source: before };
