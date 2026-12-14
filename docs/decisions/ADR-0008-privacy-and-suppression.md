@@ -181,7 +181,7 @@ These go through the existing transactional layout and are kept separate from ma
 | # | Decision |
 |---|---|
 | L1 | **Pending.** Don't assume mainland, DIFC or ADGM until the founder confirms the company registration. Regimes stay configurable |
-| L2 | **hello@uaegtm.com** (changed from privacy@ on 2026-12-14): one official support + privacy contact, configurable in Admin → General settings, never hardcoded. Inbound through Cloudflare Email Routing ([operations/contact-email.md](../operations/contact-email.md)); app emails stay from `noreply@send.uaegtm.com` with `Reply-To` set to the contact address. Inbound, outbound and reply must be tested before the feature counts as complete |
+| L2 | **hello@uaegtm.com** (changed from privacy@ on 2026-12-14): one official support + privacy contact, configurable in Admin → General settings, never hardcoded. Mailbox on Hostinger Mail ([operations/contact-email.md](../operations/contact-email.md)); app emails stay from `noreply@send.uaegtm.com` with `Reply-To` set to the contact address. Inbound, outbound and reply must be tested before the feature counts as complete |
 | L3 | **Mandatory launch blocker.** Build with synthetic data only. Don't assume public business contact data may be collected or sold. No real personal data processing, reveals or exports until the legal basis is reviewed |
 | L5 | **No paid SMS.** Email verification plus risk-based manual verification by an admin; no unnecessary identity documents. The verification layer stays pluggable for SMS later |
 | L8 | **English only** for now. Components are localisation-ready and RTL-compatible; no machine-translated legal texts; Arabic only when professionally reviewed and required |

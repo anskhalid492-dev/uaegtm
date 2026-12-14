@@ -83,7 +83,7 @@ Production resources:
 | Queue `uaegtm-jobs` + DLQ `uaegtm-jobs-dlq` | `JOBS` | Both EU. A DLQ must share its queue's jurisdiction |
 | Turnstile widget `uaegtm` | var `TURNSTILE_SITE_KEY`, secret `TURNSTILE_SECRET_KEY` | Helper: `src/lib/turnstile.ts` |
 | Resend `send.uaegtm.com` | secret `RESEND_API_KEY` | Helper: `src/lib/email.ts`. App mail comes from `noreply@send.uaegtm.com`; never send as root `uaegtm.com` (DMARC `p=reject`) |
-| Contact address | app setting `contact_email` | Official support + privacy address, default **hello@uaegtm.com**, edited in Admin → General settings (`src/lib/settings/contact.ts`). Never hardcode it. Inbound via Cloudflare Email Routing: [`docs/operations/contact-email.md`](docs/operations/contact-email.md) |
+| Contact address | app setting `contact_email` | Official support + privacy address, default **hello@uaegtm.com**, edited in Admin → General settings (`src/lib/settings/contact.ts`). Never hardcode it. Mailbox on Hostinger Mail (MX/SPF/DKIM in Cloudflare DNS): [`docs/operations/contact-email.md`](docs/operations/contact-email.md) |
 
 Rules:
 - Every new resource is created **new for this project** (never reuse another project's) and, where the option exists, in the **EU jurisdiction**, so everything stays consistent.
