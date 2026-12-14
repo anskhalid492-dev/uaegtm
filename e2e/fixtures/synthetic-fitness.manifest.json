@@ -1,0 +1,50 @@
+{
+  "seed": 7,
+  "rows": 240,
+  "chains": [
+    {
+      "brand": "Falcon Fitness",
+      "branches": 6,
+      "sharedCentralNumber": true
+    },
+    {
+      "brand": "Oasis Fitness",
+      "branches": 6,
+      "sharedCentralNumber": false
+    },
+    {
+      "brand": "Dune Athletics",
+      "branches": 4,
+      "sharedCentralNumber": true
+    },
+    {
+      "brand": "Pearl Boxing Club",
+      "branches": 5,
+      "sharedCentralNumber": false
+    },
+    {
+      "brand": "Palm Strength Club",
+      "branches": 6,
+      "sharedCentralNumber": true
+    },
+    {
+      "brand": "Saffron Gym",
+      "branches": 3,
+      "sharedCentralNumber": false
+    }
+  ],
+  "duplicatePairs": 6,
+  "sharedUnrelatedPhones": 2,
+  "arabicNames": 27,
+  "damagedInternationalPhones": 201,
+  "emirates": {
+    "AE-DU": 102,
+    "AE-SH": 26,
+    "AE-FU": 19,
+    "AE-AZ": 56,
+    "AE-AJ": 12,
+    "AE-RK": 17,
+    "AE-UQ": 8
+  },
+  "note": "Entirely fictional. See header of scripts/synthetic/fitness-structure.mjs."
+}
