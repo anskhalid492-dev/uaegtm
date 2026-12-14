@@ -200,6 +200,12 @@
             "database_name": "uaegtm-dev-local-db",
             "database_id": "599f83b9-8ec0-4799-b953-3df69495ebe4",
             "migrations_dir": "migrations/local"
+          },
+          {
+            "binding": "IDENTITY_DB",
+            "database_name": "uaegtm-dev-identity-db",
+            "database_id": "08a42df3-283f-4781-a6ae-ce305419aad8",
+            "migrations_dir": "migrations/identity"
           }
         ],
         "workflows": [
@@ -214,7 +220,7 @@
         "vars": {
           "APP_ENV": "development",
           // Database ids for the D1 export API (backups). Not secret.
-          "D1_DATABASE_IDS": { "core": "f6c5fbdc-dc4e-4450-bfea-0d925da5e3b6", "b2b": "3e677142-d7c6-42b7-a431-a804072b5985", "local": "599f83b9-8ec0-4799-b953-3df69495ebe4" },
+          "D1_DATABASE_IDS": { "core": "f6c5fbdc-dc4e-4450-bfea-0d925da5e3b6", "b2b": "3e677142-d7c6-42b7-a431-a804072b5985", "local": "599f83b9-8ec0-4799-b953-3df69495ebe4", "identity": "08a42df3-283f-4781-a6ae-ce305419aad8" },
           "TURNSTILE_SITE_KEY": "1x00000000000000000000AA",
           "TURNSTILE_SECRET_KEY": "1x0000000000000000000000000000000AA",
           "ACCESS_TEAM_DOMAIN": "uaegtm.cloudflareaccess.com",

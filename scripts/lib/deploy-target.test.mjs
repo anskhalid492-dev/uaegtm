@@ -48,7 +48,7 @@ describe("resolveDeployTarget", () => {
   it("feature branches on the staging Worker are development previews", () => {
     const r = resolveDeployTarget({ isWorkersCI: true, branch: "feature-x", deployTarget: "staging" });
     expect(r.target).toBe("development");
-    expect(migrationCommands(r).map((c) => c[3])).toEqual(["PREVIEW_DB", "PREVIEW_B2B_DB", "PREVIEW_LOCAL_DB"]);
+    expect(migrationCommands(r).map((c) => c[3])).toEqual(["PREVIEW_DB", "PREVIEW_B2B_DB", "PREVIEW_LOCAL_DB", "PREVIEW_IDENTITY_DB"]);
     for (const cmd of migrationCommands(r)) expect(cmd).toContain("wrangler.preview-migrations.jsonc");
   });
 

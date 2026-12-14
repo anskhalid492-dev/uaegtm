@@ -24,6 +24,12 @@
       "database_name": "uaegtm-dev-local-db",
       "database_id": "599f83b9-8ec0-4799-b953-3df69495ebe4",
       "migrations_dir": "migrations/local"
+    },
+    {
+      "binding": "PREVIEW_IDENTITY_DB",
+      "database_name": "uaegtm-dev-identity-db",
+      "database_id": "08a42df3-283f-4781-a6ae-ce305419aad8",
+      "migrations_dir": "migrations/identity"
     }
   ]
 }
