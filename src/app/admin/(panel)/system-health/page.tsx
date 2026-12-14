@@ -4,7 +4,8 @@ import { getAdminAccess } from "@/lib/admin/guard";
 import { getAppEnv } from "@/lib/app-env";
 import { getCoreDb } from "@/lib/db/core";
 import { readinessChecks } from "@/lib/launch/readiness";
-import { loadPrivacyKeys, type PrivacyKeyEnv } from "@/lib/privacy/keys";
+import { DEDUP_PREFIX, ENC_PREFIX } from "@/lib/identity/crypto";
+import { loadKeyFamily, loadPrivacyKeys, type KeyStatus, type PrivacyKeyEnv } from "@/lib/privacy/keys";
 import type { JournalStore } from "@/lib/privacy/journal";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { HealthChecks } from "./health-checks";
@@ -21,6 +22,15 @@ export default async function SystemHealthPage() {
   const checks = await readinessChecks(await getCoreDb(), appEnv, new Date(), keys, (env as unknown as { FILES?: JournalStore }).FILES);
   const nextVersion = keys.ok ? Math.max(...keys.versions) + 1 : 1;
   const worker = appEnv === "production" ? "uaegtm" : "uaegtm-staging";
+  // Contact value keys (ADR-0009) are needed only where the identity database exists.
+  const hasIdentity = !!(env as unknown as { IDENTITY_DB?: unknown }).IDENTITY_DB;
+  const contactKeys = hasIdentity
+    ? [
+        { prefix: DEDUP_PREFIX, label: "De-duplication key", status: await loadKeyFamily(env as unknown as PrivacyKeyEnv, DEDUP_PREFIX, { name: "HMAC", hash: "SHA-256" }) },
+        { prefix: ENC_PREFIX, label: "Encryption key", status: await loadKeyFamily(env as unknown as PrivacyKeyEnv, ENC_PREFIX, { name: "AES-GCM" }) },
+      ]
+    : [];
+  const next = (s: KeyStatus) => (s.ok ? Math.max(...s.versions) + 1 : 1);
 
   return (
     <>
@@ -44,6 +54,20 @@ export default async function SystemHealthPage() {
       <Panel title="Suppression hashing key" description="Suppressed emails, phones and LinkedIn profiles are stored only as keyed hashes. Imports and privacy checks refuse to run without a key." className="mb-6">
         <PrivacyKeyGenerator nextVersion={nextVersion} worker={worker} />
       </Panel>
+      {contactKeys.length > 0 && (
+        <Panel title="Contact value keys" description="Emails and phone numbers in the identity database are stored encrypted, and found again through a keyed fingerprint. Imports into the identity database refuse to run until both keys are set. Each key is separate from the suppression key." className="mb-6">
+          {contactKeys.map((k) => (
+            <div key={k.prefix} className="border-b border-line last:border-0">
+              <div className="flex items-center justify-between gap-3 px-4 pt-3 text-sm">
+                <span className="font-medium">{k.label}</span>
+                <StatusBadge tone={k.status.ok ? "ok" : "error"}>{k.status.ok ? `Set (version ${k.status.versions.join(", ")})` : "Not set"}</StatusBadge>
+              </div>
+              {!k.status.ok && k.status.reason !== `Secret ${k.prefix}_1 is not set` && <p className="px-4 pt-1 text-sm text-muted">{k.status.reason}</p>}
+              <PrivacyKeyGenerator nextVersion={next(k.status)} worker={worker} prefix={k.prefix} />
+            </div>
+          ))}
+        </Panel>
+      )}
       <HealthChecks />
     </>
   );

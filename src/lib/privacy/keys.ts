@@ -14,7 +14,6 @@
 
 export type PrivacyKeys = { current: number; keys: Map<number, CryptoKey> };
 export type PrivacyKeyEnv = Record<string, unknown>;
-const NAME = /^PRIVACY_HASH_KEY_([1-9][0-9]{0,3})$/;
 
 function b64(s: string): Uint8Array<ArrayBuffer> {
   const bin = atob(s.trim());
@@ -23,25 +22,37 @@ function b64(s: string): Uint8Array<ArrayBuffer> {
 
 export type KeyStatus = { ok: true; keys: PrivacyKeys; versions: number[] } | { ok: false; reason: string };
 
-/** Fails closed: a missing or malformed key is an error, never a silent fallback. */
-export async function loadPrivacyKeys(env: PrivacyKeyEnv): Promise<KeyStatus> {
+type Algorithm = { name: "HMAC"; hash: "SHA-256" } | { name: "AES-GCM" };
+const USAGES: Record<Algorithm["name"], KeyUsage[]> = { HMAC: ["sign"], "AES-GCM": ["encrypt", "decrypt"] };
+
+/**
+ * Loads every version of one key family (secrets `<PREFIX>_1`, `<PREFIX>_2`…). Fails closed: a missing
+ * or malformed key is an error, never a silent fallback. AES keys must be exactly 32 bytes (AES-256).
+ */
+export async function loadKeyFamily(env: PrivacyKeyEnv, prefix: string, algorithm: Algorithm): Promise<KeyStatus> {
+  const name = new RegExp(`^${prefix}_([1-9][0-9]{0,3})$`);
   const keys = new Map<number, CryptoKey>();
-  for (const [name, value] of Object.entries(env)) {
-    const m = NAME.exec(name);
+  for (const [secret, value] of Object.entries(env)) {
+    const m = name.exec(secret);
     if (!m) continue;
-    if (typeof value !== "string" || !value.trim()) return { ok: false, reason: `Secret ${name} is empty` };
+    if (typeof value !== "string" || !value.trim()) return { ok: false, reason: `Secret ${secret} is empty` };
     let raw: Uint8Array<ArrayBuffer>;
     try {
       raw = b64(value);
     } catch {
-      return { ok: false, reason: `Secret ${name} is not base64` };
+      return { ok: false, reason: `Secret ${secret} is not base64` };
     }
-    if (raw.length < 32) return { ok: false, reason: `Secret ${name} must be at least 32 bytes` };
-    keys.set(Number(m[1]), await crypto.subtle.importKey("raw", raw, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]));
+    if (algorithm.name === "AES-GCM" ? raw.length !== 32 : raw.length < 32) return { ok: false, reason: `Secret ${secret} must be ${algorithm.name === "AES-GCM" ? "exactly" : "at least"} 32 bytes` };
+    keys.set(Number(m[1]), await crypto.subtle.importKey("raw", raw, algorithm, false, USAGES[algorithm.name]));
   }
-  if (!keys.size) return { ok: false, reason: "Secret PRIVACY_HASH_KEY_1 is not set" };
+  if (!keys.size) return { ok: false, reason: `Secret ${prefix}_1 is not set` };
   const versions = [...keys.keys()].sort((a, b) => a - b);
   return { ok: true, keys: { current: versions.at(-1)!, keys }, versions };
+}
+
+/** Suppression hashing keys (PRIVACY_HASH_KEY_n). */
+export function loadPrivacyKeys(env: PrivacyKeyEnv): Promise<KeyStatus> {
+  return loadKeyFamily(env, "PRIVACY_HASH_KEY", { name: "HMAC", hash: "SHA-256" });
 }
 
 const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
