@@ -6,7 +6,7 @@ Status: reviewed 2026-12-12. Values are never written here, only names and where
 | Name | Production `uaegtm` | Staging `uaegtm-staging` | Notes |
 |---|---|---|---|
 | `TURNSTILE_SECRET_KEY` | ✅ set (real widget secret) | n/a: public test secret is a plain var | ⚠️ The production value was pasted in chat on 2026-12-11. **Rotate before production launch** (Phase 4 checklist) |
-| `PRIVACY_HASH_KEY_1` (then `_2`, … on rotation) | ⏳ not set yet; add before 2.6 ships to production | ⏳ needed now for 2.6a on staging | Suppression hashing key (ADR-0008). 32 random bytes, base64, generated in the browser on Admin → System health. Never delete an old version. Missing = imports and privacy checks refuse to run |
+| `PRIVACY_HASH_KEY_1` (then `_2`, … on rotation) | ✅ set 2026-12-14 (own value) | ✅ set 2026-12-14 (own value) | Suppression hashing key (ADR-0008). 32 random bytes, base64, generated in the browser on Admin → System health. Never delete an old version. Missing = imports and privacy checks refuse to run |
 | `ADMIN_PASSWORD_HASH` | set by founder via `/admin/setup` | n/a (Access mode) | PBKDF2-SHA256 hash; the password itself is never stored |
 | `ADMIN_TOTP_SECRET` | set by founder via `/admin/setup` | n/a | Authenticator key (base32). Also in the founder's Authy |
 | `ADMIN_SESSION_SECRET` | set by founder via `/admin/setup` | n/a | Signs session cookies. Rotating it signs everyone out |
