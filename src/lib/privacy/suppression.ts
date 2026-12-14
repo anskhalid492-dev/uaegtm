@@ -1,0 +1,322 @@
+// The global suppression service (Phase 2.6a, ADR-0008).
+//
+// One place answers "may this person, or this field of theirs, be shown, revealed, exported,
+// enriched or imported?". Every data path asks it on the server: search, previews, reveals,
+// earlier unlocks, saved lists, exports, the API, enrichment and imports. A suppression applies to
+// every workspace at once (it's about the person, not a customer).
+//
+// Storage rules: personal identifiers only as keyed hashes (see keys.ts); internal record
+// references as-is. Every change is journalled to R2 so a database restore can't undo a removal.
+
+import { auditStatement } from "@/lib/audit/log";
+import { newId, nowIso, type Db, type DbStatement } from "@/lib/db/types";
+import { email as normEmail, linkedin as normLinkedin, phone as normPhone } from "@/lib/imports/normalize";
+import { hmacHex, sha256Hex, type PrivacyKeys } from "./keys";
+import { journalWrite, type JournalStore } from "./journal";
+
+export type IdentifierKind = "email" | "phone" | "linkedin" | "identity";
+export type Identifier = { kind: IdentifierKind; value: string };
+export type RefKind = "contact_id" | "source_record";
+export type Basis = "removal_request" | "objection" | "restriction" | "consent_withdrawn" | "opt_out" | "legal" | "bounce" | "admin";
+/** "legacy" is only carried over when a migrated entry is re-keyed; never chosen by a person. */
+type StoredBasis = Basis | "legacy";
+export type Effect = "suppress" | "restrict";
+
+/** Everything we know that identifies one subject (a person/contact record). */
+export type Subject = { contactIds?: string[]; sourceRecords?: string[]; identifiers?: Identifier[] };
+/** What's blocked for a subject: the whole record, or some fields. Absent = nothing blocked. */
+export type Blocked = "all" | Set<string>;
+
+export type PrivacyCtx = { core: Db; keys: PrivacyKeys; journal: JournalStore };
+
+// ---------- identifiers ----------
+
+/** Canonical form used for hashing; null if the value isn't a valid identifier of that kind. */
+export function normalizeIdentifier(kind: IdentifierKind, value: string): string | null {
+  if (kind === "email") {
+    const r = normEmail(value);
+    return r.ok ? r.value : null;
+  }
+  if (kind === "phone") {
+    const r = normPhone(value);
+    return r.ok ? r.value : null;
+  }
+  if (kind === "linkedin") {
+    const r = normLinkedin(value);
+    return r.ok ? r.value : null;
+  }
+  // identity: a free-form identifying string (e.g. "full name|company"), compared case-insensitively.
+  const v = value.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+  return v.length >= 3 && v.length <= 500 ? v : null;
+}
+
+type HashCandidate = { scheme: "hmac" | "sha256-legacy"; version: number | null; hash: string };
+
+/** Every hash an identifier may be stored under: each key version, and the legacy unsalted hash. */
+async function candidates(keys: PrivacyKeys, kind: IdentifierKind, normalized: string): Promise<HashCandidate[]> {
+  const out: HashCandidate[] = [];
+  for (const [v, k] of keys.keys) out.push({ scheme: "hmac", version: v, hash: await hmacHex(k, `${kind}:${normalized}`) });
+  // Only the old list (0004) used unsalted SHA-256 of the bare value, and only for these kinds.
+  if (kind !== "identity") out.push({ scheme: "sha256-legacy", version: null, hash: await sha256Hex(normalized) });
+  return out;
+}
+
+async function currentHash(keys: PrivacyKeys, kind: IdentifierKind, normalized: string) {
+  return hmacHex(keys.keys.get(keys.current)!, `${kind}:${normalized}`);
+}
+
+// ---------- applying and lifting ----------
+
+export type SuppressionInput = {
+  target: { kind: IdentifierKind; value: string } | { kind: RefKind; ref: string };
+  /** null/empty = the whole record; otherwise only these fields (e.g. ["phone"]). */
+  fields?: string[] | null;
+  effect: Effect;
+  /** Required for effect "restrict" (temporary restriction). */
+  restrictUntil?: string | null;
+  basis: StoredBasis;
+  requestRef?: string | null;
+  reason: string;
+};
+
+const FIELD = /^[a-z][a-z0-9_.]{0,63}$/;
+const REF = /^[A-Za-z0-9_.:|/-]{3,300}$/;
+
+export type Fail = { ok: false; code: "invalid" | "not_found" | "conflict"; message: string };
+const fail = (code: Fail["code"], message: string): Fail => ({ ok: false, code, message });
+
+/**
+ * Adds a suppression (idempotent: an identical active one is returned as-is). The journal is
+ * written BEFORE the database: if the database write then fails, a replay can only add a
+ * suppression that was asked for (over-protecting), never lose one.
+ */
+export async function applySuppression(ctx: PrivacyCtx, input: SuppressionInput, actor: string, ip?: string | null): Promise<{ ok: true; id: string; existing: boolean } | Fail> {
+  const reason = input.reason?.trim() ?? "";
+  if (reason.length < 3 || reason.length > 500) return fail("invalid", "Give a reason (3 to 500 characters).");
+  const fields = input.fields?.length ? [...new Set(input.fields)].sort() : null;
+  if (fields && fields.some((f) => !FIELD.test(f))) return fail("invalid", "Invalid field name.");
+  if (input.effect === "restrict") {
+    if (!input.restrictUntil || Number.isNaN(Date.parse(input.restrictUntil)) || Date.parse(input.restrictUntil) <= Date.now()) return fail("invalid", "A temporary restriction needs a future end date.");
+  }
+  const restrictUntil = input.effect === "restrict" ? new Date(input.restrictUntil!).toISOString() : null;
+
+  let kind: string, scheme: "hmac" | "ref", keyVersion: number | null, valueHash: string | null, ref: string | null;
+  if ("value" in input.target) {
+    const n = normalizeIdentifier(input.target.kind, input.target.value);
+    if (!n) return fail("invalid", `That isn't a valid ${input.target.kind}.`);
+    kind = input.target.kind;
+    scheme = "hmac";
+    keyVersion = ctx.keys.current;
+    valueHash = await currentHash(ctx.keys, input.target.kind, n);
+    ref = null;
+  } else {
+    if (!REF.test(input.target.ref)) return fail("invalid", "Invalid record reference.");
+    kind = input.target.kind;
+    scheme = "ref";
+    keyVersion = null;
+    valueHash = null;
+    ref = input.target.ref;
+  }
+
+  const fieldsJson = fields ? JSON.stringify(fields) : null;
+  const existing = await ctx.core
+    .prepare(
+      "SELECT id FROM suppression_registry WHERE status = 'active' AND kind = ? AND scheme = ? AND COALESCE(key_version, 0) = ? AND COALESCE(value_hash, '') = ? AND COALESCE(ref, '') = ? AND COALESCE(fields, '') = ?",
+    )
+    .bind(kind, scheme, keyVersion ?? 0, valueHash ?? "", ref ?? "", fieldsJson ?? "")
+    .first<{ id: string }>();
+  if (existing) return { ok: true, id: existing.id, existing: true };
+
+  const id = newId();
+  const at = nowIso();
+  const row = { id, kind, scheme, key_version: keyVersion, value_hash: valueHash, ref, fields: fieldsJson, effect: input.effect, restrict_until: restrictUntil, basis: input.basis, request_ref: input.requestRef ?? null, created_at: at, created_by: actor };
+  await journalWrite(ctx.journal, { action: "applied", at, row });
+  try {
+    await ctx.core.batch([
+      ctx.core
+        .prepare(
+          "INSERT INTO suppression_registry (id, kind, scheme, key_version, value_hash, ref, fields, effect, restrict_until, basis, request_ref, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(id, kind, scheme, keyVersion, valueHash, ref, fieldsJson, input.effect, restrictUntil, input.basis, input.requestRef ?? null, at, actor),
+      ctx.core.prepare("INSERT INTO suppression_events (suppression_id, action, actor, reason, at) VALUES (?, 'applied', ?, ?, ?)").bind(id, actor, reason, at),
+      // Audit: the suppression id and kind only, never the identifier.
+      auditStatement(ctx.core, { actor, action: "privacy.suppression_applied", targetType: "suppression", targetId: id, ip, detail: { kind, effect: input.effect, basis: input.basis, fields, requestRef: input.requestRef ?? null } }, at),
+    ]);
+  } catch (e) {
+    if (String(e).includes("UNIQUE")) {
+      const again = await ctx.core
+        .prepare("SELECT id FROM suppression_registry WHERE status = 'active' AND kind = ? AND scheme = ? AND COALESCE(value_hash, '') = ? AND COALESCE(ref, '') = ? AND COALESCE(fields, '') = ?")
+        .bind(kind, scheme, valueHash ?? "", ref ?? "", fieldsJson ?? "")
+        .first<{ id: string }>();
+      if (again) return { ok: true, id: again.id, existing: true };
+    }
+    throw e;
+  }
+  return { ok: true, id, existing: false };
+}
+
+/**
+ * Lifts a suppression. Deliberately demanding: a documented legal basis and a reason, recorded
+ * as a new event (the original stays). Callers must also re-authenticate the admin (2.6c).
+ * The database changes first, then the journal: if the journal write fails the lift is reported
+ * as failed to journal and a later replay could re-apply it (over-protecting, never exposing).
+ */
+export async function liftSuppression(ctx: PrivacyCtx, id: string, basis: string, reason: string, actor: string, ip?: string | null): Promise<{ ok: true } | Fail> {
+  const b = basis?.trim() ?? "";
+  const r = reason?.trim() ?? "";
+  if (b.length < 3 || b.length > 300) return fail("invalid", "State the legal basis for lifting this suppression.");
+  if (r.length < 3 || r.length > 500) return fail("invalid", "Give a reason (3 to 500 characters).");
+  const row = await ctx.core.prepare("SELECT status FROM suppression_registry WHERE id = ?").bind(id).first<{ status: string }>();
+  if (!row) return fail("not_found", "Suppression not found.");
+  if (row.status !== "active") return fail("conflict", "This suppression is no longer active.");
+  const at = nowIso();
+  try {
+    await ctx.core.batch([
+      ctx.core.prepare("UPDATE suppression_registry SET status = 'lifted', closed_at = ?, closed_by = ?, close_basis = ? WHERE id = ?").bind(at, actor, b, id),
+      ctx.core.prepare("INSERT INTO suppression_events (suppression_id, action, actor, reason, at) VALUES (?, 'lifted', ?, ?, ?)").bind(id, actor, `${b}: ${r}`, at),
+      auditStatement(ctx.core, { actor, action: "privacy.suppression_lifted", targetType: "suppression", targetId: id, ip, detail: { basis: b, reason: r } }, at),
+    ]);
+  } catch (e) {
+    if (String(e).includes("suppression_closed")) return fail("conflict", "This suppression is no longer active.");
+    throw e;
+  }
+  await journalWrite(ctx.journal, { action: "lifted", at, id, closed_by: actor, close_basis: b });
+  return { ok: true };
+}
+
+// ---------- checking ----------
+
+type Hashed = { subject: string; hashes: string[]; refs: string[]; legacy: Map<string, { kind: IdentifierKind; normalized: string }> };
+
+async function hashSubjects(keys: PrivacyKeys, subjects: Map<string, Subject>): Promise<Hashed[]> {
+  const out: Hashed[] = [];
+  for (const [key, s] of subjects) {
+    const hashes: string[] = [];
+    const legacy = new Map<string, { kind: IdentifierKind; normalized: string }>();
+    for (const id of s.identifiers ?? []) {
+      const n = normalizeIdentifier(id.kind, id.value);
+      if (!n) continue;
+      for (const c of await candidates(keys, id.kind, n)) {
+        hashes.push(c.hash);
+        if (c.scheme === "sha256-legacy") legacy.set(c.hash, { kind: id.kind, normalized: n });
+      }
+    }
+    const refs = [...(s.contactIds ?? []).map((r) => `contact_id:${r}`), ...(s.sourceRecords ?? []).map((r) => `source_record:${r}`)];
+    out.push({ subject: key, hashes, refs, legacy });
+  }
+  return out;
+}
+
+/** Active now: permanent suppressions, and temporary restrictions that haven't ended. */
+const ACTIVE = "r.status = 'active' AND (r.effect = 'suppress' OR r.restrict_until > ?)";
+
+/**
+ * What's blocked for each subject (only blocked subjects are returned). Used by every read path:
+ * search results, previews, reveals, earlier unlocks, lists, exports, API, enrichment.
+ */
+export async function checkSubjects(ctx: Pick<PrivacyCtx, "core" | "keys">, subjects: Map<string, Subject>, now = new Date()): Promise<Map<string, Blocked>> {
+  const hashed = await hashSubjects(ctx.keys, subjects);
+  const blocked = new Map<string, Blocked>();
+  const allHashes = [...new Set(hashed.flatMap((h) => h.hashes))];
+  const allRefs = [...new Set(hashed.flatMap((h) => h.refs))];
+  if (!allHashes.length && !allRefs.length) return blocked;
+  const rows: { kind: string; value_hash: string | null; ref: string | null; fields: string | null }[] = [];
+  // JSON arrays as one parameter each: no limit on how many identifiers are checked at once.
+  for (let i = 0; i < Math.max(allHashes.length, allRefs.length); i += 500) {
+    const { results } = await ctx.core
+      .prepare(
+        `SELECT r.kind, r.value_hash, r.ref, r.fields FROM suppression_registry r
+          WHERE ${ACTIVE} AND (r.value_hash IN (SELECT value FROM json_each(?)) OR (r.kind || ':' || r.ref) IN (SELECT value FROM json_each(?)))`,
+      )
+      .bind(now.toISOString(), JSON.stringify(allHashes.slice(i, i + 500)), JSON.stringify(allRefs.slice(i, i + 500)))
+      .all<{ kind: string; value_hash: string | null; ref: string | null; fields: string | null }>();
+    rows.push(...results);
+  }
+  for (const h of hashed) {
+    let b: Blocked | undefined;
+    for (const r of rows) {
+      const hit = (r.value_hash && h.hashes.includes(r.value_hash)) || (r.ref && h.refs.includes(`${r.kind}:${r.ref}`));
+      if (!hit) continue;
+      if (!r.fields) {
+        b = "all";
+        break;
+      }
+      const set: Set<string> = b instanceof Set ? b : new Set<string>();
+      for (const f of JSON.parse(r.fields) as string[]) set.add(f);
+      b = set;
+    }
+    if (b) blocked.set(h.subject, b);
+  }
+  return blocked;
+}
+
+export const isBlocked = (b: Blocked | undefined, field?: string) => Boolean(b && (b === "all" || (field !== undefined && b.has(field))));
+
+/**
+ * A statement for a charge/reveal batch: it aborts the whole transaction ("suppressed") if any of
+ * these subjects or fields is suppressed at commit time. This is what makes a reveal and a removal
+ * arriving at the same moment safe: whichever commits second sees the other.
+ */
+export async function guardStatement(ctx: Pick<PrivacyCtx, "core" | "keys">, subjects: { subject: Subject; fields: string[] }[], now = new Date()): Promise<DbStatement | null> {
+  const map = new Map(subjects.map((s, i) => [String(i), s.subject]));
+  const hashed = await hashSubjects(ctx.keys, map);
+  const hashes = [...new Set(hashed.flatMap((h) => h.hashes))];
+  const refs = [...new Set(hashed.flatMap((h) => h.refs))];
+  if (!hashes.length && !refs.length) return null;
+  const fields = [...new Set(subjects.flatMap((s) => s.fields))];
+  return ctx.core
+    .prepare(
+      `INSERT INTO privacy_guard (blocked)
+       SELECT EXISTS (SELECT 1 FROM suppression_registry r
+         WHERE ${ACTIVE}
+           AND (r.value_hash IN (SELECT value FROM json_each(?)) OR (r.kind || ':' || r.ref) IN (SELECT value FROM json_each(?)))
+           AND (r.fields IS NULL OR EXISTS (SELECT 1 FROM json_each(r.fields) f WHERE f.value IN (SELECT value FROM json_each(?)))))`,
+    )
+    .bind(now.toISOString(), JSON.stringify(hashes), JSON.stringify(refs), JSON.stringify(fields));
+}
+
+/**
+ * Import/refresh check: which of these identifiers are suppressed (whole-record suppressions).
+ * Matches on a legacy hash are re-keyed to the current key on the spot, so the old unsalted hashes
+ * disappear as identifiers are seen again (nothing is lost: the legacy entry is marked superseded
+ * only after its keyed replacement exists).
+ */
+export async function suppressedIdentifiers(ctx: PrivacyCtx, idents: Identifier[], actor = "import"): Promise<Set<string>> {
+  const out = new Set<string>();
+  const subjects = new Map<string, Subject>();
+  for (const i of idents) {
+    const n = normalizeIdentifier(i.kind, i.value);
+    if (n) subjects.set(`${i.kind}:${i.value}`, { identifiers: [i] });
+  }
+  const blocked = await checkSubjects(ctx, subjects);
+  for (const [k, b] of blocked) if (b === "all") out.add(k);
+  if (out.size) await rekeyLegacy(ctx, idents.filter((i) => out.has(`${i.kind}:${i.value}`)), actor);
+  return out;
+}
+
+async function rekeyLegacy(ctx: PrivacyCtx, idents: Identifier[], actor: string) {
+  for (const i of idents) {
+    if (i.kind === "identity") continue;
+    const n = normalizeIdentifier(i.kind, i.value);
+    if (!n) continue;
+    const legacyHash = await sha256Hex(n);
+    const { results } = await ctx.core
+      .prepare("SELECT id, fields, effect, restrict_until, basis, request_ref FROM suppression_registry WHERE status = 'active' AND scheme = 'sha256-legacy' AND kind = ? AND value_hash = ?")
+      .bind(i.kind, legacyHash)
+      .all<{ id: string; fields: string | null; effect: Effect; restrict_until: string | null; basis: string; request_ref: string | null }>();
+    for (const old of results) {
+      const added = await applySuppression(
+        ctx,
+        { target: { kind: i.kind, value: i.value }, fields: old.fields ? JSON.parse(old.fields) : null, effect: old.effect, restrictUntil: old.restrict_until, basis: old.basis as StoredBasis, requestRef: old.request_ref, reason: "Re-keyed from the previous suppression list" },
+        actor,
+      );
+      if (!added.ok) continue;
+      const at = nowIso();
+      await ctx.core.batch([
+        ctx.core.prepare("UPDATE suppression_registry SET status = 'superseded', closed_at = ?, closed_by = ?, close_basis = 'Re-keyed to a keyed hash', superseded_by = ? WHERE id = ? AND status = 'active'").bind(at, actor, added.id, old.id),
+        ctx.core.prepare("INSERT INTO suppression_events (suppression_id, action, actor, reason, at) VALUES (?, 'superseded', ?, ?, ?)").bind(old.id, actor, `Replaced by ${added.id}`, at),
+      ]);
+      await journalWrite(ctx.journal, { action: "superseded", at, id: old.id, closed_by: actor, superseded_by: added.id });
+    }
+  }
+}

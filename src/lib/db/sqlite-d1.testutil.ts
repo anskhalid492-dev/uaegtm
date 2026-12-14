@@ -48,6 +48,11 @@ export function createTestDb(set: MigrationSet = "core"): Db & { raw: DatabaseSy
   for (const f of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
     raw.exec(readFileSync(join(dir, f), "utf8"));
   }
+  return wrapTestDb(raw);
+}
+
+/** The D1-compatible wrapper around an existing SQLite database (e.g. one migrated part-way). */
+export function wrapTestDb(raw: DatabaseSync): Db & { raw: DatabaseSync } {
   return {
     raw,
     prepare: (sql) => new Stmt(raw, sql),

@@ -19,7 +19,7 @@ import {
 } from "./ledger";
 import { changePrice, currentPrice, listPricedActions } from "./prices";
 import { creditSummary, listEntries, reconcile, usageByMember, usageByProduct } from "./reports";
-import { confirmUnlock, entitledFields, quoteUnlock, refKey, type AvailabilityCheck, type RecordRef } from "./unlocks";
+import { confirmUnlock, entitledFields, quoteUnlock, refKey, type PrivacyPort, type RecordRef } from "./unlocks";
 import { maybeGrantTrial, overrideTrial, suspiciousTrialActivity } from "./trials";
 import { DEFAULT_TRIAL, saveTrialSettings } from "./settings";
 
@@ -392,7 +392,7 @@ describe("corrections", () => {
 
 describe("unlocks", () => {
   const people = (ids: string[], fields = ["email"]) => ids.map((id) => ({ product: "b2b", recordType: "person", recordId: id, fields }));
-  const none: AvailabilityCheck = async () => new Set();
+  const none: PrivacyPort = { check: async () => new Map() };
 
   it("preview shows the cost; confirming charges once; repeat unlocks and exports are free", async () => {
     const { ws, user } = await workspace();
@@ -449,10 +449,21 @@ describe("unlocks", () => {
     await give(ws, 5);
     const q = (await quoteUnlock(db, ws, people(["p1", "p2"]), none)) as { quote: { token: string } };
     await confirmUnlock(db, user, ws, people(["p1", "p2"]), q.quote.token, key(), none);
-    const p1Suppressed: AvailabilityCheck = async (refs) => new Set(refs.filter((r: RecordRef) => r.recordId === "p1").map(refKey));
+    const p1Suppressed: PrivacyPort = { check: async (refs) => new Map(refs.filter((r: RecordRef) => r.recordId === "p1").map((r) => [refKey(r), "all" as const])) };
     expect([...(await entitledFields(db, ws, [{ product: "b2b", recordType: "person", recordId: "p1" }, { product: "b2b", recordType: "person", recordId: "p2" }], p1Suppressed))]).toEqual(["b2b|person|p2|email"]);
     const q2 = (await quoteUnlock(db, ws, people(["p1", "p3"]), p1Suppressed)) as { quote: object };
     expect(q2.quote).toMatchObject({ records: 2, unavailable: 1, newFields: 1 });
+  });
+
+  it("a field-level restriction hides only that field, even if unlocked before, and is never charged", async () => {
+    const { ws, user } = await workspace();
+    await give(ws, 10);
+    const q = (await quoteUnlock(db, ws, people(["p1"], ["email", "phone"]), none)) as { quote: { token: string } };
+    await confirmUnlock(db, user, ws, people(["p1"], ["email", "phone"]), q.quote.token, key(), none);
+    const phoneOff: PrivacyPort = { check: async (refs) => new Map(refs.map((r) => [refKey(r), new Set(["phone"])])) };
+    expect([...(await entitledFields(db, ws, [{ product: "b2b", recordType: "person", recordId: "p1" }], phoneOff))]).toEqual(["b2b|person|p1|email"]);
+    const q2 = (await quoteUnlock(db, ws, people(["p2"], ["email", "phone"]), phoneOff)) as { quote: object };
+    expect(q2.quote).toMatchObject({ newFields: 1, restrictedFields: 1, unavailable: 0 });
   });
 
   it("insufficient credits are reported before anything is charged", async () => {

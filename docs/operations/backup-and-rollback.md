@@ -37,6 +37,12 @@ Preferred: **revert the commit and push** (`git revert <sha>` → staging → `m
 Emergency (site down): Cloudflare → Workers & Pages → `uaegtm` → **Deployments** → previous good version → **Rollback**, then immediately push a revert commit.
 > This dashboard rollback is the **only** allowed manual production action, and only in an emergency. Never Retry a failed build.
 
+## After any core-database restore: privacy suppressions (ADR-0008)
+A restore puts the database back to an earlier moment, which could bring back people removed since then. Every suppression change is also kept in R2 (`privacy/suppression-journal/`) and the 15-minute cron re-applies anything the database is missing.
+1. Before restoring, make sure customer sign-in is closed (Admin → System → Launch controls).
+2. After restoring, wait for the next 15-minute run (or up to 15 minutes), then check the Worker log for "suppression journal replay" and Admin → System health → Suppression list.
+3. Only then reopen sign-in.
+
 ## Restore: data damage, option A (Time Travel, preferred within 30 days)
 1. Pick the moment: the build log bookmark (before a bad migration) or an ISO timestamp just before the damage.
 2. Rehearse on staging if possible: `npx wrangler d1 time-travel restore uaegtm-staging-db --timestamp=<ISO> --env staging`.

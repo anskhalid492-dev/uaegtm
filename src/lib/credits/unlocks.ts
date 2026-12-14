@@ -5,7 +5,7 @@
 // It is never a reason to show a record that is deleted, suppressed or restricted: every read
 // asks the product's availability check first (Phase 3 provides it; it applies suppression).
 
-import type { Db } from "@/lib/db/types";
+import type { Db, DbStatement } from "@/lib/db/types";
 import { spend, requestHash, type Ok, type ChargeResult } from "./ledger";
 import { creditFail, type CreditActor, type CreditFail } from "./model";
 import { currentPrice } from "./prices";
@@ -21,8 +21,16 @@ export const FIELD_ACTIONS: Record<UnlockProduct, Record<string, string>> = {
 
 export type RecordRef = { product: UnlockProduct; recordType: string; recordId: string };
 export type UnlockItem = RecordRef & { fields: string[] };
-/** Returns the refs (as keys) that may NOT be shown: deleted, suppressed or restricted. */
-export type AvailabilityCheck = (refs: RecordRef[]) => Promise<Set<string>>;
+/**
+ * What may NOT be shown, keyed by refKey: the whole record ("all": deleted, suppressed, restricted)
+ * or some of its fields. Records not in the map are fine. Provided by the privacy service (2.6a).
+ */
+export type AvailabilityCheck = (refs: RecordRef[]) => Promise<Map<string, "all" | Set<string>>>;
+/**
+ * The privacy service as seen by unlocks: a read check, and a guard statement that aborts the
+ * charge transaction if any field became suppressed before it commits (no charge, no unlock).
+ */
+export type PrivacyPort = { check: AvailabilityCheck; guard?: (items: { ref: RecordRef; fields: string[] }[]) => Promise<DbStatement | null> };
 
 export const refKey = (r: RecordRef) => `${r.product}|${r.recordType}|${r.recordId}`;
 const fieldKey = (r: RecordRef, f: string) => `${refKey(r)}|${f}`;
@@ -35,6 +43,8 @@ export type Quote = {
   fieldsAlreadyUnlocked: number;
   newFields: number;
   unavailable: number;
+  /** Fields left out because they're restricted for privacy (never charged). */
+  restrictedFields: number;
   lines: QuoteLine[];
   total: number;
   balance: number;
@@ -78,7 +88,15 @@ async function buildQuote(core: Db, ws: string, raw: unknown, availability: Avai
   const items = validate(raw, policies.maxUnlockFields);
   if ("ok" in items) return items;
   const blocked = await availability(items);
-  const usable = items.filter((i) => !blocked.has(refKey(i)));
+  let restricted = 0;
+  const usable: UnlockItem[] = [];
+  for (const i of items) {
+    const b = blocked.get(refKey(i));
+    if (b === "all") continue;
+    const fields = b ? i.fields.filter((f) => !b.has(f)) : i.fields;
+    restricted += i.fields.length - fields.length;
+    if (fields.length) usable.push({ ...i, fields });
+  }
   const have = await existingUnlocks(core, ws, usable);
   const newOnes: { item: UnlockItem; field: string; action: string }[] = [];
   let already = 0;
@@ -112,13 +130,13 @@ async function buildQuote(core: Db, ws: string, raw: unknown, availability: Avai
   return {
     items: usable,
     newOnes,
-    quote: { records: items.length, recordsAlreadyUnlocked: recordsAlready, fieldsAlreadyUnlocked: already, newFields: newOnes.length, unavailable: items.length - usable.length, lines, total, balance, balanceAfter: balance - total, enough: balance >= total, token },
+    quote: { records: items.length, recordsAlreadyUnlocked: recordsAlready, fieldsAlreadyUnlocked: already, newFields: newOnes.length, unavailable: items.filter((i) => blocked.get(refKey(i)) === "all").length, restrictedFields: restricted, lines, total, balance, balanceAfter: balance - total, enough: balance >= total, token },
   };
 }
 
 /** The cost preview shown before any unlock (single or bulk). Charges nothing. */
-export async function quoteUnlock(core: Db, ws: string, items: unknown, availability: AvailabilityCheck): Promise<{ ok: true; quote: Quote } | CreditFail> {
-  const q = await buildQuote(core, ws, items, availability);
+export async function quoteUnlock(core: Db, ws: string, items: unknown, privacy: PrivacyPort): Promise<{ ok: true; quote: Quote } | CreditFail> {
+  const q = await buildQuote(core, ws, items, privacy.check);
   return "ok" in q ? q : { ok: true, quote: q.quote };
 }
 
@@ -134,14 +152,16 @@ export async function confirmUnlock(
   items: unknown,
   token: unknown,
   idempotencyKey: string,
-  availability: AvailabilityCheck,
+  privacy: PrivacyPort,
 ): Promise<(Ok<ChargeResult> & { unlocked: number; alreadyUnlocked: number }) | (CreditFail & { quote?: Quote })> {
+  const availability = privacy.check;
   const first = await buildQuote(core, ws, items, availability);
   if ("ok" in first) return first;
   if (typeof token !== "string" || token !== first.quote.token) return { ...creditFail("quote_changed", "The cost changed since you reviewed it. Check the new cost before confirming.", 409), quote: first.quote };
   if (first.newOnes.length === 0) return { ok: true, replayed: false, entryIds: [], charged: 0, balanceAfter: first.quote.balance, priceIds: [], unlocked: 0, alreadyUnlocked: first.quote.fieldsAlreadyUnlocked };
   const agreed = first.quote.lines.map((l) => l.priceId);
   let current = first;
+  let guard: DbStatement | null = null;
   const r = await spend(core, {
     workspaceId: ws,
     actor,
@@ -157,13 +177,16 @@ export async function confirmUnlock(
       if ("ok" in q) return q;
       if (q.quote.total > first.quote.total || q.quote.lines.some((l) => !agreed.includes(l.priceId))) return creditFail("quote_changed", "The cost changed since you reviewed it.", 409);
       current = q;
+      // Re-checked at commit time inside the same transaction: a suppression that lands between
+      // this re-quote and the commit aborts the batch (nothing charged), and the retry drops it.
+      guard = privacy.guard ? await privacy.guard(groupFields(q.newOnes)) : null;
       return { lines: q.quote.lines.map((l) => ({ actionKey: l.action, quantity: l.fields })) };
     },
     after: (entryIds, priceIds) => {
       const byAction = new Map(current.quote.lines.map((l, i) => [l.action, { entryId: entryIds[i], priceId: priceIds[i] }]));
       const at = new Date().toISOString();
       const rows = current.newOnes.map((n) => [ws, n.item.product, n.item.recordType, n.item.recordId, n.field, byAction.get(n.action)!.entryId, byAction.get(n.action)!.priceId, actor.id, at]);
-      const out = [];
+      const out: DbStatement[] = guard ? [guard] : [];
       for (let i = 0; i < rows.length; i += 10) {
         const chunk = rows.slice(i, i + 10);
         out.push(
@@ -183,9 +206,28 @@ export async function confirmUnlock(
  * Which of these fields this workspace may see. Unlocked AND the record is still available:
  * an unlock never keeps a deleted, suppressed or restricted record visible.
  */
-export async function entitledFields(core: Db, ws: string, refs: RecordRef[], availability: AvailabilityCheck): Promise<Set<string>> {
-  const blocked = await availability(refs);
-  const ok = refs.filter((r) => !blocked.has(refKey(r)));
+export async function entitledFields(core: Db, ws: string, refs: RecordRef[], privacy: PrivacyPort): Promise<Set<string>> {
+  const blocked = await privacy.check(refs);
+  const ok = refs.filter((r) => blocked.get(refKey(r)) !== "all");
   if (!ok.length) return new Set();
-  return existingUnlocks(core, ws, ok.map((r) => ({ ...r, fields: [] })));
+  const have = await existingUnlocks(core, ws, ok.map((r) => ({ ...r, fields: [] })));
+  // Field-level restrictions also hide fields unlocked earlier.
+  return new Set(
+    [...have].filter((k) => {
+      const i = k.lastIndexOf("|");
+      const b = blocked.get(k.slice(0, i));
+      return !(b instanceof Set && b.has(k.slice(i + 1)));
+    }),
+  );
+}
+
+function groupFields(newOnes: { item: UnlockItem; field: string }[]): { ref: RecordRef; fields: string[] }[] {
+  const m = new Map<string, { ref: RecordRef; fields: string[] }>();
+  for (const n of newOnes) {
+    const k = refKey(n.item);
+    const e = m.get(k) ?? { ref: { product: n.item.product, recordType: n.item.recordType, recordId: n.item.recordId }, fields: [] };
+    e.fields.push(n.field);
+    m.set(k, e);
+  }
+  return [...m.values()];
 }

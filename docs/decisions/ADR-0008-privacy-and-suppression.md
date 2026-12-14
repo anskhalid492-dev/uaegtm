@@ -1,6 +1,6 @@
 # ADR-0008: Privacy Center, privacy requests and global suppression (Phase 2.6)
 
-- Status: **Proposed** (awaiting founder approval and the decisions in "Decisions needed"; no code yet)
+- Status: **Partly confirmed** 2026-12-14: 2.6a approved for staging with synthetic data and **built** (see §8); decisions L2, L5, L8, L9 made; L1 and L3 pending (L3 is a launch blocker); L4–L7 and L10 still open (options in §6b)
 - Date: 2026-12-14
 - Deciders: founder, Claude (proposer); legal items need qualified UAE counsel
 - Milestone: Phase 2.6
@@ -177,7 +177,37 @@ These go through the existing transactional layout and are kept separate from ma
 | L9 | Admin roles | Today there is one admin identity | Add admin permissions (`privacy.view`, `privacy.manage`) now; two-person approval for reversals once a second admin exists |
 | L10 | Policy text | Must not publish unreviewed | I draft clear policies marked DRAFT; a lawyer finalises; you approve publication |
 
+## 6a. Founder decisions (2026-12-14)
+| # | Decision |
+|---|---|
+| L1 | **Pending.** Don't assume mainland, DIFC or ADGM until the founder confirms the company registration. Regimes stay configurable |
+| L2 | **privacy@uaegtm.com.** Inbound through Cloudflare Email Routing (setup in [operations/privacy-email.md](../operations/privacy-email.md)); outbound privacy emails from `privacy@send.uaegtm.com` via Resend with `Reply-To: privacy@uaegtm.com`. Inbound and outbound must be tested before the feature counts as complete |
+| L3 | **Mandatory launch blocker.** Build with synthetic data only. Don't assume public business contact data may be collected or sold. No real personal data processing, reveals or exports until the legal basis is reviewed |
+| L5 | **No paid SMS.** Email verification plus risk-based manual verification by an admin; no unnecessary identity documents. The verification layer stays pluggable for SMS later |
+| L8 | **English only** for now. Components are localisation-ready and RTL-compatible; no machine-translated legal texts; Arabic only when professionally reviewed and required |
+| L9 | **Role-based admin permissions:** Super Admin, Privacy & Compliance Admin, Customer Support, Data Operations, Read-only Auditor. Least privilege, audit-logged. The founder stays the only admin (Super Admin) for now |
+
+## 6b. Open decisions L4–L7 and L10: options (2026-12-14)
+| # | Recommendation | Alternatives | Build cost | Risks |
+|---|---|---|---|---|
+| L4 Response deadline | **30 days by default, one extension of up to 30 more with a notice to the requester, set per regime** (PDPL / DIFC / ADGM / GDPR) in admin settings | (a) DIFC's "one month" everywhere; (b) wait for PDPL regulations before building deadlines; (c) a shorter internal target (e.g. 14 days) shown to admins as well | Small: settings + deadline fields already in the 2.6b plan | If the PDPL regulations set a shorter period we must lower the default (a setting, no code). If L1 says DIFC/ADGM, their own rules apply and the setting follows |
+| L6 Retention | **Requester contact details 24 months after closing; documents 30 days after the decision; request summary (no contact details) 6 years; suppression hashes kept for as long as we process the data** | (a) Shorter (12 months contact; 3 years summary): less data held, weaker proof in a dispute; (b) longer: more proof, more exposure in a breach | Small–medium: a nightly retention job + `retention_policies` table (2.6e) | Deleting too early loses proof that we honoured a request; too late conflicts with minimisation. Periods are settings, so counsel can change them without code |
+| L7 Notify earlier exporters | **Yes: in-app notice plus email to the workspace owner, naming only the record reference** (never the person's other data), asking them to delete it from their copies | (a) In-app only: cheaper, may be missed; (b) no notice: simplest, likely below good practice and possibly below the law | Medium: needs `export_recipients` (Phase 3 export writes it) + a notice job (2.6d) | We can't force deletion of downloaded files and must not claim to; the notice itself mustn't reveal more personal data. Volume is small pre-launch |
+| L10 Policy text | **I draft plain-English Privacy Policy, Terms and Removal page marked DRAFT; a UAE lawyer finalises; you approve publication.** Nothing goes live as final until then | (a) Paid policy generator, then lawyer review: faster draft, generic; (b) lawyer writes from scratch: most accurate, slowest and most expensive | Small for me (drafting + a "draft" banner and versioning); lawyer fees outside the code | Publishing unreviewed text is the main risk, so pages stay DRAFT/unpublished in production. Text depends on L1 and L3 |
+
 ## 7. Consequences
 - **Easier:** every Phase 3 data path gets one privacy check to call; removals are provable; restores are safe.
-- **Harder:** every new data path must call the suppression service (enforced by code review, tests and a lint rule on direct record queries). Plus two new Worker secrets: `PRIVACY_HASH_KEY` and `PRIVACY_ENC_KEY`.
+- **Harder:** every new data path must call the suppression service (enforced by code review, tests and a lint rule on direct record queries). Plus new Worker secrets: `PRIVACY_HASH_KEY_<n>` (2.6a, one per key version) and later `PRIVACY_ENC_KEY` (2.6b, requester contact encryption).
 - **Not in scope:** making legal determinations; promising remote deletion of downloaded files.
+
+## 8. Implementation notes, 2.6a (2026-12-14, staging)
+- **Migration `0011_suppression.sql`** (note: named for its content, not `0011_privacy.sql`; request tables come in 2.6b). Creates `suppression_registry`, `suppression_events` and `privacy_guard`; copies every row of the old `suppressions` table as a `sha256-legacy` entry with basis `legacy` and a `migrated` event; **fails the migration (and therefore the deploy) unless every old row arrived**; then drops the old table. Nothing is discarded.
+- **Legacy entries.** The old list held unsalted SHA-256 hashes, and the original values were never stored, so they can't be converted. They keep blocking exactly as before. When the same email/phone/LinkedIn is seen again (an import, a request), the service adds a keyed-hash entry and marks the old one `superseded`, keeping its basis. System health shows how many are still on the old hash.
+- **Keys.** One Worker secret per version, `PRIVACY_HASH_KEY_1`, `_2`, …; the highest is current. Generated in the browser on Admin → System health (never sent to the app). Rotation adds a version; old versions stay for matching. Missing or malformed key = fail closed: imports refuse to run and System health shows "Check".
+- **Service** `src/lib/privacy/suppression.ts`: `applySuppression`, `liftSuppression` (documented basis + reason; re-authentication arrives with the admin UI in 2.6c), `checkSubjects` (whole-record and field-level, temporary restrictions end on their own), `guardStatement`, `suppressedIdentifiers` (imports). Registry rows can't be deleted or edited (triggers); status only moves forward.
+- **Journal** `src/lib/privacy/journal.ts`: every change is also written to R2 `privacy/suppression-journal/` (hashes and references only). New suppressions are journalled before the database write; lifts after. The 15-minute cron replays the journal, so a restored database regains missing suppressions within 15 minutes; the backup runbook says to keep customer sign-in closed until a replay has run.
+- **Imports** use the service (all workspaces, all sources); the workflow fails closed without keys.
+- **Credits.** Availability is field-level (`Map<ref, "all" | fields>`). A reveal's charge batch includes a `privacy_guard` insert computed from the registry at commit time, so a removal and a reveal arriving together can't both win: a suppressed field is never unlocked or charged. `suppressed` is retryable, so the re-quote simply drops it. Earlier unlocks of suppressed records/fields are hidden on every read.
+- **Audit** `privacy.suppression_applied/lifted/replayed`: suppression id, kind, basis and fields only.
+- **Tests**: unit (keys, rotation, hashing, field-level, restrictions, immutability, guard, journal replay, migration of legacy rows) and real D1 (removal racing a reveal, cross-workspace, re-import blocked).
+- **Not yet:** admin screens (2.6c), request intake (2.6b), notices (2.6d), retention (2.6e). Phase 3 record reads must call `unlockPrivacy`/`checkSubjects`.

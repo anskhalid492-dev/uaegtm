@@ -5,12 +5,13 @@ import type { Db } from "@/lib/db/types";
 import { reconcile } from "@/lib/credits/reports";
 import { getTrialSettings } from "@/lib/credits/settings";
 import { getLaunchControls } from "./controls";
+import type { KeyStatus } from "@/lib/privacy/keys";
 
 export type ReadinessCheck = { key: string; label: string; ok: boolean; detail: string };
 
-export const EXPECTED_LATEST_MIGRATION = "0010_member_usage.sql";
+export const EXPECTED_LATEST_MIGRATION = "0011_suppression.sql";
 
-export async function readinessChecks(core: Db, appEnv: string, now = new Date()): Promise<ReadinessCheck[]> {
+export async function readinessChecks(core: Db, appEnv: string, now = new Date(), privacyKeys?: KeyStatus): Promise<ReadinessCheck[]> {
   const out: ReadinessCheck[] = [];
 
   // Migrations applied by the build (Wrangler's d1_migrations table).
@@ -63,6 +64,27 @@ export async function readinessChecks(core: Db, appEnv: string, now = new Date()
   const recon = await reconcile(core);
   const bad = recon.filter((r) => !r.ok).length;
   out.push({ key: "reconciliation", label: "Credit reconciliation", ok: bad === 0, detail: recon.length ? `${recon.length - bad} of ${recon.length} credit accounts match their history` : "No credit accounts yet" });
+
+  // Privacy (ADR-0008): suppression hashing keys, and entries still on the old unsalted hashes.
+  if (privacyKeys) {
+    const { results } = await core
+      .prepare("SELECT scheme, key_version, COUNT(*) AS n FROM suppression_registry WHERE status = 'active' GROUP BY scheme, key_version")
+      .all<{ scheme: string; key_version: number | null; n: number }>();
+    const missing = privacyKeys.ok ? results.filter((r) => r.scheme === "hmac" && !privacyKeys.versions.includes(r.key_version!)) : [];
+    out.push({
+      key: "privacy_keys",
+      label: "Suppression hashing key",
+      ok: privacyKeys.ok && missing.length === 0,
+      detail: !privacyKeys.ok
+        ? `${privacyKeys.reason}. Imports and suppression checks refuse to run until it is set`
+        : missing.length
+          ? `Entries use key version ${missing.map((m) => m.key_version).join(", ")}, whose secret PRIVACY_HASH_KEY_n is missing`
+          : `Key versions ${privacyKeys.versions.join(", ")} loaded, current ${privacyKeys.keys.current}`,
+    });
+    const legacy = results.filter((r) => r.scheme === "sha256-legacy").reduce((a, r) => a + r.n, 0);
+    const active = results.reduce((a, r) => a + r.n, 0);
+    out.push({ key: "suppressions", label: "Suppression list", ok: true, detail: `${active} active entries${legacy ? `, ${legacy} still on the previous unsalted hash (re-keyed when seen again)` : ""}` });
+  }
 
   return out;
 }

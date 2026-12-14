@@ -4,6 +4,9 @@ import { changePrice } from "@/lib/credits/prices";
 import { sweepCredits } from "@/lib/credits/ledger";
 import { DEFAULT_TRIAL, saveTrialSettings } from "@/lib/credits/settings";
 import { readinessChecks } from "./readiness";
+import { loadPrivacyKeys, testPrivacyKeys } from "@/lib/privacy/keys";
+import { memoryJournal } from "@/lib/privacy/journal";
+import { applySuppression } from "@/lib/privacy/suppression";
 
 const admin = { email: "a@example.com" };
 const byKey = (cs: Awaited<ReturnType<typeof readinessChecks>>) => Object.fromEntries(cs.map((c) => [c.key, c]));
@@ -28,5 +31,16 @@ describe("launch readiness checks", () => {
     expect(c.prices).toMatchObject({ ok: false, detail: "11 actions: 1 enabled, 1 marked as real prices" });
     expect(c.trials.ok).toBe(false);
     expect(c.sweep.ok).toBe(false);
+  });
+
+  it("reports the privacy key and fails closed when it is missing", async () => {
+    const db = createTestDb("core");
+    expect(byKey(await readinessChecks(db, "production", new Date(), await loadPrivacyKeys({}))).privacy_keys).toMatchObject({ ok: false, detail: expect.stringContaining("not set") });
+    const keys = await testPrivacyKeys();
+    await applySuppression({ core: db, keys, journal: memoryJournal() }, { target: { kind: "email", value: "x@example.test" }, effect: "suppress", basis: "opt_out", reason: "Synthetic" }, "t");
+    const c = byKey(await readinessChecks(db, "production", new Date(), { ok: true, keys, versions: [1] }));
+    expect(c.privacy_keys).toMatchObject({ ok: true });
+    expect(c.suppressions.detail).toBe("1 active entries");
+    expect(byKey(await readinessChecks(db, "production", new Date(), { ok: true, keys: { ...keys, current: 2 }, versions: [2] })).privacy_keys.ok).toBe(false);
   });
 });

@@ -16,7 +16,9 @@ Migration 0002 removed the 13 provisional B2B tables from 0001. They had never h
 | `import_files` | Files of a job; the bytes live in **private** R2 under `imports/<job>/<file>/<kind>.<format>` | Never served from a public URL. `kind` = original or converted (CSV made from an XLSX, linked by `derived_from`). Upload state (`upload_id`, `part_size`), SHA-256 from the browser, `analysis` (aggregates only, validated on the server) |
 | `import_file_parts` | One row per stored part of an in-progress multipart upload | Lets uploads resume; deleted when the file completes |
 | `import_job_events` | Append-only status history per job | Written in the same transaction as the change, only if it applied |
-| `suppressions` | People who asked to be removed: `kind` (email / phone / linkedin) + SHA-256 of the normalised value. No contact details stored | Checked on every import (rows matching are counted, not imported). Management screen comes with the privacy flow (Phase 2) |
+| `suppression_registry` (0011, replaced `suppressions`) | Global suppressions: kind (email / phone / linkedin / identity / contact_id / source_record), HMAC hash + key version (or record reference), optional field list, effect (suppress / restrict until a date), basis, status (active / lifted / superseded). Old rows kept as `sha256-legacy` | Read only through `src/lib/privacy/suppression.ts`. No edits or deletes (triggers); status only moves forward. Journalled to R2 |
+| `suppression_events` (0011) | Append-only history: applied, lifted, superseded, migrated, replayed | Triggers reject UPDATE/DELETE |
+| `privacy_guard` (0011) | Always empty. A charge batch inserts one computed row; the trigger aborts the batch if it touches a suppressed field | See ADR-0008 §8 |
 | `admin_audit_log` | Append-only admin actions and sign-in attempts | IDs and field names only. Failed sign-ins are logged as `anonymous` (no typed email/password) |
 
 ## Customer authentication (0006, C-38)

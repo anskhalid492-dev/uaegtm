@@ -6,6 +6,7 @@
 import { default as handler } from "./.open-next/worker.js";
 import { cleanupAuth } from "./src/lib/auth/cleanup";
 import { sweepCredits } from "./src/lib/credits/ledger";
+import { replayJournal, type JournalStore } from "./src/lib/privacy/journal";
 import { getPolicies } from "./src/lib/credits/settings";
 import type { Db } from "./src/lib/db/types";
 import { handleJobBatch } from "./src/lib/jobs/consumer";
@@ -39,6 +40,14 @@ export default {
             .then((p) => sweepCredits(db, { graceMinutes: p.holdGraceMinutes }))
             .then((r) => (r.expiredWorkspaces || r.releasedHolds) && console.log("credit sweep", r))
             .catch((e) => console.error("credit sweep failed", { error: String(e) })),
+        );
+      // Privacy (ADR-0008): re-apply any suppression the database is missing (e.g. after a restore).
+      const files = (env as unknown as { FILES?: JournalStore }).FILES;
+      if (db && files)
+        ctx.waitUntil(
+          replayJournal(db, files, "system:journal-replay")
+            .then((r) => (r.restored || r.lifted || r.superseded) && console.log("suppression journal replay", r))
+            .catch((e) => console.error("suppression journal replay failed", { error: String(e) })),
         );
       return;
     }

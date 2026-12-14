@@ -169,7 +169,8 @@ async function existingEntry(core: Db, ws: string, key: string) {
   return core.prepare("SELECT id, request_hash, amount, balance_after, held_after, charged, hold_id FROM credit_ledger WHERE workspace_id = ? AND idempotency_key = ?").bind(ws, key).first<Existing>();
 }
 
-const RETRYABLE = /CHECK constraint failed|UNIQUE constraint failed|PRIMARY KEY|lot_closed/;
+// "suppressed": the privacy guard saw a new suppression; the re-plan (re-quote) leaves it out.
+const RETRYABLE = /CHECK constraint failed|UNIQUE constraint failed|PRIMARY KEY|lot_closed|suppressed/;
 
 /**
  * Plans from a fresh read and commits in one batch, retrying when the database rejects a stale

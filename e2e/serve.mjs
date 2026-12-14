@@ -51,7 +51,7 @@ for (const db of ["DB", "B2B_DB", "LOCAL_DB"]) {
     process.exit(1);
   }
 }
-writeFileSync(".dev.vars", `${MARKER}, deleted by e2e/teardown.ts\nADMIN_PASSWORD_HASH="${passwordHash}"\nADMIN_TOTP_SECRET="${totpSecret}"\nADMIN_SESSION_SECRET="${sessionSecret}"\nBETTER_AUTH_SECRET="${b64url(randomBytes(32))}"\nTURNSTILE_SECRET_KEY="1x0000000000000000000000000000000AA"\n`);
+writeFileSync(".dev.vars", `${MARKER}, deleted by e2e/teardown.ts\nADMIN_PASSWORD_HASH="${passwordHash}"\nADMIN_TOTP_SECRET="${totpSecret}"\nADMIN_SESSION_SECRET="${sessionSecret}"\nBETTER_AUTH_SECRET="${b64url(randomBytes(32))}"\nTURNSTILE_SECRET_KEY="1x0000000000000000000000000000000AA"\nPRIVACY_HASH_KEY_1="${randomBytes(32).toString("base64")}"\n`);
 writeFileSync("e2e/.auth.json", JSON.stringify({ email: EMAIL, token }));
 
 // Customer auth runs in its guarded local test mode (src/lib/auth/config.ts e2eLocal): no Turnstile,

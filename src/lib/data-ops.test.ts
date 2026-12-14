@@ -61,10 +61,12 @@ describe("migrations", () => {
       "import_jobs",
       "invitations",
       "mapping_templates",
+      "privacy_guard", // 0011
       "rateLimit",
       "restore_drills",
       "session",
-      "suppressions",
+      "suppression_events", // 0011
+      "suppression_registry", // 0011 (replaces suppressions)
       "trial_attempts",
       "unlocks",
       "user",

@@ -8,8 +8,10 @@ import type { Db } from "../lib/db/types";
 import type { Product } from "../lib/data-sources/model";
 import { processChunk, type PipelineBucket, type Run } from "../lib/imports/pipeline";
 import { failRun, finishRun, isStopped, loadPlan } from "../lib/imports/runs";
+import { loadPrivacyKeys, type PrivacyKeyEnv } from "../lib/privacy/keys";
+import type { JournalStore } from "../lib/privacy/journal";
 
-type Env = { DB: Db; B2B_DB: Db; LOCAL_DB: Db; FILES: PipelineBucket };
+type Env = { DB: Db; B2B_DB: Db; LOCAL_DB: Db; FILES: PipelineBucket & JournalStore } & PrivacyKeyEnv;
 type Params = { jobId: string; run: Run };
 
 export const intakeFor = (env: Env, product: Product): Db => (product === "b2b" ? env.B2B_DB : env.LOCAL_DB);
@@ -22,12 +24,19 @@ export class ImportWorkflow extends WorkflowEntrypoint<Env, Params> {
     const { jobId, run } = event.payload;
     const plan = await step.do("plan", () => loadPlan(env.DB, jobId, run));
     const intake = intakeFor(env, plan.product);
+    // Fail closed: without the privacy keys we can't check the suppression list, so nothing is imported.
+    const keys = await loadPrivacyKeys(env);
+    if (!keys.ok) {
+      await step.do("fail", () => failRun(env.DB, plan, `Privacy keys unavailable: ${keys.reason}. Nothing was imported.`));
+      return;
+    }
+    const privacy = { core: env.DB, keys: keys.keys, journal: env.FILES };
     try {
       for (const file of plan.files) {
         for (let i = 0; ; i++) {
           const r = await step.do(`chunk ${file.id} ${i}`, CHUNK_STEP, async () => {
             if (await isStopped(env.DB, jobId, run)) return { done: true, rows: 0, stopped: true };
-            return { ...(await processChunk(plan, file, { core: env.DB, intake, bucket: env.FILES })), stopped: false };
+            return { ...(await processChunk(plan, file, { core: env.DB, intake, bucket: env.FILES, privacy })), stopped: false };
           });
           if (r.stopped) return; // cancelled by an admin
           if (r.done) break;

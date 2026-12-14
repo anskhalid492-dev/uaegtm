@@ -10,11 +10,12 @@
 // Chunks always end on a row boundary, even with quoted line breaks.
 
 import type { Db, DbStatement } from "../db/types";
+import { suppressedIdentifiers, type Identifier, type PrivacyCtx } from "../privacy/suppression";
 import { nowIso } from "../db/types";
 import type { Product } from "../data-sources/model";
 import { CsvStreamParser } from "./csv-stream";
 import type { FileMapping } from "./mapping";
-import { contentHash, sha256Hex, transformRow, type Warning } from "./transform";
+import { contentHash, transformRow, type Warning } from "./transform";
 
 export type Run = "validate" | "import";
 export const CHUNK_BYTES = 1024 * 1024; // 1 MiB of CSV per step
@@ -160,22 +161,7 @@ export function jsonGroups<T>(items: T[]): string[] {
   return out;
 }
 
-async function suppressedContacts(core: Db, contacts: Array<{ kind: string; value: string }>): Promise<Set<string>> {
-  if (contacts.length === 0) return new Set();
-  const hashed = await Promise.all(contacts.map(async (c) => ({ kind: c.kind, hash: await sha256Hex(c.value), value: c.value })));
-  const found = new Set<string>();
-  for (const group of jsonGroups(hashed.map((h) => [h.kind, h.hash]))) {
-    const { results } = await core
-      .prepare("SELECT kind, value_hash FROM suppressions WHERE (kind, value_hash) IN (SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?))")
-      .bind(group)
-      .all<{ kind: string; value_hash: string }>();
-    for (const r of results) found.add(`${r.kind}:${r.value_hash}`);
-  }
-  return new Set(hashed.filter((h) => found.has(`${h.kind}:${h.hash}`)).map((h) => `${h.kind}:${h.value}`));
-}
-
-/** Hash used in the suppression list for a normalised contact value. */
-export const suppressionHash = (value: string) => sha256Hex(value);
+const IDENT_KINDS = new Set(["email", "phone", "linkedin"]);
 
 const csvCell = (v: string | number) => {
   const s = String(v);
@@ -206,7 +192,7 @@ export type ChunkResult = { done: boolean; rows: number };
 export async function processChunk(
   plan: Plan,
   file: PlanFile,
-  deps: { core: Db; intake: Db; bucket: PipelineBucket; chunkBytes?: number },
+  deps: { core: Db; intake: Db; bucket: PipelineBucket; privacy: PrivacyCtx; chunkBytes?: number },
 ): Promise<ChunkResult> {
   const { core, intake, bucket } = deps;
   const cp = await getCheckpoint(intake, plan.jobId, plan.run, file.id);
@@ -257,7 +243,8 @@ export async function processChunk(
     good.push({ row: rowNumber, key: t.key, fields: t.fields, extra: t.extra, dims: t.dims, contacts });
   }
 
-  const suppressed = await suppressedContacts(core, good.flatMap((g) => g.contacts));
+  // Global suppression list (every workspace, every source): a removed person is never re-imported.
+  const suppressed = await suppressedIdentifiers(deps.privacy, good.flatMap((g) => g.contacts.filter((c): c is Identifier => IDENT_KINDS.has(c.kind))));
   const kept: Good[] = [];
   for (const g of good) {
     if (g.contacts.some((c) => suppressed.has(`${c.kind}:${c.value}`))) counts.suppressed++;

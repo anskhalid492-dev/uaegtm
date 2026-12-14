@@ -52,7 +52,10 @@ export type AuditAction =
   | "credits.price_changed"
   | "credits.policies_changed"
   | "credits.trial_settings_changed"
-  | "credits.trial_override";
+  | "credits.trial_override"
+  | "privacy.suppression_applied"
+  | "privacy.suppression_lifted"
+  | "privacy.suppression_replayed";
 
 export type AuditEntry = {
   actor: string;

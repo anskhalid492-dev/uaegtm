@@ -11,7 +11,11 @@ import { createWorkspace } from "@/lib/workspaces/service";
 import { extendHold, grant, hold, releaseHold, setMemberLimit, settleHold, spend, sweepCredits } from "./ledger";
 import { changePrice, listPricedActions } from "./prices";
 import { creditSummary, reconcile } from "./reports";
-import { confirmUnlock, quoteUnlock, type AvailabilityCheck } from "./unlocks";
+import { confirmUnlock, entitledFields, quoteUnlock, type PrivacyPort } from "./unlocks";
+import { testPrivacyKeys } from "@/lib/privacy/keys";
+import { memoryJournal } from "@/lib/privacy/journal";
+import { unlockPrivacy } from "@/lib/privacy/adapters";
+import { applySuppression, suppressedIdentifiers, type PrivacyCtx } from "@/lib/privacy/suppression";
 
 const ROOT = resolve(__dirname, "../../..");
 const dir = mkdtempSync(join(tmpdir(), "uaegtm-d1-"));
@@ -20,7 +24,7 @@ let db: Db;
 const ADMIN = { email: "test-admin@example.com" };
 let n = 0;
 const key = () => `d1-${++n}`;
-const none: AvailabilityCheck = async () => new Set();
+const none: PrivacyPort = { check: async () => new Map() };
 
 async function workspace() {
   const id = `user${++n}`;
@@ -165,5 +169,54 @@ describe("credits on the real D1 engine", () => {
     await give(ws, 3);
     await db.prepare("UPDATE workspaces SET status = 'suspended' WHERE id = ?").bind(ws).run();
     expect(await spend(db, { workspaceId: ws, actor: user, lines: [{ actionKey: "b2b.email_reveal", quantity: 1 }], idempotencyKey: key() })).toMatchObject({ ok: false, code: "forbidden" });
+  });
+});
+
+describe("privacy (2.6a) on real D1", () => {
+  let ctx: PrivacyCtx;
+  beforeAll(async () => {
+    ctx = { core: db, keys: await testPrivacyKeys("d1"), journal: memoryJournal() };
+  });
+  const person = (id: string, fields = ["email"]) => ({ product: "b2b", recordType: "person", recordId: id, fields });
+
+  it("a removal racing a reveal: nothing suppressed is ever unlocked, and nothing is charged for it", async () => {
+    for (let round = 0; round < 5; round++) {
+      const { ws, user } = await workspace();
+      await give(ws, 10);
+      const port = unlockPrivacy(ctx);
+      const id = `race-${round}`;
+      const q = (await quoteUnlock(db, ws, [person(id)], port)) as { quote: { token: string } };
+      const [reveal] = await Promise.all([
+        confirmUnlock(db, user, ws, [person(id)], q.quote.token, key(), port),
+        applySuppression(ctx, { target: { kind: "contact_id", ref: `b2b:person:${id}` }, effect: "suppress", basis: "removal_request", reason: "Synthetic race" }, "d1-test"),
+      ]);
+      const unlocked = (await db.prepare("SELECT COUNT(*) AS n FROM unlocks WHERE workspace_id = ?").bind(ws).first<{ n: number }>())!.n;
+      const charged = 10 - (await creditSummary(db, ws)).available;
+      // Either the reveal committed first (then it is hidden from now on) or it was refused/charged nothing.
+      expect(charged).toBe(unlocked);
+      if (!reveal.ok) expect(unlocked).toBe(0);
+      expect(await entitledFields(db, ws, [{ product: "b2b", recordType: "person", recordId: id }], port)).toEqual(new Set());
+      await ok(ws);
+    }
+  });
+
+  it("suppression applies to every workspace, including ones that unlocked earlier", async () => {
+    const a = await workspace();
+    const b = await workspace();
+    await give(a.ws, 5);
+    await give(b.ws, 5);
+    const port = unlockPrivacy(ctx);
+    const qa = (await quoteUnlock(db, a.ws, [person("shared")], port)) as { quote: { token: string } };
+    expect(await confirmUnlock(db, a.user, a.ws, [person("shared")], qa.quote.token, key(), port)).toMatchObject({ ok: true });
+    await applySuppression(ctx, { target: { kind: "contact_id", ref: "b2b:person:shared" }, effect: "suppress", basis: "objection", reason: "Synthetic objection" }, "d1-test");
+    expect(await entitledFields(db, a.ws, [{ product: "b2b", recordType: "person", recordId: "shared" }], port)).toEqual(new Set());
+    const qb = (await quoteUnlock(db, b.ws, [person("shared")], port)) as { quote: { total: number; unavailable: number } };
+    expect(qb.quote).toMatchObject({ total: 0, unavailable: 1 });
+  });
+
+  it("a suppressed identifier is blocked on re-import", async () => {
+    await applySuppression(ctx, { target: { kind: "email", value: "reimport@example.test" }, effect: "suppress", basis: "removal_request", reason: "Synthetic" }, "d1-test");
+    const hit = await suppressedIdentifiers(ctx, [{ kind: "email", value: "REIMPORT@example.test" }, { kind: "email", value: "fine@example.test" }]);
+    expect([...hit]).toEqual(["email:REIMPORT@example.test"]);
   });
 });

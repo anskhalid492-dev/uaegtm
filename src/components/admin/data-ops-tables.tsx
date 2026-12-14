@@ -216,6 +216,9 @@ const ACTION_LABELS: Record<AuditAction, string> = {
   "credits.policies_changed": "Credit allocation rules changed",
   "credits.trial_settings_changed": "Trial settings changed",
   "credits.trial_override": "Trial granted by override",
+  "privacy.suppression_applied": "Suppression applied",
+  "privacy.suppression_lifted": "Suppression lifted",
+  "privacy.suppression_replayed": "Suppressions restored from journal",
 };
 
 function targetLink(r: AuditRow) {

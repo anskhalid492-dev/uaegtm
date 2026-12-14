@@ -4,8 +4,10 @@ import { getAdminAccess } from "@/lib/admin/guard";
 import { getAppEnv } from "@/lib/app-env";
 import { getCoreDb } from "@/lib/db/core";
 import { readinessChecks } from "@/lib/launch/readiness";
+import { loadPrivacyKeys, type PrivacyKeyEnv } from "@/lib/privacy/keys";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { HealthChecks } from "./health-checks";
+import { PrivacyKeyGenerator } from "./privacy-key";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +16,10 @@ export default async function SystemHealthPage() {
   if (!access.ok) return <AccessDenied reason={access.reason} email={access.email} missing={access.missing} />;
   const { env } = await getCloudflareContext({ async: true });
   const appEnv = getAppEnv(env as { APP_ENV?: string });
-  const checks = await readinessChecks(await getCoreDb(), appEnv);
+  const keys = await loadPrivacyKeys(env as unknown as PrivacyKeyEnv);
+  const checks = await readinessChecks(await getCoreDb(), appEnv, new Date(), keys);
+  const nextVersion = keys.ok ? Math.max(...keys.versions) + 1 : 1;
+  const worker = appEnv === "production" ? "uaegtm" : "uaegtm-staging";
 
   return (
     <>
@@ -34,6 +39,9 @@ export default async function SystemHealthPage() {
             </li>
           ))}
         </ul>
+      </Panel>
+      <Panel title="Suppression hashing key" description="Suppressed emails, phones and LinkedIn profiles are stored only as keyed hashes. Imports and privacy checks refuse to run without a key." className="mb-6">
+        <PrivacyKeyGenerator nextVersion={nextVersion} worker={worker} />
       </Panel>
       <HealthChecks />
     </>

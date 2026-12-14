@@ -6,13 +6,17 @@ import { createAnalyzer } from "./analyze";
 import { parseCsv } from "./csv-stream";
 import { initialFileMapping } from "./mapping";
 import * as N from "./normalize";
-import { getCheckpoint, processChunk, readRows, suppressionHash, type PipelineBucket, type Plan } from "./pipeline";
+import { getCheckpoint, processChunk, readRows, type PipelineBucket, type Plan } from "./pipeline";
 import { createJob, getJob, transitionJob } from "./repo";
 import { backToMapping, failRun, finishRun, loadPlan, startImport, startValidation, type ImportReport, type Profile, type WorkflowStarter } from "./runs";
 import { transformRow } from "./transform";
+import { testPrivacyKeys } from "../privacy/keys";
+import { memoryJournal } from "../privacy/journal";
+import { applySuppression, type PrivacyCtx } from "../privacy/suppression";
 
 const admin = { email: "support@munchreach.com", ip: "203.0.113.7" };
 const enc = new TextEncoder();
+let privacy: PrivacyCtx;
 
 function memoryBucket() {
   const objects = new Map<string, Uint8Array>();
@@ -192,7 +196,7 @@ async function setupJob(csv = CSV) {
 async function runAll(plan: Plan, chunkBytes = 64) {
   for (const f of plan.files)
     for (let i = 0; i < 1000; i++) {
-      const r = await processChunk(plan, f, { core, intake, bucket, chunkBytes });
+      const r = await processChunk(plan, f, { core, intake, bucket, privacy, chunkBytes });
       if (r.done) break;
     }
   await finishRun(core, intake, plan);
@@ -203,7 +207,8 @@ beforeEach(async () => {
   intake = createTestDb("local");
   bucket = memoryBucket();
   starts = [];
-  await core.prepare("INSERT INTO suppressions (id, kind, value_hash, created_at, created_by) VALUES ('s1', 'email', ?, '2026-12-12', 'test')").bind(await suppressionHash("blocked@cafe.ae")).run();
+  privacy = { core, keys: await testPrivacyKeys(), journal: memoryJournal() };
+  await applySuppression(privacy, { target: { kind: "email", value: "blocked@cafe.ae" }, effect: "suppress", basis: "opt_out", reason: "Synthetic test opt-out" }, "test");
 });
 
 describe("validation run", () => {
@@ -259,7 +264,7 @@ describe("validation run", () => {
     await core.prepare("UPDATE import_files SET size_bytes = ? WHERE id = ?").bind(bucket.objects.get(key)!.length, fileId).run();
     await startValidation({ core, intake, bucket, workflow }, jobId, admin);
     const plan = await loadPlan(core, jobId, "validate");
-    await expect(processChunk(plan, plan.files[0], { core, intake, bucket })).rejects.toThrow(/doesn't match/);
+    await expect(processChunk(plan, plan.files[0], { core, intake, bucket, privacy })).rejects.toThrow(/doesn't match/);
   });
 });
 
@@ -331,12 +336,12 @@ describe("import run", () => {
     const f = plan.files[0];
     // Two attempts at the same first chunk, as after a lost acknowledgement.
     const [a, b] = await Promise.all([
-      processChunk(plan, f, { core, intake, bucket, chunkBytes: 64 }),
-      processChunk(plan, f, { core, intake, bucket, chunkBytes: 64 }),
+      processChunk(plan, f, { core, intake, bucket, privacy, chunkBytes: 64 }),
+      processChunk(plan, f, { core, intake, bucket, privacy, chunkBytes: 64 }),
     ]);
     expect(a.rows).toBe(b.rows);
     expect((await getCheckpoint(intake, jobId, "import", f.id))?.chunksDone).toBe(1);
-    for (let i = 0; i < 100; i++) if ((await processChunk(plan, f, { core, intake, bucket, chunkBytes: 64 })).done) break;
+    for (let i = 0; i < 100; i++) if ((await processChunk(plan, f, { core, intake, bucket, privacy, chunkBytes: 64 })).done) break;
     await finishRun(core, intake, plan);
     expect(await getJob(core, jobId)).toMatchObject({ status: "completed", rowsDuplicate: 1 });
     expect((await intake.prepare("SELECT count(*) AS c FROM staged_records").first<{ c: number }>())?.c).toBe(3);
@@ -346,7 +351,7 @@ describe("import run", () => {
     const { jobId } = await validated();
     await startImport({ core, workflow }, jobId, admin);
     const plan = await loadPlan(core, jobId, "import");
-    await processChunk(plan, plan.files[0], { core, intake, bucket, chunkBytes: 64 });
+    await processChunk(plan, plan.files[0], { core, intake, bucket, privacy, chunkBytes: 64 });
     await failRun(core, { jobId, run: "import" }, "Network error");
     expect(await getJob(core, jobId)).toMatchObject({ status: "failed", statusReason: "Network error" });
     expect(await startImport({ core, workflow }, jobId, admin)).toEqual({ ok: true });
