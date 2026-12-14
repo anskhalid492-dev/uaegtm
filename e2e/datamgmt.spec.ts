@@ -17,7 +17,8 @@ test("data management: import, checks, profiling, review, taxonomy and geography
   await adminSignIn(page);
   // A source and a completed import (synthetic gyms).
   await page.goto("/admin/data-sources/new");
-  await page.getByLabel("Name").fill("E2E data management");
+  const sourceName = `E2E data management ${test.info().retry}`; // a retry gets its own source (names are unique)
+  await page.getByLabel("Name").fill(sourceName);
   await page.getByLabel("Product").selectOption("local");
   await page.getByLabel("Owner").fill("E2E tests");
   await page.getByLabel("How the data was collected").fill("Synthetic test data.");
@@ -25,7 +26,7 @@ test("data management: import, checks, profiling, review, taxonomy and geography
   await page.waitForURL(/\/admin\/data-sources\/[0-9a-f-]{36}$/);
   await page.goto("/admin/imports/new");
   await page.getByLabel("Local Business Intelligence").check();
-  await page.getByLabel("Data source").selectOption({ label: "E2E data management" });
+  await page.getByLabel("Data source").selectOption({ label: sourceName });
   await page.getByRole("button", { name: "Start import" }).click();
   await page.waitForURL(/\/admin\/imports\/[0-9a-f-]{36}$/);
   await page.locator('input[type="file"]').first().setInputFiles({ name: "gyms.csv", mimeType: "text/csv", buffer: Buffer.from(localCsv()) });
@@ -47,15 +48,15 @@ test("data management: import, checks, profiling, review, taxonomy and geography
 
   // Overview → run checks.
   await page.goto("/admin/data-overview");
-  const row = page.getByRole("row", { name: /E2E data management/ });
+  const row = page.getByRole("row", { name: new RegExp(sourceName) });
   await row.getByRole("button", { name: "Run checks" }).click();
-  await expect(page.getByText(/Checked E2E data management: 36 records/)).toBeVisible();
+  await expect(page.getByText(new RegExp(`Checked ${sourceName}: 36 records`))).toBeVisible();
   await expect(row.getByText("36 of 36")).toBeVisible(); // categories (Gym, Fitness center) all mapped
   await axe(page);
   await shot(page, "dm-overview");
 
   // Profiling: every column listed with fill rates; Excel damage shown; classes editable.
-  await row.getByRole("link", { name: "E2E data management" }).click();
+  await row.getByRole("link", { name: sourceName }).click();
   await expect(page.getByRole("heading", { name: "Columns (8)" })).toBeVisible();
   await expect(page.getByText("5 damaged by Excel")).toBeVisible(); // 3 rows + 2 duplicated copies
   await expect(page.getByRole("heading", { name: "Import readiness" })).toBeVisible();
@@ -73,7 +74,11 @@ test("data management: import, checks, profiling, review, taxonomy and geography
   await page.getByLabel("Issue").selectOption("damaged_value");
   await page.getByRole("button", { name: "Apply" }).click();
   const item = page.getByRole("row", { name: /International Phone/ });
-  await item.getByLabel("Note").fill("Re-export requested as text");
+  // Typing before the page's script has loaded is lost (slow CI): retype until the button is enabled.
+  await expect(async () => {
+    await item.getByLabel("Note").fill("Re-export requested as text");
+    await expect(item.getByRole("button", { name: "Resolve" })).toBeEnabled({ timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
   await item.getByRole("button", { name: "Resolve" }).click();
   await expect(page.getByRole("row", { name: /International Phone/ })).toHaveCount(0);
   await page.getByLabel("Issue").selectOption("");
