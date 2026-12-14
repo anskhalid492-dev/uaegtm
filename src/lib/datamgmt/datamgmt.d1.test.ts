@@ -14,6 +14,7 @@ import { listReview, resolveItem, runChecks } from "./review";
 
 const ROOT = resolve(__dirname, "../../..");
 const dir = mkdtempSync(join(tmpdir(), "uaegtm-dm-d1-"));
+let identity: Db;
 let proxy: Awaited<ReturnType<typeof getPlatformProxy>>;
 let core: Db;
 let local: Db;
@@ -29,13 +30,15 @@ beforeAll(async () => {
       d1_databases: [
         { binding: "DB", database_name: "dm-core", database_id: "00000000-0000-4000-8000-000000000010", migrations_dir: join(ROOT, "migrations/core") },
         { binding: "LOCAL_DB", database_name: "dm-local", database_id: "00000000-0000-4000-8000-000000000011", migrations_dir: join(ROOT, "migrations/local") },
+        { binding: "IDENTITY_DB", database_name: "dm-identity", database_id: "00000000-0000-4000-8000-000000000012", migrations_dir: join(ROOT, "migrations/identity") },
       ],
     }),
   );
-  for (const b of ["DB", "LOCAL_DB"]) execFileSync("npx", ["wrangler", "d1", "migrations", "apply", b, "--local", "--persist-to", join(dir, "state"), "-c", cfg], { cwd: ROOT, env: { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" }, stdio: "pipe" });
+  for (const b of ["DB", "LOCAL_DB", "IDENTITY_DB"]) execFileSync("npx", ["wrangler", "d1", "migrations", "apply", b, "--local", "--persist-to", join(dir, "state"), "-c", cfg], { cwd: ROOT, env: { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" }, stdio: "pipe" });
   proxy = await getPlatformProxy({ configPath: cfg, persist: { path: join(dir, "state", "v3") } });
   core = (proxy.env as { DB: unknown }).DB as Db;
   local = (proxy.env as { LOCAL_DB: unknown }).LOCAL_DB as Db;
+  identity = (proxy.env as { IDENTITY_DB: unknown }).IDENTITY_DB as Db;
 });
 
 afterAll(async () => {
@@ -75,5 +78,22 @@ describe("Phase 3.0 on real D1", () => {
     const third = await runChecks(core, local, s.source.id, admin);
     if (!third.ok) throw new Error();
     expect(third.summary.geography).toEqual({ matched: 3, review: 0 });
+  });
+});
+
+describe("Phase 3.1 identity schema on real D1 (the staging build applies these migrations)", () => {
+  it("enforces id prefixes, one row per contact value, real-verification consistency and append-only checks", async () => {
+    const at = new Date().toISOString();
+    const org = (id: string, key: string) => identity.prepare("INSERT INTO organizations (id, name_en, name_normalized, origin_source_id, origin_record_key, created_at, updated_at) VALUES (?, 'Gym One', 'gym one', 'src', ?, ?, ?)").bind(id, key, at, at);
+    await org("org_1", "k1").run();
+    await expect(org("bad_1", "k2").run()).rejects.toThrow();
+    await expect(org("org_2", "k1").run()).rejects.toThrow(); // same source record: reused, never duplicated
+    const cp = (id: string, status: string, verifiedAt: string | null) =>
+      identity.prepare("INSERT INTO contact_points (id, kind, dedup_key, dedup_key_version, value_enc, enc_key_version, format_status, verification_status, verified_at, created_at, updated_at) VALUES (?, 'phone', ?, 1, 'enc', 1, 'valid', ?, ?, ?, ?)").bind(id, "a".repeat(64), status, verifiedAt, at, at);
+    await expect(cp("cp_x", "deliverable", null).run()).rejects.toThrow(); // verified needs a real check time
+    await cp("cp_1", "unverified", null).run();
+    await expect(cp("cp_2", "unverified", null).run()).rejects.toThrow(); // same value = same contact point
+    await identity.prepare("INSERT INTO verification_events (id, contact_point_id, method, result, checked_at) VALUES ('ve1', 'cp_1', 'test', 'unknown', ?)").bind(at).run();
+    await expect(identity.prepare("DELETE FROM verification_events").run()).rejects.toThrow(/append_only/);
   });
 });

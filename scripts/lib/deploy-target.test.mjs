@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { migrationCommands, resolveDeployTarget } from "./deploy-target.mjs";
+import { DATABASES, migrationCommands, resolveDeployTarget } from "./deploy-target.mjs";
 
 describe("resolveDeployTarget", () => {
   it("never migrates outside Workers Builds", () => {
@@ -42,7 +42,7 @@ describe("resolveDeployTarget", () => {
       expect(cmd).toContain("--env");
       expect(cmd).toContain("staging");
     }
-    expect(migrationCommands(r)).toHaveLength(3);
+    expect(migrationCommands(r).map((c) => c[3])).toEqual(["DB", "B2B_DB", "LOCAL_DB", "IDENTITY_DB"]);
   });
 
   it("feature branches on the staging Worker are development previews", () => {
@@ -69,5 +69,18 @@ describe("resolveDeployTarget", () => {
       const r = resolveDeployTarget({ isWorkersCI: true, branch, deployTarget: "staging" });
       expect(JSON.stringify(migrationCommands(r))).not.toBe(prod);
     }
+  });
+});
+
+describe("migrated databases match wrangler config", () => {
+  it("each environment migrates exactly its own databases that have migrations", async () => {
+    const { experimental_readRawConfig } = await import("wrangler");
+    const { rawConfig } = experimental_readRawConfig({ config: "wrangler.jsonc" });
+    const preview = experimental_readRawConfig({ config: "wrangler.preview-migrations.jsonc" }).rawConfig;
+    const migrated = (dbs) => (dbs ?? []).filter((d) => d.migrations_dir).map((d) => d.binding);
+    expect(migrated(rawConfig.d1_databases)).toEqual(DATABASES.production);
+    expect(migrated(rawConfig.env.staging.d1_databases)).toEqual(DATABASES.staging);
+    expect(migrated(rawConfig.env.staging.previews.d1_databases)).toEqual(DATABASES.development);
+    expect(migrated(preview.d1_databases)).toEqual(DATABASES.development.map((d) => `PREVIEW_${d}`));
   });
 });

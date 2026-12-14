@@ -3,7 +3,7 @@
 
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
 import { getAppEnv } from "../lib/app-env";
-import { applyRetention, backupKey, copyDump, createRun, DATABASES, exportDatabase, failureEmail, getRun, markFailed, markSucceeded, workersBody, workersHasher, type BackupBucket, type DatabaseName } from "../lib/backups/backup";
+import { applyRetention, backupKey, copyDump, createRun, DATABASE_LABELS, exportDatabase, failureEmail, getRun, markFailed, markSucceeded, REQUIRED_DATABASES, workersBody, workersHasher, type BackupBucket, type DatabaseName } from "../lib/backups/backup";
 import { backupConfig, type BackupEnvLike } from "../lib/backups/config";
 import { emptyDatabase, finishDrill, startImport, verifyCounts, waitForImport } from "../lib/backups/drill";
 import { getBackupSettings } from "../lib/backups/settings";
@@ -29,7 +29,9 @@ export class BackupWorkflow extends WorkflowEntrypoint<Env, BackupParams> {
 
     const settings = await step.do("settings", () => getBackupSettings(env.DB));
     if (p.trigger === "scheduled" && !settings.enabled) return;
-    const databases = p.databases?.length ? p.databases : [...DATABASES];
+    // Default: every database this environment has (identity only where it exists).
+    const configured = backupConfig(env);
+    const databases = p.databases?.length ? p.databases : configured.ok ? configured.databases : [...REQUIRED_DATABASES];
     const failedRuns: string[] = [];
 
     for (const db of databases) {
@@ -37,7 +39,9 @@ export class BackupWorkflow extends WorkflowEntrypoint<Env, BackupParams> {
       try {
         const cfg = backupConfig(env);
         if (!cfg.ok) throw new Error(`Backups aren't set up in this environment. Missing: ${cfg.missing.join(", ")}.`);
-        const url = await step.do(`export ${db}`, LONG_STEP, () => exportDatabase(cfg.api, cfg.ids[db]));
+        const id = cfg.ids[db];
+        if (!id) throw new Error(`This environment has no ${DATABASE_LABELS[db]} database id in D1_DATABASE_IDS.`);
+        const url = await step.do(`export ${db}`, LONG_STEP, () => exportDatabase(cfg.api, id));
         await step.do(`copy ${db}`, LONG_STEP, async () => {
           const run = await getRun(env.DB, runId);
           const key = backupKey(getAppEnv(env), db, run!.startedAt, runId);

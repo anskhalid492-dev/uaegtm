@@ -1,7 +1,7 @@
 // Which backup settings this environment has. Missing pieces are named (never their values).
 
 import type { Db } from "../db/types";
-import { DATABASES, type DatabaseName } from "./backup";
+import { DATABASES, REQUIRED_DATABASES, type DatabaseName } from "./backup";
 import { cloudflareD1Api, type D1Api } from "./d1-api";
 
 export type BackupEnvLike = {
@@ -13,12 +13,15 @@ export type BackupEnvLike = {
 };
 
 export type BackupConfig =
-  | { ok: true; api: D1Api; ids: Record<DatabaseName, string>; drill: { db: Db; id: string } | null }
+  | { ok: true; api: D1Api; ids: DatabaseIds; databases: DatabaseName[]; drill: { db: Db; id: string } | null }
   | { ok: false; missing: string[] };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-export function databaseIds(raw: unknown): Record<DatabaseName, string> | null {
+/** Ids of this environment's databases: the required ones always, the identity database where it exists. */
+export type DatabaseIds = Partial<Record<DatabaseName, string>> & Record<(typeof REQUIRED_DATABASES)[number], string>;
+
+export function databaseIds(raw: unknown): DatabaseIds | null {
   let v = raw;
   if (typeof v === "string") {
     try {
@@ -29,7 +32,13 @@ export function databaseIds(raw: unknown): Record<DatabaseName, string> | null {
   }
   if (!v || typeof v !== "object") return null;
   const o = v as Record<string, unknown>;
-  return DATABASES.every((d) => typeof o[d] === "string" && UUID.test(o[d] as string)) ? (o as Record<DatabaseName, string>) : null;
+  const valid = (d: string) => typeof o[d] === "string" && UUID.test(o[d] as string);
+  if (!REQUIRED_DATABASES.every(valid)) return null;
+  // An optional database that is named must be valid too: a typo must not silently skip its backups.
+  if (DATABASES.some((d) => d in o && !valid(d))) return null;
+  const ids: Partial<Record<DatabaseName, string>> = {};
+  for (const d of DATABASES) if (valid(d)) ids[d] = o[d] as string;
+  return ids as DatabaseIds;
 }
 
 export function backupConfig(env: BackupEnvLike, fetchFn?: typeof fetch): BackupConfig {
@@ -42,5 +51,6 @@ export function backupConfig(env: BackupEnvLike, fetchFn?: typeof fetch): Backup
   const drillOk = env.RESTORE_DRILL_DB && UUID.test(env.RESTORE_DRILL_DB_ID ?? "");
   // The drill database must never be one of the live databases.
   const drill = drillOk && !Object.values(ids!).includes(env.RESTORE_DRILL_DB_ID!) ? { db: env.RESTORE_DRILL_DB!, id: env.RESTORE_DRILL_DB_ID! } : null;
-  return { ok: true, api: cloudflareD1Api(env.CF_ACCOUNT_ID!.trim(), env.CF_API_TOKEN!.trim(), fetchFn), ids: ids!, drill };
+  const databases = DATABASES.filter((d) => ids![d]);
+  return { ok: true, api: cloudflareD1Api(env.CF_ACCOUNT_ID!.trim(), env.CF_API_TOKEN!.trim(), fetchFn), ids: ids!, databases, drill };
 }

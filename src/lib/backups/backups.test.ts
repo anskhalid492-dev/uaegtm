@@ -176,6 +176,23 @@ describe("configuration", () => {
     expect(databaseIds(JSON.stringify(ids))).toEqual(ids);
     expect(databaseIds({ core: "x" })).toBeNull();
   });
+
+  it("backs up the identity database only where this environment has one", () => {
+    const base = { CF_API_TOKEN: "t", CF_ACCOUNT_ID: "a".repeat(32) };
+    const without = backupConfig({ ...base, D1_DATABASE_IDS: ids });
+    expect(without.ok && without.databases).toEqual(["core", "b2b", "local"]);
+    const identity = "8ff8bd68-72c1-4e5c-9f69-df6e93d85b3a";
+    const withId = backupConfig({ ...base, D1_DATABASE_IDS: { ...ids, identity } });
+    expect(withId.ok && withId.databases).toEqual(["core", "b2b", "local", "identity"]);
+    expect(withId.ok && withId.ids.identity).toBe(identity);
+    // A named but broken id is rejected, so a typo never silently skips a backup.
+    expect(databaseIds({ ...ids, identity: "typo" })).toBeNull();
+  });
+
+  it("the history table accepts identity backups (migration 0015 keeps earlier runs)", async () => {
+    const id = await createRun(core, "identity", "manual", "a@b.co");
+    expect((await getRun(core, id))?.database).toBe("identity");
+  });
 });
 
 describe("restore drill", () => {

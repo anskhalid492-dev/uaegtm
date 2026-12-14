@@ -123,6 +123,13 @@
           "migrations_dir": "migrations/local"
         },
         {
+          // Global identity (ADR-0009): organisations, people, contact points. Staging only until Phase 3 reaches production.
+          "binding": "IDENTITY_DB",
+          "database_name": "uaegtm-staging-identity-db",
+          "database_id": "8ff8bd68-72c1-4e5c-9f69-df6e93d85b3a",
+          "migrations_dir": "migrations/identity"
+        },
+        {
           // Restore drills only: always emptied before a drill, never migrated (not in DATABASES of deploy-target.mjs).
           "binding": "RESTORE_DRILL_DB",
           "database_name": "uaegtm-staging-restore-drill-db",
@@ -155,7 +162,7 @@
       "vars": {
         "APP_ENV": "staging",
         // Database ids for the D1 export API (backups). Not secret.
-        "D1_DATABASE_IDS": { "core": "18f5f378-8bc5-4797-bb15-f37c94adaa31", "b2b": "6f04217a-46bd-405b-abbb-72df8c551c0b", "local": "1d5888ef-7df5-40d3-86f2-7a786096fef8" },
+        "D1_DATABASE_IDS": { "core": "18f5f378-8bc5-4797-bb15-f37c94adaa31", "b2b": "6f04217a-46bd-405b-abbb-72df8c551c0b", "local": "1d5888ef-7df5-40d3-86f2-7a786096fef8", "identity": "8ff8bd68-72c1-4e5c-9f69-df6e93d85b3a" },
         "CF_ACCOUNT_ID": "4d98f031d7294625a7d3ff01ed41d4de",
         "RESTORE_DRILL_DB_ID": "aa2cf6e2-ff13-4b9e-afa8-bc612a8a1700",
         "PUBLIC_ADMIN_URL": "https://uaegtm-staging.uaegtm.workers.dev",

@@ -61,8 +61,16 @@ export function resolveDeployTarget({ isWorkersCI, branch, deployTarget }) {
   throw new Error(`Unknown DEPLOY_TARGET "${target}". Expected "production" or "staging".`);
 }
 
-/** Databases migrated per environment: core + one per intelligence product. */
-export const DATABASES = ["DB", "B2B_DB", "LOCAL_DB"];
+/**
+ * Databases migrated per environment: core + one per intelligence product.
+ * The identity database (ADR-0009) exists on staging only until Phase 3 is
+ * approved for production; development gets it once uaegtm-dev-identity-db exists.
+ */
+export const DATABASES = {
+  production: ["DB", "B2B_DB", "LOCAL_DB"],
+  staging: ["DB", "B2B_DB", "LOCAL_DB", "IDENTITY_DB"],
+  development: ["DB", "B2B_DB", "LOCAL_DB"],
+};
 
 /**
  * The wrangler commands applying D1 migrations for a resolution: one per database
@@ -73,11 +81,11 @@ export const DATABASES = ["DB", "B2B_DB", "LOCAL_DB"];
 export function migrationCommands(r) {
   switch (r.migrate) {
     case "production":
-      return DATABASES.map((db) => ["d1", "migrations", "apply", db, "--remote"]);
+      return DATABASES.production.map((db) => ["d1", "migrations", "apply", db, "--remote"]);
     case "staging":
-      return DATABASES.map((db) => ["d1", "migrations", "apply", db, "--remote", "--env", "staging"]);
+      return DATABASES.staging.map((db) => ["d1", "migrations", "apply", db, "--remote", "--env", "staging"]);
     case "development":
-      return DATABASES.map((db) => ["d1", "migrations", "apply", `PREVIEW_${db}`, "--remote", "--config", "wrangler.preview-migrations.jsonc"]);
+      return DATABASES.development.map((db) => ["d1", "migrations", "apply", `PREVIEW_${db}`, "--remote", "--config", "wrangler.preview-migrations.jsonc"]);
     default:
       return null;
   }

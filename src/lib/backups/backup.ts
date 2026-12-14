@@ -12,9 +12,11 @@ import type { D1Api } from "./d1-api";
 import { InsertCounter } from "./dump";
 import { ALWAYS_KEEP, type BackupSettings } from "./settings";
 
-export const DATABASES = ["core", "b2b", "local"] as const;
+export const DATABASES = ["core", "b2b", "local", "identity"] as const;
 export type DatabaseName = (typeof DATABASES)[number];
-export const DATABASE_LABELS: Record<DatabaseName, string> = { core: "Core (platform)", b2b: "B2B Intelligence", local: "Local Business Intelligence" };
+/** Every environment has these. The identity database (ADR-0009) is backed up where it exists. */
+export const REQUIRED_DATABASES = ["core", "b2b", "local"] as const satisfies readonly DatabaseName[];
+export const DATABASE_LABELS: Record<DatabaseName, string> = { core: "Core (platform)", b2b: "B2B Intelligence", local: "Local Business Intelligence", identity: "Global identity" };
 
 export type BackupStatus = "running" | "succeeded" | "failed" | "expired";
 export type BackupRun = {
