@@ -46,3 +46,21 @@ The product DB keeps `search_locations`: one row per published location with eve
 ## 7. Open points for the founder
 - Contact value refresh policy (§4, "changed values"): confirm the default.
 - When to create the production identity database: only when Phase 3 goes to production.
+
+## 8. Implementation (Phase 3.1, staging) and technical decisions under C-49 autonomy
+Recorded here because they are reversible technical choices inside this ADR; none changes approved product behaviour.
+
+| Area | What was built | Decision |
+|---|---|---|
+| Ids | `org_`/`loc_`/`cp_`/`cl_`/`el_`/`mc_`/`nb_`/`rel_` + 24 hex of SHA-256 over the inputs (`src/lib/identity/ids.ts`) | Deterministic from the source record (or the keyed fingerprint for contact points), so retries reuse rows. A contact point id derives from its HMAC fingerprint, never from the value |
+| Contact values | `PRIVACY_DEDUP_KEY_n` (HMAC-SHA-256 of `kind:value`), `PRIVACY_ENC_KEY_n` (AES-256-GCM, random 12-byte IV, kind as associated data) | Separate from the suppression key. Lookups try every dedup key version; values decrypt with their stored key version |
+| Normalise | `NormalizeWorkflow`, chunks of 50: suppression check → identity batch → local batch → match candidates → checkpoint | Checkpoint last, so a crash repeats a chunk harmlessly (tested) |
+| Second source | Same exact external id (Google Place ID / KGMID) + names ≥ 50% alike → attach as extra source; values kept as alternatives (`selected = 0`) | Never "newest wins". Same id with different names → `conflicting_identity` for review |
+| Matching | Shared contact point, shared domain, same normalised name (capped at 10 per record), distance, name similarity → `possible_duplicate` (names ≥ 85% alike and same place / ≤ 150 m), `possible_branch`, `conflicting_identity` (shared contact, names < 50% alike) | Signals never contain the shared value. Nothing merges automatically |
+| Decisions | Duplicate → `locations.duplicate_of` (kept, never searched or published); branch → dated `org_relationships`; not related → closed. Undo reverses exactly that | Reversible by construction; audit log in core |
+| Corrections | `location_corrections` + provenance row `source_id = 'admin'`, `admin_correction = 1` | Corrections win over sources and survive re-normalising |
+| Suppression after the fact | Privacy sweep: decrypts each value in memory, one batched `checkSubjects` per 200, erases suppressed values (`value_enc = ''` + `contact_point_erasures`), withdraws suppressed source records and removes their links | A full sweep (not incremental) until the 3.2 benchmark shows it is too slow; fails closed |
+| Retention | Drafts of failed/cancelled normalisations deleted after **30 days**; contact values nothing links to erased after 30 days | An erased value is stored again only if a later permitted import passes the suppression check |
+| Reconciliation | Missing organisation → hidden from search; merged → re-pointed; dangling contact/entity links and per-batch count mismatches reported | Runs nightly (`maintenance-YYYY-MM-DD`) and on demand; results in `operation_runs` (counts and ids only) |
+| Publishing | `publicationReadiness` (9 checks) + `publishBatch` (search rows with presence flags, batched suppression check per page, duplicates/withdrawn excluded) | Blocked for synthetic data and while L3 (`REAL_DATA_PROCESSING_APPROVED`) and C-09 (`GOOGLE_CONTENT_LICENCE_CLEARED`) are open; computed on the server only |
+| Real data | `data_sources.data_kind`, fixed by trigger (core 0016) | C-49: Normalise refuses real sources until L3 |

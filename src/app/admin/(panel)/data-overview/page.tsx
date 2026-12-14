@@ -31,6 +31,8 @@ export default async function DataOverviewPage() {
   const local = env.intakeFor("local");
   const published = await local.prepare("SELECT COUNT(*) AS n FROM locations WHERE publish_status = 'published' AND duplicate_of IS NULL").first<{ n: number }>();
   const runs = env.identity ? await lastRuns(local) : [];
+  // Phase 3.1: pairs found by Normalise live in the identity database; earlier check signals in review items.
+  const matchOpen = env.identity ? ((await env.identity.prepare("SELECT COUNT(*) AS n FROM match_candidates WHERE status = 'open'").first<{ n: number }>())?.n ?? 0) : 0;
 
   return (
     <>
@@ -43,7 +45,7 @@ export default async function DataOverviewPage() {
         <Stat label="Staged records" value={n(sum((r) => r.staged))} />
         <Stat label="Rejected rows" value={n(sum((r) => r.job?.rejected ?? 0))} hint="in latest imports" />
         <Stat label="Open review items" value={n(sum((r) => r.openTotal))} />
-        <Stat label="Duplicate/branch candidates" value={n(sum((r) => (r.open.duplicate_candidate ?? 0) + (r.open.branch_candidate ?? 0)))} />
+        <Stat label="Duplicate/branch candidates" value={n(env.identity ? matchOpen : sum((r) => (r.open.duplicate_candidate ?? 0) + (r.open.branch_candidate ?? 0)))} hint={env.identity ? "to review in Duplicates & branches" : undefined} />
         <Stat label="Published records" value={n(published?.n ?? 0)} hint="publishing is blocked until L3 and C-09" />
       </dl>
       <OverviewTable

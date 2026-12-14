@@ -43,8 +43,7 @@ export function MatchCard({ c, labels }: { c: Candidate; labels: CardLabels }) {
     <li className="rounded border border-line p-4 text-sm">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <StatusBadge tone={c.kind === "conflicting_identity" ? "warn" : "neutral"}>{labels.kind}</StatusBadge>
-        <span className="text-muted">Confidence {Math.round(c.confidence * 100)}%</span>
-        <span className="text-muted">· {labels.signals.join(" · ")}</span>
+        <span className="text-muted">{[`Confidence ${Math.round(c.confidence * 100)}%`, ...labels.signals].join(" · ")}</span>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <SideView side={c.a} l={labels.a} title="Record A" />
