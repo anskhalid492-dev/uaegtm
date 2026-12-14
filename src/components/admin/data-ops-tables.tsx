@@ -221,6 +221,19 @@ const ACTION_LABELS: Record<AuditAction, string> = {
   "privacy.suppression_replayed": "Suppressions restored from journal",
   "settings.contact_email_changed": "Contact email changed",
   "settings.test_email_sent": "Test email sent",
+  "reference.place_saved": "Place saved",
+  "reference.place_status": "Place activated or deactivated",
+  "reference.alias_added": "Place alias added",
+  "reference.alias_removed": "Place alias removed",
+  "reference.places_imported": "Places imported from a reference list",
+  "reference.taxonomy_saved": "Industry or category saved",
+  "reference.taxonomy_status": "Industry or category activated or deactivated",
+  "reference.taxonomy_merged": "Categories merged",
+  "reference.mapping_saved": "Category term mapped",
+  "reference.mapping_removed": "Category term mapping removed",
+  "reference.field_classified": "Source column classified",
+  "datamgmt.checks_run": "Dataset checks run",
+  "datamgmt.review_resolved": "Review item closed",
 };
 
 function targetLink(r: AuditRow) {
@@ -334,7 +347,7 @@ export function TemplatesTable({ templates }: { templates: TemplateRow[] }) {
       rowKey={(t) => t.id}
       empty={{ title: "No templates yet", body: "Save a mapping as a template from the mapping step of an import." }}
       columns={[
-        { key: "name", header: "Template", sortValue: (t) => t.name.toLowerCase(), render: (t) => <span className="font-medium">{t.name}</span> },
+        { key: "name", header: "Template", sortValue: (t) => t.name.toLowerCase(), render: (t) => <Link href={`/admin/column-mapping/${t.id}`} className="font-medium underline-offset-2 hover:underline">{t.name}</Link> },
         { key: "version", header: "Version", align: "right", sortValue: (t) => t.version, render: (t) => t.version },
         { key: "source", header: "Source", sortValue: (t) => t.sourceName ?? "", render: (t) => t.sourceName ?? "—" },
         { key: "product", header: "Product", sortValue: (t) => t.product, render: (t) => PRODUCT_LABELS[t.product] },

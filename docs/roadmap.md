@@ -56,7 +56,12 @@ Admin panel and admin audit log already exist (1B) and are extended, not rebuilt
 
 ## Phase 3: Intelligence MVP
 
-Architecture based on the real UAE Fitness Centers file: [phase-3-architecture.md](product/phase-3-architecture.md) (proposed; approved in principle, decisions P3-D1–D8 pending). Profile: [fitness-centers-profile-2026-12-14.md](data/fitness-centers-profile-2026-12-14.md).
+Architecture based on the real UAE Fitness Centers file: [phase-3-architecture.md](product/phase-3-architecture.md) (approved in principle with P3-D1–D8, C-47).
+
+| Step | Scope | Status | Notes |
+|---|---|---|---|
+| 3.0 | Geography reference, taxonomy + source-term mappings, field classes, dataset checks + review queue, Data management admin (overview, profiling, review, taxonomy, geography, field-mapping details) | 🟡 | Built on staging 2026-12-14 (migration 0013); awaiting founder review. Real file: 32/34 categories mapped, places await an official list |
+| 3.1 | Identity DB, normalised local schema, matching, retention | ⬜ | Schema proposed (architecture §13), awaiting approval | Profile: [fitness-centers-profile-2026-12-14.md](data/fitness-centers-profile-2026-12-14.md).
 People, Companies and Local Business search with advanced filters and counts; profiles; saved lists; contact unlocking; CSV export; Data Import Center UI; data quality and verification management; email verification provider; Opportunity Finder v1.
 
 ## Phase 4: Commercial launch

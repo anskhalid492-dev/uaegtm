@@ -32,7 +32,7 @@ export default async function ImportRecordsPage({ params, searchParams }: PagePr
     <>
       <PageHeader
         title={`Records of import ${job.id.slice(0, 8)}`}
-        description={`${formatCount(total)} staged record${total === 1 ? "" : "s"} created or last updated by this import · ${fieldCount} mapped fields and ${columns.length - fieldCount} extra fields. Unpublished: not searchable or exportable by customers.`}
+        description={`${formatCount(total)} staged record${total === 1 ? "" : "s"} created or last updated by this import · ${fieldCount} mapped fields and ${columns.length - fieldCount} extra fields. Unpublished: not searchable or exportable by customers. Contact values are masked while the legal basis for personal data is under review (L3).`}
         actions={
           <div className="flex items-center gap-3 text-sm">
             <Link href={`/admin/imports/${id}`} className="text-muted hover:text-ink">

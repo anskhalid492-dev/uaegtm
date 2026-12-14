@@ -179,3 +179,14 @@ export async function saveTemplate(
     .first<TemplateRow>();
   return { ok: true, template: fromRow(row!) };
 }
+
+/** One template version and every version saved under the same source and name (newest first). */
+export async function templateWithHistory(db: Db, id: string): Promise<{ template: MappingTemplate; versions: MappingTemplate[] } | null> {
+  const row = await db.prepare("SELECT t.*, s.name AS source_name FROM mapping_templates t LEFT JOIN data_sources s ON s.id = t.source_id WHERE t.id = ?").bind(id).first<TemplateRow>();
+  if (!row) return null;
+  const { results } = await db
+    .prepare("SELECT t.*, s.name AS source_name FROM mapping_templates t LEFT JOIN data_sources s ON s.id = t.source_id WHERE t.name = ? AND t.source_id IS ? ORDER BY t.version DESC")
+    .bind(row.name, row.source_id)
+    .all<TemplateRow>();
+  return { template: fromRow(row), versions: results.map(fromRow) };
+}

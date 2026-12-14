@@ -75,7 +75,8 @@ test("local business CSV: validation counts are exact, import writes every colum
   await page.getByRole("link", { name: "Download CSV" }).click();
   const csv = readFileSync(await (await download).path(), "utf8").replace(/^﻿/, "").trim().split("\n");
   expect(csv).toHaveLength(LOCAL_EXPECTED.valid + 1);
-  expect(csv[1]).toContain("'+971"); // formula-safe phone cell
+  expect(csv[1]).toContain("•••• ••"); // contact values masked while the legal basis is unreviewed (L3)
+  expect(csv.join("\n")).not.toContain("+971");
 
   // Same file again: nothing new to import.
   await uploadAndValidate(page, "Local Business Intelligence", "E2E gyms", { name: "gyms.csv", mimeType: "text/csv", buffer: Buffer.from(localCsv()) });
@@ -98,7 +99,8 @@ test("B2B Excel workbook is converted in the browser and imported", async ({ pag
   await expect(page.getByRole("heading", { name: "Import report" })).toBeVisible();
   await page.getByRole("link", { name: "View imported records" }).click();
   await expect(page.locator("tbody tr")).toHaveCount(10);
-  await expect(page.getByRole("cell", { name: "+12123523200" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "•••• ••00" })).toBeVisible(); // masked (L3); the US number still parsed
+  await expect(page.getByRole("cell", { name: "+12123523200" })).toHaveCount(0);
 });
 
 test("audit log records the imports and the export; backups page explains its setup", async ({ page }) => {

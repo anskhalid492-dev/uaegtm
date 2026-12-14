@@ -389,7 +389,8 @@ describe("imported records view and export", () => {
     expect([...p1.records, ...p2.records].map((r) => r.rowNumber)).toEqual([1, 2, 7]);
     expect(p2.next).toBeNull();
     const first = p1.records[0];
-    expect(cols.map((c) => displayValue(c, first))).toEqual(["Gym A", "+97141111111", "https://gyma.ae", "gyma.ae", "Dubai", "Gym", "a@gyma.ae", "https://logo/a"]);
+    // Contact values are masked while the legal basis is unreviewed (L3).
+    expect(cols.map((c) => displayValue(c, first))).toEqual(["Gym A", "•••• ••11", "https://gyma.ae", "gyma.ae", "Dubai", "Gym", "•••@•••.ae", "https://logo/a"]);
 
     expect(csvSafe("=HYPERLINK(\"x\")")).toBe(`"'=HYPERLINK(""x"")"`);
     expect(csvSafe("+971501234567")).toBe("'+971501234567");
@@ -397,6 +398,6 @@ describe("imported records view and export", () => {
     expect(csvSafe("@cmd")).toBe("'@cmd");
     expect(csvSafe("a,b")).toBe('"a,b"');
     expect(recordsCsvHeader(cols)).toContain("Logo URL (extra)");
-    expect(recordCsvLine(cols, first)).toBe("1,Gym A,'+97141111111,https://gyma.ae,gyma.ae,Dubai,Gym,a@gyma.ae,https://logo/a\n");
+    expect(recordCsvLine(cols, first)).toBe("1,Gym A,•••• ••11,https://gyma.ae,gyma.ae,Dubai,Gym,•••@•••.ae,https://logo/a\n");
   });
 });

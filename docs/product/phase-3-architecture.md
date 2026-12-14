@@ -1,6 +1,6 @@
 # Phase 3 architecture, based on the UAE Fitness Centers data
 
-- Status: **Proposed** 2026-12-14 (replaces the generic parts of [phase-3-plan.md](phase-3-plan.md); P-14 stays "approved in principle"). Nothing here is implemented.
+- Status: **Approved in principle** 2026-12-14 with decisions P3-D1–D8 and amendments (C-47). **Phase 3.0 built on staging** (§12). §13 (Phase 3.1 schema) is **Proposed**.
 - Reference dataset: [UAE Fitness Centers profile](../data/fitness-centers-profile-2026-12-14.md) (34 records, one area of Dubai). It shows the **shape** of our local data. It's far too small to size anything, so all performance numbers come from the benchmarks in §8.
 - Blockers that this design doesn't remove: L1, L3 (legal basis), C-09 (Google-sourced content).
 
@@ -56,7 +56,7 @@ erDiagram
 | `external_ids` | entity, system (google_place_id, google_cid, licence_no…), value | Place ID as a key, never as content |
 | `attributes` | entity, key, typed value, source | Industry-specific facts ("has pool") without schema changes |
 | `signals` | entity, kind (no_website, has_gtm, …), observed_at, source | Opportunity Finder inputs |
-| `source_records` | source_id, job_id, row_number, raw JSON (all 83 columns as written), content_hash | Original data preserved forever, so normalisation is repeatable |
+| `source_records` | source_id, job_id, row_number, raw JSON (all columns as written; personal columns encrypted, P3-D3), content_hash, retain_until | Original data kept for the configured retention period (not forever, amendment 4.1), so normalisation is repeatable |
 | `field_provenance` | entity, field, source_record_id, observed_at, licence_status (ok / restricted / unknown) | Where each value came from and whether it can be shown |
 | `entity_links` | source_record → entity, method (place_id / domain / phone / fuzzy / admin), confidence, by, at; unlinked_at | Reversible merges |
 
@@ -190,3 +190,65 @@ New decisions raised by the data:
 | 2.6d Admin Privacy & Compliance | Request queue and timeline, suppression list (apply/lift with re-authentication), L9 roles (Super Admin, Privacy & Compliance, Support, Data Ops, Auditor) enforced server-side, audit views | Two-person approval (until a second admin exists) |
 | 2.6e Notifications & retention | Privacy emails (from send.uaegtm.com, Reply-To contact address) with delivery status; retention settings (provisional periods), legal holds, nightly cleanup with deletion logs; downstream notices to workspace owners that exported a removed record (record reference only, history and delivery status kept) | Any claim that downloaded files are deleted |
 | 2.6f Hardening | Security review, integrity tests on real D1, accessibility, e2e of the full request flow, readiness checks | — |
+
+
+## 12. Phase 3.0 results (staging, 2026-12-14)
+**Built**
+- **Reference data (core DB, migration `0013_reference_data.sql`):** `reference_sources`, `geo_places` (city / district / area / neighbourhood / free zone, inside one of the 7 emirates, optional parent, English + Arabic names, official code, coordinates only from a source), `geo_aliases`, `taxonomy_nodes` (industries → categories to any depth; merged nodes kept), `category_mappings` (source term → category or ignored), `source_field_classes` (privacy and licence class per source column), `review_items`, `dataset_checks`.
+- **Seeded:** the 15 industries the founder listed, 8 Fitness and wellness categories and 24 source-term mappings, all built from terms that actually occur in the Fitness Centers file. Terms outside fitness (Medical Center, Education center, Business center, Medical certificate service, Children's camp) are deliberately **not** mapped. **No places are seeded**: only the 7 emirates exist until a licensed list is imported (see limitations).
+- **Admin → Data management:** Data overview, Data profiling (list + per dataset), Review queue, Industries & categories, Geographic management (places, aliases, CSV import of official lists with source and licence). Field mapping (renamed from Column mapping) gains template detail pages with normalisation rules, required-field rules and version history.
+- **Dataset checks (`src/lib/datamgmt/review.ts`):** every staged record is matched to a place (whole value, then each part of compound values like "Al Souq Al Kabeer - Al Fahidi", within its emirate, English/Arabic/aliases) and to a category, or put in the review queue. Dataset-level items: damaged columns, invalid formats, possibly personal columns, licence-uncertain columns. Branch/duplicate candidates are signals only (shared domain, shared phone, same name in same area), never merged; the shared value is never stored or hashed.
+- **Privacy hardening found on the way:** staged-record views, the staged-record CSV export, the validation preview and the import error report showed raw phones and emails. They now show masked values (`•••• ••67`, `•••@•••.ae`) while L3 is open.
+
+**Results on the real UAE Fitness Centers file** (the same pipeline run locally, read-only, aggregates only):
+
+| Check | Result |
+|---|---|
+| Records | 34 (from 4,107 lines) |
+| Emirate | 34/34 Dubai |
+| Places | 0/34 matched, 34 in review: no licensed place list imported yet. 10 distinct area values (one in Arabic); 4 are compound values that match on a part once places exist |
+| Categories | 32/34 mapped; 2 in review (primary "Medical Center", "Education center") |
+| Unmapped source terms | 5 (Business center, Children's camp, Education center, Medical Center, Medical certificate service) |
+| Damaged columns | International Phone 30, Phone (Website 1) 8, Phone (Website 2) 4, CID 34, Owner ID 34 |
+| Branch candidates | 3 groups (2 by shared website domain: 3 and 2 records; 1 by shared phone: 2 records) |
+| Duplicate candidates | 0 |
+| Possibly personal columns | 11 (Phone, International Phone, Phone URI, Email 1, Email 2, All Emails, the 2 website phone columns, WhatsApp, Owner Name, Owner ID) |
+| Licence | 25 Google-sourced columns flagged for C-09, plus 1 item covering the other 53 filled columns (source usage permission not approved yet) |
+
+On staging, open Admin → Data overview → Run checks on "UAE Fitness Centers & Gyms Database" to produce the same queue there.
+
+**Known limitations**
+- Places: needs an official list. Recommended first: Dubai Municipality communities from Dubai Pulse (open data; the publisher requires the source to be cited). The founder downloads the CSV and imports it on Geographic management (no network access from our build tools). Other emirates need their own sources (P3-D10).
+- Category taxonomy outside fitness is industry-level only until real data from those industries arrives.
+- Normalisation rules are shown per field type but not yet editable; mapping templates are still saved from an import's mapping step.
+- Review queue lists up to 500 items per filter; checks run in one request (fine for tens of thousands of staged records; Phase 3.1 moves large datasets to the Workflow).
+- The privacy/licence column classes are suggestions until confirmed on Data profiling.
+
+**Infrastructure cost change:** none. No new services or databases; a few small tables in the core DB.
+
+## 13. Proposed Phase 3.1 schema (for approval)
+**Global identity (amendment 4.2).** One new D1 database, `uaegtm-identity-db` (EU), holds what must be the same across products:
+
+| Table | Holds |
+|---|---|
+| `organizations` | Global organisation id, name/name_ar/name_normalized, domain, type (independent / chain / franchise / unknown), licence fields when a source has them |
+| `people` | Global person id, names (en/ar/normalized) |
+| `contact_points` | Global id; kind (email / phone / whatsapp); `dedup_key` = HMAC with a **separate** dedup key (not the suppression key); `value_enc` = AES-GCM ciphertext (unique nonce, key version, P3-D3); line type; format status; **verification status + verified_at from real checks only** |
+| `contact_links` | contact point ↔ organisation / location / person, role (main, branch, website-found), source record, valid_from/to |
+| `org_relationships`, `person_roles` | Branch / franchise / parent and roles, dated (ownership changes never overwrite) |
+| `entity_links`, `match_candidates` | Reversible merges; candidate pairs with signals and confidence; uncertain ones go to the review queue (amendment 4.3) |
+
+The **local** database keeps product records that point at global ids: `locations` (organization_id, area_id, address, coordinates, status), `location_categories`, `opening_hours`, `social_profiles`, `attributes`, `external_ids`, `source_records` (raw row; personal columns encrypted; `retain_until`), `field_provenance` (field → source record, licence class), and `search_locations` (denormalised, no contact values). B2B (3.7) does the same with companies/people.
+
+**Why this keeps products consistent**
+- **Unlocks across products:** contact reveals unlock the *contact point*, using the existing `unlocks` table with `product = 'global'`, `record_type = 'contact_point'`. A number revealed in Local Business is already unlocked when the same number appears on a B2B company: no double charge, one unlock history.
+- **Suppression across products:** the suppression service already works on identifiers (email/phone/LinkedIn HMAC) and record references; references become global ids, so one removal applies everywhere.
+- **Corrections and verification:** stored once on the global contact point / organisation, visible in every product.
+- **Cross-product duplicates:** matching runs against the identity database, so the same gym chain isn't created twice by two products.
+
+**Retention (amendment 4.1):** `retention_policies` (category → period, action delete / anonymise, legal hold flag) for original files, staged records, raw source JSON, normalised records, rejected rows, import logs, export manifests, export files, backups; a nightly job applies them and writes deletion logs (shared with 2.6e).
+
+**Decisions for 3.1**
+- **P3-D9** Separate identity database (recommended) vs. global tables in the core DB (simpler, but the core DB grows with millions of contacts).
+- **P3-D10** First official place lists: Dubai Municipality communities (Dubai Pulse) now; sources for the other emirates as you find them (I can research candidates).
+- **P3-D11** Confirm the 8 seeded fitness categories and the 5 terms left for review.

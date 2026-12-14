@@ -15,8 +15,8 @@ export default async function ColumnMappingPage() {
   return (
     <>
       <PageHeader
-        title="Column mapping"
-        description="Saved mapping templates. Apply one while mapping an import to reuse it for the next refresh of the same source. Each save creates a new version."
+        title="Field mapping"
+        description="Saved field-mapping templates: which source column goes to which standard field, kept as a custom attribute, or ignored. Apply one in an import's mapping step (suggestions are made automatically from column names); each save creates a new version."
       />
       <TemplatesTable
         templates={templates.map((t) => ({

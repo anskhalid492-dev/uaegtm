@@ -16,6 +16,7 @@ import type { Product } from "../data-sources/model";
 import { CsvStreamParser } from "./csv-stream";
 import type { FileMapping } from "./mapping";
 import { contentHash, transformRow, type Warning } from "./transform";
+import { isPersonalColumn, maskPreview, maskValue } from "./records";
 
 export type Run = "validate" | "import";
 export const CHUNK_BYTES = 1024 * 1024; // 1 MiB of CSV per step
@@ -216,8 +217,11 @@ export async function processChunk(
   const good: Good[] = [];
   const errorLines: string[] = [];
   const preview: { records: unknown[]; rejected: unknown[] } = { records: [], rejected: [] };
-  const warn = (row: number, w: Warning) =>
-    errorLines.push([file.name, row, w.header, w.field, "Warning", problemText(w.problem), w.value].map(csvCell).join(","));
+  // Personal values are masked in the error report while the legal basis is unreviewed (L3).
+  const warn = (row: number, w: Warning) => {
+    const shown = isPersonalColumn({ key: w.field, label: w.field, kind: "field" }) || isPersonalColumn({ key: w.header, label: w.header, kind: "extra" }) ? maskValue(w.value) : w.value;
+    errorLines.push([file.name, row, w.header, w.field, "Warning", problemText(w.problem), shown].map(csvCell).join(","));
+  };
 
   for (const r of rows) {
     rowNumber++;
@@ -236,7 +240,7 @@ export async function processChunk(
       counts.rejected++;
       bump(counts.rejectReasons, t.code);
       errorLines.push([file.name, rowNumber, "", "", "Rejected", t.message, ""].map(csvCell).join(","));
-      if (preview.rejected.length < PREVIEW_ROWS) preview.rejected.push({ row: rowNumber, reason: t.message, values: Object.fromEntries(file.mapping.columns.slice(0, 8).map((c) => [c.header, r[c.index] ?? ""])) });
+      if (preview.rejected.length < PREVIEW_ROWS) preview.rejected.push({ row: rowNumber, reason: t.message, values: Object.fromEntries(file.mapping.columns.slice(0, 8).map((c) => [c.header, isPersonalColumn({ key: c.header, label: c.header, kind: "extra" }) || (c.action === "map" && isPersonalColumn({ key: c.target, label: c.target, kind: "field" })) ? maskValue(r[c.index] ?? "") : (r[c.index] ?? "")])) });
       continue;
     }
     const contacts = Object.entries(t.contacts).filter((e): e is [string, string] => typeof e[1] === "string").map(([kind, value]) => ({ kind, value }));
@@ -290,7 +294,7 @@ export async function processChunk(
       for (const k of Object.keys(g.fields)) if (!k.endsWith("_match")) bump(counts.filled, k);
       if (g.extra) counts.extraFilled++;
       for (const [dim, value] of Object.entries(g.dims)) dimCounts.set(JSON.stringify([dim, value]), (dimCounts.get(JSON.stringify([dim, value])) ?? 0) + 1);
-      if (preview.records.length < PREVIEW_ROWS) preview.records.push({ row: g.row, fields: g.fields, extra: g.extra });
+      if (preview.records.length < PREVIEW_ROWS) preview.records.push({ row: g.row, ...maskPreview(g.fields, g.extra) });
     }
     for (const group of jsonGroups(newKeys))
       statements.push(intake.prepare("INSERT OR IGNORE INTO job_keys (job_id, record_key) SELECT ?, value FROM json_each(?)").bind(plan.jobId, group));

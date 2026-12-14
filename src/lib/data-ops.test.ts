@@ -40,6 +40,7 @@ describe("migrations", () => {
       "admin_notes", // workspaces (0008)
       "app_settings",
       "backup_runs",
+      "category_mappings", // 0013
       "credit_accounts", // credits (0009)
       "credit_actions",
       "credit_failures",
@@ -54,7 +55,10 @@ describe("migrations", () => {
       "customer_access", // launch controls access list (0007)
       "customer_profiles",
       "data_sources",
+      "dataset_checks", // 0013
       "emirates",
+      "geo_aliases", // 0013
+      "geo_places", // 0013
       "import_file_parts",
       "import_files",
       "import_job_events",
@@ -63,10 +67,14 @@ describe("migrations", () => {
       "mapping_templates",
       "privacy_guard", // 0011
       "rateLimit",
+      "reference_sources", // 0013
       "restore_drills",
+      "review_items", // 0013
       "session",
+      "source_field_classes", // 0013
       "suppression_events", // 0011
       "suppression_registry", // 0011 (replaces suppressions)
+      "taxonomy_nodes", // 0013
       "trial_attempts",
       "unlocks",
       "user",

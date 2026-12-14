@@ -57,7 +57,20 @@ export type AuditAction =
   | "privacy.suppression_lifted"
   | "privacy.suppression_replayed"
   | "settings.contact_email_changed"
-  | "settings.test_email_sent";
+  | "settings.test_email_sent"
+  | "reference.place_saved"
+  | "reference.place_status"
+  | "reference.alias_added"
+  | "reference.alias_removed"
+  | "reference.places_imported"
+  | "reference.taxonomy_saved"
+  | "reference.taxonomy_status"
+  | "reference.taxonomy_merged"
+  | "reference.mapping_saved"
+  | "reference.mapping_removed"
+  | "reference.field_classified"
+  | "datamgmt.checks_run"
+  | "datamgmt.review_resolved";
 
 export type AuditEntry = {
   actor: string;

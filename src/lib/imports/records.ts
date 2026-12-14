@@ -76,8 +76,40 @@ export async function countJobRecords(intake: Db, jobId: string): Promise<number
   return (await intake.prepare("SELECT count(*) AS c FROM staged_records WHERE job_id = ?").bind(jobId).first<{ c: number }>())?.c ?? 0;
 }
 
-/** A stored value as text: lists joined, booleans as Yes/No, emirate codes as names. */
+// While the legal basis for personal data is unreviewed (L3), admin views and exports of staged
+// records show contact values masked: enough to see that a value exists and its type, not the value.
+const PERSONAL_FIELD = /(^person\.(first_name|last_name|full_name)$)|email|phone|mobile|whatsapp/;
+const PERSONAL_HEADER = /\b(owner|e-?mail|phone|mobile|whats ?app|tel)\b/i;
+const DESCRIPTOR = /^(has|is)\b|\b(type|country)\b/i;
+
+export function isPersonalColumn(col: RecordColumn): boolean {
+  return col.kind === "field" ? PERSONAL_FIELD.test(col.key) && !/_type$/.test(col.key) : PERSONAL_HEADER.test(col.key) && !DESCRIPTOR.test(col.key);
+}
+
+export function maskValue(v: string): string {
+  if (!v) return v;
+  if (v.includes("@")) return `•••@${v.split("@").pop()!.replace(/[^.]+(?=\.)/, "•••")}`;
+  const digits = v.replace(/\D/g, "");
+  if (digits.length >= 7) return `•••• ••${digits.slice(-2)}`;
+  return "•••• (hidden)";
+}
+
+/** Masks personal values in a record preview (validation step) before it is stored. */
+export function maskPreview(fields: Record<string, unknown>, extra: Record<string, string> | null) {
+  const f: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(fields)) f[k] = isPersonalColumn({ key: k, label: k, kind: "field" }) ? (Array.isArray(v) ? v.map((x) => maskValue(String(x))) : v === null || v === undefined ? v : maskValue(String(v))) : v;
+  const x: Record<string, string> = {};
+  for (const [k, v] of Object.entries(extra ?? {})) x[k] = isPersonalColumn({ key: k, label: k, kind: "extra" }) && v ? maskValue(v) : v;
+  return { fields: f, extra: extra ? x : null };
+}
+
+/** A stored value as text: lists joined, booleans as Yes/No, emirate codes as names; personal values masked. */
 export function displayValue(col: RecordColumn, r: StagedRecord): string {
+  const raw = rawDisplayValue(col, r);
+  return raw && isPersonalColumn(col) ? raw.split(", ").map(maskValue).join(", ") : raw;
+}
+
+function rawDisplayValue(col: RecordColumn, r: StagedRecord): string {
   const v = col.kind === "extra" ? r.extra[col.key] : r.fields[col.key];
   if (v === undefined || v === null) return "";
   if (Array.isArray(v)) return v.join(", ");
