@@ -234,6 +234,8 @@ const ACTION_LABELS: Record<AuditAction, string> = {
   "reference.field_classified": "Source column classified",
   "datamgmt.checks_run": "Dataset checks run",
   "datamgmt.review_resolved": "Review item closed",
+  "datamgmt.normalize_started": "Normalisation started",
+  "datamgmt.normalize_completed": "Normalisation finished",
 };
 
 function targetLink(r: AuditRow) {

@@ -70,7 +70,9 @@ export type AuditAction =
   | "reference.mapping_removed"
   | "reference.field_classified"
   | "datamgmt.checks_run"
-  | "datamgmt.review_resolved";
+  | "datamgmt.review_resolved"
+  | "datamgmt.normalize_started"
+  | "datamgmt.normalize_completed";
 
 export type AuditEntry = {
   actor: string;

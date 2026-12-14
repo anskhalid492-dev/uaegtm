@@ -42,3 +42,28 @@ describe.skipIf(!FILE)("real dataset normalisation (local, aggregates only)", ()
     expect(out.records).toBeGreaterThan(0);
   });
 });
+
+describe.skipIf(!FILE)("real dataset: full normalise step on throwaway databases (aggregates only)", () => {
+  it("normalises, links and proposes candidates", async () => {
+    const { createTestDb } = await import("@/lib/db/sqlite-d1.testutil");
+    const { testContactKeys } = await import("@/lib/identity/crypto");
+    const { startNormalize, normalizeChunk } = await import("./batch");
+    const imp = await importCsvForTest(readFileSync(FILE!, "utf8"), { name: "UAE Fitness Centers & Gyms Database" });
+    const identity = createTestDb("identity");
+    const deps = { core: imp.core, local: imp.intake, identity, contactKeys: await testContactKeys(), privacy: imp.privacy, actor: "local-run" };
+    const s = await startNormalize(deps, imp.jobId, "local-run");
+    if (!s.ok) throw new Error(s.error);
+    for (let i = 0; i < 100; i++) if ((await normalizeChunk(deps, s.batchId)).done) break;
+    const b = await imp.intake.prepare("SELECT status, counts FROM normalize_batches").first<{ status: string; counts: string }>();
+    const q = async (db: typeof identity, sql: string) => (await db.prepare(sql).all()).results;
+    const out = {
+      status: b!.status,
+      counts: JSON.parse(b!.counts),
+      identity: { organizations: await q(identity, "SELECT COUNT(*) n FROM organizations"), contactPoints: await q(identity, "SELECT kind, COUNT(*) n FROM contact_points GROUP BY kind"), sharedContactPoints: await q(identity, "SELECT COUNT(*) n FROM (SELECT contact_point_id FROM contact_links GROUP BY contact_point_id HAVING COUNT(*) > 1)") },
+      candidates: await q(identity, "SELECT kind, signals, confidence FROM match_candidates ORDER BY confidence DESC"),
+      local: { locations: await q(imp.intake, "SELECT publish_status, COUNT(*) n FROM locations GROUP BY publish_status"), provenanceByClass: await q(imp.intake, "SELECT licence_class, privacy_class, COUNT(*) n FROM field_provenance GROUP BY 1, 2") },
+    };
+    if (process.env.UAEGTM_REAL_OUT) writeFileSync(process.env.UAEGTM_REAL_OUT.replace(/\.json$/, "-batch.json"), JSON.stringify(out, null, 1));
+    expect(out.status).toBe("normalized");
+  });
+});
