@@ -1,6 +1,6 @@
 # ADR-0007: Credits ledger and contact unlocks
 
-- Status: **Proposed** (awaiting founder approval; no code yet)
+- Status: **Confirmed** 2026-12-14 (founder approved ADR-0007, P-12 and recommendations D4–D11, with the additions below; recorded as C-43)
 - Date: 2026-12-14
 - Deciders: founder, Claude (proposer)
 - Milestone: Phase 2.4
@@ -127,6 +127,45 @@ No payments, no prices, no real costs, and no search. Nothing in the product spe
 | D9 | Chargeback after credits were spent | Take back what's left and flag / suspend / allow a debt | Take back what's left, flag for review, never negative |
 | D10 | Export pricing | Free for unlocked fields (decided); exporting fields not yet unlocked: charge as an unlock / per row / not allowed | Charge as an unlock, so one rule covers both |
 | D11 | What members see | Balance only / balance + own usage / everything | Balance + own usage; team usage for owners and admins |
+
+## Founder additions on approval (2026-12-14)
+1. **One currency** for all products. Use soonest-expiring credits first; credits without expiry go last. Annual plans get their credits **monthly**. Allocation rules (default expiry per source, the monthly drip) are admin settings, not code.
+2. **Versioned prices.** Every billable action has a name, product, cost, description, enabled flag, effective date, version, last-modified date and a change history. A price change creates a new version and never alters past transactions (each entry stores the price version it used). A cost of 0 means free. All prices are marked **test value** until commercial pricing is final.
+3. **Cost preview before bulk charges.** The customer sees selected records, those already unlocked, new fields, total credits, current balance and the balance afterwards. Confirming checks a quote token; if any price changed since the preview, the customer must review the new cost.
+4. **Unlocks cover the entity and field, not the value.** A refreshed value for the same verified entity and field stays free. Deleted, suppressed or restricted records are **never** served because of an unlock: availability is checked on every read.
+5. **Trials are configurable and off.** Initial policy is one per person and one per company domain. A configurable list of exempt domains (personal email providers, agencies) skips the domain rule. Admin controls: eligibility, allowance, expiry, approval overrides, duplicate detection, a suspicious-attempts view. Public trials stay off.
+6. **Chargebacks.**
+   - Take back the remaining credits of the disputed allocation.
+   - Record what couldn't be taken back separately, as a shortfall.
+   - Never let the balance go negative.
+   - Flag the workspace for review; spending can be blocked until it's resolved.
+   - Keep a full audit trail.
+
+   **Released credits:** failed jobs release held credits back to their original allocation. If that allocation expired (or was charged back) while the job ran, those credits are **forfeited** (recorded on the entry), never made spendable again. The same rule applies to refunds.
+7. **Spending controls (foundation only).** Per-member spending on/off and monthly limits are stored and enforced by the credit service. The owner screens, low-balance notifications and bulk-operation limits come later (see the roadmap).
+8. **Customer page.** It shows available, reserved, consumed, upcoming expirations, allocation history, transactions, usage by product and usage by member. Members see the shared balance and their own usage; owners and admins see the whole workspace. No purchase or upgrade buttons until billing exists.
+9. **Admin.** The admin credit area covers balances, grants and deductions, allocation types and rules, expiry, prices, transactions, reserved credits, failures, reconciliation, promotions, trials and audit history. Every change needs a reason. Expiry changes and corrections are recorded as new events, never silent edits.
+10. **Integrity.** The design must handle:
+    - concurrent spends and simultaneous unlocks;
+    - duplicate requests, and an idempotency key **reused with different parameters**, which is rejected (each entry stores a hash of its request);
+    - settle/release races (a closed hold can't be closed again, enforced by a database trigger);
+    - expired allocations;
+    - suspension and permission changes during processing (checked when credits are held; settling finished work is allowed);
+    - failed batches, and reconciliation.
+
+    Holds carry a deadline that the running job extends (a heartbeat). Cleanup releases only holds that are past their deadline plus a grace period, so a job that is still processing is never released. All of this is tested against the real D1 engine.
+
+## Implementation notes (2026-12-14)
+- Code: `src/lib/credits/` (`ledger.ts` service, `prices.ts`, `unlocks.ts`, `trials.ts`, `settings.ts`, `reports.ts`, `admin-actions.ts`), migration `0009_credits.sql`, admin `POST /api/admin/credits`, customer `/app/credits`.
+- **Where credits come from:**
+  - Expired credits are excluded from spending immediately; the 15-minute cron records the expiry entries.
+  - Releases and refunds go back to the original lots, latest-expiring first; parts whose lot expired or was revoked are forfeited, and the amount is recorded on the entry.
+- **What is exposed to customers:**
+  - Nothing is exposed for spending yet: the unlock quote/confirm service is ready for Phase 3, which adds the endpoints and the record availability check.
+  - Customers never see admin reasons or admin identities; entries by UAEGTM show as "UAEGTM".
+- **Known limits:**
+  - Member monthly limits are checked when credits are charged, so two charges at the same instant could pass a limit by one charge. The workspace balance itself can never be overspent.
+  - Reports read live tables; at Phase 3 volumes we'll benchmark and add summaries if needed.
 
 ## Consequences
 - **Easier:** every credit is traceable to a lot and an entry; billing, refunds and new products all plug into one service; prices change without a deploy.

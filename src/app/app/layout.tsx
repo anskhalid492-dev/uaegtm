@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { WorkspaceSwitcher, type SwitcherWorkspace } from "@/components/app/workspace-switcher";
 import { Logo, Notice } from "@/components/ui";
+import { creditSummary } from "@/lib/credits/reports";
 import { canCreateWorkspace } from "@/lib/workspaces/access";
 import { can } from "@/lib/workspaces/authz";
 import { initials, ROLE_LABELS, type Workspace, type Role } from "@/lib/workspaces/model";
@@ -22,6 +23,7 @@ export default async function CustomerLayout({ children }: { children: React.Rea
   const current = resolved.kind === "ok" ? toSwitcher(resolved.context.workspace, resolved.context.role) : toSwitcher(resolved.workspace, resolved.all.find((m) => m.workspace.id === resolved.workspace.id)!.role);
   const canCreate = await canCreateWorkspace(core, controls, actor.email);
   const role = resolved.kind === "ok" ? resolved.context.role : null;
+  const credits = resolved.kind === "ok" && can(role, "credits.view") ? await creditSummary(core, resolved.context.workspace.id) : null;
 
   return (
     <div className="flex min-h-screen flex-col bg-white lg:flex-row">
@@ -30,10 +32,21 @@ export default async function CustomerLayout({ children }: { children: React.Rea
           <Logo size={17} />
         </Link>
         <WorkspaceSwitcher current={current} all={all} canCreate={canCreate} />
+        {credits && (
+          <Link href="/app/credits" className="flex items-center justify-between gap-2 rounded border border-line bg-white px-3 py-2 text-sm hover:border-line-strong">
+            <span className="text-muted">Credits</span>{" "}
+            <span className="font-semibold tabular-nums">
+              {credits.available.toLocaleString("en-US")}
+              <span className="sr-only"> available</span>
+              {credits.reserved > 0 && <span className="ms-1 text-xs font-normal text-muted">+{credits.reserved.toLocaleString("en-US")} reserved</span>}
+            </span>
+          </Link>
+        )}
         <nav className="flex flex-wrap gap-1 lg:flex-col" aria-label="Workspace">
           {resolved.kind === "ok" && (
             <>
               <NavLink href="/app">Home</NavLink>
+              {role && can(role, "credits.view") && <NavLink href="/app/credits">Credits &amp; usage</NavLink>}
               {role && can(role, "members.view") && <NavLink href="/app/settings/team">Team</NavLink>}
               <NavLink href="/app/settings">Settings</NavLink>
             </>

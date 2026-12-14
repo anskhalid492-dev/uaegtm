@@ -36,7 +36,23 @@ export type AuditAction =
   | "workspace.reactivated"
   | "admin_note.added"
   | "invitation.platform_sent"
-  | "invitation.platform_revoked";
+  | "invitation.platform_revoked"
+  | "credits.granted"
+  | "credits.deducted"
+  | "credits.refunded"
+  | "credits.lot_revoked"
+  | "credits.chargeback"
+  | "credits.expiry_changed"
+  | "credits.hold_released"
+  | "credits.spending_blocked"
+  | "credits.spending_unblocked"
+  | "credits.review_set"
+  | "credits.review_cleared"
+  | "credits.shortfall_resolved"
+  | "credits.price_changed"
+  | "credits.policies_changed"
+  | "credits.trial_settings_changed"
+  | "credits.trial_override";
 
 export type AuditEntry = {
   actor: string;

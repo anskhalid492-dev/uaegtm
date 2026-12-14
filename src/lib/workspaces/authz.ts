@@ -16,6 +16,9 @@ export const PERMISSIONS = [
   // Reserved for later phases; granted now so the matrix is decided once.
   "billing.manage",
   "credits.use",
+  "credits.view", // shared balance + your own usage
+  "credits.view_team", // usage by every member
+  "credits.manage_limits", // per-member spending controls (foundation, C-43)
   "lists.manage",
   "exports.create",
   "api_keys.manage",
@@ -25,8 +28,8 @@ export type Permission = (typeof PERMISSIONS)[number];
 const ALL = new Set<Permission>(PERMISSIONS);
 const MATRIX: Record<Role, ReadonlySet<Permission>> = {
   owner: ALL,
-  admin: new Set<Permission>(["workspace.view", "workspace.update", "members.view", "members.invite", "members.remove", "members.change_role", "credits.use", "lists.manage", "exports.create", "api_keys.manage"]),
-  member: new Set<Permission>(["workspace.view", "members.view", "credits.use", "lists.manage", "exports.create"]),
+  admin: new Set<Permission>(["workspace.view", "workspace.update", "members.view", "members.invite", "members.remove", "members.change_role", "credits.use", "credits.view", "credits.view_team", "lists.manage", "exports.create", "api_keys.manage"]),
+  member: new Set<Permission>(["workspace.view", "members.view", "credits.use", "credits.view", "lists.manage", "exports.create"]),
 };
 
 /** Authority level: a role may only act on, or grant, roles at or below its own (and owners only by owners). */

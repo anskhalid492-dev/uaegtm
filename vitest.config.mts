@@ -7,6 +7,7 @@ export default defineConfig({
   },
   test: {
     include: ["src/**/*.test.ts", "scripts/**/*.test.mjs"],
+    exclude: ["src/**/*.d1.test.ts", "**/node_modules/**"],
     environment: "node",
   },
 });

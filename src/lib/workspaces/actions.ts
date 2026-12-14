@@ -4,6 +4,7 @@
 
 import type { Db } from "@/lib/db/types";
 import type { LaunchControls } from "@/lib/launch/controls";
+import { maybeGrantTrial } from "@/lib/credits/trials";
 import { canCreateWorkspace } from "./access";
 import { acceptInvitation, inviteToWorkspace, resendWorkspaceInvitation, revokeWorkspaceInvitation, type InvitationRow } from "./invitations";
 import { fail, ROLES, type Actor, type Fail, type Role } from "./model";
@@ -49,6 +50,7 @@ export async function runAction(core: Db, actor: Actor, raw: unknown, deps: Acti
       const input = validateWorkspaceInput(b.workspace, { requirePrimaryUse: true });
       if ("ok" in input) return input;
       const r = await createWorkspace(core, actor, input);
+      if (r.ok) await maybeGrantTrial(core, r.workspace.id, { id: actor.userId, email: actor.email }); // off until enabled (C-43)
       return r.ok ? { ok: true, workspaceId: r.workspace.id } : r;
     }
     case "create_workspace": {
@@ -56,6 +58,7 @@ export async function runAction(core: Db, actor: Actor, raw: unknown, deps: Acti
       const input = validateWorkspaceInput(b.workspace, { requirePrimaryUse: true });
       if ("ok" in input) return input;
       const r = await createWorkspace(core, actor, input);
+      if (r.ok) await maybeGrantTrial(core, r.workspace.id, { id: actor.userId, email: actor.email }); // off until enabled (C-43)
       return r.ok ? { ok: true, workspaceId: r.workspace.id } : r;
     }
     case "switch_workspace":

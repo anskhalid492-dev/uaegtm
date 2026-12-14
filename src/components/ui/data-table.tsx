@@ -52,7 +52,8 @@ export function DataTable<T>({
   if (state.kind === "error") return <ErrorState title={state.title} body={state.body} onRetry={state.onRetry} />;
 
   return (
-    <div className="overflow-x-auto">
+    // Focusable scroll region so keyboard users can scroll wide tables on small screens (WCAG 2.1.1).
+    <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-brand-green" role="region" aria-label={caption} tabIndex={0}>
       <table className="w-full border-collapse text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead className="sticky top-0 z-10 bg-white">

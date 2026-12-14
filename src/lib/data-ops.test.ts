@@ -40,6 +40,16 @@ describe("migrations", () => {
       "admin_notes", // workspaces (0008)
       "app_settings",
       "backup_runs",
+      "credit_accounts", // credits (0009)
+      "credit_actions",
+      "credit_failures",
+      "credit_holds",
+      "credit_ledger",
+      "credit_lot_moves",
+      "credit_lots",
+      "credit_member_limits",
+      "credit_prices",
+      "credit_shortfalls",
       "customer_access", // launch controls access list (0007)
       "customer_profiles",
       "data_sources",
@@ -54,6 +64,8 @@ describe("migrations", () => {
       "restore_drills",
       "session",
       "suppressions",
+      "trial_attempts",
+      "unlocks",
       "user",
       "verification",
       "workspace_events",

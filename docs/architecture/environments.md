@@ -13,6 +13,7 @@ Status: **Confirmed and live** (2026-12-12). Requirement C-04: environments exis
 | D1 B2B (`B2B_DB`) | `uaegtm-b2b-db` (`1e0f0ec5…`) | `uaegtm-staging-b2b-db` (`6f04217a…`) | `uaegtm-dev-b2b-db` (`3e677142…`) |
 | D1 Local (`LOCAL_DB`) | `uaegtm-local-db` (`c51ec3b7…`) | `uaegtm-staging-local-db` (`1d5888ef…`) | `uaegtm-dev-local-db` (`599f83b9…`) |
 | Workflow (`IMPORT_WORKFLOW`) | `uaegtm-import` | `uaegtm-staging-import` | `uaegtm-dev-import` (support in Previews unverified) |
+| Cron `*/15 * * * *` (credit sweep, C-43) | `uaegtm` | `uaegtm-staging` | none |
 | Workflow (`BACKUP_WORKFLOW`) + Cron `0 22 * * *` | `uaegtm-backup` | `uaegtm-staging-backup` | `uaegtm-dev-backup` (no cron; not configured) |
 | D1 drill DB (`RESTORE_DRILL_DB`) | `uaegtm-restore-drill-db` (`d8bf3022-…`) | `uaegtm-staging-restore-drill-db` (`aa2cf6e2-…`) | — |
 | KV | `uaegtm-kv` (`2322d56f…`) | `uaegtm-staging-kv` (`e37e8f59…`) | `uaegtm-dev-kv` (`98f62821…`) |

@@ -200,6 +200,22 @@ const ACTION_LABELS: Record<AuditAction, string> = {
   "admin_note.added": "Internal note added",
   "invitation.platform_sent": "Beta invitation sent",
   "invitation.platform_revoked": "Beta invitation revoked",
+  "credits.granted": "Credits granted",
+  "credits.deducted": "Credits deducted",
+  "credits.refunded": "Credits refunded",
+  "credits.lot_revoked": "Credit allocation revoked",
+  "credits.chargeback": "Chargeback recorded",
+  "credits.expiry_changed": "Credit expiry changed",
+  "credits.hold_released": "Reserved credits released",
+  "credits.spending_blocked": "Credit spending blocked",
+  "credits.spending_unblocked": "Credit spending unblocked",
+  "credits.review_set": "Workspace flagged for credit review",
+  "credits.review_cleared": "Credit review cleared",
+  "credits.shortfall_resolved": "Credit shortfall resolved",
+  "credits.price_changed": "Credit price changed",
+  "credits.policies_changed": "Credit allocation rules changed",
+  "credits.trial_settings_changed": "Trial settings changed",
+  "credits.trial_override": "Trial granted by override",
 };
 
 function targetLink(r: AuditRow) {

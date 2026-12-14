@@ -14,6 +14,7 @@
     "build:next": "next build",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
+    "test:d1": "vitest run -c vitest.d1.config.mts",
     "check": "npm run lint && npm run typecheck && npm run test",
     "e2e": "playwright test -c e2e/playwright.config.ts"
   },

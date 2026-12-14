@@ -45,7 +45,8 @@
     { "name": "uaegtm-backup", "binding": "BACKUP_WORKFLOW", "class_name": "BackupWorkflow" }
   ],
   // Nightly backups at 22:00 UTC = 02:00 UAE (quietest hour; an export blocks the database).
-  "triggers": { "crons": ["0 22 * * *"] },
+  // Every 15 minutes: credit sweep (expire allocations, release abandoned holds), C-43.
+  "triggers": { "crons": ["0 22 * * *", "*/15 * * * *"] },
   // Up to 5 minutes CPU per invocation (large import chunks, backup copies).
   "limits": { "cpu_ms": 300000 },
   "kv_namespaces": [
@@ -133,7 +134,8 @@
         { "name": "uaegtm-staging-backup", "binding": "BACKUP_WORKFLOW", "class_name": "BackupWorkflow" }
       ],
       // Nightly backups at 22:00 UTC = 02:00 UAE (quietest hour; an export blocks the database).
-      "triggers": { "crons": ["0 22 * * *"] },
+      // Every 15 minutes: credit sweep (expire allocations, release abandoned holds), C-43.
+      "triggers": { "crons": ["0 22 * * *", "*/15 * * * *"] },
       // Up to 5 minutes CPU per invocation (large import chunks, backup copies).
       "limits": { "cpu_ms": 300000 },
       "kv_namespaces": [{ "binding": "KV", "id": "e37e8f5966454ab29ada75c0e221d897" }],

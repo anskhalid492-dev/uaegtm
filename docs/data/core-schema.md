@@ -42,6 +42,25 @@ Tables required by Better Auth 1.7.30, named by the library (camelCase, singular
 
 Future customer resources (subscription, credits, lists, saved searches, unlocks, exports, usage, API keys) carry `workspace_id` and are checked through `authorize()` in `src/lib/workspaces/service.ts`.
 
+## Credits (0009, C-43, ADR-0007)
+Invariants (checked by Admin → Credit management → Reconciliation): `credit_accounts.balance` = SUM(`credit_ledger.amount`) = SUM(active `credit_lots.remaining`); `credit_accounts.held` = SUM(`held_change`) = SUM(open `credit_holds.amount`).
+
+| Table | What it holds | Rules |
+|---|---|---|
+| `credit_accounts` | Cached available balance and reserved credits per workspace; spending block and review flag | `CHECK (balance >= 0 AND held >= 0)` |
+| `credit_lots` | Allocations: source (trial, monthly, annual, purchase, promotional, referral, admin grant, refund), granted, remaining, own `expires_at`, campaign, billing reference | Remaining never below 0 or above granted; a closed lot (expired/revoked) holds nothing and never reopens; expiry changes only while active (triggers) |
+| `credit_ledger` | Append-only history: type, change to available (`amount`) and reserved (`held_change`), credits used (`charged`), balance after, actor, product, action, price version used, resource, reason, idempotency key + request hash, related entry, hold, lot, detail | `UNIQUE (workspace_id, idempotency_key)`; one refund/reversal per entry; UPDATE/DELETE rejected by triggers |
+| `credit_lot_moves` | Which lots each entry took from or returned to | Append-only; lets releases and refunds go back to the original lots |
+| `credit_holds` | Reservations for slow jobs with a heartbeat `deadline` | Closes once (trigger `hold_closed`); cleanup releases only past deadline + grace |
+| `credit_actions` / `credit_prices` | Billable actions and their **versioned** prices (credits, description, enabled, test flag, effective date, reason, author) | Prices append-only; current = highest version already effective; seeded as disabled test values |
+| `unlocks` | Workspace entitlements to an entity's field | Primary key (workspace, product, record type, record id, field): charged once, even under concurrency |
+| `credit_member_limits` | Per-member spending on/off and monthly limit (foundation; owner screens later) | Enforced by the credit service |
+| `credit_shortfalls` | Credits a chargeback couldn't recover | Never a negative balance; resolved by an admin with a note |
+| `credit_failures` | Refused attempts (codes and IDs only) | Kept 90 days |
+| `trial_attempts` | Every trial decision (granted, override, denied and why) | One automatic trial per person (unique partial index) |
+
+Settings in `app_settings`: `credit_policies` (expiry rule per source, annual monthly drip, hold minutes, grace, max unlock fields) and `trial_settings` (off by default).
+
 ## Import job columns added in 0004
 `workflow_instance` (running Workflow), `profile` (validation result, aggregates only), `report` (final import report), `progress` (live progress of the running step).
 

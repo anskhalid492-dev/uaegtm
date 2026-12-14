@@ -23,6 +23,10 @@ jobs:
       - run: npm ci
       - name: Lint, typecheck, unit tests
         run: npm run check
+      - name: Credit integrity tests on the real D1 engine
+        run: npm run test:d1
+        env:
+          WRANGLER_SEND_METRICS: "false"
       - name: OpenNext build (no deploy, no remote migrations)
         run: npm run build:cf
 
