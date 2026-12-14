@@ -1,0 +1,175 @@
+// Month-to-date usage for the whole Cloudflare account from the GraphQL Analytics API (C-50).
+// Each metric is fetched on its own: a failed or unknown field never hides the others, and a metric
+// that can't be read is reported as unavailable (callers treat that as "pause"), never as zero.
+// Dataset names: https://developers.cloudflare.com/analytics/graphql-api/ (D1, Workers, Queues,
+// Workflows, R2 pages), checked 2026-12-14. Fields marked "unverified" are confirmed on first use.
+
+import type { Metric } from "./allowances";
+
+export type UsageConfig = { accountId: string; token: string; fetch?: typeof fetch };
+export type Period = { start: Date; end: Date };
+export type UsageReading = {
+  period: { start: string; end: string };
+  readAt: string;
+  metrics: Partial<Record<Metric, number>>;
+  databaseSizes: Record<string, number>;
+  unavailable: Partial<Record<Metric | "databaseSizes", string>>;
+};
+
+const ENDPOINT = "https://api.cloudflare.com/client/v4/graphql";
+const R2_CLASS_B = new Set(["HeadBucket", "HeadObject", "GetObject", "UsageSummary", "GetBucketEncryption", "GetBucketLocation", "GetBucketCors", "GetBucketLifecycleConfiguration"]);
+const R2_FREE = new Set(["DeleteObject", "DeleteBucket", "AbortMultipartUpload"]);
+
+async function gql<T>(cfg: UsageConfig, query: string, variables: Record<string, unknown>): Promise<T> {
+  const res = await (cfg.fetch ?? fetch)(ENDPOINT, {
+    method: "POST",
+    headers: { authorization: `Bearer ${cfg.token}`, "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ query, variables }),
+  });
+  if (!res.ok) throw new Error(`Analytics API returned ${res.status}`);
+  const body = (await res.json()) as { data?: T; errors?: { message: string }[] | null };
+  if (body.errors?.length) throw new Error(body.errors.map((e) => e.message).join("; ").slice(0, 300));
+  if (!body.data) throw new Error("Analytics API returned no data");
+  return body.data;
+}
+
+type Accounts<K extends string, R> = { viewer: { accounts: Array<Record<K, R[]>> } };
+const rowsOf = <K extends string, R>(d: Accounts<K, R>, k: K): R[] => d.viewer.accounts[0]?.[k] ?? [];
+const day = (d: Date) => d.toISOString().slice(0, 10);
+
+export async function readUsage(cfg: UsageConfig, p: Period, now = new Date()): Promise<UsageReading> {
+  const out: UsageReading = { period: { start: p.start.toISOString(), end: p.end.toISOString() }, readAt: now.toISOString(), metrics: {}, databaseSizes: {}, unavailable: {} };
+  const vars = { accountTag: cfg.accountId, start: p.start.toISOString(), end: p.end.toISOString(), startDate: day(p.start), endDate: day(p.end) };
+  const tasks: Array<[(Metric | "databaseSizes")[], () => Promise<void>]> = [
+    [
+      ["d1RowsRead", "d1RowsWritten"],
+      async () => {
+        const d = await gql<Accounts<"d1AnalyticsAdaptiveGroups", { sum: { rowsRead: number; rowsWritten: number } }>>(
+          cfg,
+          `query($accountTag: string!, $startDate: Date!, $endDate: Date!) { viewer { accounts(filter: { accountTag: $accountTag }) {
+             d1AnalyticsAdaptiveGroups(limit: 10000, filter: { date_geq: $startDate, date_leq: $endDate }) { sum { rowsRead rowsWritten } } } } }`,
+          vars,
+        );
+        const r = rowsOf(d, "d1AnalyticsAdaptiveGroups");
+        out.metrics.d1RowsRead = r.reduce((a, x) => a + (x.sum.rowsRead ?? 0), 0);
+        out.metrics.d1RowsWritten = r.reduce((a, x) => a + (x.sum.rowsWritten ?? 0), 0);
+      },
+    ],
+    [
+      ["d1StorageBytes", "databaseSizes"],
+      async () => {
+        // Latest size per database (an upper bound for the monthly average that is billed).
+        const d = await gql<Accounts<"d1StorageAdaptiveGroups", { max: { databaseSizeBytes: number }; dimensions: { databaseId: string; date: string } }>>(
+          cfg,
+          `query($accountTag: string!, $startDate: Date!, $endDate: Date!) { viewer { accounts(filter: { accountTag: $accountTag }) {
+             d1StorageAdaptiveGroups(limit: 10000, filter: { date_geq: $startDate, date_leq: $endDate }, orderBy: [date_DESC]) { max { databaseSizeBytes } dimensions { databaseId date } } } } }`,
+          vars,
+        );
+        for (const r of rowsOf(d, "d1StorageAdaptiveGroups")) if (!(r.dimensions.databaseId in out.databaseSizes)) out.databaseSizes[r.dimensions.databaseId] = r.max.databaseSizeBytes;
+        out.metrics.d1StorageBytes = Object.values(out.databaseSizes).reduce((a, b) => a + b, 0);
+      },
+    ],
+    [
+      ["workersRequests"],
+      async () => {
+        const d = await gql<Accounts<"workersInvocationsAdaptive", { sum: { requests: number } }>>(
+          cfg,
+          `query($accountTag: string!, $start: Time!, $end: Time!) { viewer { accounts(filter: { accountTag: $accountTag }) {
+             workersInvocationsAdaptive(limit: 10000, filter: { datetime_geq: $start, datetime_leq: $end }) { sum { requests } } } } }`,
+          vars,
+        );
+        out.metrics.workersRequests = rowsOf(d, "workersInvocationsAdaptive").reduce((a, x) => a + x.sum.requests, 0);
+      },
+    ],
+    [
+      ["workersCpuMs"],
+      async () => {
+        // unverified: summed CPU time field (the docs show only percentiles); confirmed on first use.
+        const d = await gql<Accounts<"workersInvocationsAdaptive", { sum: { cpuTimeUs: number } }>>(
+          cfg,
+          `query($accountTag: string!, $start: Time!, $end: Time!) { viewer { accounts(filter: { accountTag: $accountTag }) {
+             workersInvocationsAdaptive(limit: 10000, filter: { datetime_geq: $start, datetime_leq: $end }) { sum { cpuTimeUs } } } } }`,
+          vars,
+        );
+        out.metrics.workersCpuMs = rowsOf(d, "workersInvocationsAdaptive").reduce((a, x) => a + x.sum.cpuTimeUs, 0) / 1000;
+      },
+    ],
+    [
+      ["workflowSteps"],
+      async () => {
+        // unverified: step events counted per hour; confirmed on first use.
+        const d = await gql<Accounts<"workflowsAdaptiveGroups", { count: number }>>(
+          cfg,
+          `query($accountTag: string!, $start: Time!, $end: Time!) { viewer { accounts(filter: { accountTag: $accountTag }) {
+             workflowsAdaptiveGroups(limit: 10000, filter: { datetime_geq: $start, datetime_leq: $end, eventType: "STEP_SUCCESS" }) { count } } } }`,
+          vars,
+        );
+        out.metrics.workflowSteps = rowsOf(d, "workflowsAdaptiveGroups").reduce((a, x) => a + x.count, 0);
+      },
+    ],
+    [
+      ["queueOperations"],
+      async () => {
+        const d = await gql<Accounts<"queueMessageOperationsAdaptiveGroups", { sum: { billableOperations: number } }>>(
+          cfg,
+          `query($accountTag: string!, $start: Time!, $end: Time!) { viewer { accounts(filter: { accountTag: $accountTag }) {
+             queueMessageOperationsAdaptiveGroups(limit: 10000, filter: { datetime_geq: $start, datetime_leq: $end }) { sum { billableOperations } } } } }`,
+          vars,
+        );
+        out.metrics.queueOperations = rowsOf(d, "queueMessageOperationsAdaptiveGroups").reduce((a, x) => a + x.sum.billableOperations, 0);
+      },
+    ],
+    [
+      ["r2ClassA", "r2ClassB"],
+      async () => {
+        const d = await gql<Accounts<"r2OperationsAdaptiveGroups", { sum: { requests: number }; dimensions: { actionType: string } }>>(
+          cfg,
+          `query($accountTag: string!, $start: Time!, $end: Time!) { viewer { accounts(filter: { accountTag: $accountTag }) {
+             r2OperationsAdaptiveGroups(limit: 10000, filter: { datetime_geq: $start, datetime_leq: $end }) { sum { requests } dimensions { actionType } } } } }`,
+          vars,
+        );
+        let a = 0;
+        let b = 0;
+        for (const r of rowsOf(d, "r2OperationsAdaptiveGroups")) {
+          if (R2_FREE.has(r.dimensions.actionType)) continue;
+          if (R2_CLASS_B.has(r.dimensions.actionType)) b += r.sum.requests;
+          else a += r.sum.requests; // unknown actions counted as Class A (the more expensive class)
+        }
+        out.metrics.r2ClassA = a;
+        out.metrics.r2ClassB = b;
+      },
+    ],
+    [
+      ["r2StorageBytes"],
+      async () => {
+        const d = await gql<Accounts<"r2StorageAdaptiveGroups", { max: { payloadSize: number; metadataSize: number }; dimensions: { bucketName: string; datetime: string } }>>(
+          cfg,
+          `query($accountTag: string!, $start: Time!, $end: Time!) { viewer { accounts(filter: { accountTag: $accountTag }) {
+             r2StorageAdaptiveGroups(limit: 10000, filter: { datetime_geq: $start, datetime_leq: $end }, orderBy: [datetime_DESC]) { max { payloadSize metadataSize } dimensions { bucketName datetime } } } } }`,
+          vars,
+        );
+        const latest = new Map<string, number>();
+        for (const r of rowsOf(d, "r2StorageAdaptiveGroups")) if (!latest.has(r.dimensions.bucketName)) latest.set(r.dimensions.bucketName, r.max.payloadSize + r.max.metadataSize);
+        out.metrics.r2StorageBytes = [...latest.values()].reduce((a, b) => a + b, 0);
+      },
+    ],
+  ];
+  await Promise.all(
+    tasks.map(async ([names, run]) => {
+      try {
+        await run();
+      } catch (e) {
+        for (const n of names) out.unavailable[n] = e instanceof Error ? e.message : "unavailable";
+      }
+    }),
+  );
+  return out;
+}
+
+/** The current billing period: from the cycle's start day (1–28) of this or last month, in UTC. */
+export function billingPeriod(now: Date, cycleStartDay: number): Period {
+  const d = Math.min(Math.max(Math.trunc(cycleStartDay), 1), 28);
+  let start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), d));
+  if (start > now) start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, d));
+  return { start, end: now };
+}

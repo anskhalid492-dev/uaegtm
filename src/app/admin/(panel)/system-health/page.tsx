@@ -5,6 +5,9 @@ import { getAppEnv } from "@/lib/app-env";
 import { getCoreDb } from "@/lib/db/core";
 import { readinessChecks } from "@/lib/launch/readiness";
 import { DEDUP_PREFIX, ENC_PREFIX } from "@/lib/identity/crypto";
+import { UsagePanel } from "@/components/admin/usage-panel";
+import { currentUsage } from "@/lib/usage/env";
+import { decide } from "@/lib/usage/guard";
 import { loadKeyFamily, loadPrivacyKeys, type KeyStatus, type PrivacyKeyEnv } from "@/lib/privacy/keys";
 import type { JournalStore } from "@/lib/privacy/journal";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
@@ -31,6 +34,9 @@ export default async function SystemHealthPage() {
       ]
     : [];
   const next = (s: KeyStatus) => (s.ok ? Math.max(...s.versions) + 1 : 1);
+  // Usage of the whole account (C-50). Reading failures are shown, never hidden.
+  const usage = await currentUsage().catch((e: unknown) => ({ ok: false as const, reason: e instanceof Error ? e.message : "Usage could not be read" }));
+  const usageState = usage.ok ? { ...usage, decision: decide(usage.reading, { add: {} }) } : usage;
 
   return (
     <>
@@ -68,6 +74,7 @@ export default async function SystemHealthPage() {
           ))}
         </Panel>
       )}
+      <UsagePanel state={usageState} />
       <HealthChecks />
     </>
   );

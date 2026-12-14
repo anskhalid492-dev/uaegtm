@@ -1,6 +1,6 @@
 # Phase 3.2 benchmark plan
 
-- Status: **Proposed** (needs the founder's approval before any run above 1M records; see §5)
+- Status: **Approved with conditions** (C-50, 2026-12-14). 1M lean search load and 20k full-pipeline sample; 5M/10M need separate approval.
 - Builds on: [phase-3-architecture.md §8](phase-3-architecture.md) (approved shape), ADR-0009, C-49
 
 ## 1. Questions the benchmark answers
@@ -70,3 +70,8 @@ Consequences:
 3. Build `SearchService` on D1 (the 3.2 feature itself) and the benchmark Workflow.
 4. Run 100k → 500k → 1M; write the benchmark report with real numbers.
 5. Decide 5M/10M and the field-history optimisation with the report in hand.
+
+## 9. Progress (2026-12-14)
+- Pipeline optimised first, as required: **122 → 43 billable writes per business**, unchanged re-runs ≈ 0 ([measurements](benchmarks/pipeline-cost-2026-12-14.md)).
+- Usage metering and the pause guard are built (`src/lib/usage/`): every metric the founder listed, 20% margin, unreported and running work counted, fails closed when a metric can't be read, never resumes into a new cycle without approval. Two analytics fields (Workers CPU total, Workflow step count) are not documented as totals; they are confirmed when the token exists, and the guard pauses until they are.
+- Next: founder creates the two benchmark databases and the read-only analytics token (dashboard steps), then the benchmark Workflow and the D1 SearchService are built and the 100k batch runs.
