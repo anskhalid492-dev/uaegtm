@@ -5,6 +5,7 @@ import { authConfig, type AuthEnv } from "./config";
 import { deliverMagicLink, type MailEnv, type OutboxKv } from "./mail";
 import type { Db } from "@/lib/db/types";
 import { dbGate } from "@/lib/launch/gate";
+import { getContactEmail } from "@/lib/settings/contact";
 import { authOptions } from "./options";
 
 type Env = AuthEnv & MailEnv & { DB: D1Database; KV?: OutboxKv };
@@ -28,7 +29,7 @@ export async function getAuth(requestOrigin?: string) {
       e2e: cfg.e2e,
       google: cfg.google,
       turnstileSecret: cfg.turnstile.secret,
-      sendMagicLink: ({ email, url }) => deliverMagicLink(env, env.KV, email, url, cfg.e2e),
+      sendMagicLink: async ({ email, url }) => deliverMagicLink(env, env.KV, email, url, cfg.e2e, await getContactEmail(env.DB as unknown as Db)),
       waitUntil: (p) => ctx.waitUntil(p),
       gate: dbGate(env.DB as unknown as Db, env),
     }),

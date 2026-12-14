@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { authConfig } from "@/lib/auth/config";
 import { deliver, invitationMessage } from "@/lib/auth/mail";
+import { getContactEmail } from "@/lib/settings/contact";
 import { getAuthEnv } from "@/lib/auth/server";
 import { getCustomerSession } from "@/lib/auth/session";
 import { isSameOrigin } from "@/lib/admin/auth/verify";
@@ -58,7 +59,8 @@ export async function sendInvitationEmail(inv: Pick<InvitationRow, "email" | "ro
   const cfg = authConfig(env, host ? `${h.get("x-forwarded-proto") ?? "https"}://${host}` : undefined);
   const base = cfg.ok ? cfg.baseURL : (env as { PUBLIC_APP_URL?: string }).PUBLIC_APP_URL ?? "https://uaegtm.com";
   const url = `${base.replace(/\/$/, "")}/invite/${token}`;
-  await deliver(env, env.KV, inv.email, invitationMessage({ url, workspaceName, inviterName, role: inv.role }), url, cfg.ok && cfg.e2e, "invite");
+  const replyTo = await getContactEmail(env.DB as unknown as Db);
+  await deliver(env, env.KV, inv.email, { ...invitationMessage({ url, workspaceName, inviterName, role: inv.role }), replyTo }, url, cfg.ok && cfg.e2e, "invite");
 }
 
 /**

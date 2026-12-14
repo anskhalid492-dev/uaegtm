@@ -79,7 +79,7 @@ export function invitationMessage(o: { url: string; workspaceName: string | null
 }
 
 /** Sends any message under the same rules as sign-in links (production: everyone; elsewhere: allow-list or test outbox). */
-export async function deliver(env: MailEnv, kv: OutboxKv | undefined, to: string, msg: { subject: string; html: string; text: string }, url: string, e2e = false, kind: "magic" | "invite" = "magic"): Promise<"sent" | "skipped"> {
+export async function deliver(env: MailEnv, kv: OutboxKv | undefined, to: string, msg: { subject: string; html: string; text: string; replyTo?: string }, url: string, e2e = false, kind: "magic" | "invite" = "magic"): Promise<"sent" | "skipped"> {
   const how = deliveryFor(env, to, e2e);
   if (how === "skip") {
     console.log("email not sent: recipient not allowed outside production", { kind });
@@ -97,6 +97,6 @@ export async function deliver(env: MailEnv, kv: OutboxKv | undefined, to: string
   return "sent";
 }
 
-export async function deliverMagicLink(env: MailEnv, kv: OutboxKv | undefined, to: string, url: string, e2e = false): Promise<void> {
-  await deliver(env, kv, to, magicLinkMessage(url), url, e2e, "magic");
+export async function deliverMagicLink(env: MailEnv, kv: OutboxKv | undefined, to: string, url: string, e2e = false, replyTo?: string): Promise<void> {
+  await deliver(env, kv, to, { ...magicLinkMessage(url), replyTo }, url, e2e, "magic");
 }

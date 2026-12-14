@@ -219,6 +219,8 @@ const ACTION_LABELS: Record<AuditAction, string> = {
   "privacy.suppression_applied": "Suppression applied",
   "privacy.suppression_lifted": "Suppression lifted",
   "privacy.suppression_replayed": "Suppressions restored from journal",
+  "settings.contact_email_changed": "Contact email changed",
+  "settings.test_email_sent": "Test email sent",
 };
 
 function targetLink(r: AuditRow) {

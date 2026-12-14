@@ -55,7 +55,9 @@ export type AuditAction =
   | "credits.trial_override"
   | "privacy.suppression_applied"
   | "privacy.suppression_lifted"
-  | "privacy.suppression_replayed";
+  | "privacy.suppression_replayed"
+  | "settings.contact_email_changed"
+  | "settings.test_email_sent";
 
 export type AuditEntry = {
   actor: string;

@@ -72,7 +72,7 @@ export const ADMIN_NAV: NavSection[] = [
   {
     label: "System",
     items: [
-      { label: "General settings", slug: "settings", status: "planned", phase: "Phase 2", purpose: "Platform-wide settings." },
+      { label: "General settings", slug: "settings", status: "available", purpose: "Platform-wide settings such as the official contact email." },
       { label: "Security", slug: "security", status: "planned", phase: "Phase 2", purpose: "Admin access, sessions and security review results." },
       { label: "Audit logs", slug: "audit-logs", status: "available", purpose: "Every administrative action, who did it and when." },
       { label: "Backup management", slug: "backups", status: "available", purpose: "Scheduled database backups, history, retention and restores." },
