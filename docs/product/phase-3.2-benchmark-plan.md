@@ -31,22 +31,32 @@
 
 Every number is reported with the dataset size, the query and the D1 rows read/written it caused.
 
-## 5. Cost of running it (from a local measurement, to be replaced by real figures)
-Measured on 240 synthetic records with the current Normalise step: **≈ 32 rows inserted per business** (local ≈ 25, of which field history ≈ 12.6; identity ≈ 6.7), before index writes, which D1 also counts as rows written ([D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/), checked 2026-12-14: 50M rows written included per month, then $1 per million).
+## 5. Cost (measured on the real D1 engine, 2026-12-14)
+Measured with `meta.rows_written` (what D1 bills, index writes included) on the 240-business synthetic dataset, local workerd D1:
 
-| Load | Rows written (lower bound) | Above the 50M included | Approx. cost |
-|---|---|---|---|
-| 100k | ≈ 3.2M | none | $0 |
-| 1M | ≈ 32M | none, if nothing else writes that month | $0 |
-| 5M | ≈ 160M | ≈ 110M | ≈ $110+ |
-| 10M | ≈ 320M | ≈ 270M | ≈ $270+ |
+| Step | Billable rows written per business | Storage per business |
+|---|---|---|
+| Import (staged copy) | ≈ 6 | most of the ≈ 14 KB local total (raw fields kept as JSON) |
+| Normalise, Local Business DB | ≈ 83 | (in the local total) |
+| Normalise, identity DB | ≈ 26 | ≈ 3.6 KB |
+| Publish (search rows) | ≈ 6 | |
+| **Full pipeline** | **≈ 122** | **≈ 18 KB** |
+| **Lean search-shaped load** (locations + categories + search rows only) | **≈ 14** | **≈ 1.2 KB** |
 
-Storage: one D1 database holds at most 10 GB. Per-record storage is measured in the 100k run; if it is several KB, 5M+ records need sharding anyway.
+Included on Workers Paid each month: 50M rows written, 25B rows read, 5 GB D1 storage across the account ([D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/)); Workflows 500,000 steps and 1 GB-month state ([Workflows pricing](https://developers.cloudflare.com/workflows/reference/pricing/)), checked 2026-12-14.
 
-**Recommendation:** run 100k, 500k and 1M (within the included allowance). Decide on 5M/10M after seeing the 1M results; the larger runs may be cheaper with the optimisation below.
+Consequences:
+- 1M businesses through the full pipeline ≈ 122M writes and ≈ 18 GB: over the write allowance, over the account storage allowance and over the 10 GB per-database cap. **Not possible within the allowance.**
+- 1M businesses as a lean load ≈ 14M writes and ≈ 1.2 GB: within the allowance with a wide margin.
 
-## 6. Optimisation to test before the large runs
-Field history is 40% of all rows written. Storing it as **one JSON row per business per source** instead of one row per field would cut rows written by roughly a third. It keeps the same information and is still queryable. It changes the schema, so it would be proposed with the 1M results, not done before.
+## 5a. Cost-free approach (proposed to the founder)
+1. **Search benchmark on a lean load:** 10 batches of 100k into dedicated benchmark databases, generated inside a Workflow (no files, no R2), written in chunks; search measured at 100k, 500k, 1M. Search reads only these tables, so its numbers are real.
+2. **Full pipeline on a 20k sample** (≈ 2.4M writes, ≈ 0.4 GB) to measure Normalise throughput and the identity design; large-scale figures for it are extrapolated and labelled as such.
+3. **Meter and stop:** every write's `rows_written` is summed per batch; before each batch the Workflow checks account-wide month-to-date usage (GraphQL Analytics: D1 rows and storage, Workers requests and CPU, Workflows) and pauses if the batch would cross the allowance minus a safety margin (20% of writes and storage kept for normal platform use). It resumes after the next billing cycle.
+4. **Benchmark databases are deleted** after the report (storage is billed per month).
+
+## 6. The Normalise write cost must come down before real loads
+≈ 122 writes and ≈ 18 KB per business would make the real data (~1M B2B records plus ~50 local databases) expensive to load and too large for one database. Candidates, measured on the 20k sample before and after: field history as **one JSON row per business per source** (it is the largest share); **skip unchanged records** on re-normalising (content hash) instead of deleting and re-inserting children; drop indexes the queries don't use; remove staged copies after a batch is published (the raw file stays in R2). Same information kept; schema change proposed with numbers.
 
 ## 7. Outcomes and next decisions
 - D1 fast enough → continue on D1 (P3-D2).
