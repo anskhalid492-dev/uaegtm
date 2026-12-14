@@ -56,13 +56,14 @@ Last updated: 2026-12-13 (Phase 2 start). Only the founder moves items to **Conf
 | P-02 | Build the billing core + **one** adapter first (the MoR, since it handles tax without a registered entity), then add the second | Three adapters at once triples webhook/refund/tax edge cases before the first customer exists | [billing](../billing/payments.md) |
 | P-03 | Provider credentials stay in **Worker secrets**; the admin panel shows status, test connectivity and non-secret config (price IDs, enabled, default) but does not store raw API keys in D1 | Keeping secrets out of the database limits the blast radius of an SQL bug or a leaked backup. Alternative: encrypted-at-rest in D1 with a key in a Worker secret | [billing](../billing/payments.md) |
 | P-10 | Playwright smoke tests against staging from Phase 2 (Vitest unit tests are live) | Catch UI regressions before production | [deployment](../operations/deployment.md) |
+| P-11 | **Credits ledger (Phase 2.4):** workspace-owned credits; allocation lots with their own expiry; append-only ledger with idempotency keys; balance, lot and duplicate guards enforced by database constraints in one atomic D1 batch; hold → settle / release for slow jobs; admin-editable costs (test values); permanent per-workspace unlocks; billing calls the same service, providers never touch balances | Auditable, safe under concurrency on D1 (no interactive transactions), independent of payment providers | [ADR-0007](ADR-0007-credits-ledger.md) |
 
 ## Open (need input or evidence)
 
 | ID | Question | Blocks |
 |---|---|---|
 | O-01 | ~~Sample files~~ Received 2026-12-12 (70 B2B rows, 34 local rows), see [profile](../data/sample-profile-2026-12-12.md). Still needed: full-size files for staging benchmarks | Benchmarks |
-| O-03 | Pricing: plans, credit costs per action, trial | Billing implementation |
+| O-03 | Pricing: plans, credit costs per action, trial. Credit policy questions D1–D11 (expiry, rollover, order of use, annual drip, changed contacts, bad-data refunds, trial abuse, chargebacks, exports, member visibility) in [ADR-0007](ADR-0007-credits-ledger.md) | Billing implementation; costs can stay test values until then |
 | O-04 | First target customer segment (assumed: agencies) | Onboarding, positioning |
 | O-06 | Creator data source (official APIs vs a licensed provider) | Phase 5 |
 | O-07 | Search engine choice if D1 fails benchmarks (Postgres via Hyperdrive vs a dedicated engine) | Decided only after benchmarks |
