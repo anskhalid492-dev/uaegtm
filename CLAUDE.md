@@ -133,7 +133,8 @@ Full guide: [`docs/brand/brand.md`](docs/brand/brand.md).
 - **Separate D1 databases:** `core` (accounts, workspaces, billing, credits ledger, lists, audit, privacy requests), `b2b`, `local`, `creator` (later). Each stays well under D1's 10 GB per-database limit.
 - **Do not finalize intelligence schemas on assumptions.** Inspect the founder's real sample files first (columns, types, completeness, relationships), then design.
 - Schemas must support: multiple sources per record, flexible column mapping, enrichment, duplicate management (merge/unmerge), continuous refreshes, and per-field provenance where it matters.
-- Changes go through migrations only: `migrations/core`, `migrations/b2b`, `migrations/local` (one folder per D1 binding: `DB`, `B2B_DB`, `LOCAL_DB`). The build applies them per environment. Never edit a shipped migration; add a new one.
+- Changes go through migrations only: `migrations/core`, `migrations/b2b`, `migrations/local`, `migrations/identity` (one folder per D1 binding: `DB`, `B2B_DB`, `LOCAL_DB`, `IDENTITY_DB`). The build applies them per environment (`DATABASES` in `scripts/lib/deploy-target.mjs`; identity is staging-only until Phase 3 reaches production). Never edit a shipped migration; add a new one.
+- **Table rebuilds** (SQLite can't alter a CHECK): `DROP TABLE` on a table other rows reference fails once those rows exist, even with `defer_foreign_keys`. Rebuild the referencing tables too (new child pointing at the new parent, drop child, drop parent, rename both), and test the upgrade **with data** on real D1 (`src/lib/backups/upgrade.d1.test.ts`). Empty-database tests don't catch this.
 - Timestamps are ISO-8601 UTC. Convert to `Asia/Dubai` only in the UI.
 - Multi-tenancy: every customer-owned row carries `workspace_id`; access is checked in code (D1 has no row-level security).
 - Money is stored as integer minor units plus a currency code.
