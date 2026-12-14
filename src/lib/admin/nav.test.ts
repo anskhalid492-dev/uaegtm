@@ -31,7 +31,7 @@ describe("admin navigation registry", () => {
 
   it("only implemented pages are marked available", () => {
     const available = allNavItems().filter((i) => i.status === "available").map((i) => i.slug);
-    expect(available).toEqual(["", "system-health", "data-overview", "data-profiling", "review-queue", "taxonomy", "geography", "imports", "data-sources", "column-mapping", "jobs", "customers", "workspaces", "credits", "settings", "audit-logs", "backups", "launch-controls", "design-system"]);
+    expect(available).toEqual(["", "system-health", "data-overview", "data-profiling", "review-queue", "taxonomy", "geography", "local-businesses", "imports", "data-sources", "column-mapping", "duplicates", "jobs", "customers", "workspaces", "credits", "settings", "audit-logs", "backups", "launch-controls", "design-system"]);
     // "Available" must mean a real page exists, not the planned-section fallback.
     for (const slug of available) {
       expect(existsSync(join(__dirname, "../../app/admin/(panel)", slug, "page.tsx")), slug).toBe(true);

@@ -236,6 +236,9 @@ const ACTION_LABELS: Record<AuditAction, string> = {
   "datamgmt.review_resolved": "Review item closed",
   "datamgmt.normalize_started": "Normalisation started",
   "datamgmt.normalize_completed": "Normalisation finished",
+  "identity.match_decided": "Duplicate/branch decided",
+  "identity.match_undone": "Duplicate/branch decision undone",
+  "local.record_corrected": "Business record corrected",
 };
 
 function targetLink(r: AuditRow) {

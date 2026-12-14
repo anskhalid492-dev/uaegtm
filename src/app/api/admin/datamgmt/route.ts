@@ -3,11 +3,13 @@ import { clientIp, json, readJson } from "@/lib/http";
 import { importEnv } from "@/lib/imports/env";
 import { resolveItem, runChecks, type ResolveInput } from "@/lib/datamgmt/review";
 import type { Product } from "@/lib/data-sources/model";
+import { decideCandidate, undoDecision, type Decision } from "@/lib/identity/review";
 import { cancelNormalize, startNormalize } from "@/lib/normalize/batch";
+import { correctField, type CorrectableField } from "@/lib/normalize/records";
 
 export const dynamic = "force-dynamic";
 
-// Data management: run dataset checks, close review items (3.0); start / cancel the Normalise step (3.1).
+// Data management: run dataset checks, close review items (3.0); Normalise, duplicate/branch decisions and record corrections (3.1).
 export async function POST(request: Request) {
   const auth = await requireAdminApi(request);
   if (!auth.ok) return auth.response;
@@ -37,6 +39,17 @@ export async function POST(request: Request) {
   if (b.action === "normalize.cancel") {
     const ok = await cancelNormalize(env.intakeFor("local"), typeof b.batchId === "string" ? b.batchId : "");
     return ok ? json({ ok: true }) : json({ error: "Only a running step can be cancelled." }, 409);
+  }
+  const str = (v: unknown) => (typeof v === "string" ? v : "");
+  if (b.action === "match.decide" || b.action === "match.undo") {
+    if (!env.identity) return json({ error: "The identity database exists on staging only for now." }, 503);
+    const d = { identity: env.identity, local: env.intakeFor("local"), core: env.core };
+    const r = b.action === "match.decide" ? await decideCandidate(d, str(b.id), str(b.decision) as Decision, str(b.reason), actor) : await undoDecision(d, str(b.id), str(b.reason), actor);
+    return r.ok ? json(r) : json({ error: r.error }, r.status);
+  }
+  if (b.action === "record.correct") {
+    const r = await correctField({ local: env.intakeFor("local"), core: env.core }, str(b.id), str(b.field) as CorrectableField, typeof b.value === "string" ? b.value : null, str(b.reason), Number(b.version), actor);
+    return r.ok ? json(r) : json({ error: r.error }, r.status);
   }
   return json({ error: "Unknown action." }, 400);
 }

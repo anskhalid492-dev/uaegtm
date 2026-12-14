@@ -6,6 +6,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { createHash, createHmac, pbkdf2Sync, randomBytes } from "node:crypto";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { experimental_readRawConfig } from "wrangler";
 
 const PORT = 8799;
 const STATE = ".wrangler/e2e-state";
@@ -43,24 +44,39 @@ const now = Math.floor(Date.now() / 1000);
 const body = b64url(JSON.stringify({ sub: EMAIL, iat: now, exp: now + 6 * 3600, cv }));
 const token = `${body}.${b64url(createHmac("sha256", sessionSecret).update(body).digest())}`;
 
+// The production config plus what Phase 3.1 needs and production doesn't have yet (staging and previews
+// only): a local identity database and the Normalise workflow. Generated, never committed.
+const CONFIG = ".wrangler-e2e.json";
+const { rawConfig } = experimental_readRawConfig({ config: "wrangler.jsonc" });
+const { env: _envs, ...top } = rawConfig;
+writeFileSync(
+  CONFIG,
+  JSON.stringify({
+    ...top,
+    d1_databases: [...top.d1_databases, { binding: "IDENTITY_DB", database_name: "e2e-identity", database_id: "00000000-0000-4000-8000-0000000000e2", migrations_dir: "migrations/identity" }],
+    workflows: [...top.workflows, { name: "uaegtm-e2e-normalize", binding: "NORMALIZE_WORKFLOW", class_name: "NormalizeWorkflow" }],
+  }),
+);
+
 rmSync(STATE, { recursive: true, force: true });
-for (const db of ["DB", "B2B_DB", "LOCAL_DB"]) {
-  const r = spawnSync("npx", ["wrangler", "d1", "migrations", "apply", db, "--local", "--persist-to", STATE], { stdio: "ignore" });
+for (const db of ["DB", "B2B_DB", "LOCAL_DB", "IDENTITY_DB"]) {
+  const r = spawnSync("npx", ["wrangler", "d1", "migrations", "apply", db, "--local", "--persist-to", STATE, "-c", CONFIG], { stdio: "ignore" });
   if (r.status !== 0) {
     console.error(`e2e: migrating ${db} failed`);
     process.exit(1);
   }
 }
-writeFileSync(".dev.vars", `${MARKER}, deleted by e2e/teardown.ts\nADMIN_PASSWORD_HASH="${passwordHash}"\nADMIN_TOTP_SECRET="${totpSecret}"\nADMIN_SESSION_SECRET="${sessionSecret}"\nBETTER_AUTH_SECRET="${b64url(randomBytes(32))}"\nTURNSTILE_SECRET_KEY="1x0000000000000000000000000000000AA"\nPRIVACY_HASH_KEY_1="${randomBytes(32).toString("base64")}"\n`);
+writeFileSync(".dev.vars", `${MARKER}, deleted by e2e/teardown.ts\nADMIN_PASSWORD_HASH="${passwordHash}"\nADMIN_TOTP_SECRET="${totpSecret}"\nADMIN_SESSION_SECRET="${sessionSecret}"\nBETTER_AUTH_SECRET="${b64url(randomBytes(32))}"\nTURNSTILE_SECRET_KEY="1x0000000000000000000000000000000AA"\nPRIVACY_HASH_KEY_1="${randomBytes(32).toString("base64")}"\nPRIVACY_DEDUP_KEY_1="${randomBytes(32).toString("base64")}"\nPRIVACY_ENC_KEY_1="${randomBytes(32).toString("base64")}"\n`);
 writeFileSync("e2e/.auth.json", JSON.stringify({ email: EMAIL, token }));
 
 // Customer auth runs in its guarded local test mode (src/lib/auth/config.ts e2eLocal): no Turnstile,
 // sign-in links go to a KV outbox the tests read. It needs a non-production APP_ENV and a localhost URL.
 const vars = ["APP_ENV:development", "E2E_MODE:local", `PUBLIC_APP_URL:http://localhost:${PORT}`].flatMap((v) => ["--var", v]);
-const child = spawn("npx", ["wrangler", "dev", "--local", "--port", String(PORT), "--persist-to", STATE, ...vars], { stdio: "inherit" });
+const child = spawn("npx", ["wrangler", "dev", "--local", "--port", String(PORT), "--persist-to", STATE, "-c", CONFIG, ...vars], { stdio: "inherit" });
 const cleanup = () => {
   rmSync(".dev.vars", { force: true });
   rmSync("e2e/.auth.json", { force: true });
+  rmSync(CONFIG, { force: true });
 };
 for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => (child.kill(sig), cleanup(), process.exit(0)));
 child.on("exit", (code) => (cleanup(), process.exit(code ?? 0)));

@@ -8,4 +8,5 @@ export default function teardown() {
   const devVars = path.join(root, ".dev.vars");
   if (existsSync(devVars) && readFileSync(devVars, "utf8").startsWith("# e2e only")) rmSync(devVars);
   rmSync(path.join(__dirname, ".auth.json"), { force: true });
+  rmSync(path.join(root, ".wrangler-e2e.json"), { force: true });
 }

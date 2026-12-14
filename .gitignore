@@ -50,3 +50,4 @@ next-env.d.ts
 e2e/.auth.json
 test-results/
 playwright-report/
+.wrangler-e2e.json

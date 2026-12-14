@@ -251,6 +251,11 @@ export async function normalizeChunk(deps: NormalizeDeps, batchId: string, limit
   if (idStmts.length) await deps.identity.batch(idStmts);
 
   // 3. Local DB (one atomic batch): drafts and children; linked records add provenance only.
+  const { results: corr } = plans.length
+    ? await deps.local.prepare("SELECT location_id, field FROM location_corrections WHERE location_id IN (SELECT value FROM json_each(?))").bind(j(plans.map((p) => p.locId))).all<{ location_id: string; field: string }>()
+    : { results: [] };
+  ctx.corrections = new Map();
+  for (const c of corr) ctx.corrections.set(c.location_id, [...(ctx.corrections.get(c.location_id) ?? []), c.field]);
   const localStmts: DbStatement[] = [];
   for (const p of plans) localStmts.push(...(await locationStatements(deps.local, p, src, batch, ctx, at)));
   if (localStmts.length) await deps.local.batch(localStmts);
@@ -298,7 +303,7 @@ async function loadContext(core: Db, sourceId: string, jobId: string) {
   const mapping = job?.mapping ? (JSON.parse(job.mapping) as JobMapping) : null;
   for (const f of Object.values(mapping?.files ?? {})) for (const c of f.columns) if (c.action === "map" && !headerOf.has(c.target)) headerOf.set(c.target, c.header);
   const classOf = (header: string | null, target: string | null): FieldClass => (header && stored.get(header)) || suggestClass(header ?? "", target, source?.usage_permission ?? "pending");
-  return { normalize: { geo, categories }, headerOf, classOf };
+  return { normalize: { geo, categories }, headerOf, classOf, corrections: new Map<string, string[]>() };
 }
 
 /** The value behind a provenance field name, for change detection (hashed, never stored twice). */
@@ -329,6 +334,19 @@ async function locationStatements(local: Db, p: Plan, src: string, batch: BatchR
         )
         .bind(locId, p.orgId, src, staged.record_key, d.name, d.nameNormalized || d.name.toLowerCase(), d.emirateCode, d.placeId, d.address, d.street, d.lat, d.lng, d.businessStatus, d.description, d.website, d.domain, batch.batch_id, d.ruleVersion, at, at),
     );
+    // Admin corrections win over source values (they survive every re-normalisation).
+    out.push(
+      local
+        .prepare(
+          `UPDATE locations SET
+             name = COALESCE((SELECT value FROM location_corrections WHERE location_id = ?1 AND field = 'name'), name),
+             business_status = COALESCE((SELECT value FROM location_corrections WHERE location_id = ?1 AND field = 'business_status'), business_status),
+             place_id = CASE WHEN EXISTS (SELECT 1 FROM location_corrections WHERE location_id = ?1 AND field = 'place_id') THEN (SELECT value FROM location_corrections WHERE location_id = ?1 AND field = 'place_id') ELSE place_id END,
+             website = CASE WHEN EXISTS (SELECT 1 FROM location_corrections WHERE location_id = ?1 AND field = 'website') THEN (SELECT value FROM location_corrections WHERE location_id = ?1 AND field = 'website') ELSE website END
+           WHERE id = ?1 AND EXISTS (SELECT 1 FROM location_corrections WHERE location_id = ?1)`,
+        )
+        .bind(locId),
+    );
     // Children are replaced as a whole (the location is a draft).
     for (const t of ["location_categories", "opening_hours", "social_profiles", "external_ids"]) out.push(local.prepare(`DELETE FROM ${t} WHERE location_id = ?`).bind(locId));
     out.push(local.prepare("DELETE FROM location_attributes WHERE location_id = ? AND source_id = ?").bind(locId, src));
@@ -342,6 +360,7 @@ async function locationStatements(local: Db, p: Plan, src: string, batch: BatchR
   // Provenance: this source record's rows are replaced; a linked record's values are kept as
   // alternatives (selected = 0): the existing value is never overwritten by the newest one.
   out.push(local.prepare("DELETE FROM field_provenance WHERE location_id = ? AND source_id = ? AND staged_record_id = ?").bind(locId, src, staged.id));
+  const corrected = new Set((ctx.corrections.get(locId) ?? []).map((f) => (f === "place_id" ? "place_id" : f)));
   const prov = async (field: string, from: string | null, target: string | null, hash: string, verification: "unverified" | "format_valid") => {
     const header = target ? (ctx.headerOf.get(target) ?? null) : from;
     const cls = ctx.classOf(header, target);
@@ -351,7 +370,7 @@ async function locationStatements(local: Db, p: Plan, src: string, batch: BatchR
           `INSERT INTO field_provenance (location_id, field, source_id, job_id, staged_record_id, original_column, rule_version, observed_at, value_hash, licence_class, privacy_class, verification, selected)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
-        .bind(locId, field, src, batch.job_id, staged.id, header, d.ruleVersion, staged.updated_at, hash, cls.licence, cls.privacy, verification, own ? 1 : 0),
+        .bind(locId, field, src, batch.job_id, staged.id, header, d.ruleVersion, staged.updated_at, hash, cls.licence, cls.privacy, verification, own && !corrected.has(field) ? 1 : 0),
     );
   };
   for (const o of d.origins) {

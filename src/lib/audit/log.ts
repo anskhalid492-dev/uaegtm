@@ -72,7 +72,10 @@ export type AuditAction =
   | "datamgmt.checks_run"
   | "datamgmt.review_resolved"
   | "datamgmt.normalize_started"
-  | "datamgmt.normalize_completed";
+  | "datamgmt.normalize_completed"
+  | "identity.match_decided"
+  | "identity.match_undone"
+  | "local.record_corrected";
 
 export type AuditEntry = {
   actor: string;
