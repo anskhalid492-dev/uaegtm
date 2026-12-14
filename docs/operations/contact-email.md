@@ -1,6 +1,6 @@
 # Official contact inbox: hello@uaegtm.com (L2, C-44)
 
-Status: **Confirmed** address and mailbox (founder, 2026-12-14): a **Hostinger Mail** mailbox. Setup **in progress**; not complete until inbound, outbound, reply and app-email tests pass.
+Status: **Confirmed** address and mailbox (founder, 2026-12-14): a **Hostinger Mail** mailbox. Setup **in progress** (2026-12-14): steps 1–6 done and verified (records checked from outside via dns.google; inbound received; outbound from Hostinger to Gmail with SPF, DKIM and DMARC all PASS). Remaining: reply test, and the app-email Reply-To test, which needs the General settings feature in production.
 
 `hello@uaegtm.com` is the official support **and** privacy contact. The app never hardcodes it: it's a setting in **Admin → System → General settings** (default `hello@uaegtm.com`), used by privacy pages, forms, policies, support pages and as Reply-To on system emails (`src/lib/settings/contact.ts`).
 
