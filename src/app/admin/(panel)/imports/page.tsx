@@ -18,7 +18,7 @@ export default async function ImportsPage({ searchParams }: PageProps<"/admin/im
     <>
       <PageHeader
         title="Import center"
-        description="Upload a source's files, check what's in them and map their columns. Profiling, validation and the import itself arrive in Phase 1B.4."
+        description="Upload a source's files, map their columns, profile and validate them, then import them as staged (unpublished) records."
         actions={
           <Link href="/admin/imports/new" className={buttonClass()}>
             New import

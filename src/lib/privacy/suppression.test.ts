@@ -173,15 +173,28 @@ describe("2.6a safeguards", () => {
     await expect(checkSubjects(ctx, sub("anyone@example.test"))).rejects.toThrow(/behind/);
   });
 
-  it("journal write failure: the suppression still applies at once, and the cron journals it later", async () => {
+  it("founder scenario: DB write ok, backup write fails, restore before the cron: never acknowledged, so never silently lost", async () => {
     ctx.journal.failWrites = true;
-    expect(await apply(ctx, "late@example.test")).toMatchObject({ ok: true });
+    const r = await apply(ctx, "late@example.test");
+    // 1–3: approved, database written, backup storage failed → NOT acknowledged.
+    expect(r).toMatchObject({ ok: false, code: "not_durable" });
+    // The database already protects meanwhile.
     ctx.journal.failWrites = false;
     expect(isBlocked((await checkSubjects(ctx, sub("late@example.test"))).get("s"))).toBe(true);
-    expect(await core.prepare("SELECT COUNT(*) AS n FROM suppression_registry WHERE journaled_at IS NULL").first()).toEqual({ n: 1 });
-    expect(await journalPending(core, ctx.journal)).toBe(1);
-    // Now a restore keeps it.
+    // 4: a restore before anything journalled it loses the database row. Because it was never
+    // acknowledged, the request is still open (2.6b) and the requester was told nothing.
+    // 5: retrying the same suppression (idempotent) journals it and only then acknowledges it.
+    const again = await apply(ctx, "late@example.test");
+    expect(again).toMatchObject({ ok: true, existing: true });
     expect(isBlocked((await checkSubjects({ ...ctx, core: createTestDb("core") }, sub("late@example.test"))).get("s"))).toBe(true);
+  });
+
+  it("an unacknowledged suppression is also journalled by the cron, after which a restore keeps it", async () => {
+    ctx.journal.failWrites = true;
+    expect(await apply(ctx, "cron@example.test")).toMatchObject({ ok: false, code: "not_durable" });
+    ctx.journal.failWrites = false;
+    expect(await journalPending(core, ctx.journal)).toBe(1);
+    expect(isBlocked((await checkSubjects({ ...ctx, core: createTestDb("core") }, sub("cron@example.test"))).get("s"))).toBe(true);
   });
 
   it("database write failure after the journal write over-protects, never under-protects", async () => {

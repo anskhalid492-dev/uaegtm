@@ -34,10 +34,20 @@ export class PrivacyUnavailable extends Error {
 
 const entryKey = (e: JournalEntry) => `${JOURNAL_PREFIX}${e.at}_${e.action === "applied" ? e.row.id : e.id}_${e.action}.json`;
 
-/** Writes the entry, then moves the head forward (never backwards). Throws if either fails. */
+/** Writes the entry, then moves the head forward (never backwards). Retries briefly; throws if it can't. */
 export async function journalWrite(store: JournalStore, e: JournalEntry) {
-  await store.put(entryKey(e), JSON.stringify(e));
-  await advanceHead(store, e.at);
+  let last: unknown;
+  for (let i = 0; i < 3; i++) {
+    try {
+      await store.put(entryKey(e), JSON.stringify(e));
+      await advanceHead(store, e.at);
+      return;
+    } catch (err) {
+      last = err;
+      await new Promise((r) => setTimeout(r, 50 * (i + 1)));
+    }
+  }
+  throw last;
 }
 
 async function advanceHead(store: JournalStore, at: string) {
@@ -145,18 +155,26 @@ export async function replayJournal(core: Db, store: JournalStore, actor: string
  * cron. Until then they protect from the database alone; the head can't move past them, because
  * the head only moves when a journal write succeeds.
  */
+type RegistryRow = Record<string, string | number | null> & { id: string; created_at: string; status: string; closed_at: string | null; closed_by: string | null; close_basis: string | null; superseded_by: string | null };
+
+/** Journals one registry row (its creation and, if closed, its closing) and marks it journaled. Throws on failure. */
+export async function journalRow(core: Db, store: JournalStore, r: RegistryRow): Promise<void> {
+  const { journaled_at: _skip, status, closed_at, closed_by, close_basis, superseded_by, ...row } = r;
+  void _skip;
+  await journalWrite(store, { action: "applied", at: r.created_at, row: row as typeof row & { id: string } });
+  if (status === "lifted" && closed_at) await journalWrite(store, { action: "lifted", at: closed_at, id: r.id, closed_by: closed_by!, close_basis: close_basis! });
+  if (status === "superseded" && closed_at) await journalWrite(store, { action: "superseded", at: closed_at, id: r.id, closed_by: closed_by!, superseded_by: superseded_by! });
+  await core.prepare("UPDATE suppression_registry SET journaled_at = ? WHERE id = ?").bind(nowIso(), r.id).run();
+}
+
+/**
+ * Journals database changes whose journal write failed earlier (journaled_at IS NULL). Run by the
+ * cron. Such changes were never acknowledged as complete (see applySuppression), but they already
+ * protect from the database.
+ */
 export async function journalPending(core: Db, store: JournalStore): Promise<number> {
-  const { results } = await core
-    .prepare("SELECT * FROM suppression_registry WHERE journaled_at IS NULL ORDER BY created_at LIMIT 500")
-    .all<Record<string, string | number | null> & { id: string; created_at: string; status: string; closed_at: string | null; closed_by: string | null; close_basis: string | null; superseded_by: string | null }>();
-  for (const r of results) {
-    const { journaled_at: _skip, status, closed_at, closed_by, close_basis, superseded_by, ...row } = r;
-    void _skip;
-    await journalWrite(store, { action: "applied", at: r.created_at, row: row as typeof row & { id: string } });
-    if (status === "lifted" && closed_at) await journalWrite(store, { action: "lifted", at: closed_at, id: r.id, closed_by: closed_by!, close_basis: close_basis! });
-    if (status === "superseded" && closed_at) await journalWrite(store, { action: "superseded", at: closed_at, id: r.id, closed_by: closed_by!, superseded_by: superseded_by! });
-    await core.prepare("UPDATE suppression_registry SET journaled_at = ? WHERE id = ?").bind(nowIso(), r.id).run();
-  }
+  const { results } = await core.prepare("SELECT * FROM suppression_registry WHERE journaled_at IS NULL ORDER BY created_at LIMIT 500").all<RegistryRow>();
+  for (const r of results) await journalRow(core, store, r);
   return results.length;
 }
 

@@ -12,7 +12,7 @@ import { auditStatement } from "@/lib/audit/log";
 import { newId, nowIso, type Db, type DbStatement } from "@/lib/db/types";
 import { email as normEmail, linkedin as normLinkedin, phone as normPhone } from "@/lib/imports/normalize";
 import { hmacHex, sha256Hex, type PrivacyKeys } from "./keys";
-import { ensureReconciled, journalWrite, type JournalStore } from "./journal";
+import { ensureReconciled, journalRow, journalWrite, type JournalStore } from "./journal";
 
 export type IdentifierKind = "email" | "phone" | "linkedin" | "identity";
 export type Identifier = { kind: IdentifierKind; value: string };
@@ -82,7 +82,7 @@ export type SuppressionInput = {
 const FIELD = /^[a-z][a-z0-9_.]{0,63}$/;
 const REF = /^[A-Za-z0-9_.:|/-]{3,300}$/;
 
-export type Fail = { ok: false; code: "invalid" | "not_found" | "conflict"; message: string };
+export type Fail = { ok: false; code: "invalid" | "not_found" | "conflict" | "not_durable"; message: string; id?: string };
 const fail = (code: Fail["code"], message: string): Fail => ({ ok: false, code, message });
 
 /**
@@ -125,7 +125,7 @@ export async function applySuppression(ctx: PrivacyCtx, input: SuppressionInput,
     )
     .bind(kind, scheme, keyVersion ?? 0, valueHash ?? "", ref ?? "", fieldsJson ?? "")
     .first<{ id: string }>();
-  if (existing) return { ok: true, id: existing.id, existing: true };
+  if (existing) return acknowledge(ctx, existing.id, true);
 
   const id = newId();
   const at = nowIso();
@@ -157,11 +157,32 @@ export async function applySuppression(ctx: PrivacyCtx, input: SuppressionInput,
         .prepare("SELECT id FROM suppression_registry WHERE status = 'active' AND kind = ? AND scheme = ? AND COALESCE(value_hash, '') = ? AND COALESCE(ref, '') = ? AND COALESCE(fields, '') = ?")
         .bind(kind, scheme, valueHash ?? "", ref ?? "", fieldsJson ?? "")
         .first<{ id: string }>();
-      if (again) return { ok: true, id: again.id, existing: true };
+      if (again) return acknowledge(ctx, again.id, true);
     }
     throw e;
   }
-  return { ok: true, id, existing: false };
+  return journaledAt ? { ok: true, id, existing: false } : acknowledge(ctx, id, false);
+}
+
+const NOT_DURABLE =
+  "The suppression is applied in the database, but it could not be saved to backup storage, so it is not confirmed yet. Try again; until it is confirmed, don't tell the requester it is complete.";
+
+/**
+ * A suppression is acknowledged (ok: true) only once it is in the R2 journal as well as the
+ * database, so a later database restore can't lose it. If the journal can't be written, the caller
+ * gets "not_durable": the database already protects, the cron keeps retrying, and the request must
+ * not be reported as complete.
+ */
+async function acknowledge(ctx: PrivacyCtx, id: string, existing: boolean): Promise<{ ok: true; id: string; existing: boolean } | Fail> {
+  const row = await ctx.core.prepare("SELECT * FROM suppression_registry WHERE id = ?").bind(id).first<Parameters<typeof journalRow>[2]>();
+  if (row && row.journaled_at === null) {
+    try {
+      await journalRow(ctx.core, ctx.journal, row);
+    } catch {
+      return { ok: false, code: "not_durable", message: NOT_DURABLE, id };
+    }
+  }
+  return { ok: true, id, existing };
 }
 
 /**

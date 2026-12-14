@@ -45,10 +45,14 @@ beforeAll(async () => {
     JSON.stringify({
       name: "uaegtm-credits-d1-test",
       compatibility_date: "2026-12-01",
-      d1_databases: [{ binding: "DB", database_name: "credits-d1-test", database_id: "00000000-0000-4000-8000-000000000000", migrations_dir: join(ROOT, "migrations/core") }],
+      d1_databases: [
+        { binding: "DB", database_name: "credits-d1-test", database_id: "00000000-0000-4000-8000-000000000000", migrations_dir: join(ROOT, "migrations/core") },
+        // Stands in for a database restored from before the privacy tests ran.
+        { binding: "RESTORED", database_name: "restored-d1-test", database_id: "00000000-0000-4000-8000-000000000001", migrations_dir: join(ROOT, "migrations/core") },
+      ],
     }),
   );
-  execFileSync("npx", ["wrangler", "d1", "migrations", "apply", "DB", "--local", "--persist-to", join(dir, "state"), "-c", cfg], { cwd: ROOT, env: { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" }, stdio: "pipe" });
+  for (const b of ["DB", "RESTORED"]) execFileSync("npx", ["wrangler", "d1", "migrations", "apply", b, "--local", "--persist-to", join(dir, "state"), "-c", cfg], { cwd: ROOT, env: { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" }, stdio: "pipe" });
   proxy = await getPlatformProxy({ configPath: cfg, persist: { path: join(dir, "state", "v3") } });
   db = (proxy.env as { DB: unknown }).DB as Db;
   for (const a of await listPricedActions(db)) {
@@ -225,6 +229,25 @@ describe("privacy (2.6a) on real D1", () => {
       expect(seen.size <= 1).toBe(true);
       expect((await suppressedIdentifiers(ctx, [{ kind: "email", value: email }])).size).toBe(1);
     }
+  });
+
+  it("restore on the real engine: a restored database reconciles before serving, and an unacknowledged suppression is never reported as done", async () => {
+    const restored = (proxy.env as { RESTORED: unknown }).RESTORED as Db;
+    const journal = memoryJournal();
+    const live = { ...ctx, journal };
+    expect(await applySuppression(live, { target: { kind: "email", value: "restore-d1@example.test" }, effect: "suppress", basis: "removal_request", reason: "Synthetic" }, "d1-test")).toMatchObject({ ok: true });
+    journal.failWrites = true;
+    expect(await applySuppression(live, { target: { kind: "email", value: "unacked-d1@example.test" }, effect: "suppress", basis: "removal_request", reason: "Synthetic" }, "d1-test")).toMatchObject({ ok: false, code: "not_durable" });
+    journal.failWrites = false;
+    const rctx = { ...ctx, core: restored, journal };
+    expect((await suppressedIdentifiers(rctx, [{ kind: "email", value: "restore-d1@example.test" }])).size).toBe(1);
+    // Retry acknowledges it (now journalled), and from then on a restore keeps it too.
+    expect(await applySuppression(live, { target: { kind: "email", value: "unacked-d1@example.test" }, effect: "suppress", basis: "removal_request", reason: "Retry" }, "d1-test")).toMatchObject({ ok: true });
+    expect((await suppressedIdentifiers(rctx, [{ kind: "email", value: "unacked-d1@example.test" }])).size).toBe(1);
+    // Journal unreadable → fail closed on the real engine as well.
+    journal.failReads = true;
+    await expect(suppressedIdentifiers(rctx, [{ kind: "email", value: "x@example.test" }])).rejects.toThrow(/unavailable/);
+    journal.failReads = false;
   });
 
   it("a suppressed identifier is blocked on re-import", async () => {
