@@ -20,7 +20,7 @@
 | | Before | After |
 |---|---|---|
 | **Billable rows written per business, full pipeline** (import + normalise + publish) | 122 | **43.1** |
-| Re-normalising unchanged records | 107.8 | **0** |
+| Re-normalising unchanged records | 107.8 | **0.03** (progress checkpoints only) |
 | Database size after 240 businesses: local / identity (KB, includes fixed overhead of empty tables) | 3296 / 836 | 2768 / 716 |
 
 ## What changed (local 0005, identity 0004–0005, ADR-0009 §9)
