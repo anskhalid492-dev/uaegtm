@@ -17,6 +17,7 @@ import type { BackupParams } from "./src/workflows/backup-workflow";
 // Cloudflare Workflow classes must be exported from the Worker entry.
 export { ImportWorkflow } from "./src/workflows/import-workflow";
 export { BackupWorkflow } from "./src/workflows/backup-workflow";
+export { NormalizeWorkflow } from "./src/workflows/normalize-workflow";
 
 type BackupStarter = { create(o: { id: string; params: BackupParams }): Promise<unknown> };
 

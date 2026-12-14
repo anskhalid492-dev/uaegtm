@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AccessDenied } from "@/components/admin/access-denied";
 import { ColumnsTable } from "@/components/admin/datamgmt/columns-table";
+import { NormalizePanel } from "@/components/admin/datamgmt/normalize-panel";
 import { RunChecks } from "@/components/admin/datamgmt/run-checks";
 import { EmptyState, PageHeader, Panel, StatusBadge } from "@/components/ui";
 import { getAdminAccess } from "@/lib/admin/guard";
@@ -11,6 +12,7 @@ import { KIND_LABEL, REVIEW_KINDS } from "@/lib/datamgmt/review";
 import { formatUaeTime } from "@/lib/format";
 import { importEnv } from "@/lib/imports/env";
 import { emirateName } from "@/lib/imports/transform";
+import { normalizeStatus } from "@/lib/normalize/status";
 
 export const dynamic = "force-dynamic";
 const n = (x: number) => x.toLocaleString("en-US");
@@ -25,6 +27,7 @@ export default async function DataProfilingPage({ params }: PageProps<"/admin/da
   if (!p) notFound();
   const ds = (await listDatasets(env.core, env.intakeFor)).find((d) => d.sourceId === id);
   const rows = p.dataRows;
+  const norm = p.source.product === "local" ? await normalizeStatus(env.core, env.intakeFor("local"), env.identity, id) : null;
   const c = p.checks?.summary;
   const damagedCols = p.columns.filter((x) => x.scientific > 0);
   const readiness: Array<{ label: string; ok: boolean; detail: string }> = [
@@ -34,7 +37,8 @@ export default async function DataProfilingPage({ params }: PageProps<"/admin/da
     { label: "Damaged columns", ok: damagedCols.length === 0, detail: damagedCols.length ? `${damagedCols.length} column(s) with values lost to Excel: re-export as text` : "None" },
     { label: "Places mapped", ok: !!c && c.geography.review === 0, detail: c ? `${n(c.geography.matched)} of ${n(c.records)} records` : "Run checks" },
     { label: "Categories mapped", ok: !!c && c.category.review === 0, detail: c ? `${n(c.category.matched)} of ${n(c.records)} records` : "Run checks" },
-    { label: "Normalised records and publishing", ok: false, detail: "Arrive in Phase 3.1" },
+    { label: "Normalised records", ok: norm?.batch?.status === "normalized", detail: norm?.batch ? `Normalise step: ${norm.batch.status}` : p.source.product === "local" ? "Not normalised yet" : "B2B arrives in Phase 3.7" },
+    { label: "Publishing", ok: false, detail: "Arrives in Phase 3.1c, after the checks above pass" },
   ];
 
   return (
@@ -84,6 +88,8 @@ export default async function DataProfilingPage({ params }: PageProps<"/admin/da
               ))}
             </ul>
           </Panel>
+
+          {norm && <NormalizePanel status={norm} available={!!env.identity && !!env.normalizeWorkflow} />}
 
           <Panel title={`Columns (${p.columns.length})`} description="Fill rate, type, damage and mapping for every source column, with its privacy and licence class.">
             <ColumnsTable

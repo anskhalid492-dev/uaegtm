@@ -60,6 +60,10 @@ test("data management: import, checks, profiling, review, taxonomy and geography
   await expect(page.getByRole("heading", { name: "Columns (8)" })).toBeVisible();
   await expect(page.getByText("5 damaged by Excel")).toBeVisible(); // 3 rows + 2 duplicated copies
   await expect(page.getByRole("heading", { name: "Import readiness" })).toBeVisible();
+  // The local test Worker has no identity database (staging and previews only): the step explains why it can't start.
+  await expect(page.getByRole("heading", { name: "Normalise" })).toBeVisible();
+  await expect(page.getByText(/exists on staging and previews only/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Normalise records" })).toBeDisabled();
   const confirm = page.getByRole("row", { name: /Logo URL/ }).getByRole("button", { name: "Confirm" });
   await confirm.click();
   await expect(page.getByRole("row", { name: /Logo URL/ }).getByRole("button", { name: "Confirmed" })).toBeVisible();

@@ -1,0 +1,132 @@
+"use client";
+
+// Normalise step of a dataset (Phase 3.1b): start, follow, cancel or resume, and the results.
+// Counts only: no record values, so nothing personal is shown here.
+
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Button, Notice, Panel, StatusBadge } from "@/components/ui";
+import type { NormalizeStatus } from "@/lib/normalize/status";
+import { adminPost } from "./api";
+
+const n = (x: number | undefined) => (x ?? 0).toLocaleString("en-US");
+const STATUS: Record<string, { label: string; tone: "ok" | "warn" | "error" | "neutral" }> = {
+  running: { label: "Running", tone: "warn" },
+  normalized: { label: "Normalised (drafts)", tone: "ok" },
+  failed: { label: "Failed", tone: "error" },
+  cancelled: { label: "Cancelled", tone: "neutral" },
+  published: { label: "Published", tone: "ok" },
+  withdrawn: { label: "Withdrawn", tone: "neutral" },
+};
+const CANDIDATE: Record<string, string> = { possible_duplicate: "Possible duplicates", possible_branch: "Possible branches", conflicting_identity: "Conflicting identities" };
+
+export function NormalizePanel({ status, available }: { status: NormalizeStatus; available: boolean }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const b = status.batch;
+  const running = b?.status === "running";
+
+  // While running, refresh every few seconds so progress is visible.
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(() => router.refresh(), 3000);
+    return () => clearInterval(t);
+  }, [running, router]);
+
+  const act = async (body: Record<string, unknown>) => {
+    setBusy(true);
+    setErr(null);
+    const r = await adminPost("/api/admin/datamgmt", body);
+    setBusy(false);
+    if (!r.ok) return setErr(r.error);
+    router.refresh();
+  };
+
+  const c = b?.counts;
+  const problems = Object.entries(c?.problems ?? {}).sort((x, y) => y[1] - x[1]);
+  const action =
+    !b || b.status === "failed" || b.status === "cancelled" ? (
+      <Button size="sm" variant="secondary" disabled={busy || !available || !status.staged} onClick={() => act({ action: "normalize.start", jobId: status.jobId })}>
+        {busy ? "Starting…" : b ? "Resume" : "Normalise records"}
+      </Button>
+    ) : running ? (
+      <Button size="sm" variant="quiet" disabled={busy} onClick={() => act({ action: "normalize.cancel", batchId: b.batch_id })}>
+        Cancel
+      </Button>
+    ) : null;
+
+  return (
+    <Panel
+      title="Normalise"
+      description={`Turns staged records into draft businesses with shared identities, using rule set v${status.ruleVersion}. Drafts are never searchable; publishing is a separate, later step.`}
+      actions={
+        <span className="flex items-center gap-2">
+          {b && <StatusBadge tone={STATUS[b.status].tone}>{STATUS[b.status].label}</StatusBadge>}
+          {action}
+        </span>
+      }
+    >
+      <div className="space-y-4 text-sm">
+        {err && <Notice tone="error">{err}</Notice>}
+        {!available && <Notice tone="info">Normalising needs the identity database, which exists on staging and previews only until Phase 3 reaches production.</Notice>}
+        {b?.error && <Notice tone="error" title="The last run stopped">{b.error} Nothing partial is visible to customers; resuming continues from the last finished chunk.</Notice>}
+        {!b ? (
+          <p className="text-muted">{n(status.staged)} staged records in the latest import, not normalised yet.</p>
+        ) : (
+          <>
+            <p>
+              Processed <strong>{n(c?.records)}</strong> of {n(status.staged)} staged records{running ? "…" : "."}
+            </p>
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-3">
+              {[
+                ["Draft businesses", status.drafts],
+                ["Added to an existing business", c?.linkedExisting],
+                ["Contact points", c?.contactPoints],
+                ["of which new", c?.newContactPoints],
+                ["Records left out (suppressed)", c?.suppressedRecords],
+                ["Contact values left out (suppressed)", c?.suppressedContacts],
+                ["Skipped (already published)", c?.alreadyPublished],
+                ["Skipped (no name)", c?.skippedNoName],
+              ].map(([label, v]) => (
+                <div key={label as string} className="flex justify-between gap-3 border-b border-line py-1">
+                  <dt className="text-muted">{label}</dt>
+                  <dd className="tabular-nums">{n(v as number)}</dd>
+                </div>
+              ))}
+            </dl>
+            <div>
+              <h3 className="font-medium">Match candidates for review</h3>
+              {status.candidates.length ? (
+                <ul className="mt-1 list-inside list-disc text-muted">
+                  {status.candidates.map((x) => (
+                    <li key={x.kind}>
+                      {CANDIDATE[x.kind] ?? x.kind}: {n(x.n)}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-1 text-muted">None. Nothing is ever merged automatically.</p>
+              )}
+            </div>
+            {problems.length > 0 && (
+              <div>
+                <h3 className="font-medium">Reported by the rules</h3>
+                <table className="mt-1 w-full text-left">
+                  <tbody>
+                    {problems.map(([k, v]) => (
+                      <tr key={k} className="border-b border-line">
+                        <td className="py-1 font-mono text-xs">{k}</td>
+                        <td className="py-1 text-right tabular-nums">{n(v)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </Panel>
+  );
+}

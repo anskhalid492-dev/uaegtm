@@ -55,7 +55,7 @@ describe.skipIf(!FILE)("real dataset: full normalise step on throwaway databases
     if (!s.ok) throw new Error(s.error);
     for (let i = 0; i < 100; i++) if ((await normalizeChunk(deps, s.batchId)).done) break;
     const b = await imp.intake.prepare("SELECT status, counts FROM normalize_batches").first<{ status: string; counts: string }>();
-    const q = async (db: typeof identity, sql: string) => (await db.prepare(sql).all()).results;
+    const q = async (db: import("@/lib/db/types").Db, sql: string) => (await db.prepare(sql).all()).results;
     const out = {
       status: b!.status,
       counts: JSON.parse(b!.counts),

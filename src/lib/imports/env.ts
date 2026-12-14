@@ -5,7 +5,8 @@ import type { Product } from "../data-sources/model";
 import type { PipelineBucket } from "./pipeline";
 import type { WorkflowStarter } from "./runs";
 
-type ImportEnv = { DB: Db; B2B_DB: Db; LOCAL_DB: Db; FILES: PipelineBucket; IMPORT_WORKFLOW?: WorkflowStarter };
+type NormalizeStarter = { create(o: { id: string; params: { batchId: string; actor: string } }): Promise<unknown> };
+type ImportEnv = { DB: Db; B2B_DB: Db; LOCAL_DB: Db; FILES: PipelineBucket; IMPORT_WORKFLOW?: WorkflowStarter; IDENTITY_DB?: Db; NORMALIZE_WORKFLOW?: NormalizeStarter };
 
 export async function importEnv() {
   const { env } = await getCloudflareContext({ async: true });
@@ -14,6 +15,9 @@ export async function importEnv() {
     core: e.DB,
     bucket: e.FILES,
     workflow: e.IMPORT_WORKFLOW,
+    // Phase 3.1: staging and previews only, until Phase 3 reaches production.
+    identity: e.IDENTITY_DB ?? null,
+    normalizeWorkflow: e.NORMALIZE_WORKFLOW ?? null,
     intakeFor: (product: Product): Db => (product === "b2b" ? e.B2B_DB : e.LOCAL_DB),
   };
 }
