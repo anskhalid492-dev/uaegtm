@@ -39,17 +39,40 @@ export async function getLocation(local: Db, identity: Db | null, id: string) {
   const loc = await local.prepare("SELECT * FROM locations WHERE id = ?").bind(id).first<Record<string, unknown> & { id: string; organization_id: string | null; version: number }>();
   if (!loc) return null;
   const q = <T,>(sql: string) => local.prepare(sql).bind(id).all<T>().then((r) => r.results);
-  const [categories, hours, socials, externalIds, attributes, provenance, corrections] = await Promise.all([
+  const [categories, externalIds, attributes, sources, corrections] = await Promise.all([
     q<{ node_id: string; is_primary: number; source_term: string | null }>("SELECT node_id, is_primary, source_term FROM location_categories WHERE location_id = ? ORDER BY is_primary DESC"),
-    q<{ weekday: number; opens: string | null; closes: string | null; is_24h: number; closed: number }>("SELECT weekday, opens, closes, is_24h, closed FROM opening_hours WHERE location_id = ? ORDER BY weekday, opens"),
-    q<{ network: string; url: string; handle: string | null }>("SELECT network, url, handle FROM social_profiles WHERE location_id = ?"),
     q<{ system: string; value: string }>("SELECT system, value FROM external_ids WHERE location_id = ?"),
     q<{ key: string; value: string; value_type: string; source_id: string }>("SELECT key, value, value_type, source_id FROM location_attributes WHERE location_id = ?"),
-    q<{ field: string; source_id: string; job_id: string; original_column: string | null; rule_version: number; observed_at: string; licence_class: string; privacy_class: string; verification: string; admin_correction: number; selected: number }>(
-      "SELECT field, source_id, job_id, original_column, rule_version, observed_at, licence_class, privacy_class, verification, admin_correction, selected FROM field_provenance WHERE location_id = ? ORDER BY field, selected DESC",
+    q<{ source_id: string; job_id: string; rule_version: number; observed_at: string; selected: number; fields: string; row_number: number | null }>(
+      "SELECT source_id, job_id, rule_version, observed_at, selected, fields, row_number FROM location_provenance WHERE location_id = ? ORDER BY selected DESC, observed_at",
     ),
     q<{ field: string; value: string | null; reason: string; corrected_by: string; corrected_at: string }>("SELECT field, value, reason, corrected_by, corrected_at FROM location_corrections WHERE location_id = ?"),
   ]);
+  // Opening hours and social profiles are stored on the business row (local 0005).
+  const hours = (JSON.parse((loc.hours as string | null) ?? "[]") as { d: number; o: string | null; c: string | null; h24: number; x: number }[]).map((h) => ({ weekday: h.d, opens: h.o, closes: h.c, is_24h: h.h24, closed: h.x }));
+  const socials = (JSON.parse((loc.socials as string | null) ?? "[]") as { n: string; u: string; h: string | null }[]).map((x) => ({ network: x.n, url: x.u, handle: x.h }));
+  // Field history: one row per source record, expanded per field for display. A corrected field
+  // shows the admin correction; the source value stays recorded but isn't shown.
+  const corrected = new Set(corrections.map((c) => c.field));
+  type Fld = { c: string | null; h: string; l: string; p: string; v: string };
+  const provenance = [
+    ...corrections.map((c) => ({ field: c.field, source_id: "admin", job_id: "admin", original_column: null, rule_version: RULESET_VERSION, observed_at: c.corrected_at, licence_class: "permitted", privacy_class: "none", verification: "unverified", admin_correction: 1, selected: 1 })),
+    ...sources.flatMap((s) =>
+      Object.entries(JSON.parse(s.fields) as Record<string, Fld>).map(([field, f]) => ({
+        field,
+        source_id: s.source_id,
+        job_id: s.job_id,
+        original_column: f.c,
+        rule_version: s.rule_version,
+        observed_at: s.observed_at,
+        licence_class: f.l,
+        privacy_class: f.p,
+        verification: f.v,
+        admin_correction: 0,
+        selected: s.selected && !corrected.has(field) ? 1 : 0,
+      })),
+    ),
+  ].sort((a, b) => a.field.localeCompare(b.field) || b.selected - a.selected);
   const contacts = identity
     ? (
         await identity
@@ -103,14 +126,6 @@ export async function correctField(
          ON CONFLICT (location_id, field) DO UPDATE SET value = excluded.value, reason = excluded.reason, corrected_by = excluded.corrected_by, corrected_at = excluded.corrected_at`,
       )
       .bind(id, field, value, why, actor.email, at, id, expectedVersion + 1, at),
-    deps.local.prepare("UPDATE field_provenance SET selected = 0 WHERE location_id = ? AND field = ? AND selected = 1 AND EXISTS (SELECT 1 FROM location_corrections WHERE location_id = ? AND field = ? AND corrected_at = ?)").bind(id, field, id, field, at),
-    deps.local.prepare("DELETE FROM field_provenance WHERE location_id = ? AND field = ? AND source_id = 'admin' AND EXISTS (SELECT 1 FROM location_corrections WHERE location_id = ? AND field = ? AND corrected_at = ?)").bind(id, field, id, field, at),
-    deps.local
-      .prepare(
-        `INSERT INTO field_provenance (location_id, field, source_id, job_id, staged_record_id, original_column, rule_version, observed_at, value_hash, licence_class, privacy_class, verification, admin_correction, selected)
-         SELECT ?, ?, 'admin', 'admin', 0, NULL, ?, ?, NULL, 'permitted', 'none', 'unverified', 1, 1 WHERE EXISTS (SELECT 1 FROM location_corrections WHERE location_id = ? AND field = ? AND corrected_at = ?)`,
-      )
-      .bind(id, field, RULESET_VERSION, at, id, field, at),
   ]);
   if (!(res[0].meta?.changes ?? 0)) return { ok: false, status: 409, error: "Someone else changed this record. Reload to see the latest version." };
   await auditStatement(deps.core, { actor: actor.email, action: "local.record_corrected", targetType: "location", targetId: id, ip: actor.ip, detail: { field, reason: why } }, at).run();

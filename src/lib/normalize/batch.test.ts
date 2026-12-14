@@ -8,6 +8,7 @@ import { importCsvForTest } from "@/lib/imports/testkit.testutil";
 import { memoryJournal } from "@/lib/privacy/journal";
 import { applySuppression, type PrivacyCtx } from "@/lib/privacy/suppression";
 import { normalizeChunk, startNormalize, type BatchCounts, type NormalizeDeps } from "./batch";
+import { memoryHistory } from "./history.testutil";
 
 const CSV = [
   "Name,Category,Emirate,Area,Phone,Email,Website,Place ID,Latitude,Longitude",
@@ -21,7 +22,7 @@ const CSV = [
 async function setup(csv = CSV, existing?: { core: ReturnType<typeof createTestDb>; local: Db; identity: Db }) {
   const imp = await importCsvForTest(csv, { name: existing ? "Second source" : "Synthetic gyms", core: existing?.core, intake: existing?.local });
   const identity = existing?.identity ?? createTestDb("identity");
-  const deps: NormalizeDeps = { core: imp.core, local: imp.intake, identity, contactKeys: await testContactKeys(), privacy: imp.privacy, actor: "test-admin@example.com" };
+  const deps = { core: imp.core, local: imp.intake, identity, contactKeys: await testContactKeys(), privacy: imp.privacy, history: memoryHistory(), actor: "test-admin@example.com" } satisfies NormalizeDeps;
   return { ...imp, identity, deps };
 }
 
@@ -49,13 +50,13 @@ describe("normalise step", () => {
     const cand = await deps.identity.prepare("SELECT kind, signals FROM match_candidates").all<{ kind: string; signals: string }>();
     expect(cand.results.some((c) => c.kind === "possible_branch" && c.signals.includes("shared_phone") && c.signals.includes("shared_domain"))).toBe(true);
     // No value in readable form in the identity DB or in provenance; decryptable with the key.
-    const dump = JSON.stringify((await deps.identity.prepare("SELECT * FROM contact_points").all()).results) + JSON.stringify((await deps.local.prepare("SELECT * FROM field_provenance").all()).results);
+    const dump = JSON.stringify((await deps.identity.prepare("SELECT * FROM contact_points").all()).results) + JSON.stringify((await deps.local.prepare("SELECT * FROM location_provenance").all()).results);
     expect(dump).not.toMatch(/4300111|info@gym-one|marina@gym-one|hello@yoga|501112222/); // the email domain alone is a stored descriptor
     const cp = await deps.identity.prepare("SELECT kind, value_enc, enc_key_version FROM contact_points WHERE email_domain = 'yoga.example'").first<{ kind: "email"; value_enc: string; enc_key_version: number }>();
     expect(await decryptValue(deps.contactKeys, cp!.kind, cp!.value_enc, cp!.enc_key_version)).toBe("hello@yoga.example");
     // Every location has provenance for its name, with class and rule version.
-    expect(await count(deps.local, "SELECT COUNT(*) AS n FROM field_provenance WHERE field = 'name' AND selected = 1 AND rule_version = 1")).toBe(5);
-    expect(await count(deps.local, "SELECT COUNT(*) AS n FROM field_provenance WHERE field LIKE 'contact:%' AND privacy_class <> 'none' AND verification = 'format_valid'")).toBeGreaterThan(0);
+    expect(await count(deps.local, "SELECT COUNT(*) AS n FROM location_provenance WHERE selected = 1 AND rule_version = 1 AND json_extract(fields, '$.name.c') = 'Name'")).toBe(5);
+    expect(await count(deps.local, "SELECT COUNT(*) AS n FROM location_provenance p, json_each(p.fields) f WHERE f.key LIKE 'contact:%' AND json_extract(f.value, '$.p') <> 'none' AND json_extract(f.value, '$.v') = 'format_valid'")).toBeGreaterThan(0);
   });
 
   it("a chunk repeated after a crash creates nothing twice", async () => {
@@ -69,7 +70,7 @@ describe("normalise step", () => {
       await count(deps.identity, "SELECT COUNT(*) AS n FROM contact_links"),
       await count(deps.identity, "SELECT COUNT(*) AS n FROM entity_links"),
       await count(deps.local, "SELECT COUNT(*) AS n FROM locations"),
-      await count(deps.local, "SELECT COUNT(*) AS n FROM field_provenance"),
+      await count(deps.local, "SELECT COUNT(*) AS n FROM location_provenance"),
     ];
     const before = await snapshot();
     // Simulate a crash just before the checkpoint: the same chunk runs again.
@@ -80,6 +81,24 @@ describe("normalise step", () => {
     for (let i = 0; i < 10; i++) if ((await normalizeChunk(deps, s.batchId, 3)).done) break;
     const again = await startNormalize(deps, jobId, deps.actor);
     expect(again).toMatchObject({ ok: true, batchId: s.batchId, status: "normalized" });
+  });
+
+  it("skips unchanged records entirely, and archives the previous field history of a changed one", async () => {
+    const { deps, jobId } = await setup();
+    const first = await runAll(deps, jobId);
+    await deps.local.prepare("UPDATE normalize_batches SET status = 'running', next_staged_id = 0, counts = '{}' WHERE batch_id = ?").bind(first.batchId).run();
+    const again = await runAll(deps, jobId);
+    expect(again.counts).toMatchObject({ records: 5, unchanged: 5, created: 0, candidates: 0 });
+    // A source value changes: only that record is rewritten, and its old history goes to R2.
+    await deps.local.prepare("UPDATE staged_records SET fields = json_set(fields, '$.\"business.name\"', 'Yoga House Al Barsha') WHERE json_extract(fields, '$.\"business.name\"') = 'Yoga House'").run();
+    await deps.local.prepare("UPDATE normalize_batches SET status = 'running', next_staged_id = 0, counts = '{}' WHERE batch_id = ?").bind(first.batchId).run();
+    const changed = await runAll(deps, jobId);
+    expect(changed.counts).toMatchObject({ unchanged: 4, created: 1 });
+    expect(await count(deps.local, "SELECT COUNT(*) AS n FROM locations WHERE name = 'Yoga House Al Barsha'")).toBe(1);
+    const history = [...deps.history.objects.values()].join("");
+    expect(history).toContain('"selected":1');
+    expect(history.trim().split("\n")).toHaveLength(1);
+    expect(history).not.toMatch(/501112222|hello@yoga/); // history holds fingerprints and ids, not values
   });
 
   it("suppressed values are never written, a suppressed source record is skipped, and privacy outages stop the step", async () => {
@@ -109,7 +128,7 @@ describe("normalise step", () => {
     expect(r.counts).toMatchObject({ records: 2, linkedExisting: 1, created: 1 });
     expect(await count(first.intake, "SELECT COUNT(*) AS n FROM locations")).toBe(6);
     // The existing name is still the selected value; the new source's value is an alternative.
-    const names = await first.intake.prepare("SELECT l.name, p.selected FROM field_provenance p JOIN locations l ON l.id = p.location_id JOIN external_ids e ON e.location_id = l.id WHERE e.value = 'PID-1' AND p.field = 'name' ORDER BY p.selected DESC").all<{ name: string; selected: number }>();
+    const names = await first.intake.prepare("SELECT l.name, p.selected FROM location_provenance p JOIN locations l ON l.id = p.location_id JOIN external_ids e ON e.location_id = l.id WHERE e.value = 'PID-1' AND json_extract(p.fields, '$.name') IS NOT NULL ORDER BY p.selected DESC").all<{ name: string; selected: number }>();
     expect(names.results).toEqual([{ name: "Gym One", selected: 1 }, { name: "Gym One", selected: 0 }]);
     // Same place ID but a different name: a conflict for review, not a link.
     expect(await count(first.identity, "SELECT COUNT(*) AS n FROM match_candidates WHERE kind = 'conflicting_identity'")).toBe(1);

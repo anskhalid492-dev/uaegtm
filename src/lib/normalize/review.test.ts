@@ -7,6 +7,7 @@ import { decideCandidate, listCandidates, undoDecision } from "@/lib/identity/re
 import { importCsvForTest } from "@/lib/imports/testkit.testutil";
 import { normalizeChunk, startNormalize } from "./batch";
 import { correctField, getLocation, listLocations } from "./records";
+import { memoryHistory } from "./history.testutil";
 
 const CSV = [
   "Name,Category,Emirate,Area,Phone,Website,Place ID,Latitude,Longitude",
@@ -19,7 +20,7 @@ const admin = { email: "reviewer@example.com" };
 async function setup() {
   const imp = await importCsvForTest(CSV);
   const identity = createTestDb("identity");
-  const deps = { core: imp.core, local: imp.intake, identity, contactKeys: await testContactKeys(), privacy: imp.privacy, actor: "t" };
+  const deps = { core: imp.core, local: imp.intake, identity, contactKeys: await testContactKeys(), privacy: imp.privacy, history: memoryHistory(), actor: "t" };
   const s = await startNormalize(deps, imp.jobId, "t");
   if (!s.ok) throw new Error(s.error);
   const run = async () => {

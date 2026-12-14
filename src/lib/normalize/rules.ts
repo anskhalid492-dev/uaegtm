@@ -1,5 +1,5 @@
 // Versioned normalisation rules (Phase 3.1b). Every normalised value records the rule set version it
-// was produced with (locations.rule_version, field_provenance.rule_version), so records can be found
+// was produced with (locations.rule_version, location_provenance.rule_version), so records can be found
 // and reprocessed when a rule improves. Changing what any rule outputs means bumping RULESET_VERSION
 // and that rule's own version, and adding a line to the changelog below. Never edit an old entry.
 

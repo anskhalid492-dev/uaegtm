@@ -8,6 +8,7 @@ import type { Db } from "@/lib/db/types";
 import { testContactKeys } from "@/lib/identity/crypto";
 import { importCsvForTest } from "@/lib/imports/testkit.testutil";
 import { normalizeChunk, startNormalize, type BatchCounts } from "./batch";
+import { memoryHistory } from "./history.testutil";
 
 const ROOT = resolve(__dirname, "../../..");
 const csv = readFileSync(resolve(ROOT, "e2e/fixtures/synthetic-fitness.csv"), "utf8").replace(/^﻿/, "");
@@ -28,7 +29,7 @@ describe("synthetic Fitness-structure dataset", () => {
   it("imports, normalises and produces the planted structures without merging anything", async () => {
     const imp = await importCsvForTest(csv, { name: "Synthetic fitness structure" });
     const identity = createTestDb("identity");
-    const deps = { core: imp.core, local: imp.intake, identity, contactKeys: await testContactKeys(), privacy: imp.privacy, actor: "test" };
+    const deps = { core: imp.core, local: imp.intake, identity, contactKeys: await testContactKeys(), privacy: imp.privacy, history: memoryHistory(), actor: "test" };
     const s = await startNormalize(deps, imp.jobId, "test");
     if (!s.ok) throw new Error(s.error);
     for (let i = 0; i < 100; i++) if ((await normalizeChunk(deps, s.batchId)).done) break;
@@ -53,7 +54,7 @@ describe("synthetic Fitness-structure dataset", () => {
     // WhatsApp group links and links without a number don't become contact points.
     expect((c.problems["business.whatsapp: whatsapp_group_link"] ?? 0) + (c.problems["business.whatsapp: whatsapp_no_number"] ?? 0)).toBeGreaterThan(0);
     // Opening hours: past-midnight and split days are stored, the unreadable day is reported.
-    const [{ n: late }] = await rows<{ n: number }>(imp.intake, "SELECT COUNT(*) AS n FROM opening_hours WHERE closes < opens");
+    const [{ n: late }] = await rows<{ n: number }>(imp.intake, "SELECT COUNT(*) AS n FROM locations, json_each(locations.hours) h WHERE json_extract(h.value, '$.c') < json_extract(h.value, '$.o')");
     expect(late).toBeGreaterThan(0);
     // Shared central numbers: one contact point linked to every branch.
     const shared = await rows<{ n: number }>(identity, "SELECT COUNT(*) AS n FROM contact_links GROUP BY contact_point_id HAVING COUNT(*) >= 3");

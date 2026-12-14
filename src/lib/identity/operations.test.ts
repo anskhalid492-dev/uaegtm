@@ -10,6 +10,7 @@ import { applySuppression } from "@/lib/privacy/suppression";
 import { testContactKeys } from "./crypto";
 import { decideCandidate, listCandidates } from "./review";
 import { lastRuns, privacySweep, reconcile, retention } from "./operations";
+import { memoryHistory } from "@/lib/normalize/history.testutil";
 
 const CSV = [
   "Name,Category,Emirate,Area,Phone,Email,Website,Place ID,Latitude,Longitude",
@@ -24,7 +25,7 @@ async function setup(finish = true) {
   const imp = await importCsvForTest(CSV);
   const identity = createTestDb("identity");
   const contactKeys = await testContactKeys();
-  const deps = { core: imp.core, local: imp.intake, identity, contactKeys, privacy: imp.privacy, actor: "t" };
+  const deps = { core: imp.core, local: imp.intake, identity, contactKeys, privacy: imp.privacy, history: memoryHistory(), actor: "t" };
   const s = await startNormalize(deps, imp.jobId, "t");
   if (!s.ok) throw new Error(s.error);
   if (finish) for (let i = 0; i < 20; i++) if ((await normalizeChunk(deps, s.batchId)).done) break;
@@ -65,7 +66,7 @@ describe("reconciliation", () => {
     await d.local.prepare("INSERT INTO search_locations (location_id, name, name_normalized, updated_at) VALUES (?, 'GYM ONE', 'gym 1', 'x')").bind(second.id).run();
     await d.identity.prepare("DELETE FROM organizations WHERE id = ?").bind(second.organization_id).run(); // a lost identity write
     const quiet = await loc(d.local, "Quiet Studio"); // a lost product write (e.g. local DB restored)
-    for (const t of ["location_categories", "opening_hours", "social_profiles", "external_ids", "location_attributes", "field_provenance"]) await d.local.prepare(`DELETE FROM ${t} WHERE location_id = ?`).bind(quiet.id).run();
+    for (const t of ["location_categories", "external_ids", "location_attributes", "location_provenance"]) await d.local.prepare(`DELETE FROM ${t} WHERE location_id = ?`).bind(quiet.id).run();
     await d.local.prepare("DELETE FROM locations WHERE id = ?").bind(quiet.id).run();
     const r = await reconcile(d, "admin");
     expect(r).toMatchObject({ status: "issues", repointedMerged: 1, missingOrganizations: 1, hiddenFromSearch: 1, danglingContactLinks: 1, danglingEntityLinks: 1, batchMismatches: 1 });
@@ -88,6 +89,21 @@ describe("retention", () => {
     expect(await n(d.local, "SELECT COUNT(*) AS n FROM locations")).toBe(0);
     expect(await n(d.identity, "SELECT COUNT(*) AS n FROM contact_links")).toBe(0);
     expect(await n(d.identity, "SELECT COUNT(*) AS n FROM contact_points WHERE value_enc <> ''")).toBe(0);
+  });
+});
+
+describe("staged copies", () => {
+  it("are removed only after publishing, the retention period and a clean reconciliation", async () => {
+    const d = await setup();
+    await publishBatch(d, d.batchId, "admin", { ok: true });
+    const staged = async () => n(d.local, "SELECT COUNT(*) AS n FROM staged_records");
+    expect(await staged()).toBe(4);
+    const later = () => new Date(Date.now() + 31 * 86400_000);
+    expect((await retention({ ...d, now: later }, "admin")).stagedCopiesRemoved).toBe(0); // no reconciliation yet
+    await reconcile({ ...d, now: later }, "admin");
+    expect((await retention({ ...d, now: later }, "admin")).stagedCopiesRemoved).toBe(4);
+    // Field history still points at the source file and row.
+    expect(await n(d.local, "SELECT COUNT(*) AS n FROM location_provenance WHERE file_id IS NOT NULL AND row_number > 0")).toBe(4);
   });
 });
 

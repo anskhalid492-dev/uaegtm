@@ -7,7 +7,7 @@ import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloud
 import type { Db } from "../lib/db/types";
 import { loadContactKeys } from "../lib/identity/crypto";
 import { privacySweep, reconcile, retention } from "../lib/identity/operations";
-import { failNormalize, normalizeChunk } from "../lib/normalize/batch";
+import { failNormalize, normalizeChunk, type HistoryStore } from "../lib/normalize/batch";
 import type { JournalStore } from "../lib/privacy/journal";
 import { loadPrivacyKeys, type PrivacyKeyEnv } from "../lib/privacy/keys";
 
@@ -30,7 +30,7 @@ export class NormalizeWorkflow extends WorkflowEntrypoint<Env, Params> {
       else console.error("identity checks not started", { reason: missing });
       return;
     }
-    const deps = { core: env.DB, local: env.LOCAL_DB, identity: env.IDENTITY_DB, contactKeys: contactKeys.keys, privacy: { core: env.DB, keys: privacyKeys.keys, journal: env.FILES }, actor };
+    const deps = { core: env.DB, local: env.LOCAL_DB, identity: env.IDENTITY_DB, contactKeys: contactKeys.keys, privacy: { core: env.DB, keys: privacyKeys.keys, journal: env.FILES }, history: env.FILES as unknown as HistoryStore, actor };
     if (!("batchId" in p)) {
       // Each check records its own result (operation_runs); a failing check doesn't stop the others.
       const ops = { local: env.LOCAL_DB, identity: env.IDENTITY_DB };

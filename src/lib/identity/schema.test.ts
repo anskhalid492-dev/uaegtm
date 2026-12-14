@@ -26,13 +26,13 @@ describe("identity database", () => {
 });
 
 describe("local normalised schema", () => {
-  it("one primary category per location, one selected value per field, ids of the right kind", async () => {
+  it("one primary category per location, one source supplying the shown values, ids of the right kind", async () => {
     const db = createTestDb("local");
     await db.prepare("INSERT INTO locations (id, origin_source_id, origin_record_key, name, name_normalized, batch_id, rule_version, created_at, updated_at) VALUES ('loc_1', 's', 'k', 'Gym', 'gym', 'b', 1, ?, ?)").bind(at, at).run();
     await expect(db.prepare("INSERT INTO locations (id, origin_source_id, origin_record_key, name, name_normalized, batch_id, rule_version, created_at, updated_at) VALUES ('x_2', 's', 'k2', 'Gym', 'gym', 'b', 1, ?, ?)").bind(at, at).run()).rejects.toThrow(/CHECK/);
     await db.prepare("INSERT INTO location_categories (location_id, node_id, is_primary) VALUES ('loc_1', 'cat-gyms', 1)").run();
     await expect(db.prepare("INSERT INTO location_categories (location_id, node_id, is_primary) VALUES ('loc_1', 'cat-yoga', 1)").run()).rejects.toThrow(/UNIQUE/);
-    const prov = (src: string, sel: number) => db.prepare("INSERT INTO field_provenance (location_id, field, source_id, job_id, staged_record_id, rule_version, observed_at, licence_class, privacy_class, selected) VALUES ('loc_1', 'name', ?, 'j', 1, 1, ?, 'uncertain', 'none', ?)").bind(src, at, sel);
+    const prov = (src: string, sel: number) => db.prepare("INSERT INTO location_provenance (location_id, source_id, staged_record_id, job_id, rule_version, observed_at, record_hash, selected, fields, updated_at) VALUES ('loc_1', ?, 1, 'j', 1, ?, 'h', ?, '{}', ?)").bind(src, at, sel, at);
     await prov("s1", 1).run();
     await expect(prov("s2", 1).run()).rejects.toThrow(/UNIQUE/);
     await prov("s2", 0).run();

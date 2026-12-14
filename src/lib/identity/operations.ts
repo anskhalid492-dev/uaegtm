@@ -8,8 +8,9 @@
 //   privacySweep  applies suppressions to data that already exists: erases suppressed contact
 //                 values (decrypted in memory to compare, never stored) and withdraws suppressed
 //                 source records. Fails closed if the suppression list can't be read.
-//   retention     deletes drafts of failed/cancelled normalisations after RETENTION_DAYS, and erases
-//                 contact values no longer linked to anything.
+//   retention     deletes drafts of failed/cancelled normalisations after RETENTION_DAYS, removes staged
+//                 copies of published and verified batches after RETENTION_DAYS, and erases contact
+//                 values no longer linked to anything.
 
 import type { Db } from "@/lib/db/types";
 import { checkSubjects, type PrivacyCtx, type Subject } from "@/lib/privacy/suppression";
@@ -156,7 +157,7 @@ export async function privacySweep(deps: Deps & { contactKeys: ContactKeys; priv
 export async function retention(deps: Deps, actor: string) {
   const now = deps.now ?? (() => new Date());
   return recordRun(deps.local, "retention", actor, now, async () => {
-    const s = { draftsDeleted: 0, unlinkedContactValuesErased: 0 };
+    const s = { draftsDeleted: 0, unlinkedContactValuesErased: 0, stagedCopiesRemoved: 0 };
     const cutoff = new Date(now().getTime() - RETENTION_DAYS * 86400_000).toISOString();
     // Drafts left by failed or cancelled normalisations: never published, safe to remove.
     for (;;) {
@@ -172,11 +173,28 @@ export async function retention(deps: Deps, actor: string) {
         deps.identity.prepare("UPDATE entity_links SET unlinked_at = ?, unlinked_by = 'retention', unlink_reason = 'Draft from a failed or cancelled normalisation' WHERE entity_ref IN (SELECT 'local:' || value FROM json_each(?)) AND unlinked_at IS NULL").bind(at, ids),
       ]);
       await deps.local.batch([
-        ...["location_categories", "opening_hours", "social_profiles", "external_ids", "location_attributes", "location_signals", "field_provenance", "location_corrections", "search_locations"].map((t) => deps.local.prepare(`DELETE FROM ${t} WHERE location_id IN (SELECT value FROM json_each(?))`).bind(ids)),
+        ...["location_categories", "external_ids", "location_attributes", "location_signals", "location_provenance", "location_corrections", "search_locations"].map((t) => deps.local.prepare(`DELETE FROM ${t} WHERE location_id IN (SELECT value FROM json_each(?))`).bind(ids)),
         deps.local.prepare("DELETE FROM locations WHERE id IN (SELECT value FROM json_each(?)) AND publish_status = 'draft'").bind(ids),
       ]);
       s.draftsDeleted += results.length;
     }
+    // Staged copies of published records: removed once the batch was published more than
+    // RETENTION_DAYS ago and a clean reconciliation ran after publishing. The original file stays in
+    // private R2 and field history keeps file and row, so the source row can always be traced and re-imported.
+    const verified = await deps.local.prepare("SELECT MAX(started_at) AS at FROM operation_runs WHERE kind = 'reconcile' AND status = 'ok'").first<{ at: string | null }>();
+    if (verified?.at)
+      for (;;) {
+        const { results } = await deps.local
+          .prepare(
+            `SELECT s.id FROM staged_records s JOIN normalize_batches b ON b.job_id = s.job_id
+             WHERE b.status = 'published' AND b.updated_at < ? AND b.updated_at < ? LIMIT ?`,
+          )
+          .bind(cutoff, verified.at, PAGE)
+          .all<{ id: number }>();
+        if (!results.length) break;
+        const r = await deps.local.prepare("DELETE FROM staged_records WHERE id IN (SELECT value FROM json_each(?))").bind(j(results.map((x) => x.id))).run();
+        s.stagedCopiesRemoved += r.meta?.changes ?? 0;
+      }
     // Contact values that nothing links to any more are erased (the row and its history stay).
     for (;;) {
       const { results } = await deps.identity
