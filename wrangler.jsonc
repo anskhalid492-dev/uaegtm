@@ -166,10 +166,12 @@
       // Nightly backups at 22:00 UTC = 02:00 UAE (quietest hour; an export blocks the database).
       // Every 15 minutes: credit sweep (expire allocations, release abandoned holds), C-43.
       "triggers": { "crons": ["0 22 * * *", "*/15 * * * *"] },
-      // Smart Placement (free on all plans): run the Worker next to D1/R2 instead of next to the
-      // visitor, so the several database round trips per request are local. Staging trial first
-      // (Phase 3.2 search latency); production only after founder approval.
-      "placement": { "mode": "smart" },
+      // Placement hint (free on all plans): run the Worker next to its data instead of next to the
+      // visitor, so the several D1/R2 round trips per request are local. D1 is in Eastern Europe
+      // (EEUR, dashboard 2026-12-15) and R2 is EU; Frankfurt is the nearest cloud region to both.
+      // Smart Placement was tried first and never engaged on staging's low traffic.
+      // Staging trial (Phase 3.2 search latency); production only after founder approval.
+      "placement": { "region": "aws:eu-central-1" },
       // Up to 5 minutes CPU per invocation (large import chunks, backup copies).
       "limits": { "cpu_ms": 300000 },
       "kv_namespaces": [{ "binding": "KV", "id": "e37e8f5966454ab29ada75c0e221d897" }],
