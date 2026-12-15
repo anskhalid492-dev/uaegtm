@@ -162,7 +162,7 @@ export function bulkInsertStatements(db: Db, docs: BenchBusiness[], batchId: str
       )
       .bind(at, search),
     db.prepare("INSERT OR IGNORE INTO search_local_categories (node_id, sort_key, doc) SELECT c.value, s.sort_key, s.doc FROM json_each(?) d JOIN search_local s ON s.location_id = json_extract(d.value, '$[0]'), json_each(json_extract(d.value, '$[9]')) c").bind(search),
-    db.prepare("INSERT OR IGNORE INTO search_local_terms (term, doc) SELECT t.value, s.doc FROM json_each(?) d JOIN search_local s ON s.location_id = json_extract(d.value, '$[0]'), json_each(json_extract(d.value, '$[8]')) t").bind(search),
+    db.prepare("INSERT OR IGNORE INTO search_local_words (term, sort_key, doc) SELECT t.value, s.sort_key, s.doc FROM json_each(?) d JOIN search_local s ON s.location_id = json_extract(d.value, '$[0]'), json_each(json_extract(d.value, '$[8]')) t").bind(search),
     versionBump(db),
   ];
 }

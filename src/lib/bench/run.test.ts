@@ -4,7 +4,7 @@ import { testContactKeys } from "@/lib/identity/crypto";
 import { testPrivacyKeys } from "@/lib/privacy/keys";
 import type { UsageReading } from "@/lib/usage/analytics";
 import type { UsageResult } from "@/lib/usage/from-env";
-import { readControl, readState, runLoad, runPipeline, writeControl, type BenchConfig, type BenchDeps, type Step, type Store } from "./run";
+import { readControl, readState, runLoad, runPipeline, runRebuildWords, writeControl, type BenchConfig, type BenchDeps, type Step, type Store } from "./run";
 
 const PERIOD = "2026-12-12T00:00:00.000Z";
 
@@ -87,6 +87,27 @@ describe("benchmark load", () => {
     // Running again does nothing more.
     await runLoad(deps, direct);
     expect((await readState(deps.store)).batches.length).toBe(2);
+  });
+
+  it("rebuilds the keyword index from the stored keyword lists, in chunks, idempotently and pausably", async () => {
+    const deps = await setup();
+    await runLoad({ ...deps, config: { ...SMALL, target: 1000, suiteAt: [] } }, direct);
+    const want = await count(deps, "SELECT COUNT(*) AS n FROM search_local_words");
+    expect(want).toBeGreaterThan(1000);
+    await deps.local.prepare("DELETE FROM search_local_words").run();
+    // Pause between chunks: stops and says where; starting again (pause lifted) finishes the rest.
+    await writeControl(deps.store, { pause: true, approvedPeriodStart: PERIOD, by: "a", at: "x" });
+    await runRebuildWords(deps, direct);
+    expect((await readState(deps.store)).status).toBe("paused");
+    await writeControl(deps.store, { pause: false, approvedPeriodStart: PERIOD, by: "a", at: "x" });
+    const retried: Step = async (name, fn) => {
+      if (name.startsWith("rebuild words 0")) await fn(); // a retried chunk adds nothing twice
+      return fn();
+    };
+    await runRebuildWords(deps, retried);
+    expect(await count(deps, "SELECT COUNT(*) AS n FROM search_local_words")).toBe(want);
+    expect(await count(deps, "SELECT COUNT(*) AS n FROM search_local_words w JOIN search_local s ON s.doc = w.doc WHERE w.sort_key <> s.sort_key")).toBe(0);
+    expect((await readState(deps.store)).message).toMatch(/^Keyword index rebuilt/);
   });
 
   it("a step that runs twice (retry after a crash) adds nothing twice", async () => {

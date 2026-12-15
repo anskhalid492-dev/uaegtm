@@ -47,7 +47,7 @@ it("loads the synthetic dataset, measures its cost and runs the query suite", as
   expect(viaBulk).toBe(viaPublish);
   // A retried chunk writes nothing but the version bump.
   expect((await raw.batch(bulkInsertStatements(raw, moved, "bench", at))).reduce((a, r) => a + ((r.meta as { rows_written?: number }).rows_written ?? 0), 0)).toBe(1);
-  await raw.batch([raw.prepare("DELETE FROM search_local_terms"), raw.prepare("DELETE FROM search_local_categories"), raw.prepare("DELETE FROM search_local"), raw.prepare("DELETE FROM locations")]);
+  await raw.batch([raw.prepare("DELETE FROM search_local_words"), raw.prepare("DELETE FROM search_local_categories"), raw.prepare("DELETE FROM search_local"), raw.prepare("DELETE FROM locations")]);
 
   // 2. Load.
   const before = { ...m };
@@ -63,7 +63,7 @@ it("loads the synthetic dataset, measures its cost and runs the query suite", as
   await raw.prepare("PRAGMA optimize").run(); // as after every load and publish (D1 docs: run after index changes)
   const count = (await raw.prepare("SELECT COUNT(*) AS n FROM search_local").first<{ n: number }>())!.n;
   expect(count).toBe(SIZE);
-  const stats = (await raw.prepare("SELECT (SELECT COUNT(*) FROM search_local_terms) AS terms, (SELECT COUNT(*) FROM search_local_categories) AS cats").first<{ terms: number; cats: number }>())!;
+  const stats = (await raw.prepare("SELECT (SELECT COUNT(*) FROM search_local_words) AS terms, (SELECT COUNT(*) FROM search_local_categories) AS cats").first<{ terms: number; cats: number }>())!;
   const load = {
     businesses: SIZE,
     ms: loadMs,

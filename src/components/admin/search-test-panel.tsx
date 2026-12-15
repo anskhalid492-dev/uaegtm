@@ -25,7 +25,7 @@ async function call(ctx: Ctx, scenario: string, group: string, op: Op, vu: numbe
   const body = { action: "op", token: ctx.token, vu, workspace, op: op.kind === "profile" ? { op: "profile", id: op.id } : op.kind === "counts" ? { op: "counts", query: op.query, facets: op.facets } : { op: "results", query: op.query } };
   try {
     const res = await fetch("/api/admin/benchmark/search", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-    const j = (await res.json().catch(() => ({}))) as { timing?: { totalMs: number; d1Ms: number; rowsRead: number; queries: number }; error?: string; data?: { nextCursor?: string | null } };
+    const j = (await res.json().catch(() => ({}))) as { timing?: { totalMs: number; d1Ms: number; rowsRead: number; queries: number; guardMs?: number; fresh?: boolean }; error?: string; data?: { nextCursor?: string | null } };
     const s: Sample & { nextCursor?: string | null } = {
       scenario,
       group,
@@ -33,6 +33,8 @@ async function call(ctx: Ctx, scenario: string, group: string, op: Op, vu: numbe
       clientMs: performance.now() - t0,
       serverMs: j.timing?.totalMs ?? 0,
       d1Ms: j.timing?.d1Ms ?? 0,
+      guardMs: j.timing?.guardMs ?? 0,
+      fresh: j.timing?.fresh ?? false,
       rowsRead: j.timing?.rowsRead ?? 0,
       queries: j.timing?.queries ?? 0,
       error: res.status === 200 ? undefined : j.error,
@@ -250,7 +252,10 @@ export function SearchTestPanel({ datasetLoaded }: { datasetLoaded: number }) {
       <td className="py-1 pe-3 text-right tabular-nums">{ms(s.p95)}</td>
       <td className="py-1 pe-3 text-right tabular-nums">{ms(s.p99)}</td>
       <td className="py-1 pe-3 text-right tabular-nums">{ms(s.serverP95)}</td>
+      <td className="py-1 pe-3 text-right tabular-nums">{s.serverMax === undefined ? "—" : ms(s.serverMax)}</td>
       <td className="py-1 pe-3 text-right tabular-nums">{ms(s.d1P95)}</td>
+      <td className="py-1 pe-3 text-right tabular-nums">{s.guardP95 === undefined ? "—" : ms(s.guardP95)}</td>
+      <td className="py-1 pe-3 text-right tabular-nums">{s.fresh ?? "—"}</td>
       <td className="py-1 pe-3 text-right tabular-nums">{s.rowsMean.toLocaleString()}</td>
       <td className="py-1 pe-3 text-right tabular-nums">{s.rowsMax.toLocaleString()}</td>
       <td className="py-1 pe-3 text-right tabular-nums">{s.errors + s.busy + s.rateLimited}</td>
@@ -259,7 +264,7 @@ export function SearchTestPanel({ datasetLoaded }: { datasetLoaded: number }) {
   const head = (
     <thead className="text-xs text-muted">
       <tr>
-        {["", "Searches", "p50", "p95", "p99", "Server p95", "Database p95", "Rows read (mean)", "Rows read (max)", "Errors / busy / limited"].map((h, i) => (
+        {["", "Searches", "p50", "p95", "p99", "Server p95", "Server max", "Database p95", "Privacy check p95", "New instances", "Rows read (mean)", "Rows read (max)", "Errors / busy / limited"].map((h, i) => (
           <th key={h || "x"} className={`py-1 pe-3 font-medium ${i ? "text-right" : ""}`}>
             {h}
           </th>

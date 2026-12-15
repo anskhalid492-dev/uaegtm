@@ -1,4 +1,4 @@
-// Writes the Local Business search index (migration local/0006). Shared by Publish and the Phase 3.2
+// Writes the Local Business search index (migrations local/0006–0008). Shared by Publish and the Phase 3.2
 // benchmark loader, so the benchmark measures exactly what production will write.
 //
 // Cost rules (C-50): a business whose indexed content is unchanged writes nothing on re-publish
@@ -68,10 +68,10 @@ async function hashOf(d: IndexDoc): Promise<string> {
   return [...h.slice(0, 12)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-const DOC = "(SELECT doc FROM search_local WHERE location_id = ?)";
-// Old keywords/categories of a doc, found through the lists stored on its row: primary-key deletes,
-// never a scan of the keyword table.
-const OLD_TERMS = (cond: string) => `DELETE FROM search_local_terms WHERE (term, doc) IN (SELECT j.value, s.doc FROM search_local s, json_each(s.terms) j WHERE ${cond})`;
+// Old keywords/categories of a doc, found through the lists stored on its row (and its old sort key):
+// primary-key deletes, never a scan of the keyword table. Keywords are stored in name order
+// (term, sort_key, doc; migration local/0008) so a keyword search reads only the page it shows.
+const OLD_TERMS = (cond: string) => `DELETE FROM search_local_words WHERE (term, sort_key, doc) IN (SELECT j.value, s.sort_key, s.doc FROM search_local s, json_each(s.terms) j WHERE ${cond})`;
 const OLD_NODES = (cond: string) => `DELETE FROM search_local_categories WHERE (node_id, sort_key, doc) IN (SELECT j.value, s.sort_key, s.doc FROM search_local s, json_each(s.nodes) j WHERE ${cond})`;
 
 /**
@@ -98,7 +98,7 @@ export async function upsertStatements(db: Db, d: IndexDoc, at: string): Promise
       )
       .bind(d.locationId, d.name, normalizeName(d.name) || d.name.toLowerCase(), d.emirateCode, d.placeId, d.primaryNodeId, d.flags, d.businessStatus, hash, terms, nodes, at),
     db.prepare("INSERT OR IGNORE INTO search_local_categories (node_id, sort_key, doc) SELECT j.value, s.sort_key, s.doc FROM search_local s, json_each(?) j WHERE s.location_id = ?").bind(nodes, d.locationId),
-    db.prepare(`INSERT OR IGNORE INTO search_local_terms (term, doc) SELECT value, ${DOC} FROM json_each(?)`).bind(d.locationId, terms),
+    db.prepare("INSERT OR IGNORE INTO search_local_words (term, sort_key, doc) SELECT j.value, s.sort_key, s.doc FROM search_local s, json_each(?) j WHERE s.location_id = ?").bind(terms, d.locationId),
   ];
 }
 

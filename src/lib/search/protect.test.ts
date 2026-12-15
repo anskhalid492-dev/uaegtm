@@ -21,6 +21,11 @@ describe("search protection", () => {
     // The binding is used when bound.
     const limiter = { limit: async ({ key }: { key: string }) => ({ success: !key.startsWith("u:blocked") }) };
     await expect(protect(op("results", "kz", "blocked"), async () => 1, deps({ userLimiter: limiter, workspaceLimiter: limiter }))).rejects.toBeInstanceOf(RateLimited);
+    // A binding that lets everything through (approximate, per location) doesn't lift the exact limit.
+    resetProtection();
+    const lenient = { limit: async () => ({ success: true }) };
+    for (let i = 0; i < POLICY.userPer10s; i++) await protect(op("results", `l${i}`, "u3"), async () => 1, deps({ userLimiter: lenient, workspaceLimiter: lenient }));
+    await expect(protect(op("results", "lx", "u3"), async () => 1, deps({ userLimiter: lenient, workspaceLimiter: lenient }))).rejects.toBeInstanceOf(RateLimited);
   });
 
   it("retries an overloaded results query at most twice with backoff and jitter; counts never retry", async () => {

@@ -18,7 +18,7 @@ export async function POST(request: Request) {
   const body = (await readJson(request)) as { action?: unknown; confirm?: unknown } | undefined;
   const ctx = await benchCtx();
   if (body?.action === "pause") return json(await pauseBench(ctx, auth.email));
-  const kinds = { start_load: "load", start_pipeline: "pipeline", refresh_counts: "refresh_counts" } as const;
+  const kinds = { start_load: "load", start_pipeline: "pipeline", refresh_counts: "refresh_counts", rebuild_words: "rebuild_words" } as const;
   const kind = typeof body?.action === "string" ? kinds[body.action as keyof typeof kinds] : undefined;
   if (!kind) return json({ error: "Unknown action" }, 400);
   if (body?.confirm !== true) return json({ error: "Confirm the start first." }, 400);

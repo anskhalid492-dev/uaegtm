@@ -51,7 +51,7 @@ export function BenchmarkPanel({ view }: { view: BenchView }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState<null | "start_load" | "start_pipeline" | "refresh_counts">(null);
+  const [confirm, setConfirm] = useState<null | "start_load" | "start_pipeline" | "refresh_counts" | "rebuild_words">(null);
   const s = view.state;
   const live = view.instance !== null && ["queued", "running", "waiting"].includes(view.instance);
 
@@ -91,6 +91,9 @@ export function BenchmarkPanel({ view }: { view: BenchView }) {
             </Button>
             <Button size="sm" variant="secondary" disabled={busy || live || !view.available || s.loaded === 0} onClick={() => setConfirm("refresh_counts")}>
               Recompute counts
+            </Button>
+            <Button size="sm" variant="secondary" disabled={busy || live || !view.available || s.loaded === 0} onClick={() => setConfirm("rebuild_words")}>
+              Rebuild keyword index
             </Button>
             <Button size="sm" variant="quiet" disabled={busy || !live || view.paused} onClick={() => act("pause")}>
               {view.paused && live ? "Pausing…" : "Pause"}
@@ -163,15 +166,17 @@ export function BenchmarkPanel({ view }: { view: BenchView }) {
 
       <ConfirmDialog
         open={confirm !== null}
-        title={confirm === "start_pipeline" ? "Run the 20k pipeline benchmark?" : confirm === "refresh_counts" ? "Recompute the precomputed counts?" : s.loaded > 0 ? "Resume the search load?" : "Start the search load?"}
-        confirmLabel={confirm === "start_pipeline" ? "Run pipeline benchmark" : confirm === "refresh_counts" ? "Recompute counts" : s.loaded > 0 ? "Resume search load" : "Start search load"}
+        title={confirm === "start_pipeline" ? "Run the 20k pipeline benchmark?" : confirm === "refresh_counts" ? "Recompute the precomputed counts?" : confirm === "rebuild_words" ? "Rebuild the keyword index?" : s.loaded > 0 ? "Resume the search load?" : "Start the search load?"}
+        confirmLabel={confirm === "start_pipeline" ? "Run pipeline benchmark" : confirm === "refresh_counts" ? "Recompute counts" : confirm === "rebuild_words" ? "Rebuild keyword index" : s.loaded > 0 ? "Resume search load" : "Start search load"}
         tone="primary"
         busy={busy}
         onConfirm={() => confirm && act(confirm)}
         onCancel={() => setConfirm(null)}
       >
         <p className="text-sm">
-          {confirm === "refresh_counts"
+          {confirm === "rebuild_words"
+            ? "Writes the keyword index in name order for the businesses already loaded, in chunks of 20,000 (about 2.6M rows written at 1M, 10–15 minutes). Keyword searches on the benchmark database return nothing until it finishes. Nothing is reloaded."
+            : confirm === "refresh_counts"
             ? "Recomputes every precomputed count (including the new emirate × category and area counts) from the businesses already loaded. Nothing is reloaded."
             : confirm === "start_pipeline"
             ? "Generates 20,000 fictional records in 10 files, then imports, normalises and publishes them into the staging benchmark databases only."

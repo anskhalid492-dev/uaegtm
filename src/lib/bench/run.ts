@@ -329,6 +329,53 @@ export async function runRefreshCounts(deps: BenchDeps, step: Step): Promise<voi
   });
 }
 
+// ── Rebuild the keyword index in name order (migration local/0008) on the loaded data, in chunks ──
+
+const WORDS_CHUNK = 20_000;
+
+export async function runRebuildWords(deps: BenchDeps, step: Step): Promise<void> {
+  // ~2.6 keywords per business at 1M: ~2.6M rows written, ~3.6M rows read (rows + keyword lists).
+  const ok = await step("check rebuild words", () => check(deps, "rebuilding the keyword index", { d1RowsRead: 4_000_000, d1RowsWritten: 3_000_000, d1StorageBytes: 200_000_000, workflowSteps: 70, workersRequests: 100, workersCpuMs: 120_000, r2ClassA: 200, r2ClassB: 200 }, { [deps.dbIds.local]: 200_000_000 }));
+  if (!ok.go) return;
+  const maxDoc = await step("rebuild words: size", async () => (await deps.local.prepare("SELECT COALESCE(MAX(doc), 0) AS n FROM search_local").first<{ n: number }>())?.n ?? 0);
+  const t0 = Date.now();
+  let writes = 0;
+  let reads = 0;
+  for (let from = 0; from < maxDoc; from += WORDS_CHUNK) {
+    // An admin pause is honoured between chunks (the index is consistent at every chunk boundary).
+    const paused = await step(`rebuild words: control ${from}`, async () => (await readControl(deps.store))?.pause ?? false);
+    if (paused) {
+      await step(`rebuild words: paused ${from}`, () => setStatus(deps, "paused", `Keyword index rebuild paused at business ${from.toLocaleString("en-US")} of ${maxDoc.toLocaleString("en-US")}. Start it again to continue (finished chunks are skipped).`));
+      return;
+    }
+    const r = await step(`rebuild words ${from}`, async () => {
+      const m = newMeter();
+      // INSERT OR IGNORE: a retried or resumed chunk writes nothing it already wrote.
+      await metered(deps.local, m)
+        .prepare("INSERT OR IGNORE INTO search_local_words (term, sort_key, doc) SELECT j.value, s.sort_key, s.doc FROM search_local s, json_each(s.terms) j WHERE s.doc > ? AND s.doc <= ?")
+        .bind(from, from + WORDS_CHUNK)
+        .run();
+      await setStatus(deps, "running", `Rebuilding the keyword index: ${Math.min(from + WORDS_CHUNK, maxDoc).toLocaleString("en-US")} of ${maxDoc.toLocaleString("en-US")} businesses…`);
+      await writeState(deps, (s) => {
+        s.work = [...s.work, { at: new Date().toISOString(), writes: m.rowsWritten, reads: m.rowsRead }].slice(-400);
+      });
+      return { writes: m.rowsWritten, reads: m.rowsRead };
+    });
+    writes += r.writes;
+    reads += r.reads;
+  }
+  await step("rebuild words: finish", async () => {
+    await deps.local.prepare("PRAGMA optimize").run();
+    const size = (await deps.local.prepare("SELECT COUNT(*) AS n FROM search_local_words").run()) as unknown as { meta?: { size_after?: number } };
+    const n = (await deps.local.prepare("SELECT COUNT(*) AS n FROM search_local_words").first<{ n: number }>())?.n ?? 0;
+    await writeState(deps, (s) => {
+      s.status = s.loaded >= cfg(deps).target ? "finished" : "idle";
+      s.message = `Keyword index rebuilt: ${n.toLocaleString("en-US")} keyword entries for ${maxDoc.toLocaleString("en-US")} businesses, ${writes.toLocaleString("en-US")} rows written, ${reads.toLocaleString("en-US")} rows read, ${Math.round((Date.now() - t0) / 1000)} s${size.meta?.size_after ? `, database ${(size.meta.size_after / 1e9).toFixed(2)} GB` : ""}.`;
+    });
+    return true;
+  });
+}
+
 // ── 20k full pipeline ────────────────────────────────────────────────────────────────────────────
 
 async function deterministicUuid(seed: string): Promise<string> {

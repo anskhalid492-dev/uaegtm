@@ -132,7 +132,7 @@ describe("publication", () => {
     expect(rows.find((x) => (x as { name: string }).name === "Yoga House")).toMatchObject({ flags: FLAG_BITS.phone | FLAG_BITS.email, visible: 1 });
     expect(JSON.stringify(rows)).not.toMatch(/555|@/);
     // Keywords come from the name and the category names; no contact values.
-    const terms = (await d.local.prepare("SELECT term FROM search_local_terms t JOIN search_local s ON s.doc = t.doc WHERE s.name = 'Yoga House'").all<{ term: string }>()).results.map((t) => t.term);
+    const terms = (await d.local.prepare("SELECT term FROM search_local_words t JOIN search_local s ON s.doc = t.doc WHERE s.name = 'Yoga House'").all<{ term: string }>()).results.map((t) => t.term);
     expect(terms).toEqual(expect.arrayContaining(["yoga", "house"]));
     expect(terms.join(" ")).not.toMatch(/555|@/);
     expect(await publishBatch(d, d.batchId, "admin", { ok: true })).toEqual({ ok: true, published: 2, excluded: 2 });

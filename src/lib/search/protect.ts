@@ -2,8 +2,8 @@
 // one customer, one burst or one slow moment of the database must not take search down for others.
 //
 // Per request, in order:
-// 1. Rate limits per user and per workspace (Workers Rate Limiting binding; per Cloudflare location
-//    and approximate, which suits throttling; an in-memory fallback where the binding isn't bound).
+// 1. Rate limits per user and per workspace: an exact count per isolate, always, plus the Workers
+//    Rate Limiting binding (shared across isolates per Cloudflare location, approximate).
 // 2. Circuit breaker: after repeated database overload errors, requests fail fast with "busy, retry"
 //    for a few seconds so the database can recover, then one probe request is let through.
 // 3. Counts are optional: at most a few run at once per isolate; beyond that they answer "busy"
@@ -52,7 +52,7 @@ export type ProtectDeps = {
 };
 
 export const POLICY = {
-  /** In-memory fallback limits per isolate (the binding's own limits live in wrangler.jsonc). */
+  /** Exact per-isolate limits (the binding's own limits live in wrangler.jsonc). */
   userPer10s: 40,
   workspacePer10s: 150,
   breaker: { failures: 3, windowMs: 10_000, openMs: 5_000 },
@@ -117,8 +117,12 @@ export async function protect<T>(op: { kind: OpKind; key: string; userId: string
   const now = deps.now ?? Date.now;
   const t = now();
   // 1. Rate limits.
-  const userOk = deps.userLimiter ? (await deps.userLimiter.limit({ key: `u:${op.userId}` })).success : memLimit(`u:${op.userId}`, POLICY.userPer10s, t);
-  const wsOk = deps.workspaceLimiter ? (await deps.workspaceLimiter.limit({ key: `w:${op.workspaceId}` })).success : memLimit(`w:${op.workspaceId}`, POLICY.workspacePer10s, t);
+  // The isolate's own exact count always applies (measured 2026-12-15: the binding alone let 60 of
+  // 60 simultaneous searches through once the Worker ran in one placed location); the binding adds
+  // the count across isolates in that location.
+  if (!memLimit(`u:${op.userId}`, POLICY.userPer10s, t) || !memLimit(`w:${op.workspaceId}`, POLICY.workspacePer10s, t)) throw new RateLimited(10);
+  const userOk = deps.userLimiter ? (await deps.userLimiter.limit({ key: `u:${op.userId}` })).success : true;
+  const wsOk = deps.workspaceLimiter ? (await deps.workspaceLimiter.limit({ key: `w:${op.workspaceId}` })).success : true;
   if (!userOk || !wsOk) throw new RateLimited(10);
   // 2. Circuit breaker: open → fail fast; after the open period one probe goes through.
   if (t < breaker.openUntil) throw new SearchBusy(Math.ceil((breaker.openUntil - t) / 1000));

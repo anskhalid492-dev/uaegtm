@@ -1,4 +1,4 @@
-// D1 implementation of LocalSearchService over the index of migrations local/0006–0007.
+// D1 implementation of LocalSearchService over the index of migrations local/0006–0008.
 //
 // Bounded by design (founder, 2026-12-15): no search may read an unbounded number of rows. A LIMIT on
 // the final result does not bound what SQLite scans, so every query reads ONE index through an
@@ -34,13 +34,15 @@ export type PrivacyGuard = (rows: { id: string; sourceRecord: string }[]) => Pro
 export type SearchLimits = {
   /** Driver rows one results page may scan. A full scan costs ~2 reads per row (+1 per row to find where it stopped). */
   resultsWindow: number;
-  /** Keyword candidates one search may sort (~4 reads each). */
+  /** Entries of longer words starting with a keyword ("gym" → "gyms"), and of a keyword's categories beyond three, that one search sorts. */
   keywordWindow: number;
   /** Rows one counts call may read, across all its targets. */
   countsBudget: number;
 };
 /** ≤ ~45k rows read for any results page, ≤ ~50k for any counts call (initial engineering target: 50k). */
-export const DEFAULT_LIMITS: SearchLimits = { resultsWindow: 15_000, keywordWindow: 10_000, countsBudget: 50_000 };
+export const DEFAULT_LIMITS: SearchLimits = { resultsWindow: 15_000, keywordWindow: 2_000, countsBudget: 50_000 };
+/** D1 allows five SELECTs per compound query: one exact-word stream, one longer-words window, three category streams. */
+const MAX_CATEGORY_STREAMS = 3;
 
 const MAX_LIMIT = 100;
 const MAX_WORDS = 5;
@@ -140,10 +142,10 @@ function residual(f: Filters): { sql: string; args: unknown[] } {
 }
 
 /**
- * The index the scan follows. Only a single value drives (its own index is in name order); a filter
- * with several values is checked per row while a wider index drives, which keeps one ordered scan
- * that stops as soon as the page is full. `size` names the precomputed scope whose total is the
- * exact number of rows the driver can return (for estimates).
+ * The index the scan follows, in name order. Only a single value drives (its own index is in name
+ * order); a filter with several values is checked per row while a wider index drives, which keeps one
+ * ordered scan that stops as soon as the page is full. `size` names the precomputed scope whose total
+ * is the exact number of rows a sorted driver can return (for estimates).
  */
 type Driver = { kind: "sorted"; from: string; where: string; args: unknown[]; size: string } | { kind: "keyword"; word: Word };
 function driver(f: Filters): Driver {
@@ -153,34 +155,61 @@ function driver(f: Filters): Driver {
   if (f.e?.length === 1) return { kind: "sorted", from: "search_local", where: "visible = 1 AND emirate_code = ?", args: [f.e[0]], size: `e:${f.e[0]}` };
   return { kind: "sorted", from: "search_local", where: "visible = 1", args: [], size: "" };
 }
-/** The window of a sorted driver, in name order, starting after the cursor. */
-function windowSql(d: Extract<Driver, { kind: "sorted" }>, cursor: [string, number] | null, limit: number, offset = 0) {
+
+/**
+ * Keyword candidates as one stream in name order, merged from ordered index streams. SQLite merges a
+ * UNION ... ORDER BY of inputs that are already ordered lazily (plan: MERGE (UNION), no sort), so a
+ * page stops reading as soon as it is full:
+ * - businesses with exactly this word (search_local_words is in name order per word, migration 0008);
+ * - longer words that start with it ("gym" → "gyms"): at most `bounded` entries, sorted;
+ * - businesses in categories the word names: up to three streams in name order; more categories are
+ *   one window of at most `bounded` entries, sorted.
+ * The two bounded windows are the same set on every page (taken in index order), so paging is stable;
+ * overflowSql() tells whether either held more than it took.
+ */
+function keywordSql(w: Word, cursor: [string, number] | null, bounded: number) {
+  const after = cursor ? " AND (sort_key, doc) > (?, ?)" : "";
+  const afterOuter = cursor ? " WHERE (sort_key, doc) > (?, ?)" : "";
+  const c = cursor ?? [];
+  const arms = [`SELECT sort_key, doc FROM search_local_words WHERE term = ?${after}`];
+  const args: unknown[] = [w.word, ...c];
+  arms.push(`SELECT sort_key, doc FROM (SELECT sort_key, doc FROM search_local_words WHERE term > ? AND term < ? LIMIT ${bounded})${afterOuter}`);
+  args.push(w.word, `${w.word}\u{10FFFF}`, ...c);
+  if (w.nodes.length <= MAX_CATEGORY_STREAMS)
+    for (const n of w.nodes) {
+      arms.push(`SELECT sort_key, doc FROM search_local_categories WHERE node_id = ?${after}`);
+      args.push(n, ...c);
+    }
+  else {
+    arms.push(`SELECT sort_key, doc FROM (SELECT sort_key, doc FROM search_local_categories WHERE node_id IN (SELECT value FROM json_each(?)) LIMIT ${bounded})${afterOuter}`);
+    args.push(j(w.nodes), ...c);
+  }
+  return { sql: `${arms.join(" UNION ")} ORDER BY sort_key, doc`, args };
+}
+/** One row if a bounded keyword window held more than it took (then results are a labelled sample). */
+function overflowSql(w: Word, bounded: number) {
+  const probes = [`SELECT * FROM (SELECT 1 AS more FROM search_local_words WHERE term > ? AND term < ? LIMIT 1 OFFSET ${bounded})`];
+  const args: unknown[] = [w.word, `${w.word}\u{10FFFF}`];
+  if (w.nodes.length > MAX_CATEGORY_STREAMS) {
+    probes.push(`SELECT * FROM (SELECT 1 AS more FROM search_local_categories WHERE node_id IN (SELECT value FROM json_each(?)) LIMIT 1 OFFSET ${bounded})`);
+    args.push(j(w.nodes));
+  }
+  return { sql: probes.join(" UNION ALL "), args };
+}
+
+/** The driver's window in name order, starting after the cursor: at most `limit` rows, skipping `offset`. */
+function windowSql(d: Driver, cursor: [string, number] | null, limit: number, bounded: number, offset = 0) {
+  const tail = `LIMIT ${limit}${offset ? ` OFFSET ${offset}` : ""}`;
+  if (d.kind === "keyword") {
+    const k = keywordSql(d.word, cursor, bounded);
+    // LIMIT on the compound itself: wrapped in another SELECT, SQLite no longer knows the stream is in
+    // name order and sorts all of it again (measured on D1: 45k rows read instead of ~100).
+    return { sql: `${k.sql} ${tail}`, args: k.args };
+  }
   return {
-    sql: `SELECT sort_key, doc FROM ${d.from} WHERE ${d.where}${cursor ? " AND (sort_key, doc) > (?, ?)" : ""} ORDER BY sort_key, doc LIMIT ${limit}${offset ? ` OFFSET ${offset}` : ""}`,
+    sql: `SELECT sort_key, doc FROM ${d.from} WHERE ${d.where}${cursor ? " AND (sort_key, doc) > (?, ?)" : ""} ORDER BY sort_key, doc ${tail}`,
     args: [...d.args, ...(cursor ?? [])],
   };
-}
-/**
- * Keyword candidates: businesses whose name has a word starting with it, or in a matching category.
- * With both sources, each gets half the window.
- */
-function candidatesSql(w: Word, limit: number) {
-  const each = w.nodes.length ? Math.floor(limit / 2) : limit;
-  const byName = `SELECT doc FROM search_local_terms WHERE term >= ? AND term < ? LIMIT ${each}`;
-  const range = [w.word, `${w.word}\u{10FFFF}`];
-  if (!w.nodes.length) return { sql: byName, args: range, each };
-  return {
-    sql: `SELECT doc FROM (${byName}) UNION SELECT doc FROM (SELECT doc FROM search_local_categories WHERE node_id IN (SELECT value FROM json_each(?)) LIMIT ${each})`,
-    args: [...range, j(w.nodes)],
-    each,
-  };
-}
-/** True if either candidate source has more rows than the window took (one cheap probe per source). */
-function moreCandidatesSql(w: Word, each: number) {
-  const byName = `SELECT 1 AS more FROM search_local_terms WHERE term >= ? AND term < ? LIMIT 1 OFFSET ${each}`;
-  const range = [w.word, `${w.word}\u{10FFFF}`];
-  if (!w.nodes.length) return { sql: byName, args: range };
-  return { sql: `SELECT * FROM (${byName}) UNION ALL SELECT * FROM (SELECT 1 AS more FROM search_local_categories WHERE node_id IN (SELECT value FROM json_each(?)) LIMIT 1 OFFSET ${each})`, args: [...range, j(w.nodes)] };
 }
 
 /** The precomputed scope that holds exactly these filters, or null. */
@@ -241,35 +270,28 @@ export class D1LocalSearch implements LocalSearchService {
     const cursor = q.cursor ? decodeCursor(q.cursor) : null;
     const d = driver(f);
     const res = residual(f);
-    const pageSql = (from: string, after: boolean) =>
-      `SELECT r.*, l.origin_source_id || ':' || l.origin_record_key AS sr FROM (SELECT s.* FROM ${from} WHERE ${res.sql}${after ? " AND (s.sort_key, s.doc) > (?, ?)" : ""} ORDER BY ${d.kind === "keyword" ? "s.sort_key, s.doc" : "c.sort_key, c.doc"} LIMIT ?) r JOIN locations l ON l.id = r.location_id ORDER BY r.sort_key, r.doc`;
+    const pageSql = (from: string) =>
+      `SELECT r.*, l.origin_source_id || ':' || l.origin_record_key AS sr FROM (SELECT s.* FROM ${from} WHERE ${res.sql} ORDER BY c.sort_key, c.doc LIMIT ?) r JOIN locations l ON l.id = r.location_id ORDER BY r.sort_key, r.doc`;
+    const bounded = this.limits.keywordWindow;
+    // The driver window streams in name order: SQLite stops reading as soon as the page is full.
+    const w = windowSql(d, cursor, this.limits.resultsWindow, bounded);
+    const pageStmt = this.db.prepare(pageSql(`(${w.sql}) c CROSS JOIN search_local s ON s.doc = c.doc`)).bind(...w.args, ...res.args, limit + 1);
     let rows: (Row & { sr: string })[];
-    let frontier: [string, number] | null = null;
     let exhaustive = true;
-    if (d.kind === "sorted") {
-      // The driver window streams in name order: SQLite stops reading as soon as the page is full.
-      const w = windowSql(d, cursor, this.limits.resultsWindow);
-      rows = (await this.db.prepare(pageSql(`(${w.sql}) c CROSS JOIN search_local s ON s.doc = c.doc`, false)).bind(...w.args, ...res.args, limit + 1).all<Row & { sr: string }>()).results;
-      if (rows.length <= limit) {
-        // Page not full: either the matches ended, or the window ran out. The last row of the window
-        // (if it was reached) is where the scan stopped; the next page continues after it.
-        const edge = windowSql(d, cursor, 1, this.limits.resultsWindow - 1);
-        const last = await this.db.prepare(edge.sql).bind(...edge.args).first<{ sort_key: string; doc: number }>();
-        if (last) frontier = [last.sort_key, last.doc];
-      }
-    } else {
-      // Keyword candidates come in index order, not name order: all of them (bounded) are sorted.
-      const c = candidatesSql(d.word, this.limits.keywordWindow);
-      const [page, more] = await this.db.batch([
-        this.db.prepare(pageSql(`(${c.sql}) c CROSS JOIN search_local s ON s.doc = c.doc`, cursor !== null)).bind(...c.args, ...res.args, ...(cursor ?? []), limit + 1),
-        // More candidates than one search sorts? Then the results are a sample (labelled).
-        (() => {
-          const mc = moreCandidatesSql(d.word, c.each);
-          return this.db.prepare(mc.sql).bind(...mc.args);
-        })(),
-      ]);
+    if (d.kind === "keyword") {
+      const o = overflowSql(d.word, bounded);
+      const [page, more] = await this.db.batch([pageStmt, this.db.prepare(o.sql).bind(...o.args)]);
       rows = ((page as { results?: unknown[] }).results ?? []) as (Row & { sr: string })[];
+      // A bounded keyword window held more than it took: the results are a sample (labelled).
       exhaustive = !((more as { results?: unknown[] }).results ?? []).length;
+    } else rows = (await pageStmt.all<Row & { sr: string }>()).results;
+    let frontier: [string, number] | null = null;
+    if (rows.length <= limit) {
+      // Page not full: either the matches ended, or the window ran out. The last row of the window
+      // (if it was reached) is where the scan stopped; the next page continues after it.
+      const edge = windowSql(d, cursor, 1, bounded, this.limits.resultsWindow - 1);
+      const last = await this.db.prepare(edge.sql).bind(...edge.args).first<{ sort_key: string; doc: number }>();
+      if (last) frontier = [last.sort_key, last.doc];
     }
     const full = rows.length > limit;
     const page = rows.slice(0, limit);
@@ -358,19 +380,19 @@ export class D1LocalSearch implements LocalSearchService {
    * bucket), so the same pass gives both the rows scanned and the matches per value.
    */
   private boundedStatements(f: Filters, facet: CountFacet, d: Driver, windowSize: number) {
-    // Keyword candidates come from two sources, so "the window was full" is checked per source with a
-    // one-row probe; sorted drivers need no probe (their scan count tells).
+    // A keyword's bounded windows (longer words, many categories) are checked with a one-row probe;
+    // a full scan window is told by the scan count, for every driver.
     let probe = this.db.prepare("SELECT 1 AS more WHERE 0");
     if (d.kind === "keyword") {
-      const mc = moreCandidatesSql(d.word, candidatesSql(d.word, windowSize).each);
-      probe = this.db.prepare(mc.sql).bind(...mc.args);
+      const o = overflowSql(d.word, this.limits.keywordWindow);
+      probe = this.db.prepare(o.sql).bind(...o.args);
     }
     return [this.boundedStatement(f, facet, d, windowSize), probe];
   }
 
   private boundedStatement(f: Filters, facet: CountFacet, d: Driver, windowSize: number) {
     const res = residual(f);
-    const win = d.kind === "sorted" ? windowSql(d, null, windowSize) : candidatesSql(d.word, windowSize);
+    const win = windowSql(d, null, windowSize, this.limits.keywordWindow);
     const from = `FROM (${win.sql}) c CROSS JOIN search_local s ON s.doc = c.doc`;
     const m = `(${res.sql})`;
     let sql: string;
@@ -415,7 +437,7 @@ export class D1LocalSearch implements LocalSearchService {
     // scanned (an estimate); without a known size, only a lower bound.
     let kind: CountKind = "exact";
     let factor = 1;
-    if (d.kind === "keyword" ? moreCandidates : scanned >= windowSize) {
+    if (scanned >= windowSize || (d.kind === "keyword" && moreCandidates)) {
       const size = d.kind === "sorted" ? sizes?.get(`${d.size}|total`)?.[0]?.n : undefined;
       if (size === undefined) kind = "at_least";
       else {

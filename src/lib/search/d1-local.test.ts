@@ -173,6 +173,35 @@ describe("local search results (bounded)", () => {
     expect(await s.profile(docs[5].locationId)).toBeNull();
   });
 
+  it("keywords naming more than three categories, and capped keyword windows, stay correct and labelled", async () => {
+    const { db, docs } = await setup();
+    // A matcher where "studio" names three categories (three ordered streams), and one where it names
+    // every category (the bounded many-category window).
+    const naming = (ids: string[]) => matcherFromNodes(CATS.map((id) => ({ id, parent_id: null, words: [...CAT_WORDS[id], ...(ids.includes(id) ? ["studio"] : [])] })));
+    const three = ["yoga", "spa", "salon"];
+    const cats = (ids: string[]) => (n: string) => [...CAT_WORDS[n], ...(ids.includes(n) ? ["studio"] : [])];
+    const cases: { s: D1LocalSearch; q: LocalQuery; cats: (n: string) => string[] }[] = [
+      { s: new D1LocalSearch(db, allow, naming(three)), q: { text: "studio" }, cats: cats(three) },
+      { s: new D1LocalSearch(db, allow, naming(three)), q: { text: "studio", emirates: { in: ["AE-DU"] } }, cats: cats(three) },
+      { s: new D1LocalSearch(db, allow, naming(CATS)), q: { text: "studio" }, cats: cats(CATS) },
+    ];
+    for (const { s, q, cats } of cases) {
+      const words = normalizeName(q.text!).split(" ");
+      const want = ordered(docs.filter((d) => matches({ ...d, nodeIds: [] }, { ...q, text: undefined }) && words.every((w) => d.terms.some((t) => t.startsWith(w)) || d.nodeIds.some((n) => cats(n).some((cw) => cw.startsWith(w)))))).map((d) => d.locationId);
+      const r = await allPages(s, q, 13);
+      expect(r.exhaustive).toBe(true);
+      expect(r.got, JSON.stringify(q)).toEqual(want);
+    }
+    // A tiny cap on longer words ("f" → fit, fitness): labelled as a sample; every result matches, in name order.
+    const capped = await allPages(service(db, { keywordWindow: 3 }), { text: "f" }, 13);
+    expect(capped.exhaustive).toBe(false);
+    const all = ordered(docs.filter((d) => matches(d, { text: "f" }))).map((d) => d.locationId);
+    expect(capped.got.length).toBeGreaterThan(0);
+    expect(capped.got).toEqual(all.filter((id) => capped.got.includes(id)));
+    const counts = await service(db, { keywordWindow: 3 }).counts({ text: "f" }, []);
+    expect(counts.total.kind).toBe("at_least");
+  });
+
   it("rejects bad input instead of running unbounded queries", async () => {
     const { db } = await setup(5);
     const s = service(db);
@@ -283,7 +312,7 @@ describe("search index writes", () => {
     expect(await changes(await upsertStatements(db, d, "later"))).toBe(0);
     const renamed = { ...d, name: "Quartz Arena", terms: termsOf("Quartz Arena"), nodeIds: ["cafe"], primaryNodeId: "cafe" };
     expect(await changes(await upsertStatements(db, renamed, "later"))).toBeGreaterThan(0);
-    const terms = (await db.prepare("SELECT term FROM search_local_terms t JOIN search_local s ON s.doc = t.doc WHERE s.location_id = ? ORDER BY term").bind(d.locationId).all<{ term: string }>()).results.map((t) => t.term);
+    const terms = (await db.prepare("SELECT term FROM search_local_words t JOIN search_local s ON s.doc = t.doc WHERE s.location_id = ? ORDER BY term").bind(d.locationId).all<{ term: string }>()).results.map((t) => t.term);
     expect(terms).toEqual(["arena", "quartz"]);
     const cats = (await db.prepare("SELECT node_id FROM search_local_categories c JOIN search_local s ON s.doc = c.doc WHERE s.location_id = ?").bind(d.locationId).all<{ node_id: string }>()).results;
     expect(cats).toEqual([{ node_id: "cafe" }]);

@@ -20,19 +20,31 @@ export type SearchCtx = {
   workspaceId: string;
 };
 
-export type Timing = { totalMs: number; d1Ms: number; rowsRead: number; queries: number };
+/** guardMs: time in the privacy check; fresh: the first request this Worker instance served (a cold start). */
+export type Timing = { totalMs: number; d1Ms: number; rowsRead: number; queries: number; guardMs: number; fresh: boolean };
+let served = 0;
 
 export async function handleSearch(body: unknown, ctx: SearchCtx): Promise<{ response: Response; timing: Timing; ok: boolean; error?: string }> {
   const t0 = Date.now();
+  const fresh = served++ === 0;
   const m = newMeter();
+  let guardMs = 0;
+  const guard: PrivacyGuard = async (rows) => {
+    const g0 = Date.now();
+    try {
+      return await ctx.guard(rows);
+    } finally {
+      guardMs += Date.now() - g0;
+    }
+  };
   const finish = (response: Response, ok: boolean, error?: string) => {
-    const timing = { totalMs: Date.now() - t0, d1Ms: Math.round(m.d1Ms * 10) / 10, rowsRead: m.rowsRead, queries: m.queries };
-    response.headers.set("Server-Timing", `total;dur=${timing.totalMs}, db;dur=${timing.d1Ms}, rows;desc="${timing.rowsRead}"`);
+    const timing = { totalMs: Date.now() - t0, d1Ms: Math.round(m.d1Ms * 10) / 10, rowsRead: m.rowsRead, queries: m.queries, guardMs, fresh };
+    response.headers.set("Server-Timing", `total;dur=${timing.totalMs}, db;dur=${timing.d1Ms}, privacy;dur=${guardMs}, rows;desc="${timing.rowsRead}"`);
     return { response, timing, ok, error };
   };
   try {
     const op = parseOp(body);
-    const service = new D1LocalSearch(metered(ctx.db, m), ctx.guard, ctx.categoryWords, { limits: ctx.limits });
+    const service = new D1LocalSearch(metered(ctx.db, m), guard, ctx.categoryWords, { limits: ctx.limits });
     const kind = op.op;
     const value = await protect(
       { kind, key: opKey(op), userId: ctx.userId, workspaceId: ctx.workspaceId },
