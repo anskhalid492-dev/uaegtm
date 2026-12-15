@@ -46,5 +46,5 @@
     "AE-RK": 17,
     "AE-UQ": 8
   },
-  "note": "Entirely fictional. See header of scripts/synthetic/fitness-structure.mjs."
+  "note": "Entirely fictional. See header of src/lib/synthetic/fitness.ts."
 }

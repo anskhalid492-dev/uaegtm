@@ -3,9 +3,10 @@ import type { Db } from "@/lib/db/types";
 import { createTestDb } from "@/lib/db/sqlite-d1.testutil";
 import { normalizeName } from "@/lib/reference/normalize";
 import { matcherFromNodes } from "./category-words";
-import { D1LocalSearch, encodeCursor } from "./d1-local";
-import { FLAG_BITS, FLAGS, flagsOf, hideStatement, removeStatements, termsOf, upsertStatements, type Flag, type IndexDoc } from "./local-index";
-import { InvalidQuery, type LocalQuery } from "./types";
+import { D1LocalSearch, encodeCursor, precomputedScope } from "./d1-local";
+import { refreshCounts } from "./local-counts";
+import { FLAG_BITS, FLAGS, flagsOf, hideStatement, removeStatements, termsOf, upsertStatements, versionBump, type Flag, type IndexDoc } from "./local-index";
+import { InvalidQuery, type LocalFacet, type LocalQuery } from "./types";
 
 const EMIRATES = ["AE-DU", "AE-AZ", "AE-SH", "AE-AJ", "AE-RK", "AE-FU", "AE-UQ"];
 const CATS = ["gym", "yoga", "spa", "cafe", "salon", "clinic"];
@@ -82,6 +83,10 @@ const QUERIES: LocalQuery[] = [
   { text: "spa", emirates: { in: ["AE-AZ"] }, flags: { all: ["email"] } },
   { text: "fitness power" }, // "fitness" matches names and the gym category
   { text: "beauty", categories: { out: ["salon"] } },
+  { categories: { in: ["gym"] } }, // one category: paged through the category's own sorted list
+  { categories: { in: ["spa"] }, emirates: { in: ["AE-DU"] }, flags: { none: ["email"] } },
+  { categories: { in: ["cafe"], out: ["gym"] } },
+  { emirates: { in: ["AE-SH"] } },
 ];
 
 describe("local search (D1)", () => {
@@ -123,6 +128,60 @@ describe("local search (D1)", () => {
       const fl = expected(docs, q, "flags");
       expect(asMap(r.facets.flags)).toEqual(new Map(FLAGS.map((k): [string | null, number] => [k, fl.filter((d) => d.flags & FLAG_BITS[k]).length]).filter(([, n]) => n > 0)));
     }
+  });
+
+  it("precomputed counts equal live counts, are used only while current, and refresh writes only what changed", async () => {
+    const { db } = await setup();
+    const live = new D1LocalSearch(db, allow, matcher, { counts: "live" });
+    const auto = service(db);
+    const scoped: LocalQuery[] = [{}, { emirates: { in: ["AE-DU"] } }, { emirates: { in: ["AE-UQ"] } }, { categories: { in: ["gym"] } }, { categories: { in: ["clinic"] } }];
+    const all = { total: true, facets: ["emirate", "category", "place", "flags"] as LocalFacet[], limit: 3 };
+    expect((await auto.search(all)).counts).toBe("live"); // never computed yet
+    expect(await refreshCounts(db)).toMatchObject({ status: "refreshed", rowsScanned: 300 });
+    expect(await refreshCounts(db)).toMatchObject({ status: "current", rowsScanned: 0, countsWritten: 0 });
+    for (const q of scoped) {
+      const a = await auto.search({ ...q, ...all, facets: [...all.facets] });
+      const b = await live.search({ ...q, ...all, facets: [...all.facets] });
+      expect(a.counts, JSON.stringify(q)).toBe("precomputed");
+      expect(b.counts).toBe("live");
+      expect({ total: a.total, facets: a.facets, items: a.items }, JSON.stringify(q)).toEqual({ total: b.total, facets: b.facets, items: b.items });
+    }
+    // Other filter combinations are always counted live.
+    expect(precomputedScope({ emirates: { in: ["AE-DU"] }, categories: { in: ["gym"] } }, [])).toBeNull();
+    expect(precomputedScope({ flags: { all: ["email"] } }, [])).toBeNull();
+    expect(precomputedScope({}, [{}])).toBeNull();
+    expect((await auto.search({ text: "fit", total: true })).counts).toBe("live");
+    // A change makes them unusable at once (same batch as the change), until the next refresh.
+    const gym = (await db.prepare("SELECT s.location_id AS id FROM search_local s, json_each(s.nodes) j WHERE j.value = 'gym' LIMIT 1").first<{ id: string }>())!.id;
+    await db.batch([hideStatement(db, gym, "x"), versionBump(db)]);
+    const stale = await auto.search({ categories: { in: ["gym"] }, total: true });
+    expect(stale.counts).toBe("live");
+    expect(stale.total).toBe((await live.search({ categories: { in: ["gym"] }, total: true })).total);
+    const r = await refreshCounts(db);
+    expect(r.status).toBe("refreshed");
+    expect(r.countsWritten).toBeGreaterThan(0);
+    const stored = (await db.prepare("SELECT COUNT(*) AS n FROM search_local_counts").first<{ n: number }>())!.n;
+    expect(r.countsWritten).toBeLessThan(60); // only the counts that changed (one business: a few dozen)
+    expect(stored).toBeGreaterThan(300);
+    const fresh = await auto.search({ categories: { in: ["gym"] }, total: true, facets: ["emirate", "place", "flags"] });
+    expect(fresh.counts).toBe("precomputed");
+    const check = await live.search({ categories: { in: ["gym"] }, total: true, facets: ["emirate", "place", "flags"] });
+    expect({ t: fresh.total, f: fresh.facets }).toEqual({ t: check.total, f: check.facets });
+  });
+
+  it("a change during a refresh leaves the counts unused", async () => {
+    const { db, docs } = await setup(40);
+    const racing: Db = {
+      batch: db.batch.bind(db),
+      prepare: (sql) => {
+        const st = db.prepare(sql);
+        if (!sql.startsWith("UPDATE search_local_state SET counts_version")) return st;
+        // Just before the refresh marks its counts current, another writer changes the index.
+        return { ...st, bind: (...a: unknown[]) => ({ ...st.bind(...a), run: async () => (await db.batch([hideStatement(db, docs[0].locationId, "x"), versionBump(db)]), st.bind(...a).run()) }) } as never;
+      },
+    };
+    expect((await refreshCounts(racing)).status).toBe("changed_meanwhile");
+    expect((await service(db).search({ total: true })).counts).toBe("live");
   });
 
   it("re-indexing unchanged content writes nothing; changed content replaces keywords and categories", async () => {

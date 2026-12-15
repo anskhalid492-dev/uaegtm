@@ -72,11 +72,11 @@ const DOC = "(SELECT doc FROM search_local WHERE location_id = ?)";
 // Old keywords/categories of a doc, found through the lists stored on its row: primary-key deletes,
 // never a scan of the keyword table.
 const OLD_TERMS = (cond: string) => `DELETE FROM search_local_terms WHERE (term, doc) IN (SELECT j.value, s.doc FROM search_local s, json_each(s.terms) j WHERE ${cond})`;
-const OLD_NODES = (cond: string) => `DELETE FROM search_local_categories WHERE (node_id, doc) IN (SELECT j.value, s.doc FROM search_local s, json_each(s.nodes) j WHERE ${cond})`;
+const OLD_NODES = (cond: string) => `DELETE FROM search_local_categories WHERE (node_id, sort_key, doc) IN (SELECT j.value, s.sort_key, s.doc FROM search_local s, json_each(s.nodes) j WHERE ${cond})`;
 
 /**
  * Statements that make one business visible in search with exactly this content. Run them in one
- * batch (atomic in one database). Unchanged content: the deletes match nothing, the upsert's WHERE
+ * batch (atomic in one database), together with versionBump(). Unchanged content: the deletes match nothing, the upsert's WHERE
  * skips the update, and INSERT OR IGNORE finds every keyword already there, so nothing is written.
  */
 export async function upsertStatements(db: Db, d: IndexDoc, at: string): Promise<DbStatement[]> {
@@ -97,7 +97,7 @@ export async function upsertStatements(db: Db, d: IndexDoc, at: string): Promise
          WHERE search_local.index_hash <> excluded.index_hash OR search_local.visible = 0`,
       )
       .bind(d.locationId, d.name, normalizeName(d.name) || d.name.toLowerCase(), d.emirateCode, d.placeId, d.primaryNodeId, d.flags, d.businessStatus, hash, terms, nodes, at),
-    db.prepare(`INSERT OR IGNORE INTO search_local_categories (node_id, doc) SELECT value, ${DOC} FROM json_each(?)`).bind(d.locationId, nodes),
+    db.prepare("INSERT OR IGNORE INTO search_local_categories (node_id, sort_key, doc) SELECT j.value, s.sort_key, s.doc FROM search_local s, json_each(?) j WHERE s.location_id = ?").bind(nodes, d.locationId),
     db.prepare(`INSERT OR IGNORE INTO search_local_terms (term, doc) SELECT value, ${DOC} FROM json_each(?)`).bind(d.locationId, terms),
   ];
 }
@@ -106,6 +106,15 @@ export async function upsertStatements(db: Db, d: IndexDoc, at: string): Promise
 export function removeStatements(db: Db, idsJson: string): DbStatement[] {
   const cond = "s.location_id IN (SELECT value FROM json_each(?))";
   return [db.prepare(OLD_TERMS(cond)).bind(idsJson), db.prepare(OLD_NODES(cond)).bind(idsJson), db.prepare("DELETE FROM search_local WHERE location_id IN (SELECT value FROM json_each(?))").bind(idsJson)];
+}
+
+/**
+ * Marks the index as changed. Add it once to every batch that writes the index (it is one row write
+ * per batch, not per business): precomputed counts are only used while the version they were
+ * computed at is still current (local-counts.ts).
+ */
+export function versionBump(db: Db): DbStatement {
+  return db.prepare("UPDATE search_local_state SET version = version + 1 WHERE id = 1");
 }
 
 /** Hides a business from every result at once (suppression, lost identity). Keeps its rows for a later re-publish. */

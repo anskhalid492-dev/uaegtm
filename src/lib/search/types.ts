@@ -37,6 +37,8 @@ export type LocalResult = {
   facets: Partial<Record<LocalFacet, FacetCounts>>;
   /** Results removed by the privacy check after the query (normally 0: hidden rows are excluded at write time). */
   withheld: number;
+  /** Where the counts came from: exact precomputed counts (only when current) or computed live. */
+  counts?: "precomputed" | "live";
 };
 
 export type LocalProfile = LocalHit & { address: string | null; lat: number | null; lng: number | null; website: string | null; description: string | null; hours: unknown; categories: string[] };

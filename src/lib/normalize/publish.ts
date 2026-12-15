@@ -12,7 +12,7 @@ import type { Db } from "@/lib/db/types";
 import { checkSubjects, type PrivacyCtx } from "@/lib/privacy/suppression";
 import type { BatchRow } from "./batch";
 import { REAL_DATA_PROCESSING_APPROVED } from "./batch";
-import { flagsOf, removeStatements, termsOf, upsertStatements } from "@/lib/search/local-index";
+import { flagsOf, removeStatements, termsOf, upsertStatements, versionBump } from "@/lib/search/local-index";
 
 export type Check = { key: string; label: string; ok: boolean; detail: string };
 /** C-09: Google Maps / Business Profile content may not be published until its licence is cleared. */
@@ -102,7 +102,7 @@ export async function publishBatch(deps: { core: Db; local: Db; identity: Db; pr
       );
       published++;
     }
-    if (stmts.length) await deps.local.batch(stmts);
+    if (stmts.length) await deps.local.batch([...stmts, versionBump(deps.local)]);
   }
   const at = now().toISOString();
   await deps.local.prepare("UPDATE normalize_batches SET status = 'published', updated_at = ? WHERE batch_id = ?").bind(at, batchId).run();
