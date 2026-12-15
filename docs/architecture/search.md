@@ -1,23 +1,29 @@
 # Search architecture
 
-Status: principles **Confirmed** (C-07) · design **Proposed** · engine choice **Open** (O-07) until benchmarked.
+Status: principles **Confirmed** (C-07) · bounded D1 design **Implemented on staging** (Phase 3.2, 2026-12-15) · engine choice **Open** (O-07) until the staging rerun is reported.
 
 ## Principles
-1. **Service layer.** The app talks to a `SearchService` interface (per product: people, companies, local, creators). Implementations: `D1SearchService` first; Postgres-via-Hyperdrive or a dedicated engine later. No UI or API code depends on SQL details.
-2. **Query model** (engine-agnostic): filters (multi-select, include/exclude, ranges, exists/missing), full-text, sort, cursor pagination, requested facets.
-3. **Correct counts.** A count shown for a filter combination must be correct for that combination. Allowed strategies:
-   - exact live count;
-   - a precomputed count **only** when it exactly matches the active filter set (e.g. no filters, or a single filter);
-   - an approximate count, **visibly labelled** "≈" with its method documented.
-   Never display a precomputed single-filter count as if it applied to a combined query.
-4. **Cost-aware.** D1 bills rows read (scanned), not rows returned; unindexed filters scan more rows. Every query must use indexes; heavy facet counting is the main risk.
-5. **Benchmark first.** Engine decisions use measured latency and rows-read on the real dataset in staging (p50/p95, concurrent users).
+1. **Service layer.** The app talks to a `SearchService` interface (per product). `LocalSearchService` (`src/lib/search/types.ts`) has a D1 implementation (`d1-local.ts`). No UI or API code depends on SQL.
+2. **Query model** (engine-agnostic): multi-select include/exclude filters, yes/no facts (flags), keywords, name order, cursor pagination; facet counts as a separate call.
+3. **Correct counts.** A count shown for a filter combination must be correct for that combination: exact live, exact precomputed (only when it exactly matches the active filters), or approximate and **visibly labelled** with a documented method. Never a precomputed count for a different filter set.
+4. **Bounded cost.** No search may read an unbounded number of rows (founder, 2026-12-15). A LIMIT on the result doesn't bound what SQLite scans: every query is designed so the rows it reads are bounded, and that is verified with D1's own `rows_read`.
+5. **Results never wait for counts** (founder, 2026-12-15): separate calls; counts are optional.
+6. **Benchmark first.** Engine decisions use measured latency and rows read on staging.
 
-## Known D1 constraints (checked 2026-12-12, developers.cloudflare.com/d1/platform/limits)
-- 10 GB max per database (Workers Paid); per-account storage 1 TB.
-- Each database is single-threaded: throughput depends on query duration.
-- 30 s max query duration; 100 bound parameters per query; 50 MB max result size from 2026-11-04.
-- FTS5 full-text search is supported.
+## D1 facts this design relies on
+- One D1 database runs one query at a time; a database that receives too many concurrent requests queues them and returns "overloaded" when the queue is full. Remedy per Cloudflare: cheaper queries, spread load, or shard (developers.cloudflare.com/d1/platform/limits, d1/observability/debug-d1, checked 2026-12-15).
+- **Measured on the D1 engine (local, 2026-12-15):** every index entry and table row visited counts as a row read; every scan of a materialised temporary table counts again; every element of a per-row `json_each` counts; `instr()` on a row's own text costs nothing extra; a compound SELECT may have at most 5 terms.
+- D1 export (the nightly backup) fails on databases with virtual tables, so no FTS5: keywords are a plain table.
 
-## Benchmark plan (Phase 1.10)
-Load real samples into staging → run a fixed query suite (single filter, 3-filter combos, include/exclude, text search, facet counts, deep pagination) → record latency and rows read → decide on the engine via an ADR.
+## Design (`src/lib/search/d1-local.ts`)
+- **Index** (migrations local/0006–0007): `search_local` (one row per business: name, sort key, emirate, area, primary category, flags bitmask, status, keyword and category lists as JSON text), with partial indexes on (sort), (emirate, sort), (area, sort); `search_local_categories (node_id, sort_key, doc)`; `search_local_terms (term, doc)`; `search_local_counts`; `search_local_state` (version / counts_version).
+- **One driver per query.** The scan follows one index through an explicit LIMIT window: a single area, single category, single emirate (each already in name order), the whole index in name order, or, for keywords, the keyword's candidates. Filters with several values are checked per row while a wider index drives. Every other filter is a plain comparison on the row (instr() for category and keyword lists).
+- **Results** stream in name order and stop when the page is full. If the window (15,000 driver rows) ends first, the page holds every match up to that point, is marked `partial`, and the cursor continues there. Keyword candidates (≤ 10,000) are sorted; when a keyword matches more, the page is labelled a sample (`exhaustive: false`).
+- **Counts** (separate call): exact precomputed counts for no filter, one emirate, one area, one category, emirate × category, emirate × area; otherwise one bounded pass per target (≤ 50,000 rows read per call) returning **exact** (window covered everything), **estimate** (sample rate × exact precomputed size of the driver, shown as "about N"), or **at least** N. Precomputed counts are used only while `counts_version = version`; every index write bumps the version in the same batch.
+- **Privacy.** Every page and profile is re-checked against the suppression registry in one batched call (fails closed).
+
+## Protection (`protect.ts`, `pressure.ts`)
+Per-user and per-workspace rate limits (Workers Rate Limiting binding; approximate, per location), circuit breaker on repeated overload, at most 4 concurrent counts per isolate (else "busy"), identical concurrent requests share one call, bounded counts cached 30 s by index version, ≤ 2 retries with backoff and jitter for results/profiles (counts never retry), friendly errors only. Background imports and normalisation pause while search signals pressure (KV flag, 2 min TTL).
+
+## Measured
+Local D1 engine (not Cloudflare), 200k synthetic businesses: heaviest operation 46.4k rows read; landing page, category, emirate, area pages ~104 rows; profile 2 rows. Staging results at 1M: `docs/product/phase-3.2-benchmark-report.md`.

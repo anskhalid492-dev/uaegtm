@@ -16,7 +16,13 @@
 
 export type FitnessManifest = { seed: number; rows: number; chains: { brand: string; branches: number; sharedCentralNumber: boolean }[]; duplicatePairs: number; sharedUnrelatedPhones: number; arabicNames: number; damagedInternationalPhones: number; emirates: Record<string, number>; note: string };
 
-export function generateFitness({ rows: ROWS, seed, idPrefix = "" }: { rows: number; seed: number; idPrefix?: string }): { csv: string; manifest: FitnessManifest } {
+/**
+ * `distinct: true` (for runs larger than the 240-row fixture): the filler businesses get their own
+ * invented names (instead of 160 name combinations repeated thousands of times), each fictional phone
+ * number is kept only on its first row, and every email is unique on a reserved domain. Chains and
+ * the designed duplicate/branch cases stay. No new phone values or patterns are introduced.
+ */
+export function generateFitness({ rows: ROWS, seed, idPrefix = "", distinct = false }: { rows: number; seed: number; idPrefix?: string; distinct?: boolean }): { csv: string; manifest: FitnessManifest } {
   // Deterministic PRNG (mulberry32): the same seed always gives the same file.
   let s = seed >>> 0;
   const rnd = () => {
@@ -252,7 +258,26 @@ export function generateFitness({ rows: ROWS, seed, idPrefix = "" }: { rows: num
     manifest.sharedUnrelatedPhones++;
   }
   // 5. Fill to the requested size.
-  while (rows.length < ROWS) makeRow({ name: `${pick(WORDS_EN)} ${pick(KIND_EN)}`, area: pick(AREAS) });
+  const SYL = ["ba", "da", "ka", "la", "ma", "na", "ra", "sa", "ta", "za", "fa", "ha", "ja", "qa", "wa", "ya", "bi", "di", "ki", "li", "mi", "ni", "ri", "si", "ti", "bo", "do", "ko", "lo", "mo", "no", "ro", "so", "to", "bur", "dar", "kan", "lam", "mar", "nur", "ras", "sal", "tal", "zan"];
+  const coined = () => {
+    const w = Array.from({ length: 2 + int(0, 1) }, () => pick(SYL)).join("");
+    return w[0].toUpperCase() + w.slice(1);
+  };
+  while (rows.length < ROWS) makeRow({ name: distinct ? `${coined()} ${pick(KIND_EN)}` : `${pick(WORDS_EN)} ${pick(KIND_EN)}`, area: pick(AREAS) });
+  if (distinct) {
+    const phoneCols = HEADERS.filter((h) => /phone|whatsapp/i.test(h) && !/type|country|uri|has /i.test(h));
+    const seen = new Set<string>();
+    rows.forEach((r, n) => {
+      for (const h of phoneCols) {
+        const v = (r[h] ?? "").replace(/\D/g, "");
+        if (!v) continue;
+        if (seen.has(v)) r[h] = "";
+        else seen.add(v);
+      }
+      for (const h of ["Email 1", "Email 2"]) if (r[h]) r[h] = `biz${idPrefix}${n}-${h.slice(-1)}@example.com`;
+      if (r["All Emails"]) r["All Emails"] = [r["Email 1"], r["Email 2"]].filter(Boolean).join(", ");
+    });
+  }
   manifest.rows = rows.length;
 
   const esc = (v: string) => (/[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
