@@ -84,7 +84,7 @@ export async function readUsage(cfg: UsageConfig, p: Period, now = new Date()): 
     [
       ["workersCpuMs"],
       async () => {
-        // unverified: summed CPU time field (the docs show only percentiles); confirmed on first use.
+        // Summed CPU time (the docs show only percentiles); confirmed on the real API 2026-12-15.
         const d = await gql<Accounts<"workersInvocationsAdaptive", { sum: { cpuTimeUs: number } }>>(
           cfg,
           `query($accountTag: string!, $start: Time!, $end: Time!) { viewer { accounts(filter: { accountTag: $accountTag }) {
@@ -97,14 +97,20 @@ export async function readUsage(cfg: UsageConfig, p: Period, now = new Date()): 
     [
       ["workflowSteps"],
       async () => {
-        // unverified: step events counted per hour; confirmed on first use.
-        const d = await gql<Accounts<"workflowsAdaptiveGroups", { count: number }>>(
+        // Grouped Workflows data filters on datetimeHour_* (not datetime_*). The docs don't say which
+        // event a billed step is, so both started steps and started attempts (retries included) are
+        // counted and the larger is used: it can only overstate.
+        const d = await gql<{ viewer: { accounts: Array<{ steps: { count: number }[]; attempts: { count: number }[] }> } }>(
           cfg,
           `query($accountTag: string!, $start: Time!, $end: Time!) { viewer { accounts(filter: { accountTag: $accountTag }) {
-             workflowsAdaptiveGroups(limit: 10000, filter: { datetime_geq: $start, datetime_leq: $end, eventType: "STEP_SUCCESS" }) { count } } } }`,
+             steps: workflowsAdaptiveGroups(limit: 10000, filter: { datetimeHour_geq: $start, datetimeHour_leq: $end, eventType: "STEP_START" }) { count }
+             attempts: workflowsAdaptiveGroups(limit: 10000, filter: { datetimeHour_geq: $start, datetimeHour_leq: $end, eventType: "ATTEMPT_START" }) { count } } } }`,
           vars,
         );
-        out.metrics.workflowSteps = rowsOf(d, "workflowsAdaptiveGroups").reduce((a, x) => a + x.count, 0);
+        const a = d.viewer.accounts[0];
+        const sum = (r: { count: number }[] | undefined) => (r ?? []).reduce((n, x) => n + x.count, 0);
+        out.metrics.workflowSteps = Math.max(sum(a?.steps), sum(a?.attempts));
+
       },
     ],
     [
