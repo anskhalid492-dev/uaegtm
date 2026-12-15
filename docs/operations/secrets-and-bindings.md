@@ -52,3 +52,9 @@ See the table in [environments.md](../architecture/environments.md). Audited 202
 ## Checks to do on the dashboard (privacy, ADR-0008 §8.1)
 - R2 → `uaegtm-files` and `uaegtm-staging-files` → Settings: **Public access** off, **r2.dev subdomain** disabled, no custom domain. The suppression journal (`privacy/`) and backups must never be reachable by URL.
 - Account → Members: only the founder, with two-factor authentication.
+
+## Phase 3.2 benchmark databases (staging only, temporary)
+| Binding | Database | ID | Notes |
+|---|---|---|---|
+| `BENCH_LOCAL_DB` | `uaegtm-staging-bench-local-db` (EU) | `3b91d1f6-6688-426b-a385-2d92614e40f1` | Synthetic benchmark data only (C-50). Delete after the benchmark report |
+| `BENCH_IDENTITY_DB` | `uaegtm-staging-bench-identity-db` (EU) | `9c0a0c61-5623-4a1f-8236-28f42914674b` | Same |

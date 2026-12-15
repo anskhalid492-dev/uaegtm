@@ -68,7 +68,8 @@ export function resolveDeployTarget({ isWorkersCI, branch, deployTarget }) {
  */
 export const DATABASES = {
   production: ["DB", "B2B_DB", "LOCAL_DB"],
-  staging: ["DB", "B2B_DB", "LOCAL_DB", "IDENTITY_DB"],
+  // BENCH_*: Phase 3.2 benchmark databases (synthetic, staging only, removed after the report).
+  staging: ["DB", "B2B_DB", "LOCAL_DB", "IDENTITY_DB", "BENCH_LOCAL_DB", "BENCH_IDENTITY_DB"],
   development: ["DB", "B2B_DB", "LOCAL_DB", "IDENTITY_DB"],
 };
 

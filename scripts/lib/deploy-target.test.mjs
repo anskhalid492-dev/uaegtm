@@ -42,7 +42,7 @@ describe("resolveDeployTarget", () => {
       expect(cmd).toContain("--env");
       expect(cmd).toContain("staging");
     }
-    expect(migrationCommands(r).map((c) => c[3])).toEqual(["DB", "B2B_DB", "LOCAL_DB", "IDENTITY_DB"]);
+    expect(migrationCommands(r).map((c) => c[3])).toEqual(["DB", "B2B_DB", "LOCAL_DB", "IDENTITY_DB", "BENCH_LOCAL_DB", "BENCH_IDENTITY_DB"]);
   });
 
   it("feature branches on the staging Worker are development previews", () => {
