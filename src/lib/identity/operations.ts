@@ -15,6 +15,7 @@
 import type { Db } from "@/lib/db/types";
 import { checkSubjects, type PrivacyCtx, type Subject } from "@/lib/privacy/suppression";
 import { decryptValue, type ContactKeys, type ContactKind } from "./crypto";
+import { hideStatement, removeStatements } from "@/lib/search/local-index";
 
 export const RETENTION_DAYS = 30;
 const PAGE = 200;
@@ -64,7 +65,7 @@ export async function reconcile(deps: Deps, actor: string) {
         if (!o) {
           s.missingOrganizations++;
           if (s.examples.length < 20) s.examples.push(`location ${l.id}: organisation ${l.organization_id} missing`);
-          const r = await deps.local.prepare("UPDATE search_locations SET suppressed = 1, updated_at = ? WHERE location_id = ? AND suppressed = 0").bind(now().toISOString(), l.id).run();
+          const r = await hideStatement(deps.local, l.id, now().toISOString()).run();
           s.hiddenFromSearch += r.meta?.changes ?? 0;
         } else if (o.status === "merged" && o.merged_into) {
           await deps.local.prepare("UPDATE locations SET organization_id = ?, version = version + 1 WHERE id = ? AND organization_id = ?").bind(o.merged_into, l.id, l.organization_id).run();
@@ -145,7 +146,7 @@ export async function privacySweep(deps: Deps & { contactKeys: ContactKeys; priv
       const ids = [...blocked].filter(([, b]) => b === "all").map(([id]) => id);
       if (!ids.length) continue;
       const at = now().toISOString();
-      await deps.local.batch(ids.flatMap((id) => [deps.local.prepare("UPDATE locations SET publish_status = 'withdrawn', version = version + 1, updated_at = ? WHERE id = ?").bind(at, id), deps.local.prepare("UPDATE search_locations SET suppressed = 1, updated_at = ? WHERE location_id = ?").bind(at, id)]));
+      await deps.local.batch(ids.flatMap((id) => [deps.local.prepare("UPDATE locations SET publish_status = 'withdrawn', version = version + 1, updated_at = ? WHERE id = ?").bind(at, id), hideStatement(deps.local, id, at)]));
       const r = await deps.identity.prepare("DELETE FROM contact_links WHERE owner_ref IN (SELECT value FROM json_each(?))").bind(j(ids.map((i) => `local:${i}`))).run();
       s.locationsWithdrawn += ids.length;
       s.linksRemoved += r.meta?.changes ?? 0;
@@ -173,7 +174,8 @@ export async function retention(deps: Deps, actor: string) {
         deps.identity.prepare("UPDATE entity_links SET unlinked_at = ?, unlinked_by = 'retention', unlink_reason = 'Draft from a failed or cancelled normalisation' WHERE entity_ref IN (SELECT 'local:' || value FROM json_each(?)) AND unlinked_at IS NULL").bind(at, ids),
       ]);
       await deps.local.batch([
-        ...["location_categories", "external_ids", "location_attributes", "location_signals", "location_provenance", "location_corrections", "search_locations"].map((t) => deps.local.prepare(`DELETE FROM ${t} WHERE location_id IN (SELECT value FROM json_each(?))`).bind(ids)),
+        ...removeStatements(deps.local, ids),
+        ...["location_categories", "external_ids", "location_attributes", "location_signals", "location_provenance", "location_corrections"].map((t) => deps.local.prepare(`DELETE FROM ${t} WHERE location_id IN (SELECT value FROM json_each(?))`).bind(ids)),
         deps.local.prepare("DELETE FROM locations WHERE id IN (SELECT value FROM json_each(?)) AND publish_status = 'draft'").bind(ids),
       ]);
       s.draftsDeleted += results.length;

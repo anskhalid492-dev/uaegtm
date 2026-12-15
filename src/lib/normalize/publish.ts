@@ -12,6 +12,7 @@ import type { Db } from "@/lib/db/types";
 import { checkSubjects, type PrivacyCtx } from "@/lib/privacy/suppression";
 import type { BatchRow } from "./batch";
 import { REAL_DATA_PROCESSING_APPROVED } from "./batch";
+import { flagsOf, removeStatements, termsOf, upsertStatements } from "@/lib/search/local-index";
 
 export type Check = { key: string; label: string; ok: boolean; detail: string };
 /** C-09: Google Maps / Business Profile content may not be published until its licence is cleared. */
@@ -85,20 +86,18 @@ export async function publishBatch(deps: { core: Db; local: Db; identity: Db; pr
     for (const l of locs) {
       if (l.duplicate_of || l.publish_status === "withdrawn" || blocked.get(l.id) === "all") {
         excluded++;
-        stmts.push(deps.local.prepare("DELETE FROM search_locations WHERE location_id = ?").bind(l.id));
+        stmts.push(...removeStatements(deps.local, j([l.id])));
         continue;
       }
       const ref = `local:${l.id}`;
+      const nodes = JSON.parse(l.nodes) as string[];
+      const present = [...(JSON.parse(l.networks) as (string | null)[]).filter((x): x is string => !!x), ...(["email", "phone", "whatsapp"] as const).filter((k) => has.has(`${ref}|${k}`)), ...(l.website ? ["website"] : [])];
       stmts.push(
-        deps.local
-          .prepare(
-            `INSERT INTO search_locations (location_id, name, name_normalized, emirate_code, place_id, primary_node_id, node_ids, has_website, has_email, has_phone, has_whatsapp, social_networks, business_status, suppressed, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
-             ON CONFLICT (location_id) DO UPDATE SET name = excluded.name, name_normalized = excluded.name_normalized, emirate_code = excluded.emirate_code, place_id = excluded.place_id, primary_node_id = excluded.primary_node_id,
-               node_ids = excluded.node_ids, has_website = excluded.has_website, has_email = excluded.has_email, has_phone = excluded.has_phone, has_whatsapp = excluded.has_whatsapp, social_networks = excluded.social_networks,
-               business_status = excluded.business_status, suppressed = 0, updated_at = excluded.updated_at`,
-          )
-          .bind(l.id, l.name, l.name_normalized, l.emirate_code, l.place_id, l.primary_node, l.nodes, l.website ? 1 : 0, has.has(`${ref}|email`) ? 1 : 0, has.has(`${ref}|phone`) ? 1 : 0, has.has(`${ref}|whatsapp`) ? 1 : 0, l.networks, l.business_status, at),
+        ...(await upsertStatements(
+          deps.local,
+          { locationId: l.id, name: l.name, emirateCode: l.emirate_code, placeId: l.place_id, primaryNodeId: l.primary_node, nodeIds: nodes, flags: flagsOf(present), businessStatus: l.business_status ?? "unknown", terms: termsOf(l.name) },
+          at,
+        )),
         deps.local.prepare("UPDATE locations SET publish_status = 'published', version = version + 1, updated_at = ? WHERE id = ? AND publish_status = 'draft'").bind(at, l.id),
       );
       published++;

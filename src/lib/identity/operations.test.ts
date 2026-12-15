@@ -11,6 +11,7 @@ import { testContactKeys } from "./crypto";
 import { decideCandidate, listCandidates } from "./review";
 import { lastRuns, privacySweep, reconcile, retention } from "./operations";
 import { memoryHistory } from "@/lib/normalize/history.testutil";
+import { FLAG_BITS } from "@/lib/search/local-index";
 
 const CSV = [
   "Name,Category,Emirate,Area,Phone,Email,Website,Place ID,Latitude,Longitude",
@@ -63,14 +64,14 @@ describe("reconciliation", () => {
     // A merged organisation is followed; a lost one is reported and hidden from search.
     await d.identity.prepare("UPDATE organizations SET status = 'merged', merged_into = ? WHERE id = ?").bind(yoga.organization_id, gym.organization_id).run();
     const second = (await d.local.prepare("SELECT id, organization_id FROM locations WHERE name = 'GYM ONE'").first<{ id: string; organization_id: string }>())!;
-    await d.local.prepare("INSERT INTO search_locations (location_id, name, name_normalized, updated_at) VALUES (?, 'GYM ONE', 'gym 1', 'x')").bind(second.id).run();
+    await d.local.prepare("INSERT INTO search_local (location_id, name, sort_key, updated_at) VALUES (?, 'GYM ONE', 'gym 1', 'x')").bind(second.id).run();
     await d.identity.prepare("DELETE FROM organizations WHERE id = ?").bind(second.organization_id).run(); // a lost identity write
     const quiet = await loc(d.local, "Quiet Studio"); // a lost product write (e.g. local DB restored)
     for (const t of ["location_categories", "external_ids", "location_attributes", "location_provenance"]) await d.local.prepare(`DELETE FROM ${t} WHERE location_id = ?`).bind(quiet.id).run();
     await d.local.prepare("DELETE FROM locations WHERE id = ?").bind(quiet.id).run();
     const r = await reconcile(d, "admin");
     expect(r).toMatchObject({ status: "issues", repointedMerged: 1, missingOrganizations: 1, hiddenFromSearch: 1, danglingContactLinks: 1, danglingEntityLinks: 1, batchMismatches: 1 });
-    expect(await n(d.local, "SELECT suppressed AS n FROM search_locations WHERE location_id = ?", second.id)).toBe(1);
+    expect(await n(d.local, "SELECT 1 - visible AS n FROM search_local WHERE location_id = ?", second.id)).toBe(1);
     expect(await n(d.local, "SELECT COUNT(*) AS n FROM locations WHERE id = ? AND organization_id = ?", gym.id, yoga.organization_id)).toBe(1);
     expect(JSON.stringify(r)).not.toMatch(/555|@/); // ids and counts only
   });
@@ -125,12 +126,16 @@ describe("publication", () => {
     await applySuppression(d.privacy, { target: { kind: "source_record", ref: `${quiet.origin_source_id}:${quiet.origin_record_key}` }, effect: "suppress", basis: "objection", reason: "Synthetic objection" }, "admin");
     const r = await publishBatch(d, d.batchId, "admin", { ok: true });
     expect(r).toEqual({ ok: true, published: 2, excluded: 2 });
-    const rows = (await d.local.prepare("SELECT * FROM search_locations ORDER BY name").all()).results;
+    const rows = (await d.local.prepare("SELECT * FROM search_local ORDER BY name").all()).results;
     // A (the kept record) is published, B (its duplicate) and the suppressed record are not.
     expect(rows.map((x) => (x as { name: string }).name).sort()).toEqual([dup.a!.name, "Yoga House"].sort());
-    expect(rows.find((x) => (x as { name: string }).name === "Yoga House")).toMatchObject({ has_phone: 1, has_email: 1, has_website: 0, suppressed: 0 });
+    expect(rows.find((x) => (x as { name: string }).name === "Yoga House")).toMatchObject({ flags: FLAG_BITS.phone | FLAG_BITS.email, visible: 1 });
     expect(JSON.stringify(rows)).not.toMatch(/555|@/);
+    // Keywords come from the name and the category names; no contact values.
+    const terms = (await d.local.prepare("SELECT term FROM search_local_terms t JOIN search_local s ON s.doc = t.doc WHERE s.name = 'Yoga House'").all<{ term: string }>()).results.map((t) => t.term);
+    expect(terms).toEqual(expect.arrayContaining(["yoga", "house"]));
+    expect(terms.join(" ")).not.toMatch(/555|@/);
     expect(await publishBatch(d, d.batchId, "admin", { ok: true })).toEqual({ ok: true, published: 2, excluded: 2 });
-    expect(await n(d.local, "SELECT COUNT(*) AS n FROM search_locations")).toBe(2);
+    expect(await n(d.local, "SELECT COUNT(*) AS n FROM search_local")).toBe(2);
   });
 });

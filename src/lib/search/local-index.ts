@@ -1,0 +1,114 @@
+// Writes the Local Business search index (migration local/0006). Shared by Publish and the Phase 3.2
+// benchmark loader, so the benchmark measures exactly what production will write.
+//
+// Cost rules (C-50): a business whose indexed content is unchanged writes nothing on re-publish
+// (index_hash), and keywords are stored once per word per business.
+
+import type { Db, DbStatement } from "@/lib/db/types";
+import { normalizeName } from "@/lib/reference/normalize";
+
+/** Yes/no facts packed into one integer (bit order is fixed: never reorder, only append). */
+export const FLAG_BITS = {
+  website: 1,
+  email: 2,
+  phone: 4,
+  whatsapp: 8,
+  instagram: 16,
+  facebook: 32,
+  linkedin: 64,
+  x: 128,
+  youtube: 256,
+  tiktok: 512,
+  pinterest: 1024,
+  snapchat: 2048,
+  telegram: 4096,
+} as const;
+export type Flag = keyof typeof FLAG_BITS;
+export const FLAGS = Object.keys(FLAG_BITS) as Flag[];
+
+export function flagsOf(present: Iterable<string>): number {
+  let f = 0;
+  for (const p of present) f |= FLAG_BITS[p as Flag] ?? 0;
+  return f;
+}
+
+export const MAX_TERMS = 24;
+/** Joining words that would match almost everything; "al" stays (it is part of most Arabic names). */
+const STOP = new Set(["and", "of", "the", "for", "in", "at", "و", "في"]);
+
+/**
+ * Keywords for one business: the words of its name (plus `extra`, e.g. a second-language name).
+ * Category words are matched at query time from the taxonomy (category-words.ts), not stored here.
+ */
+export function termsOf(name: string, extra: string[] = []): string[] {
+  const out = new Set<string>();
+  const add = (s: string) => {
+    for (const w of s.split(" ")) if (w && !STOP.has(w) && (w.length >= 2 || /\d/.test(w)) && out.size < MAX_TERMS) out.add(w);
+  };
+  add(normalizeName(name));
+  for (const c of extra) add(normalizeName(c));
+  return [...out];
+}
+
+export type IndexDoc = {
+  locationId: string;
+  name: string;
+  emirateCode: string | null;
+  placeId: string | null;
+  primaryNodeId: string | null;
+  nodeIds: string[];
+  flags: number;
+  businessStatus: string;
+  terms: string[];
+};
+
+async function hashOf(d: IndexDoc): Promise<string> {
+  const body = JSON.stringify([d.name, d.emirateCode, d.placeId, d.primaryNodeId, [...d.nodeIds].sort(), d.flags, d.businessStatus, [...d.terms].sort()]);
+  const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body)));
+  return [...h.slice(0, 12)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+const DOC = "(SELECT doc FROM search_local WHERE location_id = ?)";
+// Old keywords/categories of a doc, found through the lists stored on its row: primary-key deletes,
+// never a scan of the keyword table.
+const OLD_TERMS = (cond: string) => `DELETE FROM search_local_terms WHERE (term, doc) IN (SELECT j.value, s.doc FROM search_local s, json_each(s.terms) j WHERE ${cond})`;
+const OLD_NODES = (cond: string) => `DELETE FROM search_local_categories WHERE (node_id, doc) IN (SELECT j.value, s.doc FROM search_local s, json_each(s.nodes) j WHERE ${cond})`;
+
+/**
+ * Statements that make one business visible in search with exactly this content. Run them in one
+ * batch (atomic in one database). Unchanged content: the deletes match nothing, the upsert's WHERE
+ * skips the update, and INSERT OR IGNORE finds every keyword already there, so nothing is written.
+ */
+export async function upsertStatements(db: Db, d: IndexDoc, at: string): Promise<DbStatement[]> {
+  const hash = await hashOf(d);
+  const terms = JSON.stringify([...new Set(d.terms)]);
+  const nodes = JSON.stringify([...new Set(d.nodeIds)]);
+  const changed = "s.location_id = ? AND (s.index_hash <> ? OR s.visible = 0)";
+  return [
+    db.prepare(OLD_TERMS(changed)).bind(d.locationId, hash),
+    db.prepare(OLD_NODES(changed)).bind(d.locationId, hash),
+    db
+      .prepare(
+        `INSERT INTO search_local (location_id, name, sort_key, emirate_code, place_id, primary_node_id, flags, business_status, index_hash, terms, nodes, visible, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+         ON CONFLICT (location_id) DO UPDATE SET name = excluded.name, sort_key = excluded.sort_key, emirate_code = excluded.emirate_code, place_id = excluded.place_id,
+           primary_node_id = excluded.primary_node_id, flags = excluded.flags, business_status = excluded.business_status, index_hash = excluded.index_hash,
+           terms = excluded.terms, nodes = excluded.nodes, visible = 1, updated_at = excluded.updated_at
+         WHERE search_local.index_hash <> excluded.index_hash OR search_local.visible = 0`,
+      )
+      .bind(d.locationId, d.name, normalizeName(d.name) || d.name.toLowerCase(), d.emirateCode, d.placeId, d.primaryNodeId, d.flags, d.businessStatus, hash, terms, nodes, at),
+    db.prepare(`INSERT OR IGNORE INTO search_local_categories (node_id, doc) SELECT value, ${DOC} FROM json_each(?)`).bind(d.locationId, nodes),
+    db.prepare(`INSERT OR IGNORE INTO search_local_terms (term, doc) SELECT value, ${DOC} FROM json_each(?)`).bind(d.locationId, terms),
+  ];
+}
+
+/** Removes businesses from the index completely (duplicates, withdrawn, deleted drafts). `ids` is a JSON array. */
+export function removeStatements(db: Db, idsJson: string): DbStatement[] {
+  const cond = "s.location_id IN (SELECT value FROM json_each(?))";
+  return [db.prepare(OLD_TERMS(cond)).bind(idsJson), db.prepare(OLD_NODES(cond)).bind(idsJson), db.prepare("DELETE FROM search_local WHERE location_id IN (SELECT value FROM json_each(?))").bind(idsJson)];
+}
+
+/** Hides a business from every result at once (suppression, lost identity). Keeps its rows for a later re-publish. */
+export function hideStatement(db: Db, locationId: string, at: string): DbStatement {
+  return db.prepare("UPDATE search_local SET visible = 0, updated_at = ? WHERE location_id = ? AND visible = 1").bind(at, locationId);
+}
