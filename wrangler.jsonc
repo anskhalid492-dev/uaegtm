@@ -175,6 +175,8 @@
       },
       "vars": {
         "APP_ENV": "staging",
+        // Day the Cloudflare billing period starts (usage allowances reset), C-50. Next bill 2027-01-12.
+        "BILLING_CYCLE_DAY": "12",
         // Database ids for the D1 export API (backups). Not secret.
         "D1_DATABASE_IDS": { "core": "18f5f378-8bc5-4797-bb15-f37c94adaa31", "b2b": "6f04217a-46bd-405b-abbb-72df8c551c0b", "local": "1d5888ef-7df5-40d3-86f2-7a786096fef8", "identity": "8ff8bd68-72c1-4e5c-9f69-df6e93d85b3a" },
         "CF_ACCOUNT_ID": "4d98f031d7294625a7d3ff01ed41d4de",
@@ -234,6 +236,7 @@
         },
         "vars": {
           "APP_ENV": "development",
+          "BILLING_CYCLE_DAY": "12",
           // Database ids for the D1 export API (backups). Not secret.
           "D1_DATABASE_IDS": { "core": "f6c5fbdc-dc4e-4450-bfea-0d925da5e3b6", "b2b": "3e677142-d7c6-42b7-a431-a804072b5985", "local": "599f83b9-8ec0-4799-b953-3df69495ebe4", "identity": "08a42df3-283f-4781-a6ae-ce305419aad8" },
           "TURNSTILE_SITE_KEY": "1x00000000000000000000AA",
