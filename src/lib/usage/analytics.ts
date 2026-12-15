@@ -14,6 +14,8 @@ export type UsageReading = {
   metrics: Partial<Record<Metric, number>>;
   databaseSizes: Record<string, number>;
   unavailable: Partial<Record<Metric | "databaseSizes", string>>;
+  /** How a metric was read when there is more than one way (shown to admins). */
+  notes: Partial<Record<Metric, string>>;
 };
 
 const ENDPOINT = "https://api.cloudflare.com/client/v4/graphql";
@@ -38,7 +40,7 @@ const rowsOf = <K extends string, R>(d: Accounts<K, R>, k: K): R[] => d.viewer.a
 const day = (d: Date) => d.toISOString().slice(0, 10);
 
 export async function readUsage(cfg: UsageConfig, p: Period, now = new Date()): Promise<UsageReading> {
-  const out: UsageReading = { period: { start: p.start.toISOString(), end: p.end.toISOString() }, readAt: now.toISOString(), metrics: {}, databaseSizes: {}, unavailable: {} };
+  const out: UsageReading = { period: { start: p.start.toISOString(), end: p.end.toISOString() }, readAt: now.toISOString(), metrics: {}, databaseSizes: {}, unavailable: {}, notes: {} };
   const vars = { accountTag: cfg.accountId, start: p.start.toISOString(), end: p.end.toISOString(), startDate: day(p.start), endDate: day(p.end) };
   const tasks: Array<[(Metric | "databaseSizes")[], () => Promise<void>]> = [
     [
@@ -98,18 +100,37 @@ export async function readUsage(cfg: UsageConfig, p: Period, now = new Date()): 
       ["workflowSteps"],
       async () => {
         // Grouped Workflows data filters on datetimeHour_* (not datetime_*). The docs don't say which
-        // event a billed step is, so both started steps and started attempts (retries included) are
-        // counted and the larger is used: it can only overstate.
-        const d = await gql<{ viewer: { accounts: Array<{ steps: { count: number }[]; attempts: { count: number }[] }> } }>(
-          cfg,
+        // event a billed step is, nor the longest range one query may cover. Tried in order, first
+        // success wins; every method can only overstate billed steps:
+        //   1. whole period: the larger of started steps and started attempts (retries included)
+        //   2. the same, one day at a time
+        //   3. one day at a time, every Workflow event (more events than steps)
+        const q = (filter: string) =>
           `query($accountTag: string!, $start: Time!, $end: Time!) { viewer { accounts(filter: { accountTag: $accountTag }) {
-             steps: workflowsAdaptiveGroups(limit: 10000, filter: { datetimeHour_geq: $start, datetimeHour_leq: $end, eventType: "STEP_START" }) { count }
-             attempts: workflowsAdaptiveGroups(limit: 10000, filter: { datetimeHour_geq: $start, datetimeHour_leq: $end, eventType: "ATTEMPT_START" }) { count } } } }`,
-          vars,
-        );
-        const a = d.viewer.accounts[0];
-        const sum = (r: { count: number }[] | undefined) => (r ?? []).reduce((n, x) => n + x.count, 0);
-        out.metrics.workflowSteps = Math.max(sum(a?.steps), sum(a?.attempts));
+             r: workflowsAdaptiveGroups(limit: 10000, filter: { datetimeHour_geq: $start, datetimeHour_leq: $end${filter} }) { count } } } }`;
+        const count = async (filter: string, start: Date, end: Date) => {
+          const d = await gql<{ viewer: { accounts: Array<{ r: { count: number }[] }> } }>(cfg, q(filter), { ...vars, start: start.toISOString(), end: end.toISOString() });
+          return (d.viewer.accounts[0]?.r ?? []).reduce((n, x) => n + x.count, 0);
+        };
+        const days: [Date, Date][] = [];
+        for (let t = p.start.getTime(); t < p.end.getTime(); t += 86400_000) days.push([new Date(t), new Date(Math.min(t + 86400_000 - 1000, p.end.getTime()))]);
+        const steps = (start: Date, end: Date) => Promise.all([count(', eventType: "STEP_START"', start, end), count(', eventType: "ATTEMPT_START"', start, end)]).then(([a, b]) => Math.max(a, b));
+        const methods: [string, () => Promise<number>][] = [
+          ["whole period, steps and attempts", () => steps(p.start, p.end)],
+          ["day by day, steps and attempts", async () => (await Promise.all(days.map(([a, b]) => steps(a, b)))).reduce((x, y) => x + y, 0)],
+          ["day by day, all Workflow events (overstates)", async () => (await Promise.all(days.map(([a, b]) => count("", a, b)))).reduce((x, y) => x + y, 0)],
+        ];
+        const errors: string[] = [];
+        for (const [name, run] of methods) {
+          try {
+            out.metrics.workflowSteps = await run();
+            out.notes.workflowSteps = name;
+            return;
+          } catch (e) {
+            errors.push(`${name}: ${e instanceof Error ? e.message : "failed"}`);
+          }
+        }
+        throw new Error(errors.join(" | ").slice(0, 300));
 
       },
     ],

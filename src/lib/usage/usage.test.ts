@@ -9,6 +9,7 @@ const full = (over: Partial<UsageReading["metrics"]> = {}): UsageReading => ({
   metrics: { d1RowsRead: 1e9, d1RowsWritten: 5e6, d1StorageBytes: 0.5e9, workersRequests: 1e5, workersCpuMs: 1e5, workflowSteps: 1000, queueOperations: 100, r2ClassA: 1000, r2ClassB: 1000, r2StorageBytes: 1e8, ...over },
   databaseSizes: { "bench-local": 0.2e9 },
   unavailable: {},
+  notes: {},
 });
 
 describe("usage guard (C-50)", () => {
@@ -66,6 +67,29 @@ describe("analytics reader", () => {
     expect(r.unavailable.workersCpuMs).toMatch(/unknown field/);
     expect(r.unavailable.workersRequests).toMatch(/500/);
     expect(JSON.stringify(r)).not.toContain('"t"'); // the token never appears in a reading
+  });
+
+  it("Workflow steps: falls back to day-by-day and then to all events, and says which method was used", async () => {
+    const answer = (n: number) => new Response(JSON.stringify({ data: { viewer: { accounts: [{ r: [{ count: n }] }] } } }), { status: 200 });
+    const failWhole = (async (_u: string, init: { body: string }) => {
+      const { query, variables } = JSON.parse(init.body) as { query: string; variables: { start: string; end: string } };
+      if (!query.includes("workflowsAdaptiveGroups")) return new Response("x", { status: 500 });
+      const long = new Date(variables.end).getTime() - new Date(variables.start).getTime() > 86400_000;
+      if (long) return new Response(JSON.stringify({ errors: [{ message: "unable to execute query, please try again later" }] }), { status: 200 });
+      return answer(query.includes("ATTEMPT_START") ? 3 : 2);
+    }) as unknown as typeof fetch;
+    const r = await readUsage({ accountId: "acc", token: "t", fetch: failWhole }, { start: new Date("2026-12-12T00:00:00Z"), end: new Date("2026-12-15T00:00:00Z") });
+    expect(r.metrics.workflowSteps).toBe(9); // 3 days × max(2, 3)
+    expect(r.notes.workflowSteps).toBe("day by day, steps and attempts");
+    const noEventType = (async (_u: string, init: { body: string }) => {
+      const { query } = JSON.parse(init.body) as { query: string };
+      if (!query.includes("workflowsAdaptiveGroups")) return new Response("x", { status: 500 });
+      if (query.includes("eventType")) return new Response(JSON.stringify({ errors: [{ message: "unknown argument eventType" }] }), { status: 200 });
+      return answer(10);
+    }) as unknown as typeof fetch;
+    const r2 = await readUsage({ accountId: "acc", token: "t", fetch: noEventType }, { start: new Date("2026-12-14T00:00:00Z"), end: new Date("2026-12-15T00:00:00Z") });
+    expect(r2.metrics.workflowSteps).toBe(10);
+    expect(r2.notes.workflowSteps).toMatch(/all Workflow events/);
   });
 
   it("billing period starts on the cycle day", () => {

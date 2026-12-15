@@ -31,7 +31,11 @@ export function UsagePanel({ state }: { state: { ok: true; reading: UsageReading
               <tbody>
                 {state.decision.lines.map((l) => (
                   <tr key={l.metric} className="border-t border-line">
-                    <td className="py-1 pe-3">{l.label}</td>
+                    <td className="py-1 pe-3">
+                      {l.label}
+                      {state.reading.notes[l.metric] && <span className="block text-xs text-muted">Read {state.reading.notes[l.metric]}</span>}
+                      {l.used === null && state.reading.unavailable[l.metric] && <span className="block text-xs text-muted">{state.reading.unavailable[l.metric]}</span>}
+                    </td>
                     <td className="py-1 pe-3 text-right tabular-nums">{num(l.used, l.metric)}</td>
                     <td className="py-1 pe-3 text-right tabular-nums">{num(l.included, l.metric)}</td>
                     <td className="py-1 pe-3 text-right tabular-nums">{l.used === null ? "—" : num(Math.max(0, l.limit - l.used), l.metric)}</td>
