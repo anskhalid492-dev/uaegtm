@@ -78,6 +78,7 @@ export const ADMIN_NAV: NavSection[] = [
       { label: "Security", slug: "security", status: "planned", phase: "Phase 2", purpose: "Admin access, sessions and security review results." },
       { label: "Audit logs", slug: "audit-logs", status: "available", purpose: "Every administrative action, who did it and when." },
       { label: "Backup management", slug: "backups", status: "available", purpose: "Scheduled database backups, history, retention and restores." },
+      { label: "Benchmark", slug: "benchmark", status: "available", purpose: "Phase 3.2 search and pipeline benchmark on synthetic data (staging only, temporary)." },
       { label: "Launch controls", slug: "launch-controls", status: "available", purpose: "Customer registration, sign-in methods, private beta, maintenance and launch status." },
       { label: "Design system", slug: "design-system", status: "available", purpose: "Colours, type and components used across the product, with their rules." },
       { label: "API configuration", slug: "api-config", status: "planned", phase: "Phase 3", purpose: "Third-party API connections such as email verification." },

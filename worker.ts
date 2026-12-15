@@ -18,6 +18,7 @@ import type { BackupParams } from "./src/workflows/backup-workflow";
 export { ImportWorkflow } from "./src/workflows/import-workflow";
 export { BackupWorkflow } from "./src/workflows/backup-workflow";
 export { NormalizeWorkflow } from "./src/workflows/normalize-workflow";
+export { BenchmarkWorkflow } from "./src/workflows/benchmark-workflow";
 
 type BackupStarter = { create(o: { id: string; params: BackupParams }): Promise<unknown> };
 

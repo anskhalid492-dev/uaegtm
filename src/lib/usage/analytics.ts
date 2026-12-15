@@ -200,3 +200,25 @@ export function billingPeriod(now: Date, cycleStartDay: number): Period {
   if (start > now) start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, d));
   return { start, end: now };
 }
+
+/**
+ * Worker CPU for one script over a time window (e.g. a benchmark run): requests, total CPU and the
+ * per-invocation p50/p99 Cloudflare reports. Includes any other traffic to that script in the window.
+ */
+export async function workerCpuWindow(cfg: UsageConfig, scriptName: string, start: Date, end: Date): Promise<{ requests: number; cpuMs: number; p50Ms: number | null; p99Ms: number | null } | { error: string }> {
+  try {
+    const d = await gql<Accounts<"workersInvocationsAdaptive", { sum: { requests: number; cpuTimeUs: number }; quantiles: { cpuTimeP50: number; cpuTimeP99: number } }>>(
+      cfg,
+      `query($accountTag: string!, $start: Time!, $end: Time!, $script: string!) { viewer { accounts(filter: { accountTag: $accountTag }) {
+         workersInvocationsAdaptive(limit: 10000, filter: { datetime_geq: $start, datetime_leq: $end, scriptName: $script }) { sum { requests cpuTimeUs } quantiles { cpuTimeP50 cpuTimeP99 } } } } }`,
+      { accountTag: cfg.accountId, start: start.toISOString(), end: end.toISOString(), script: scriptName },
+    );
+    const rows = rowsOf(d, "workersInvocationsAdaptive");
+    const requests = rows.reduce((a, x) => a + x.sum.requests, 0);
+    // Quantiles come per group; with one group they are exact, with several the largest is reported.
+    const q = (k: "cpuTimeP50" | "cpuTimeP99") => (rows.length ? Math.max(...rows.map((x) => x.quantiles[k])) / 1000 : null);
+    return { requests, cpuMs: rows.reduce((a, x) => a + x.sum.cpuTimeUs, 0) / 1000, p50Ms: q("cpuTimeP50"), p99Ms: q("cpuTimeP99") };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message.slice(0, 200) : "unavailable" };
+  }
+}

@@ -22,6 +22,8 @@ export type AuditAction =
   | "import_job.records_exported"
   | "backup.settings_changed"
   | "backup.requested"
+  | "benchmark.started"
+  | "benchmark.pause_requested"
   | "backup.succeeded"
   | "backup.failed"
   | "backup.downloaded"

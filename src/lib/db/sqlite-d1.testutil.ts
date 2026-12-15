@@ -37,7 +37,8 @@ class Stmt implements DbStatement {
   }
   exec() {
     const r = this.db.prepare(this.sql).run(...this.params);
-    return { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) };
+    // rows_written approximates D1's figure (D1 also counts index writes): real costs come from *.d1.test.ts.
+    return { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid), rows_written: Number(r.changes) };
   }
 }
 

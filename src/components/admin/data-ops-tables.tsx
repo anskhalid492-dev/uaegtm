@@ -185,6 +185,8 @@ const ACTION_LABELS: Record<AuditAction, string> = {
   "import_job.records_exported": "Imported records downloaded",
   "backup.settings_changed": "Backup settings changed",
   "backup.requested": "Backup requested",
+  "benchmark.started": "Benchmark started",
+  "benchmark.pause_requested": "Benchmark pause requested",
   "backup.succeeded": "Backup succeeded",
   "backup.failed": "Backup failed",
   "backup.downloaded": "Backup downloaded",
