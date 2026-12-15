@@ -10,8 +10,9 @@ import { processChunk, type PipelineBucket, type Run } from "../lib/imports/pipe
 import { failRun, finishRun, isStopped, loadPlan } from "../lib/imports/runs";
 import { loadPrivacyKeys, type PrivacyKeyEnv } from "../lib/privacy/keys";
 import type { JournalStore } from "../lib/privacy/journal";
+import { yieldToSearch, type PressureKv } from "../lib/search/pressure";
 
-type Env = { DB: Db; B2B_DB: Db; LOCAL_DB: Db; FILES: PipelineBucket & JournalStore } & PrivacyKeyEnv;
+type Env = { DB: Db; B2B_DB: Db; LOCAL_DB: Db; FILES: PipelineBucket & JournalStore; KV?: PressureKv } & PrivacyKeyEnv;
 type Params = { jobId: string; run: Run };
 
 export const intakeFor = (env: Env, product: Product): Db => (product === "b2b" ? env.B2B_DB : env.LOCAL_DB);
@@ -40,6 +41,8 @@ export class ImportWorkflow extends WorkflowEntrypoint<Env, Params> {
           });
           if (r.stopped) return; // cancelled by an admin
           if (r.done) break;
+          // Customer searches come first: pause while search reports database pressure.
+          if (i % 5 === 4) await yieldToSearch(step, env.KV, `${file.id} ${i}`);
         }
       }
       await step.do("finish", CHUNK_STEP, () => finishRun(env.DB, intake, plan));

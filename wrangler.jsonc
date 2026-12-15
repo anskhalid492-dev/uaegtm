@@ -103,6 +103,13 @@
     "staging": {
       "name": "uaegtm-staging",
       "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "uaegtm-staging" }],
+      // Search rate limits (founder, 2026-12-15): per user and per workspace, approximate and per
+      // Cloudflare location. No charge is listed for the Rate Limiting binding on the Workers pricing
+      // page (checked 2026-12-15). Production gets these with the Phase 3 production rollout.
+      "ratelimits": [
+        { "name": "SEARCH_USER_LIMIT", "namespace_id": "3201", "simple": { "limit": 40, "period": 10 } },
+        { "name": "SEARCH_WORKSPACE_LIMIT", "namespace_id": "3202", "simple": { "limit": 150, "period": 10 } }
+      ],
       "d1_databases": [
         {
           "binding": "DB",

@@ -101,6 +101,8 @@ export type BenchState = {
   decisions: DecisionRecord[];
   pipeline: PipelineRecord | null;
   work: Work[];
+  /** Browser search tests against the deployed staging app (summaries; full results in R2). */
+  searchTests?: { id: string; startedAt: string; finishedAt: string; summary: string }[];
   updatedAt: string;
 };
 export type Control = { pause: boolean; approvedPeriodStart: string | null; by: string; at: string };
@@ -302,6 +304,28 @@ async function runSuite(deps: BenchDeps, step: Step, size: number): Promise<bool
     return true;
   });
   return true;
+}
+
+// ── Recompute precomputed counts on the loaded data (after the count scopes change; no reload) ──
+
+export async function runRefreshCounts(deps: BenchDeps, step: Step): Promise<void> {
+  const ok = await step("check refresh", () => check(deps, "recomputing the precomputed counts", { d1RowsRead: 2_500_000, d1RowsWritten: 400_000, d1StorageBytes: 50_000_000, workflowSteps: 10, workersRequests: 20, workersCpuMs: 120_000, r2ClassA: 10, r2ClassB: 10 }, { [deps.dbIds.local]: 50_000_000 }));
+  if (!ok.go) return;
+  await step("refresh counts", async () => {
+    const m = newMeter();
+    const db = metered(deps.local, m);
+    const t0 = Date.now();
+    // Mark the index changed so every scope (including new ones) is recomputed from the rows.
+    await db.prepare("UPDATE search_local_state SET version = version + 1 WHERE id = 1").run();
+    const r = await refreshCounts(db);
+    await deps.local.prepare("PRAGMA optimize").run();
+    await writeState(deps, (s) => {
+      s.status = s.loaded >= cfg(deps).target ? "finished" : "idle";
+      s.message = `Counts recomputed: ${r.rowsScanned.toLocaleString("en-US")} rows scanned, ${r.countsWritten.toLocaleString("en-US")} counts written, ${Math.round((Date.now() - t0) / 1000)} s, ${m.rowsRead.toLocaleString("en-US")} rows read, ${m.rowsWritten.toLocaleString("en-US")} rows written.`;
+      s.work = [...s.work, { at: new Date().toISOString(), writes: m.rowsWritten, reads: m.rowsRead }].slice(-400);
+    });
+    return true;
+  });
 }
 
 // ── 20k full pipeline ────────────────────────────────────────────────────────────────────────────

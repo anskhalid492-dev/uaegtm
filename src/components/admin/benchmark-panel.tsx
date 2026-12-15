@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { Button, ConfirmDialog, Notice, Panel, StatusBadge } from "@/components/ui";
 import type { BenchView } from "@/lib/bench/admin";
 import { adminPost } from "./datamgmt/api";
+import { SearchTestPanel } from "./search-test-panel";
 
 const n = (x: number | null | undefined, d = 0) => (x === null || x === undefined ? "—" : x.toLocaleString("en-US", { maximumFractionDigits: d }));
 const big = (x: number | null | undefined) => (x === null || x === undefined ? "—" : x >= 1e9 ? `${(x / 1e9).toFixed(2)}B` : x >= 1e6 ? `${(x / 1e6).toFixed(2)}M` : x >= 1e3 ? `${(x / 1e3).toFixed(1)}k` : String(Math.round(x)));
@@ -50,7 +51,7 @@ export function BenchmarkPanel({ view }: { view: BenchView }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState<null | "start_load" | "start_pipeline">(null);
+  const [confirm, setConfirm] = useState<null | "start_load" | "start_pipeline" | "refresh_counts">(null);
   const s = view.state;
   const live = view.instance !== null && ["queued", "running", "waiting"].includes(view.instance);
 
@@ -87,6 +88,9 @@ export function BenchmarkPanel({ view }: { view: BenchView }) {
             </Button>
             <Button size="sm" disabled={busy || live || !view.available || loadDone} onClick={() => setConfirm("start_load")}>
               {s.loaded > 0 ? "Resume search load" : "Start search load"}
+            </Button>
+            <Button size="sm" variant="secondary" disabled={busy || live || !view.available || s.loaded === 0} onClick={() => setConfirm("refresh_counts")}>
+              Recompute counts
             </Button>
             <Button size="sm" variant="quiet" disabled={busy || !live || view.paused} onClick={() => act("pause")}>
               {view.paused && live ? "Pausing…" : "Pause"}
@@ -142,6 +146,8 @@ export function BenchmarkPanel({ view }: { view: BenchView }) {
         </Panel>
       )}
 
+      <SearchTestPanel datasetLoaded={s.loaded} />
+
       {s.suites.map((suite) => (
         <Panel key={suite.size} title={`Query suite at ${n(suite.size)} (${n(suite.visible)} searchable)`} description="Time measured inside the Worker around each search (all its queries). Rows read are D1's billed figures. Cold = first run of that search after loading.">
           <div className="space-y-4">
@@ -157,15 +163,17 @@ export function BenchmarkPanel({ view }: { view: BenchView }) {
 
       <ConfirmDialog
         open={confirm !== null}
-        title={confirm === "start_pipeline" ? "Run the 20k pipeline benchmark?" : s.loaded > 0 ? "Resume the search load?" : "Start the search load?"}
-        confirmLabel={confirm === "start_pipeline" ? "Run pipeline benchmark" : s.loaded > 0 ? "Resume search load" : "Start search load"}
+        title={confirm === "start_pipeline" ? "Run the 20k pipeline benchmark?" : confirm === "refresh_counts" ? "Recompute the precomputed counts?" : s.loaded > 0 ? "Resume the search load?" : "Start the search load?"}
+        confirmLabel={confirm === "start_pipeline" ? "Run pipeline benchmark" : confirm === "refresh_counts" ? "Recompute counts" : s.loaded > 0 ? "Resume search load" : "Start search load"}
         tone="primary"
         busy={busy}
         onConfirm={() => confirm && act(confirm)}
         onCancel={() => setConfirm(null)}
       >
         <p className="text-sm">
-          {confirm === "start_pipeline"
+          {confirm === "refresh_counts"
+            ? "Recomputes every precomputed count (including the new emirate × category and area counts) from the businesses already loaded. Nothing is reloaded."
+            : confirm === "start_pipeline"
             ? "Generates 20,000 fictional records in 10 files, then imports, normalises and publishes them into the staging benchmark databases only."
             : "Loads fictional businesses in batches of 100,000 up to 1,000,000, with the query suite at 100k, 500k and 1M."}{" "}
           Starting approves running in the current billing cycle. The run checks the account&apos;s usage before every part and pauses itself if it wouldn&apos;t fit with the 20% margin.

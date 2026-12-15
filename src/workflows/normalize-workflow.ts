@@ -10,8 +10,9 @@ import { privacySweep, reconcile, retention } from "../lib/identity/operations";
 import { failNormalize, normalizeChunk, type HistoryStore } from "../lib/normalize/batch";
 import type { JournalStore } from "../lib/privacy/journal";
 import { loadPrivacyKeys, type PrivacyKeyEnv } from "../lib/privacy/keys";
+import { yieldToSearch, type PressureKv } from "../lib/search/pressure";
 
-type Env = { DB: Db; LOCAL_DB: Db; IDENTITY_DB?: Db; FILES: JournalStore } & PrivacyKeyEnv;
+type Env = { DB: Db; LOCAL_DB: Db; IDENTITY_DB?: Db; FILES: JournalStore; KV?: PressureKv } & PrivacyKeyEnv;
 // A normalisation run, or the identity checks (nightly and on demand): privacy sweep, retention, reconciliation.
 type Params = { batchId: string; actor: string } | { kind: "maintenance"; actor: string };
 
@@ -45,6 +46,8 @@ export class NormalizeWorkflow extends WorkflowEntrypoint<Env, Params> {
         // A cancelled batch stops at the next chunk (normalizeChunk returns done when not running).
         const r = await step.do(`chunk ${i}`, CHUNK_STEP, () => normalizeChunk(deps, batchId));
         if (r.done) break;
+        // Customer searches come first: pause while search reports database pressure.
+        if (i % 5 === 4) await yieldToSearch(step, env.KV, String(i));
       }
     } catch (e) {
       const message = e instanceof Error ? e.message : "The step failed.";

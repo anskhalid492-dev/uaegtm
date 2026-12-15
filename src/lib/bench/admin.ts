@@ -9,7 +9,7 @@ import type { UsageResult } from "@/lib/usage/from-env";
 import { BENCH, readControl, readState, writeControl, type BenchState, type Store } from "./run";
 
 export type BenchWorkflow = {
-  create(o: { id: string; params: { action: "load" | "pipeline"; actor: string } }): Promise<unknown>;
+  create(o: { id: string; params: { action: "load" | "pipeline" | "refresh_counts"; actor: string } }): Promise<unknown>;
   get(id: string): Promise<{ status(): Promise<{ status: string; error?: unknown }> }>;
 };
 export type BenchAdminCtx = { appEnv: string | undefined; core: Db; store: Store; workflow: BenchWorkflow | undefined; databasesBound: boolean; usage: () => Promise<UsageResult>; now?: () => Date };
@@ -38,25 +38,26 @@ export async function benchView(ctx: BenchAdminCtx): Promise<BenchView> {
   return { available: !reason, reason, state, instance: await instanceStatus(ctx, state.instanceId), paused: !!control?.pause, approvedPeriodStart: control?.approvedPeriodStart ?? null };
 }
 
-export async function startBench(ctx: BenchAdminCtx, kind: "load" | "pipeline", actor: string): Promise<{ ok: true; instanceId: string } | { ok: false; error: string }> {
+export async function startBench(ctx: BenchAdminCtx, kind: "load" | "pipeline" | "refresh_counts", actor: string): Promise<{ ok: true; instanceId: string } | { ok: false; error: string }> {
   const reason = availability(ctx);
   if (reason) return { ok: false, error: reason };
   const state = await readState(ctx.store);
   const status = await instanceStatus(ctx, state.instanceId);
   if (status && LIVE.has(status)) return { ok: false, error: "A benchmark run is already in progress. Pause it first, or wait for it to finish." };
   if (kind === "pipeline" && state.pipeline?.status === "finished") return { ok: false, error: "The pipeline benchmark has already run." };
+  if (kind === "refresh_counts" && state.loaded === 0) return { ok: false, error: "Nothing is loaded yet." };
   if (kind === "load" && state.loaded >= BENCH.target && BENCH.suiteAt.every((s) => state.suites.some((x) => x.size === s))) return { ok: false, error: "The search benchmark has finished." };
   // Fail closed: nothing starts unless usage can be read now (the run re-checks before every part).
   const u = await ctx.usage();
   if (!u.ok) return { ok: false, error: `Usage can't be read (${u.reason}), so nothing was started.` };
   const at = (ctx.now?.() ?? new Date()).toISOString();
   await writeControl(ctx.store, { pause: false, approvedPeriodStart: u.reading.period.start, by: actor, at });
-  const id = `bench-${kind}-${Date.now().toString(36)}`;
+  const id = `bench-${kind.replace("_", "-")}-${Date.now().toString(36)}`;
   await ctx.workflow!.create({ id, params: { action: kind, actor } });
   const fresh = await readState(ctx.store);
   fresh.instanceId = id;
   fresh.status = "running";
-  fresh.message = kind === "pipeline" ? "Pipeline benchmark starting" : "Search load starting";
+  fresh.message = kind === "pipeline" ? "Pipeline benchmark starting" : kind === "refresh_counts" ? "Recomputing counts" : "Search load starting";
   fresh.updatedAt = at;
   await ctx.store.put("benchmarks/phase-3.2/state.json", JSON.stringify(fresh));
   await writeAudit(ctx.core, { actor, action: "benchmark.started", targetType: "benchmark", targetId: id, detail: { kind, billingPeriodStart: u.reading.period.start } });

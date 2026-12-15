@@ -46,6 +46,7 @@ export default async function CustomerLayout({ children }: { children: React.Rea
           {resolved.kind === "ok" && (
             <>
               <NavLink href="/app">Home</NavLink>
+              <NavLink href="/app/search">Local businesses</NavLink>
               {role && can(role, "credits.view") && <NavLink href="/app/credits">Credits &amp; usage</NavLink>}
               {role && can(role, "members.view") && <NavLink href="/app/settings/team">Team</NavLink>}
               <NavLink href="/app/settings">Settings</NavLink>

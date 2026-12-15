@@ -5,13 +5,13 @@
 
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
 import type { Db } from "../lib/db/types";
-import { runLoad, runPipeline, type BenchDeps, type Step, type Store } from "../lib/bench/run";
+import { runLoad, runPipeline, runRefreshCounts, type BenchDeps, type Step, type Store } from "../lib/bench/run";
 import { loadContactKeys } from "../lib/identity/crypto";
 import { loadPrivacyKeys, type PrivacyKeyEnv } from "../lib/privacy/keys";
 import { usageFromEnv, type UsageEnv } from "../lib/usage/from-env";
 
 type Env = { APP_ENV?: string; DB: Db; BENCH_LOCAL_DB?: Db; BENCH_IDENTITY_DB?: Db; FILES: Store; BENCH_DATABASE_IDS?: { local?: string; identity?: string } } & PrivacyKeyEnv & UsageEnv;
-type Params = { action: "load" | "pipeline"; actor: string };
+type Params = { action: "load" | "pipeline" | "refresh_counts"; actor: string };
 
 const STEP = { retries: { limit: 3, delay: "15 seconds", backoff: "exponential" }, timeout: "15 minutes" } as const;
 
@@ -36,6 +36,7 @@ export class BenchmarkWorkflow extends WorkflowEntrypoint<Env, Params> {
     // step.do needs serialisable results; every result in run.ts is plain JSON.
     const run: Step = (name, fn) => step.do(name, STEP, fn as never) as never;
     if (action === "load") return runLoad(deps, run);
+    if (action === "refresh_counts") return runRefreshCounts(deps, run);
     const [privacyKeys, contactKeys] = await Promise.all([loadPrivacyKeys(env), loadContactKeys(env)]);
     if (!privacyKeys.ok || !contactKeys.ok) {
       console.error("benchmark pipeline refused: keys unavailable");

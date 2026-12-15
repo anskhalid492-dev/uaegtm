@@ -1,0 +1,63 @@
+// Server-only wiring of the search service to Cloudflare bindings: the privacy guard (suppression
+// registry), the taxonomy word matcher, the rate-limit bindings, the Cache API and the pressure signal.
+
+import { getCloudflareContext } from "@opennextjs/cloudflare";
+import type { Db } from "@/lib/db/types";
+import type { JournalStore } from "@/lib/privacy/journal";
+import { loadPrivacyKeys, type PrivacyKeyEnv } from "@/lib/privacy/keys";
+import { checkSubjects } from "@/lib/privacy/suppression";
+import { taxonomyMatcher, type CategoryMatcher } from "./category-words";
+import type { PrivacyGuard } from "./d1-local";
+import { signalPressure, type PressureKv } from "./pressure";
+import { cacheApi, type Limiter, type ProtectDeps } from "./protect";
+
+export type SearchEnv = PrivacyKeyEnv & {
+  DB: Db;
+  LOCAL_DB: Db;
+  FILES: JournalStore;
+  KV?: PressureKv;
+  SEARCH_USER_LIMIT?: Limiter;
+  SEARCH_WORKSPACE_LIMIT?: Limiter;
+};
+
+export async function searchEnv(): Promise<SearchEnv> {
+  const { env } = await getCloudflareContext({ async: true });
+  return env as unknown as SearchEnv;
+}
+
+/** Suppressed businesses are never shown (fails closed: an unavailable registry fails the search). */
+export async function privacyGuard(env: SearchEnv): Promise<PrivacyGuard> {
+  const keys = await loadPrivacyKeys(env);
+  if (!keys.ok) throw new Error(`privacy keys unavailable: ${keys.reason}`);
+  const ctx = { core: env.DB, keys: keys.keys, journal: env.FILES };
+  return async (rows) => {
+    const blocked = await checkSubjects(ctx, new Map(rows.map((r) => [r.id, { sourceRecords: [r.sourceRecord] }])));
+    return new Set([...blocked].filter(([, b]) => b === "all").map(([id]) => id));
+  };
+}
+
+// Per isolate: the taxonomy matcher (cached 5 min) and the index version (cached 2 s, for cache keys).
+let matcher: CategoryMatcher | null = null;
+export function categoryWordsFor(core: Db): CategoryMatcher {
+  return (matcher ??= taxonomyMatcher(core));
+}
+const versions = new Map<Db, { at: number; v: number }>();
+export function versionReader(db: Db): () => Promise<number> {
+  return async () => {
+    const hit = versions.get(db);
+    if (hit && Date.now() - hit.at < 2000) return hit.v;
+    const v = (await db.prepare("SELECT version FROM search_local_state WHERE id = 1").first<{ version: number }>())?.version ?? 0;
+    versions.set(db, { at: Date.now(), v });
+    return v;
+  };
+}
+
+export function protectionFor(env: SearchEnv, db: Db): ProtectDeps {
+  return {
+    userLimiter: env.SEARCH_USER_LIMIT,
+    workspaceLimiter: env.SEARCH_WORKSPACE_LIMIT,
+    cache: cacheApi(typeof caches !== "undefined" ? (caches as unknown as { default: Cache }).default : undefined),
+    version: versionReader(db),
+    onPressure: () => void signalPressure(env.KV),
+  };
+}
