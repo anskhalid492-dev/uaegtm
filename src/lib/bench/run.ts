@@ -287,7 +287,7 @@ async function runSuite(deps: BenchDeps, step: Step, size: number): Promise<bool
   const startedAt = (deps.now?.() ?? new Date()).toISOString();
   const all = cases(size, C.seed);
   const results: CaseResult[] = [];
-  for (const c of all) results.push(await step(`suite ${size} ${c.name}`, () => runCase(deps.local, c, c.counts === "live" || c.name === "deep_pages" ? C.liveRuns : C.runs)));
+  for (const c of all) results.push(await step(`suite ${size} ${c.name}`, () => runCase(deps.local, c, c.name === "deep_pages" ? C.liveRuns : C.runs)));
   const conc: ConcurrencyResult[] = [];
   for (const k of C.concurrency) conc.push(await step(`suite ${size} concurrency ${k}`, () => runConcurrent(deps.local, all, k, k >= 50 ? 1 : 3)));
   await step(`suite ${size} save`, async () => {

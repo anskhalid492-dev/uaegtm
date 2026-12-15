@@ -81,10 +81,10 @@ it("loads the synthetic dataset, measures its cost and runs the query suite", as
   const results = [];
   for (const c of all) results.push(await runCase(raw, c, RUNS));
   const concurrency = [await runConcurrent(raw, all, 10, 2), await runConcurrent(raw, all, 50, 1)];
-  for (const r of results) expect(r.warm.errors, r.name).toBe(0);
+  const report = { environment: "local D1 engine (Wrangler/workerd), not Cloudflare", load, cases: results, concurrency };
+  if (process.env.UAEGTM_BENCH_OUT) writeFileSync(process.env.UAEGTM_BENCH_OUT, JSON.stringify(report, null, 1));
+  for (const r of results) expect(r.warm.errors, `${r.name}: ${r.cold.error ?? ""}`).toBe(0);
   for (const r of results) expect(r.cold.error, r.name).toBeUndefined();
   // Every result-producing case finds something on this dataset (the suite is meaningful).
   for (const r of results.filter((x) => !["rare_category", "two_words"].includes(x.name))) expect(r.warm.meanResults, r.name).toBeGreaterThan(0);
-  const report = { environment: "local D1 engine (Wrangler/workerd), not Cloudflare", load, cases: results, concurrency };
-  if (process.env.UAEGTM_BENCH_OUT) writeFileSync(process.env.UAEGTM_BENCH_OUT, JSON.stringify(report, null, 1));
 }, 900_000);

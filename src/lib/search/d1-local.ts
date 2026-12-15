@@ -1,34 +1,64 @@
-// D1 implementation of LocalSearchService over the index of migration local/0006.
+// D1 implementation of LocalSearchService over the index of migrations local/0006–0007.
 //
-// Every query uses an index (EXPLAIN-checked in d1-local.test.ts). Counts are computed live for the
-// exact filter combination. Every result page is re-checked against the suppression registry in one
-// batched call, so a removal applies even before the index is updated.
+// Bounded by design (founder, 2026-12-15): no search may read an unbounded number of rows. A LIMIT on
+// the final result does not bound what SQLite scans, so every query reads ONE index through an
+// explicit LIMIT window ("driver") and checks every other filter on the row it already read.
+//
+// What D1 counts as rows read was measured on the D1 engine (2026-12-15, bench notes): every index
+// entry and table row visited; every scan of a temporary (materialised) table again; every element of
+// a JSON list expanded with json_each. instr() on a row's own text costs nothing extra. D1 also allows
+// at most five SELECTs in one compound query. So the queries here use no temporary tables, no
+// per-row json_each and no compound unions: filters are checked with plain comparisons and instr()
+// on the row's stored keyword and category lists.
+//
+// - Results: the driver follows the requested order (name), so SQLite stops as soon as the page is
+//   full. If the window runs out first, the page holds every match up to that point, is marked
+//   partial, and the cursor continues from where the scan stopped.
+// - Counts (separate call, never blocking results): exact precomputed counts where the filters match
+//   a precomputed scope; otherwise counted in one pass over a bounded window and returned as exact
+//   (the window held everything), an estimate (sample rate × exact size of the driver's index), or a
+//   lower bound.
+//
+// Rows read per call are measured with D1's own metadata in bench/bench.d1.test.ts.
 
 import type { Db } from "@/lib/db/types";
 import { normalizeName } from "@/lib/reference/normalize";
 import { noCategoryWords, type CategoryMatcher } from "./category-words";
-import { readCounts } from "./local-counts";
+import { readCounts, type CountFacet } from "./local-counts";
 import { FLAG_BITS, FLAGS, type Flag } from "./local-index";
-import { InvalidQuery, type FacetCounts, type LocalFacet, type LocalHit, type LocalProfile, type LocalQuery, type LocalResult, type LocalSearchService } from "./types";
+import { InvalidQuery, type CountKind, type FacetCounts, type LocalCounts, type LocalFacet, type LocalHit, type LocalProfile, type LocalQuery, type LocalResult, type LocalSearchService } from "./types";
 
 /** Returns the ids that must not be shown. Production passes the privacy service (checkSubjects). */
 export type PrivacyGuard = (rows: { id: string; sourceRecord: string }[]) => Promise<Set<string>>;
 
+export type SearchLimits = {
+  /** Driver rows one results page may scan. A full scan costs ~2 reads per row (+1 per row to find where it stopped). */
+  resultsWindow: number;
+  /** Keyword candidates one search may sort (~4 reads each). */
+  keywordWindow: number;
+  /** Rows one counts call may read, across all its targets. */
+  countsBudget: number;
+};
+/** ≤ ~45k rows read for any results page, ≤ ~50k for any counts call (initial engineering target: 50k). */
+export const DEFAULT_LIMITS: SearchLimits = { resultsWindow: 15_000, keywordWindow: 10_000, countsBudget: 50_000 };
+
 const MAX_LIMIT = 100;
 const MAX_WORDS = 5;
 const MAX_VALUES = 200;
-const TOP = "\u{10FFFF}";
+const SAFE = /^[^"\\\u0000-\u001f]+$/;
 const j = (v: unknown) => JSON.stringify(v);
 
-type Where = { sql: string[]; args: unknown[] };
-type Row = { doc: number; nodes: string; location_id: string; name: string; sort_key: string; emirate_code: string | null; place_id: string | null; primary_node_id: string | null; flags: number; business_status: string };
+type Word = { word: string; nodes: string[] };
+type Row = { doc: number; nodes: string; terms: string; location_id: string; name: string; sort_key: string; emirate_code: string | null; place_id: string | null; primary_node_id: string | null; flags: number; business_status: string };
+type CountRows = Map<string, { value: string; n: number }[]>;
+type BoundedRow = { v: string | null; n: number };
 
 export const flagList = (f: number): Flag[] => FLAGS.filter((k) => (f & FLAG_BITS[k]) !== 0);
 
 function list(v: string[] | undefined, what: string): string[] | undefined {
   if (!v?.length) return undefined;
-  if (v.length > MAX_VALUES || v.some((x) => typeof x !== "string" || x.length > 100)) throw new InvalidQuery(`Too many or invalid ${what} values`);
-  return v;
+  if (v.length > MAX_VALUES || v.some((x) => typeof x !== "string" || x.length > 100 || !SAFE.test(x))) throw new InvalidQuery(`Too many or invalid ${what} values`);
+  return [...new Set(v)];
 }
 function bits(v: Flag[] | undefined): number {
   let b = 0;
@@ -50,190 +80,373 @@ function decodeCursor(c: string): [string, number] {
   throw new InvalidQuery("Invalid cursor");
 }
 
-/** WHERE clauses for the query; `skip` leaves out one facet's own filter (for its counts). */
-function where(q: LocalQuery, words: { word: string; nodes: string[] }[], skip?: LocalFacet): Where {
-  const w: Where = { sql: ["s.visible = 1"], args: [] };
-  const add = (sql: string, ...args: unknown[]) => {
-    w.sql.push(sql);
-    w.args.push(...args);
+/** Validated, de-duplicated filters. */
+export type Filters = { e?: string[]; eOut?: string[]; p?: string[]; pOut?: string[]; c?: string[]; cOut?: string[]; all: number; none: number; status?: string[]; words: Word[] };
+function filters(q: LocalQuery, words: Word[]): Filters {
+  return {
+    e: list(q.emirates?.in, "emirate"),
+    eOut: list(q.emirates?.out, "emirate"),
+    p: list(q.places?.in, "place"),
+    pOut: list(q.places?.out, "place"),
+    c: list(q.categories?.in, "category"),
+    cOut: list(q.categories?.out, "category"),
+    all: bits(q.flags?.all),
+    none: bits(q.flags?.none),
+    status: list(q.status, "status"),
+    words,
   };
-  const inOut = (col: string, v: LocalQuery["emirates"], what: string) => {
-    const inc = list(v?.in, what);
-    const exc = list(v?.out, what);
-    if (inc) add(`${col} IN (SELECT value FROM json_each(?))`, j(inc));
+}
+/** The filters a facet is counted under: its own filter is left out, so the customer can widen it. */
+function withoutFacet(f: Filters, facet: LocalFacet): Filters {
+  if (facet === "flags") return { ...f, all: 0, none: 0 };
+  if (facet === "emirate") return { ...f, e: undefined, eOut: undefined };
+  if (facet === "place") return { ...f, p: undefined, pOut: undefined };
+  return { ...f, c: undefined, cOut: undefined };
+}
+
+/**
+ * Every filter as an expression on the row's own columns. No subquery runs per row: value lists are
+ * bound once (json_each(?) on a parameter is read once per statement), category and keyword lists
+ * are matched with instr() on the row's stored JSON text (["a","b"]): '"a"' for a category id,
+ * '"wor' for a keyword prefix.
+ */
+function residual(f: Filters): { sql: string; args: unknown[] } {
+  const sql: string[] = ["s.visible = 1"];
+  const args: unknown[] = [];
+  const add = (s: string, ...a: unknown[]) => {
+    sql.push(s);
+    args.push(...a);
+  };
+  const inOut = (col: string, inc?: string[], exc?: string[]) => {
+    if (inc) add(inc.length === 1 ? `${col} = ?` : `${col} IN (SELECT value FROM json_each(?))`, inc.length === 1 ? inc[0] : j(inc));
     if (exc) add(`(${col} IS NULL OR ${col} NOT IN (SELECT value FROM json_each(?)))`, j(exc));
   };
-  if (skip !== "emirate") inOut("s.emirate_code", q.emirates, "emirate");
-  if (skip !== "place") inOut("s.place_id", q.places, "place");
-  if (skip !== "category") {
-    const inc = list(q.categories?.in, "category");
-    const exc = list(q.categories?.out, "category");
-    if (inc) add("s.doc IN (SELECT doc FROM search_local_categories WHERE node_id IN (SELECT value FROM json_each(?)))", j(inc));
-    if (exc) add("s.doc NOT IN (SELECT doc FROM search_local_categories WHERE node_id IN (SELECT value FROM json_each(?)))", j(exc));
+  const anyNode = (ids: string[]) => {
+    for (const id of ids) args.push(`"${id}"`);
+    return `(${ids.map(() => "instr(s.nodes, ?) > 0").join(" OR ")})`;
+  };
+  inOut("s.emirate_code", f.e, f.eOut);
+  inOut("s.place_id", f.p, f.pOut);
+  if (f.c) sql.push(anyNode(f.c));
+  if (f.cOut) sql.push(`NOT ${anyNode(f.cOut)}`);
+  if (f.all) add("(s.flags & ?) = ?", f.all, f.all);
+  if (f.none) add("(s.flags & ?) = 0", f.none);
+  if (f.status) add(f.status.length === 1 ? "s.business_status = ?" : "s.business_status IN (SELECT value FROM json_each(?))", f.status.length === 1 ? f.status[0] : j(f.status));
+  for (const w of f.words) {
+    args.push(`"${w.word}`);
+    sql.push(w.nodes.length ? `(instr(s.terms, ?) > 0 OR ${anyNode(w.nodes)})` : "instr(s.terms, ?) > 0");
   }
-  if (skip !== "flags") {
-    const all = bits(q.flags?.all);
-    const none = bits(q.flags?.none);
-    if (all) add("(s.flags & ?) = ?", all, all);
-    if (none) add("(s.flags & ?) = 0", none);
-  }
-  const status = list(q.status, "status");
-  if (status) add("s.business_status IN (SELECT value FROM json_each(?))", j(status));
-  // A keyword matches the start of a word in the name, or a category whose name starts with it.
-  for (const { word, nodes } of words) {
-    const name = "s.doc IN (SELECT doc FROM search_local_terms WHERE term >= ? AND term < ?)";
-    if (nodes.length) add(`(${name} OR s.doc IN (SELECT doc FROM search_local_categories WHERE node_id IN (SELECT value FROM json_each(?))))`, word, word + TOP, j(nodes));
-    else add(name, word, word + TOP);
-  }
-  return w;
+  return { sql: sql.join(" AND "), args };
 }
 
-/** The precomputed scope that exactly matches these filters, or null (keywords, exclusions, flags, places, status or several values need live counts). */
-export function precomputedScope(q: LocalQuery, words: unknown[]): string | null {
-  if (words.length || q.places?.in?.length || q.places?.out?.length || q.flags?.all?.length || q.flags?.none?.length || q.status?.length || q.emirates?.out?.length || q.categories?.out?.length) return null;
-  const e = q.emirates?.in ?? [];
-  const c = q.categories?.in ?? [];
-  if (e.length + c.length === 0) return "";
-  if (e.length === 1 && c.length === 0) return `e:${e[0]}`;
-  if (c.length === 1 && e.length === 0) return `c:${c[0]}`;
-  return null;
+/**
+ * The index the scan follows. Only a single value drives (its own index is in name order); a filter
+ * with several values is checked per row while a wider index drives, which keeps one ordered scan
+ * that stops as soon as the page is full. `size` names the precomputed scope whose total is the
+ * exact number of rows the driver can return (for estimates).
+ */
+type Driver = { kind: "sorted"; from: string; where: string; args: unknown[]; size: string } | { kind: "keyword"; word: Word };
+function driver(f: Filters): Driver {
+  if (f.words.length) return { kind: "keyword", word: [...f.words].sort((a, b) => b.word.length - a.word.length)[0] }; // the longest word is usually the most selective
+  if (f.p?.length === 1) return { kind: "sorted", from: "search_local", where: "visible = 1 AND place_id = ?", args: [f.p[0]], size: `p:${f.p[0]}` };
+  if (f.c?.length === 1) return { kind: "sorted", from: "search_local_categories", where: "node_id = ?", args: [f.c[0]], size: `c:${f.c[0]}` };
+  if (f.e?.length === 1) return { kind: "sorted", from: "search_local", where: "visible = 1 AND emirate_code = ?", args: [f.e[0]], size: `e:${f.e[0]}` };
+  return { kind: "sorted", from: "search_local", where: "visible = 1", args: [], size: "" };
+}
+/** The window of a sorted driver, in name order, starting after the cursor. */
+function windowSql(d: Extract<Driver, { kind: "sorted" }>, cursor: [string, number] | null, limit: number, offset = 0) {
+  return {
+    sql: `SELECT sort_key, doc FROM ${d.from} WHERE ${d.where}${cursor ? " AND (sort_key, doc) > (?, ?)" : ""} ORDER BY sort_key, doc LIMIT ${limit}${offset ? ` OFFSET ${offset}` : ""}`,
+    args: [...d.args, ...(cursor ?? [])],
+  };
+}
+/**
+ * Keyword candidates: businesses whose name has a word starting with it, or in a matching category.
+ * With both sources, each gets half the window.
+ */
+function candidatesSql(w: Word, limit: number) {
+  const each = w.nodes.length ? Math.floor(limit / 2) : limit;
+  const byName = `SELECT doc FROM search_local_terms WHERE term >= ? AND term < ? LIMIT ${each}`;
+  const range = [w.word, `${w.word}\u{10FFFF}`];
+  if (!w.nodes.length) return { sql: byName, args: range, each };
+  return {
+    sql: `SELECT doc FROM (${byName}) UNION SELECT doc FROM (SELECT doc FROM search_local_categories WHERE node_id IN (SELECT value FROM json_each(?)) LIMIT ${each})`,
+    args: [...range, j(w.nodes)],
+    each,
+  };
+}
+/** True if either candidate source has more rows than the window took (one cheap probe per source). */
+function moreCandidatesSql(w: Word, each: number) {
+  const byName = `SELECT 1 AS more FROM search_local_terms WHERE term >= ? AND term < ? LIMIT 1 OFFSET ${each}`;
+  const range = [w.word, `${w.word}\u{10FFFF}`];
+  if (!w.nodes.length) return { sql: byName, args: range };
+  return { sql: `SELECT * FROM (${byName}) UNION ALL SELECT * FROM (SELECT 1 AS more FROM search_local_categories WHERE node_id IN (SELECT value FROM json_each(?)) LIMIT 1 OFFSET ${each})`, args: [...range, j(w.nodes)] };
 }
 
-/** Same order and cut-off as the live facet queries: most common first, then by value; at most 200. */
+/** The precomputed scope that holds exactly these filters, or null. */
+export function scopeOf(f: Filters): string | null {
+  if (f.words.length || f.eOut || f.pOut || f.cOut || f.all || f.none || f.status) return null;
+  if ((f.e?.length ?? 0) > 1 || (f.p?.length ?? 0) > 1 || (f.c?.length ?? 0) > 1) return null;
+  const e = f.e?.[0];
+  const p = f.p?.[0];
+  const c = f.c?.[0];
+  if (p) return c || e ? null : `p:${p}`; // area + emirate is resolved by counts() (an area lies in one emirate)
+  if (e && c) return `ec:${e}|${c}`;
+  if (e) return `e:${e}`;
+  if (c) return `c:${c}`;
+  return "";
+}
+/** Which facets each scope stores (each scope leaves out its own dimensions). */
+export function scopeHas(scope: string, facet: CountFacet): boolean {
+  if (facet === "total" || facet === "flags" || scope === "") return true;
+  const t = scope.slice(0, scope.indexOf(":"));
+  if (t === "e") return facet !== "emirate";
+  if (t === "c") return facet !== "category";
+  if (t === "p") return facet !== "place";
+  if (t === "ec") return facet === "place";
+  return false;
+}
+
+/** Most common first, then by value; at most 200 (the same order whatever the source). */
 function topValues(xs: { value: string | null; count: number }[]) {
   return xs.sort((a, b) => b.count - a.count || (a.value === b.value ? 0 : a.value === null ? -1 : b.value === null ? 1 : a.value < b.value ? -1 : 1)).slice(0, 200);
 }
 
 const hit = (r: Row): LocalHit => ({ id: r.location_id, name: r.name, emirateCode: r.emirate_code, placeId: r.place_id, primaryNodeId: r.primary_node_id, flags: flagList(r.flags), businessStatus: r.business_status });
+const NONE = "\u0001none";
 
 export class D1LocalSearch implements LocalSearchService {
+  private limits: SearchLimits;
   constructor(
     private db: Db,
     private guard: PrivacyGuard,
     private categoryWords: CategoryMatcher = noCategoryWords,
-    private options: { counts?: "auto" | "live" } = {},
-  ) {}
+    options: { limits?: Partial<SearchLimits> } = {},
+  ) {
+    this.limits = { ...DEFAULT_LIMITS, ...options.limits };
+  }
 
-  private async words(text: string | undefined) {
-    const words = text ? [...new Set(normalizeName(text).split(" ").filter(Boolean))] : [];
+  private async words(text: string | undefined): Promise<Word[]> {
+    if (text !== undefined && (typeof text !== "string" || text.length > 200)) throw new InvalidQuery("Keywords are too long");
+    const words = text ? [...new Set(normalizeName(text).split(" ").filter((w) => w && SAFE.test(w)))] : [];
     if (words.length > MAX_WORDS) throw new InvalidQuery(`At most ${MAX_WORDS} keywords`);
-    return Promise.all(words.map(async (word) => ({ word, nodes: (await this.categoryWords(word)).slice(0, MAX_VALUES) })));
+    return Promise.all(words.map(async (word) => ({ word, nodes: (await this.categoryWords(word)).filter((n) => SAFE.test(n)).slice(0, 50) })));
   }
 
-  private async withhold(ids: string[]): Promise<Set<string>> {
-    if (!ids.length) return new Set();
-    const { results } = await this.db
-      .prepare("SELECT id, origin_source_id || ':' || origin_record_key AS sr FROM locations WHERE id IN (SELECT value FROM json_each(?))")
-      .bind(j(ids))
-      .all<{ id: string; sr: string }>();
-    return this.guard(results.map((r) => ({ id: r.id, sourceRecord: r.sr })));
-  }
+  // ── Results ────────────────────────────────────────────────────────────────────────────────────
 
   async search(q: LocalQuery): Promise<LocalResult> {
     const limit = Math.min(Math.max(Math.trunc(q.limit ?? 25), 1), MAX_LIMIT);
-    const words = await this.words(q.text);
+    const f = filters(q, await this.words(q.text));
     const cursor = q.cursor ? decodeCursor(q.cursor) : null;
-    const facetNames = [...new Set(q.facets ?? [])];
-    // One category and no keywords: page through that category's own list, which is kept in sort
-    // order, instead of reading all of its members for every page.
-    const oneCategory = !words.length && q.categories?.in?.length === 1 ? q.categories.in[0] : null;
-    let list: Promise<{ results: Row[] }>;
-    if (oneCategory) {
-      const w = where({ ...q, categories: { out: q.categories?.out } }, words);
-      if (cursor) {
-        w.sql.push("(c.sort_key, c.doc) > (?, ?)");
-        w.args.push(...cursor);
+    const d = driver(f);
+    const res = residual(f);
+    const pageSql = (from: string, after: boolean) =>
+      `SELECT r.*, l.origin_source_id || ':' || l.origin_record_key AS sr FROM (SELECT s.* FROM ${from} WHERE ${res.sql}${after ? " AND (s.sort_key, s.doc) > (?, ?)" : ""} ORDER BY ${d.kind === "keyword" ? "s.sort_key, s.doc" : "c.sort_key, c.doc"} LIMIT ?) r JOIN locations l ON l.id = r.location_id ORDER BY r.sort_key, r.doc`;
+    let rows: (Row & { sr: string })[];
+    let frontier: [string, number] | null = null;
+    let exhaustive = true;
+    if (d.kind === "sorted") {
+      // The driver window streams in name order: SQLite stops reading as soon as the page is full.
+      const w = windowSql(d, cursor, this.limits.resultsWindow);
+      rows = (await this.db.prepare(pageSql(`(${w.sql}) c CROSS JOIN search_local s ON s.doc = c.doc`, false)).bind(...w.args, ...res.args, limit + 1).all<Row & { sr: string }>()).results;
+      if (rows.length <= limit) {
+        // Page not full: either the matches ended, or the window ran out. The last row of the window
+        // (if it was reached) is where the scan stopped; the next page continues after it.
+        const edge = windowSql(d, cursor, 1, this.limits.resultsWindow - 1);
+        const last = await this.db.prepare(edge.sql).bind(...edge.args).first<{ sort_key: string; doc: number }>();
+        if (last) frontier = [last.sort_key, last.doc];
       }
-      list = this.db
-        .prepare(`SELECT s.* FROM search_local_categories c CROSS JOIN search_local s ON s.doc = c.doc WHERE c.node_id = ? AND ${w.sql.join(" AND ")} ORDER BY c.sort_key, c.doc LIMIT ?`)
-        .bind(oneCategory, ...w.args, limit + 1)
-        .all<Row>();
     } else {
-      const w = where(q, words);
-      if (cursor) {
-        w.sql.push("(s.sort_key, s.doc) > (?, ?)");
-        w.args.push(...cursor);
-      }
-      list = this.db.prepare(`SELECT s.* FROM search_local s WHERE ${w.sql.join(" AND ")} ORDER BY s.sort_key, s.doc LIMIT ?`).bind(...w.args, limit + 1).all<Row>();
+      // Keyword candidates come in index order, not name order: all of them (bounded) are sorted.
+      const c = candidatesSql(d.word, this.limits.keywordWindow);
+      const [page, more] = await this.db.batch([
+        this.db.prepare(pageSql(`(${c.sql}) c CROSS JOIN search_local s ON s.doc = c.doc`, cursor !== null)).bind(...c.args, ...res.args, ...(cursor ?? []), limit + 1),
+        // More candidates than one search sorts? Then the results are a sample (labelled).
+        (() => {
+          const mc = moreCandidatesSql(d.word, c.each);
+          return this.db.prepare(mc.sql).bind(...mc.args);
+        })(),
+      ]);
+      rows = ((page as { results?: unknown[] }).results ?? []) as (Row & { sr: string })[];
+      exhaustive = !((more as { results?: unknown[] }).results ?? []).length;
     }
-    const counting = q.total || facetNames.length ? this.counts(q, words, facetNames) : Promise.resolve({ total: undefined, facets: {}, source: undefined });
-    const [{ results: rows }, counted] = await Promise.all([list, counting]);
-    const more = rows.length > limit;
-    const pageRows = rows.slice(0, limit);
-    const blocked = await this.withhold(pageRows.map((r) => r.location_id));
-    const out: LocalResult = {
-      items: pageRows.filter((r) => !blocked.has(r.location_id)).map(hit),
-      nextCursor: more ? encodeCursor(pageRows[pageRows.length - 1].sort_key, pageRows[pageRows.length - 1].doc) : null,
-      facets: counted.facets,
+    const full = rows.length > limit;
+    const page = rows.slice(0, limit);
+    const blocked = await this.withhold(page.map((r) => ({ id: r.location_id, sourceRecord: r.sr })));
+    const last = page[page.length - 1];
+    return {
+      items: page.filter((r) => !blocked.has(r.location_id)).map(hit),
+      nextCursor: full ? encodeCursor(last.sort_key, last.doc) : frontier ? encodeCursor(frontier[0], frontier[1]) : null,
+      partial: !full && frontier !== null,
+      exhaustive,
       withheld: blocked.size,
-      counts: counted.source,
     };
-    if (q.total) out.total = counted.total ?? 0;
+  }
+
+  private async withhold(rows: { id: string; sourceRecord: string }[]): Promise<Set<string>> {
+    return rows.length ? this.guard(rows) : new Set();
+  }
+
+  // ── Counts ─────────────────────────────────────────────────────────────────────────────────────
+
+  async counts(q: LocalQuery, facets: LocalFacet[]): Promise<LocalCounts> {
+    const f = filters(q, await this.words(q.text));
+    const want = [...new Set(facets)].filter((x): x is LocalFacet => ["emirate", "place", "category", "flags"].includes(x));
+    // An area lies in one emirate: "emirate X + area Y" equals "area Y" when Y is in X (precomputed);
+    // otherwise those targets are counted within the budget (cheap: the area's own index).
+    let inside: boolean | null = null;
+    if (f.p?.length === 1 && f.e?.length === 1) {
+      const got = await readCounts(this.db, [{ scope: `p:${f.p[0]}`, facet: "emirate" }]);
+      if (got) inside = (got.get(`p:${f.p[0]}|emirate`) ?? []).some((r) => r.value === f.e![0]);
+    }
+    const simplify = (t: Filters): Filters => (inside && t.p?.length === 1 && t.e?.length === 1 ? { ...t, e: undefined } : t);
+    // Each target (the total, each facet) under its own filters.
+    const targets: { facet: CountFacet; f: Filters }[] = [{ facet: "total", f: simplify(f) }, ...want.map((x) => ({ facet: x as CountFacet, f: simplify(withoutFacet(f, x)) }))];
+    const pre = targets.map((t) => {
+      const s = scopeOf(t.f);
+      return s !== null && scopeHas(s, t.facet) ? s : null;
+    });
+    const plans = targets.flatMap((t, i) => (pre[i] === null ? [{ i, t, d: driver(t.f) }] : []));
+    // Exact driver sizes turn a sample into an estimate: read them with the precomputed counts.
+    const sizes = [...new Set(plans.flatMap((p) => (p.d.kind === "sorted" ? [p.d.size] : [])))];
+    const wanted = [...targets.flatMap((t, i) => (pre[i] !== null ? [{ scope: pre[i]!, facet: t.facet }] : [])), ...sizes.map((s) => ({ scope: s, facet: "total" as CountFacet }))];
+    const windowSize = this.countWindow(plans.length);
+    // One round trip: precomputed counts and every bounded count together.
+    const [pc, bs] = await Promise.all([
+      wanted.length ? readCounts(this.db, wanted) : Promise.resolve(null),
+      plans.length ? this.db.batch(plans.flatMap((p) => this.boundedStatements(p.t.f, p.t.facet, p.d, windowSize))) : Promise.resolve([]),
+    ]);
+    // Precomputed counts are mid-refresh (or never computed): count every target within the budget.
+    if (pre.some((p) => p !== null) && !pc) return this.countsBounded(targets);
+    const out: LocalCounts = { total: { value: 0, kind: "exact" }, facets: {}, source: plans.length ? "bounded" : "precomputed" };
+    targets.forEach((t, i) => {
+      let r: FacetCounts;
+      if (pre[i] !== null) {
+        const rows = pc!.get(`${pre[i]}|${t.facet}`) ?? [];
+        r = { kind: "exact", values: t.facet === "total" ? [{ value: null, count: rows[0]?.n ?? 0 }] : this.shape(t.facet, rows.map((x) => ({ value: x.value === "" ? null : x.value, count: x.n }))) };
+      } else {
+        const k = plans.findIndex((p) => p.i === i);
+        r = this.readBounded(t.facet, plans[k].d, windowSize, ((bs[2 * k] as { results?: unknown[] }).results ?? []) as BoundedRow[], pc, ((bs[2 * k + 1] as { results?: unknown[] }).results ?? []).length > 0);
+      }
+      if (t.facet === "total") out.total = { value: r.values[0]?.count ?? 0, kind: r.kind };
+      else out.facets[t.facet as LocalFacet] = r;
+    });
+    return out;
+  }
+
+  /** Window rows per target: each row costs ~2 reads (index + row), +1–2 for a category list (measured). */
+  private countWindow(targets: number): number {
+    return targets ? Math.max(100, Math.floor(this.limits.countsBudget / (3 * targets))) : 0;
+  }
+
+  private async countsBounded(targets: { facet: CountFacet; f: Filters }[]): Promise<LocalCounts> {
+    const plans = targets.map((t) => ({ t, d: driver(t.f) }));
+    const windowSize = this.countWindow(plans.length);
+    const bs = await this.db.batch(plans.flatMap((p) => this.boundedStatements(p.t.f, p.t.facet, p.d, windowSize)));
+    const out: LocalCounts = { total: { value: 0, kind: "exact" }, facets: {}, source: "bounded" };
+    plans.forEach((p, k) => {
+      const r = this.readBounded(p.t.facet, p.d, windowSize, ((bs[2 * k] as { results?: unknown[] }).results ?? []) as BoundedRow[], null, ((bs[2 * k + 1] as { results?: unknown[] }).results ?? []).length > 0);
+      if (p.t.facet === "total") out.total = { value: r.values[0]?.count ?? 0, kind: r.kind };
+      else out.facets[p.t.facet as LocalFacet] = r;
+    });
     return out;
   }
 
   /**
-   * Total and facet counts. Exact precomputed counts are used when the filters are none, one emirate
-   * or one category, and only while they are current (readCounts checks it in the same query);
-   * otherwise every count is computed live for the exact filter combination.
+   * One pass over the window: every window row is counted (rows that don't match fall in a "none"
+   * bucket), so the same pass gives both the rows scanned and the matches per value.
    */
-  private async counts(q: LocalQuery, words: { word: string; nodes: string[] }[], facetNames: LocalFacet[]): Promise<{ total?: number; facets: LocalResult["facets"]; source?: "precomputed" | "live" }> {
-    const scope = this.options.counts === "live" ? null : precomputedScope(q, words);
-    if (scope !== null) {
-      const own = scope.startsWith("e:") ? "emirate" : scope.startsWith("c:") ? "category" : null;
-      const wanted = [{ scope, facet: "total" as const }, ...facetNames.map((f) => ({ scope: f === own ? "" : scope, facet: f }))];
-      const got = await readCounts(this.db, wanted);
-      if (got) {
-        const facets: LocalResult["facets"] = {};
-        for (const f of facetNames) {
-          const rows = got.get(`${f === own ? "" : scope}|${f}`) ?? [];
-          facets[f] =
-            f === "flags"
-              ? FLAGS.map((k) => ({ value: k as string | null, count: rows.find((r) => r.value === k)?.n ?? 0 })).filter((x) => x.count > 0)
-              : topValues(rows.map((r) => ({ value: r.value === "" ? null : r.value, count: r.n })));
-        }
-        return { total: got.get(`${scope}|total`)?.[0]?.n ?? 0, facets, source: "precomputed" };
-      }
+  private boundedStatements(f: Filters, facet: CountFacet, d: Driver, windowSize: number) {
+    // Keyword candidates come from two sources, so "the window was full" is checked per source with a
+    // one-row probe; sorted drivers need no probe (their scan count tells).
+    let probe = this.db.prepare("SELECT 1 AS more WHERE 0");
+    if (d.kind === "keyword") {
+      const mc = moreCandidatesSql(d.word, candidatesSql(d.word, windowSize).each);
+      probe = this.db.prepare(mc.sql).bind(...mc.args);
     }
-    const w = where(q, words);
-    const [total, ...facetCounts] = await Promise.all([
-      q.total ? this.db.prepare(`SELECT COUNT(*) AS n FROM search_local s WHERE ${w.sql.join(" AND ")}`).bind(...w.args).first<{ n: number }>() : Promise.resolve(null),
-      ...facetNames.map((f) => this.facet(q, words, f)),
-    ]);
-    const facets: LocalResult["facets"] = {};
-    facetNames.forEach((f, i) => (facets[f] = facetCounts[i]));
-    return { total: total?.n, facets, source: "live" };
+    return [this.boundedStatement(f, facet, d, windowSize), probe];
   }
 
-  private async facet(q: LocalQuery, words: { word: string; nodes: string[] }[], f: LocalFacet): Promise<FacetCounts> {
-    const w = where(q, words, f);
-    const cond = w.sql.join(" AND ");
-    if (f === "flags") {
-      const cols = FLAGS.map((k) => `SUM((s.flags & ${FLAG_BITS[k]}) <> 0) AS "${k}"`).join(", ");
-      const r = await this.db.prepare(`SELECT ${cols} FROM search_local s WHERE ${cond}`).bind(...w.args).first<Record<string, number | null>>();
-      return FLAGS.map((k) => ({ value: k, count: r?.[k] ?? 0 })).filter((x) => x.count > 0);
-    }
-    const sql =
-      f === "category"
-        ? // Categories come from the list stored on each row (json_each), so the query is driven by the filters' index.
-          // MATERIALIZED: the filters pick the rows on their own (through their index) before the lists are expanded.
-          `WITH x AS MATERIALIZED (SELECT s.nodes FROM search_local s WHERE ${cond}) SELECT c.value AS v, COUNT(*) AS n FROM x, json_each(x.nodes) c GROUP BY c.value ORDER BY n DESC, v LIMIT 200`
-        : `SELECT ${f === "emirate" ? "s.emirate_code" : "s.place_id"} AS v, COUNT(*) AS n FROM search_local s WHERE ${cond} GROUP BY v ORDER BY n DESC, v LIMIT 200`;
-    const { results } = await this.db.prepare(sql).bind(...w.args).all<{ v: string | null; n: number }>();
-    return results.map((r) => ({ value: r.v, count: r.n }));
+  private boundedStatement(f: Filters, facet: CountFacet, d: Driver, windowSize: number) {
+    const res = residual(f);
+    const win = d.kind === "sorted" ? windowSql(d, null, windowSize) : candidatesSql(d.word, windowSize);
+    const from = `FROM (${win.sql}) c CROSS JOIN search_local s ON s.doc = c.doc`;
+    const m = `(${res.sql})`;
+    let sql: string;
+    let uses = 1;
+    if (facet === "flags") {
+      sql = `SELECT COUNT(*) AS scanned, SUM(${m}) AS matched, ${FLAGS.map((k) => `SUM(CASE WHEN ${m} THEN (s.flags & ${FLAG_BITS[k]}) <> 0 ELSE 0 END) AS f_${k}`).join(", ")} ${from}`;
+      uses = 1 + FLAGS.length;
+    } else if (facet === "total") sql = `SELECT COUNT(*) AS scanned, SUM(${m}) AS matched ${from}`;
+    else if (facet === "category")
+      // The category list is expanded only for matching rows; every row adds one marker for the scan count.
+      sql = `SELECT g.value AS v, COUNT(*) AS n ${from}, json_each(CASE WHEN ${m} THEN json_insert(s.nodes, '$[#]', '${NONE}') ELSE '["${NONE}"]' END) g GROUP BY g.value`;
+    else sql = `SELECT CASE WHEN ${m} THEN COALESCE(${facet === "emirate" ? "s.emirate_code" : "s.place_id"}, '') ELSE '${NONE}' END AS v, COUNT(*) AS n ${from} GROUP BY v`;
+    // Parameters bind in the order they appear in the SQL text: the residual comes before the window
+    // in every shape except the category one; it appears once per use.
+    const residualArgs = Array.from({ length: uses }, () => res.args).flat();
+    return this.db.prepare(sql).bind(...(facet === "category" ? [...win.args, ...residualArgs] : [...residualArgs, ...win.args]));
   }
+
+  private readBounded(facet: CountFacet, d: Driver, windowSize: number, rows: BoundedRow[], sizes: CountRows | null, moreCandidates: boolean): FacetCounts {
+    let scanned = 0;
+    let matched = 0;
+    const acc = new Map<string | null, number>();
+    const flagSums = new Array<number>(FLAGS.length).fill(0);
+    if (facet === "total" || facet === "flags") {
+      const r = rows[0] as unknown as Record<string, number | null> | undefined;
+      scanned = r?.scanned ?? 0;
+      matched = r?.matched ?? 0;
+      if (facet === "flags") FLAGS.forEach((k, i) => (flagSums[i] = r?.[`f_${k}`] ?? 0));
+    } else {
+      for (const r of rows) {
+        const v = r.v === "" ? null : r.v;
+        if (facet === "category") {
+          if (r.v === NONE) scanned += r.n;
+          else acc.set(v, (acc.get(v) ?? 0) + r.n);
+        } else {
+          scanned += r.n;
+          if (r.v !== NONE) acc.set(v, (acc.get(v) ?? 0) + r.n);
+        }
+      }
+    }
+    // Read to the end → exact. Filled the window → scale by the driver's exact size over the rows
+    // scanned (an estimate); without a known size, only a lower bound.
+    let kind: CountKind = "exact";
+    let factor = 1;
+    if (d.kind === "keyword" ? moreCandidates : scanned >= windowSize) {
+      const size = d.kind === "sorted" ? sizes?.get(`${d.size}|total`)?.[0]?.n : undefined;
+      if (size === undefined) kind = "at_least";
+      else {
+        kind = "estimate";
+        factor = size / scanned;
+      }
+    }
+    const round = (x: number) => Math.round(x * factor);
+    if (facet === "total") return { kind, values: [{ value: null, count: round(matched) }] };
+    if (facet === "flags") return { kind, values: FLAGS.map((k, i) => ({ value: k as string | null, count: round(flagSums[i]) })).filter((x) => x.count > 0) };
+    return { kind, values: topValues([...acc].map(([value, count]) => ({ value, count: round(count) }))) };
+  }
+
+  private shape(facet: CountFacet, values: { value: string | null; count: number }[]) {
+    if (facet === "flags") return FLAGS.map((k) => ({ value: k as string | null, count: values.find((v) => v.value === k)?.count ?? 0 })).filter((x) => x.count > 0);
+    return topValues(values);
+  }
+
+  // ── Profile ────────────────────────────────────────────────────────────────────────────────────
 
   async profile(id: string): Promise<LocalProfile | null> {
     if (typeof id !== "string" || !/^loc_[A-Za-z0-9_-]{1,80}$/.test(id)) return null;
     const r = await this.db
       .prepare(
-        `SELECT s.*, l.address, l.lat, l.lng, l.website, l.description, l.hours
+        `SELECT s.*, l.address, l.lat, l.lng, l.website, l.description, l.hours, l.origin_source_id || ':' || l.origin_record_key AS sr
          FROM search_local s JOIN locations l ON l.id = s.location_id
          WHERE s.location_id = ? AND s.visible = 1 AND l.publish_status = 'published'`,
       )
       .bind(id)
-      .first<Row & { address: string | null; lat: number | null; lng: number | null; website: string | null; description: string | null; hours: string | null }>();
-    if (!r || (await this.withhold([id])).size) return null;
+      .first<Row & { address: string | null; lat: number | null; lng: number | null; website: string | null; description: string | null; hours: string | null; sr: string }>();
+    if (!r || (await this.withhold([{ id, sourceRecord: r.sr }])).size) return null;
     return { ...hit(r), address: r.address, lat: r.lat, lng: r.lng, website: r.website, description: r.description, hours: r.hours ? JSON.parse(r.hours) : null, categories: JSON.parse(r.nodes) };
   }
 }

@@ -3,7 +3,7 @@ import type { Db } from "@/lib/db/types";
 import { createTestDb } from "@/lib/db/sqlite-d1.testutil";
 import { normalizeName } from "@/lib/reference/normalize";
 import { matcherFromNodes } from "./category-words";
-import { D1LocalSearch, encodeCursor, precomputedScope } from "./d1-local";
+import { D1LocalSearch, encodeCursor, scopeHas, scopeOf, type SearchLimits } from "./d1-local";
 import { refreshCounts } from "./local-counts";
 import { FLAG_BITS, FLAGS, flagsOf, hideStatement, removeStatements, termsOf, upsertStatements, versionBump, type Flag, type IndexDoc } from "./local-index";
 import { InvalidQuery, type LocalFacet, type LocalQuery } from "./types";
@@ -11,6 +11,8 @@ import { InvalidQuery, type LocalFacet, type LocalQuery } from "./types";
 const EMIRATES = ["AE-DU", "AE-AZ", "AE-SH", "AE-AJ", "AE-RK", "AE-FU", "AE-UQ"];
 const CATS = ["gym", "yoga", "spa", "cafe", "salon", "clinic"];
 const WORDS = ["fit", "fitness", "power", "zen", "studio", "house", "al", "noor", "palm", "marina", "1", "24"];
+// Each area lies in one emirate, like real geography.
+const PLACES = Array.from({ length: 12 }, (_, i) => ({ id: `place_${i}`, emirate: EMIRATES[i % 4] }));
 
 function rng(seed: number) {
   return () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
@@ -20,22 +22,22 @@ async function setup(n = 300) {
   const db = createTestDb("local");
   const r = rng(11);
   const pick = <T,>(a: T[]) => a[Math.floor(r() * a.length)];
-  const docs: (IndexDoc & { publish: string })[] = [];
+  const docs: IndexDoc[] = [];
   for (let i = 0; i < n; i++) {
     const name = `${pick(WORDS)} ${pick(WORDS)} ${i % 7 === 0 ? "Gym" : "Studio"}`;
     const cats = [...new Set([pick(CATS), ...(r() < 0.3 ? [pick(CATS)] : [])])];
     const present = FLAGS.filter(() => r() < 0.35);
+    const place = r() < 0.1 ? null : pick(PLACES);
     docs.push({
       locationId: `loc_${String(i).padStart(4, "0")}`,
       name,
-      emirateCode: r() < 0.05 ? null : EMIRATES[Math.min(Math.floor(-Math.log(1 - r()) * 1.2), 6)], // uneven, like real data
-      placeId: r() < 0.1 ? null : `place_${Math.floor(r() * 12)}`,
+      emirateCode: place ? place.emirate : r() < 0.3 ? null : EMIRATES[Math.min(Math.floor(-Math.log(1 - r()) * 1.2), 6)], // uneven, like real data
+      placeId: place?.id ?? null,
       primaryNodeId: cats[0],
       nodeIds: cats,
       flags: flagsOf(present),
       businessStatus: r() < 0.9 ? "operational" : "permanently_closed",
       terms: termsOf(name),
-      publish: "published",
     });
   }
   const at = "2026-12-15T00:00:00.000Z";
@@ -44,33 +46,46 @@ async function setup(n = 300) {
       .prepare("INSERT INTO locations (id, origin_source_id, origin_record_key, name, name_normalized, emirate_code, publish_status, batch_id, rule_version, created_at, updated_at) VALUES (?, 'src_bench', ?, ?, ?, ?, 'published', 'b1', 1, ?, ?)")
       .bind(d.locationId, d.locationId, d.name, normalizeName(d.name), d.emirateCode, at, at)
       .run();
-    await db.batch(await upsertStatements(db, d, at));
+    await db.batch([...(await upsertStatements(db, d, at)), versionBump(db)]);
   }
   return { db, docs };
 }
 
 const allow = async () => new Set<string>();
-// Categories as the taxonomy would name them: "gym" → words "gym", "fitness" etc.
+// Categories as the taxonomy would name them: "gym" → words "gyms", "fitness" etc.
 const CAT_WORDS: Record<string, string[]> = { gym: ["gyms", "fitness"], yoga: ["yoga", "studios"], spa: ["spa", "wellness"], cafe: ["cafes"], salon: ["salons", "beauty"], clinic: ["clinics"] };
 const matcher = matcherFromNodes(CATS.map((id) => ({ id, parent_id: null, words: CAT_WORDS[id] })));
-const service = (db: Db) => new D1LocalSearch(db, allow, matcher);
+const service = (db: Db, limits?: Partial<SearchLimits>) => new D1LocalSearch(db, allow, matcher, { limits });
 
-/** Reference implementation in plain code: what the SQL must return. */
-function expected(docs: IndexDoc[], q: LocalQuery, skip?: string) {
+/** Reference implementation in plain code: what the SQL must find. */
+function matches(d: IndexDoc, q: LocalQuery, skip?: LocalFacet) {
   const words = q.text ? normalizeName(q.text).split(" ").filter(Boolean) : [];
   const bitsOf = (f?: Flag[]) => (f ?? []).reduce((a, k) => a | FLAG_BITS[k], 0);
-  return docs.filter((d) => {
-    if (skip !== "emirate" && q.emirates?.in && !q.emirates.in.includes(d.emirateCode as string)) return false;
-    if (skip !== "emirate" && q.emirates?.out && d.emirateCode && q.emirates.out.includes(d.emirateCode)) return false;
-    if (skip !== "category" && q.categories?.in && !d.nodeIds.some((n) => q.categories!.in!.includes(n))) return false;
-    if (skip !== "category" && q.categories?.out && d.nodeIds.some((n) => q.categories!.out!.includes(n))) return false;
-    if (skip !== "flags" && (d.flags & bitsOf(q.flags?.all)) !== bitsOf(q.flags?.all)) return false;
-    if (skip !== "flags" && (d.flags & bitsOf(q.flags?.none)) !== 0) return false;
-    if (q.status && !q.status.includes(d.businessStatus)) return false;
-    return words.every((w) => d.terms.some((t) => t.startsWith(w)) || d.nodeIds.some((n) => CAT_WORDS[n].some((cw) => cw.startsWith(w))));
-  });
+  if (skip !== "emirate" && q.emirates?.in && !q.emirates.in.includes(d.emirateCode as string)) return false;
+  if (skip !== "emirate" && q.emirates?.out && d.emirateCode && q.emirates.out.includes(d.emirateCode)) return false;
+  if (skip !== "place" && q.places?.in && !q.places.in.includes(d.placeId as string)) return false;
+  if (skip !== "place" && q.places?.out && d.placeId && q.places.out.includes(d.placeId)) return false;
+  if (skip !== "category" && q.categories?.in && !d.nodeIds.some((n) => q.categories!.in!.includes(n))) return false;
+  if (skip !== "category" && q.categories?.out && d.nodeIds.some((n) => q.categories!.out!.includes(n))) return false;
+  if (skip !== "flags" && (d.flags & bitsOf(q.flags?.all)) !== bitsOf(q.flags?.all)) return false;
+  if (skip !== "flags" && (d.flags & bitsOf(q.flags?.none)) !== 0) return false;
+  if (q.status && !q.status.includes(d.businessStatus)) return false;
+  return words.every((w) => d.terms.some((t) => t.startsWith(w)) || d.nodeIds.some((n) => CAT_WORDS[n].some((cw) => cw.startsWith(w))));
 }
 const sortKey = (d: IndexDoc) => normalizeName(d.name);
+const ordered = (xs: IndexDoc[]) => [...xs].sort((a, b) => (sortKey(a) < sortKey(b) ? -1 : sortKey(a) > sortKey(b) ? 1 : a.locationId < b.locationId ? -1 : 1));
+function facetOf(docs: IndexDoc[], facet: LocalFacet) {
+  const m = new Map<string | null, number>();
+  const inc = (v: string | null) => m.set(v, (m.get(v) ?? 0) + 1);
+  for (const d of docs) {
+    if (facet === "emirate") inc(d.emirateCode);
+    if (facet === "place") inc(d.placeId);
+    if (facet === "category") d.nodeIds.forEach(inc);
+    if (facet === "flags") FLAGS.filter((k) => d.flags & FLAG_BITS[k]).forEach(inc);
+  }
+  return m;
+}
+const asMap = (xs: { value: string | null; count: number }[] | undefined) => new Map((xs ?? []).map((x) => [x.value, x.count]));
 
 const QUERIES: LocalQuery[] = [
   {},
@@ -81,92 +96,168 @@ const QUERIES: LocalQuery[] = [
   { categories: { out: ["gym"] }, flags: { all: ["website", "instagram"] } },
   { flags: { none: ["phone"] }, status: ["operational"], text: "studio" },
   { text: "spa", emirates: { in: ["AE-AZ"] }, flags: { all: ["email"] } },
-  { text: "fitness power" }, // "fitness" matches names and the gym category
+  { text: "fitness power" },
   { text: "beauty", categories: { out: ["salon"] } },
-  { categories: { in: ["gym"] } }, // one category: paged through the category's own sorted list
+  { categories: { in: ["gym"] } },
   { categories: { in: ["spa"] }, emirates: { in: ["AE-DU"] }, flags: { none: ["email"] } },
   { categories: { in: ["cafe"], out: ["gym"] } },
   { emirates: { in: ["AE-SH"] } },
+  { places: { in: ["place_3"] } },
+  { places: { in: ["place_1", "place_5"] }, categories: { in: ["yoga"] } },
+  { places: { out: ["place_2"] }, emirates: { in: ["AE-AZ"] } },
 ];
+const FACETS: LocalFacet[] = ["emirate", "category", "place", "flags"];
 
-describe("local search (D1)", () => {
-  it("returns exactly the matching businesses, in order, across every page", async () => {
+async function allPages(s: D1LocalSearch, q: LocalQuery, limit: number) {
+  const got: string[] = [];
+  let partial = 0;
+  let exhaustive = true;
+  let cursor: string | undefined;
+  for (let guard = 0; guard < 400; guard++) {
+    const r = await s.search({ ...q, limit, cursor });
+    got.push(...r.items.map((i) => i.id));
+    if (r.partial) partial++;
+    if (!r.exhaustive) exhaustive = false;
+    if (!r.nextCursor) return { got, partial, exhaustive };
+    cursor = r.nextCursor;
+  }
+  throw new Error("too many pages");
+}
+
+describe("local search results (bounded)", () => {
+  it("return exactly the matches in name order across all pages, with a large and a tiny scan window", async () => {
     const { db, docs } = await setup();
-    const s = service(db);
-    for (const q of QUERIES) {
-      const want = expected(docs, q).sort((a, b) => (sortKey(a) < sortKey(b) ? -1 : sortKey(a) > sortKey(b) ? 1 : a.locationId < b.locationId ? -1 : 1));
-      const got: string[] = [];
-      let cursor: string | undefined;
-      let first = true;
-      for (let guard = 0; guard < 50; guard++) {
-        const r = await s.search({ ...q, limit: 17, cursor, total: first });
-        if (first) expect(r.total).toBe(want.length);
-        first = false;
-        got.push(...r.items.map((i) => i.id));
-        if (!r.nextCursor) break;
-        cursor = r.nextCursor;
+    for (const window of [20_000, 30]) {
+      const s = service(db, { resultsWindow: window });
+      let partials = 0;
+      for (const q of QUERIES) {
+        const want = ordered(docs.filter((d) => matches(d, q))).map((d) => d.locationId);
+        const { got, partial, exhaustive } = await allPages(s, q, 17);
+        partials += partial;
+        if (exhaustive) expect(got, `${JSON.stringify(q)} window ${window}`).toEqual(want);
+        else {
+          // A keyword with more candidates than the window: every result matches, in name order.
+          expect(window).toBe(30);
+          for (const id of got) expect(want).toContain(id);
+          expect(got).toEqual(want.filter((id) => got.includes(id)));
+        }
       }
-      // Docs are inserted in id order, so doc order equals id order for equal names.
-      expect(got).toEqual(want.map((d) => d.locationId));
+      // The tiny window really forced partial pages, and paging through them still found everything.
+      if (window === 30) expect(partials).toBeGreaterThan(5);
+      else expect(partials).toBe(0);
     }
   });
 
-  it("counts facets exactly, each ignoring only its own filter", async () => {
+  it("hidden, removed and privacy-blocked businesses never appear, and profiles follow the same rules", async () => {
+    const { db, docs } = await setup(30);
+    const [a, b, c] = docs;
+    await db.batch([hideStatement(db, a.locationId, "x"), versionBump(db)]);
+    await db.batch([...removeStatements(db, JSON.stringify([b.locationId])), versionBump(db)]);
+    const blocked = new Set([c.locationId]);
+    const s = new D1LocalSearch(db, async (rows) => new Set(rows.filter((r) => blocked.has(r.id) && r.sourceRecord === `src_bench:${r.id}`).map((r) => r.id)));
+    const r = await s.search({ limit: 100 });
+    const ids = r.items.map((i) => i.id);
+    expect(ids).toHaveLength(27);
+    expect(ids).not.toContain(a.locationId);
+    expect(ids).not.toContain(b.locationId);
+    expect(ids).not.toContain(c.locationId);
+    expect(r.withheld).toBe(1);
+    expect((await s.counts({}, [])).total).toEqual({ value: 28, kind: "exact" }); // the index hides a and b; c is withheld at read time
+    expect(await s.profile(a.locationId)).toBeNull();
+    expect(await s.profile(c.locationId)).toBeNull();
+    expect(await s.profile("loc_nope")).toBeNull();
+    const p = await s.profile(docs[5].locationId);
+    expect(p).toMatchObject({ id: docs[5].locationId, name: docs[5].name, categories: expect.arrayContaining(docs[5].nodeIds) });
+    expect(JSON.stringify(p)).not.toMatch(/@|\+971/); // no contact values in a profile
+    await db.prepare("UPDATE locations SET publish_status = 'withdrawn' WHERE id = ?").bind(docs[5].locationId).run();
+    expect(await s.profile(docs[5].locationId)).toBeNull();
+  });
+
+  it("rejects bad input instead of running unbounded queries", async () => {
+    const { db } = await setup(5);
+    const s = service(db);
+    await expect(s.search({ cursor: "not-a-cursor" })).rejects.toBeInstanceOf(InvalidQuery);
+    await expect(s.search({ text: "a b c d e f" })).rejects.toBeInstanceOf(InvalidQuery);
+    await expect(s.search({ text: "x".repeat(201) })).rejects.toBeInstanceOf(InvalidQuery);
+    await expect(s.search({ flags: { all: ["fax" as Flag] } })).rejects.toBeInstanceOf(InvalidQuery);
+    await expect(s.search({ emirates: { in: Array.from({ length: 201 }, (_, i) => `e${i}`) } })).rejects.toBeInstanceOf(InvalidQuery);
+    expect((await s.search({ limit: 1000 })).items.length).toBeLessThanOrEqual(100);
+    expect(encodeCursor("نور", 3)).toMatch(/^[A-Za-z0-9+/=]+$/);
+  });
+});
+
+describe("local search counts", () => {
+  it("are exact for every filter combination when the budget covers the data, whether precomputed or bounded", async () => {
     const { db, docs } = await setup();
     const s = service(db);
-    for (const q of QUERIES) {
-      const r = await s.search({ ...q, limit: 1, facets: ["emirate", "category", "flags", "place"] });
-      const tally = (items: (string | null)[]) => {
-        const m = new Map<string | null, number>();
-        for (const v of items) m.set(v, (m.get(v) ?? 0) + 1);
-        return m;
-      };
-      const asMap = (f: { value: string | null; count: number }[] | undefined) => new Map(f!.map((x) => [x.value, x.count]));
-      expect(asMap(r.facets.emirate)).toEqual(tally(expected(docs, q, "emirate").map((d) => d.emirateCode)));
-      expect(asMap(r.facets.place)).toEqual(tally(expected(docs, q).map((d) => d.placeId)));
-      expect(asMap(r.facets.category)).toEqual(tally(expected(docs, q, "category").flatMap((d) => d.nodeIds)));
-      const fl = expected(docs, q, "flags");
-      expect(asMap(r.facets.flags)).toEqual(new Map(FLAGS.map((k): [string | null, number] => [k, fl.filter((d) => d.flags & FLAG_BITS[k]).length]).filter(([, n]) => n > 0)));
+    const extra: LocalQuery[] = [
+      { emirates: { in: ["AE-DU"] }, categories: { in: ["gym"] } },
+      { places: { in: ["place_0"] }, emirates: { in: ["AE-DU"] } },
+      { places: { in: ["place_0"] }, emirates: { in: ["AE-SH"] } },
+      { places: { in: ["place_4"] }, categories: { in: ["spa"] } },
+    ];
+    for (const refreshed of [false, true]) {
+      if (refreshed) expect((await refreshCounts(db)).status).toBe("refreshed");
+      for (const q of [...QUERIES, ...extra]) {
+        const r = await s.counts(q, FACETS);
+        const label = `${JSON.stringify(q)} refreshed=${refreshed}`;
+        expect(r.total, label).toEqual({ value: docs.filter((d) => matches(d, q)).length, kind: "exact" });
+        for (const f of FACETS) {
+          expect(r.facets[f]?.kind, `${label} ${f}`).toBe("exact");
+          expect(asMap(r.facets[f]?.values), `${label} ${f}`).toEqual(facetOf(docs.filter((d) => matches(d, q, f)), f));
+        }
+      }
     }
   });
 
-  it("precomputed counts equal live counts, are used only while current, and refresh writes only what changed", async () => {
+  it("use precomputed counts for no filter, one emirate, one area, one category and emirate × category", async () => {
     const { db } = await setup();
-    const live = new D1LocalSearch(db, allow, matcher, { counts: "live" });
-    const auto = service(db);
-    const scoped: LocalQuery[] = [{}, { emirates: { in: ["AE-DU"] } }, { emirates: { in: ["AE-UQ"] } }, { categories: { in: ["gym"] } }, { categories: { in: ["clinic"] } }];
-    const all = { total: true, facets: ["emirate", "category", "place", "flags"] as LocalFacet[], limit: 3 };
-    expect((await auto.search(all)).counts).toBe("live"); // never computed yet
-    expect(await refreshCounts(db)).toMatchObject({ status: "refreshed", rowsScanned: 300 });
-    expect(await refreshCounts(db)).toMatchObject({ status: "current", rowsScanned: 0, countsWritten: 0 });
-    for (const q of scoped) {
-      const a = await auto.search({ ...q, ...all, facets: [...all.facets] });
-      const b = await live.search({ ...q, ...all, facets: [...all.facets] });
-      expect(a.counts, JSON.stringify(q)).toBe("precomputed");
-      expect(b.counts).toBe("live");
-      expect({ total: a.total, facets: a.facets, items: a.items }, JSON.stringify(q)).toEqual({ total: b.total, facets: b.facets, items: b.items });
+    await refreshCounts(db);
+    const s = service(db);
+    const simple: LocalQuery[] = [{}, { emirates: { in: ["AE-DU"] } }, { places: { in: ["place_3"] } }, { categories: { in: ["gym"] } }, { emirates: { in: ["AE-AZ"] }, categories: { in: ["spa"] } }, { emirates: { in: ["AE-DU"] }, places: { in: ["place_0"] } }];
+    for (const q of simple) expect((await s.counts(q, FACETS)).source, JSON.stringify(q)).toBe("precomputed");
+    // Others count within the budget.
+    expect((await s.counts({ emirates: { in: ["AE-DU"] }, flags: { all: ["website"] } }, ["flags", "category"])).source).toBe("bounded");
+    const f = (x: Partial<Parameters<typeof scopeOf>[0]>) => ({ all: 0, none: 0, words: [], ...x });
+    expect(scopeOf(f({ e: ["AE-DU"] }))).toBe("e:AE-DU");
+    expect(scopeOf(f({ e: ["AE-DU"], p: ["place_0"] }))).toBeNull();
+    expect(scopeOf(f({ e: ["AE-DU"], c: ["gym"] }))).toBe("ec:AE-DU|gym");
+    expect(scopeOf(f({ c: ["gym", "spa"] }))).toBeNull();
+    expect([scopeHas("ec:AE-DU|gym", "place"), scopeHas("ec:AE-DU|gym", "category"), scopeHas("p:x", "emirate"), scopeHas("p:x", "place")]).toEqual([true, false, true, false]);
+  });
+
+  it("with a small budget, return labelled estimates or lower bounds that stay close to the truth", async () => {
+    const { db, docs } = await setup(600);
+    await refreshCounts(db);
+    const s = service(db, { countsBudget: 400 });
+    const kinds = new Set<string>();
+    const qs: LocalQuery[] = [{ flags: { all: ["website"] } }, { emirates: { in: ["AE-DU"] }, flags: { none: ["email"] } }, { text: "fit" }, { categories: { in: ["gym", "spa"] }, status: ["operational"] }];
+    for (const q of qs) {
+      const r = await s.counts(q, ["emirate"]);
+      const truth = docs.filter((d) => matches(d, q)).length;
+      kinds.add(r.total.kind);
+      if (r.total.kind === "exact") expect(r.total.value).toBe(truth);
+      if (r.total.kind === "at_least") expect(r.total.value).toBeLessThanOrEqual(truth);
+      if (r.total.kind === "estimate") expect(Math.abs(r.total.value - truth) / truth, JSON.stringify(q)).toBeLessThan(0.35);
     }
-    // Other filter combinations are always counted live.
-    expect(precomputedScope({ emirates: { in: ["AE-DU"] }, categories: { in: ["gym"] } }, [])).toBeNull();
-    expect(precomputedScope({ flags: { all: ["email"] } }, [])).toBeNull();
-    expect(precomputedScope({}, [{}])).toBeNull();
-    expect((await auto.search({ text: "fit", total: true })).counts).toBe("live");
-    // A change makes them unusable at once (same batch as the change), until the next refresh.
-    const gym = (await db.prepare("SELECT s.location_id AS id FROM search_local s, json_each(s.nodes) j WHERE j.value = 'gym' LIMIT 1").first<{ id: string }>())!.id;
-    await db.batch([hideStatement(db, gym, "x"), versionBump(db)]);
-    const stale = await auto.search({ categories: { in: ["gym"] }, total: true });
-    expect(stale.counts).toBe("live");
-    expect(stale.total).toBe((await live.search({ categories: { in: ["gym"] }, total: true })).total);
+    expect(kinds.has("estimate")).toBe(true);
+    expect(kinds.has("at_least")).toBe(true); // keyword samples have no exact size to scale by
+  });
+
+  it("are used only while current; a stale state falls back to bounded counting, never to stale numbers", async () => {
+    const { db, docs } = await setup();
+    await refreshCounts(db);
+    const s = service(db);
+    const gym = docs.find((d) => d.nodeIds.includes("gym"))!;
+    const before = (await s.counts({ categories: { in: ["gym"] } }, [])).total.value;
+    await db.batch([hideStatement(db, gym.locationId, "x"), versionBump(db)]);
+    const stale = await s.counts({ categories: { in: ["gym"] } }, ["emirate"]);
+    expect(stale.source).toBe("bounded");
+    expect(stale.total).toEqual({ value: before - 1, kind: "exact" });
     const r = await refreshCounts(db);
     expect(r.status).toBe("refreshed");
-    expect(r.countsWritten).toBeGreaterThan(0);
-    const stored = (await db.prepare("SELECT COUNT(*) AS n FROM search_local_counts").first<{ n: number }>())!.n;
-    expect(r.countsWritten).toBeLessThan(60); // only the counts that changed (one business: a few dozen)
-    expect(stored).toBeGreaterThan(300);
-    const fresh = await auto.search({ categories: { in: ["gym"] }, total: true, facets: ["emirate", "place", "flags"] });
-    expect(fresh.counts).toBe("precomputed");
-    const check = await live.search({ categories: { in: ["gym"] }, total: true, facets: ["emirate", "place", "flags"] });
-    expect({ t: fresh.total, f: fresh.facets }).toEqual({ t: check.total, f: check.facets });
+    expect(r.countsWritten).toBeLessThan(80); // only the counts that changed (one business)
+    expect((await s.counts({ categories: { in: ["gym"] } }, [])).source).toBe("precomputed");
   });
 
   it("a change during a refresh leaves the counts unused", async () => {
@@ -176,14 +267,15 @@ describe("local search (D1)", () => {
       prepare: (sql) => {
         const st = db.prepare(sql);
         if (!sql.startsWith("UPDATE search_local_state SET counts_version")) return st;
-        // Just before the refresh marks its counts current, another writer changes the index.
         return { ...st, bind: (...a: unknown[]) => ({ ...st.bind(...a), run: async () => (await db.batch([hideStatement(db, docs[0].locationId, "x"), versionBump(db)]), st.bind(...a).run()) }) } as never;
       },
     };
     expect((await refreshCounts(racing)).status).toBe("changed_meanwhile");
-    expect((await service(db).search({ total: true })).counts).toBe("live");
+    expect((await service(db).counts({}, [])).source).toBe("bounded");
   });
+});
 
+describe("search index writes", () => {
   it("re-indexing unchanged content writes nothing; changed content replaces keywords and categories", async () => {
     const { db, docs } = await setup(20);
     const d = docs[3];
@@ -195,50 +287,5 @@ describe("local search (D1)", () => {
     expect(terms).toEqual(["arena", "quartz"]);
     const cats = (await db.prepare("SELECT node_id FROM search_local_categories c JOIN search_local s ON s.doc = c.doc WHERE s.location_id = ?").bind(d.locationId).all<{ node_id: string }>()).results;
     expect(cats).toEqual([{ node_id: "cafe" }]);
-  });
-
-  it("hidden, removed and privacy-blocked businesses never appear, and profiles follow the same rules", async () => {
-    const { db, docs } = await setup(30);
-    const [a, b, c] = docs;
-    await hideStatement(db, a.locationId, "x").run();
-    await db.batch(removeStatements(db, JSON.stringify([b.locationId])));
-    const blocked = new Set([c.locationId]);
-    const s = new D1LocalSearch(db, async (rows) => new Set(rows.filter((r) => blocked.has(r.id) && r.sourceRecord === `src_bench:${r.id}`).map((r) => r.id)));
-    const r = await s.search({ limit: 100, total: true });
-    const ids = r.items.map((i) => i.id);
-    expect(ids).not.toContain(a.locationId);
-    expect(ids).not.toContain(b.locationId);
-    expect(ids).not.toContain(c.locationId);
-    expect(r.withheld).toBe(1);
-    expect(r.total).toBe(28); // the index hides a and b; c is withheld at read time
-    expect(await s.profile(a.locationId)).toBeNull();
-    expect(await s.profile(c.locationId)).toBeNull();
-    expect(await s.profile("loc_nope")).toBeNull();
-    const p = await s.profile(docs[5].locationId);
-    expect(p).toMatchObject({ id: docs[5].locationId, name: docs[5].name, categories: expect.arrayContaining(docs[5].nodeIds) });
-    expect(JSON.stringify(p)).not.toMatch(/@|\+971/); // no contact values in a profile
-    // Unpublished records are never shown, even if indexed.
-    await db.prepare("UPDATE locations SET publish_status = 'withdrawn' WHERE id = ?").bind(docs[5].locationId).run();
-    expect(await s.profile(docs[5].locationId)).toBeNull();
-  });
-
-  it("rejects bad input instead of running unbounded queries", async () => {
-    const { db } = await setup(5);
-    const s = new D1LocalSearch(db, allow);
-    await expect(s.search({ cursor: "not-a-cursor" })).rejects.toBeInstanceOf(InvalidQuery);
-    await expect(s.search({ text: "a b c d e f" })).rejects.toBeInstanceOf(InvalidQuery);
-    await expect(s.search({ flags: { all: ["fax" as Flag] } })).rejects.toBeInstanceOf(InvalidQuery);
-    await expect(s.search({ emirates: { in: Array.from({ length: 201 }, (_, i) => `e${i}`) } })).rejects.toBeInstanceOf(InvalidQuery);
-    expect((await s.search({ limit: 1000 })).items.length).toBeLessThanOrEqual(100);
-    expect(encodeCursor("نور", 3)).toMatch(/^[A-Za-z0-9+/=]+$/);
-  });
-
-  it("uses an index for listing, emirate, category and keyword queries", async () => {
-    const { db } = await setup(50);
-    const plan = async (sql: string, ...args: unknown[]) => (await db.prepare(`EXPLAIN QUERY PLAN ${sql}`).bind(...args).all<{ detail: string }>()).results.map((r) => r.detail).join(" | ");
-    expect(await plan("SELECT s.* FROM search_local s WHERE s.visible = 1 ORDER BY s.sort_key, s.doc LIMIT 26")).toMatch(/search_local_sort/);
-    expect(await plan("SELECT s.* FROM search_local s WHERE s.visible = 1 AND s.emirate_code IN (SELECT value FROM json_each(?)) ORDER BY s.sort_key, s.doc LIMIT 26", '["AE-DU"]')).toMatch(/search_local_(emirate|sort)/);
-    expect(await plan("SELECT doc FROM search_local_terms WHERE term >= ? AND term < ?", "fit", "fit\u{10FFFF}")).toMatch(/SEARCH search_local_terms USING PRIMARY KEY \(term>\? AND term<\?\)/);
-    expect(await plan("SELECT doc FROM search_local_categories WHERE node_id IN (SELECT value FROM json_each(?))", '["gym"]')).toMatch(/SEARCH search_local_categories USING PRIMARY KEY/);
   });
 });

@@ -35,6 +35,12 @@ class Stmt implements DbStatement {
   async run(): Promise<DbRunResult> {
     return { meta: this.exec() };
   }
+  /** As in a D1 batch: statements that return rows carry them. */
+  batchItem(): { meta: ReturnType<Stmt["exec"]>; results?: unknown[] } {
+    const st = this.db.prepare(this.sql);
+    if (st.columns().length) return { meta: { changes: 0, last_row_id: 0, rows_written: 0 }, results: st.all(...this.params) };
+    return { meta: this.exec() };
+  }
   exec() {
     const r = this.db.prepare(this.sql).run(...this.params);
     // rows_written approximates D1's figure (D1 also counts index writes): real costs come from *.d1.test.ts.
@@ -60,7 +66,7 @@ export function wrapTestDb(raw: DatabaseSync): Db & { raw: DatabaseSync } {
     async batch(statements) {
       raw.exec("BEGIN");
       try {
-        const out = statements.map((s) => ({ meta: (s as Stmt).exec() }));
+        const out = statements.map((s) => (s as Stmt).batchItem());
         raw.exec("COMMIT");
         return out;
       } catch (e) {

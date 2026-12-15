@@ -1,7 +1,7 @@
 // Exact precomputed counts for the most common search screens (migration local/0007): no filter, one
-// emirate, one category. One pass over the visible index computes every count; only counts that
-// changed are written. They are marked usable (counts_version = version) only if nothing changed in
-// the index while they were computed, so a precomputed count always equals the live count.
+// emirate, one area, one category, emirate × category. One pass over the visible index computes every
+// count; only counts that changed are written. They are marked usable (counts_version = version) only if
+// nothing changed in the index while they were computed, so a precomputed count always equals the live count.
 
 import type { Db } from "@/lib/db/types";
 import { FLAG_BITS, FLAGS } from "./local-index";
@@ -9,6 +9,11 @@ import { FLAG_BITS, FLAGS } from "./local-index";
 const PAGE = 5000;
 const WRITE_BATCH = 400;
 export type CountFacet = "total" | "emirate" | "category" | "place" | "flags";
+const ALL = new Set<CountFacet>(["emirate", "category", "place"]);
+const NOT_E = new Set<CountFacet>(["category", "place"]);
+const NOT_P = new Set<CountFacet>(["emirate", "category"]);
+const NOT_C = new Set<CountFacet>(["emirate", "place"]);
+const EC = new Set<CountFacet>(["place"]);
 const key = (scope: string, facet: CountFacet, value: string) => `${scope}\u0001${facet}\u0001${value}`;
 
 /** Recomputes the counts if the index changed since they were last computed. Returns what it did. */
@@ -36,13 +41,22 @@ export async function refreshCounts(db: Db, now = () => new Date()): Promise<{ s
       const e = r.e ?? "";
       const p = r.p ?? "";
       const flags = FLAGS.filter((f) => r.flags & FLAG_BITS[f]);
-      // Each facet's counts ignore that facet's own filter, so a scope never counts its own dimension
-      // (the service takes it from the unfiltered scope).
-      for (const scope of ["", ...(r.e ? [`e:${r.e}`] : []), ...nodes.map((n) => `c:${n}`)]) {
+      // Scopes (CLAUDE.md §9, founder 2026-12-15): no filter; one emirate; one area; one category;
+      // emirate × category. Each scope leaves out its own dimensions (a facet's counts ignore that
+      // facet's own filter, so the service takes those from the wider scope). Emirate × area needs no
+      // scope of its own: an area lies inside one emirate.
+      const scopes: [string, Set<CountFacet>][] = [["", ALL]];
+      if (r.e) scopes.push([`e:${r.e}`, NOT_E]);
+      if (r.p) scopes.push([`p:${r.p}`, NOT_P]);
+      for (const n of nodes) {
+        scopes.push([`c:${n}`, NOT_C]);
+        if (r.e) scopes.push([`ec:${r.e}|${n}`, EC]);
+      }
+      for (const [scope, has] of scopes) {
         inc(scope, "total", "");
-        if (!scope.startsWith("e:")) inc(scope, "emirate", e);
-        if (!scope.startsWith("c:")) for (const n of nodes) inc(scope, "category", n);
-        inc(scope, "place", p);
+        if (has.has("emirate")) inc(scope, "emirate", e);
+        if (has.has("category")) for (const n of nodes) inc(scope, "category", n);
+        if (has.has("place")) inc(scope, "place", p);
         for (const f of flags) inc(scope, "flags", f);
       }
     }
