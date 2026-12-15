@@ -48,4 +48,16 @@ describe("benchmark admin controls", () => {
     expect((await startBench(c, "load", "a@example.com")).ok).toBe(true);
     expect((await readControl(c.store))!.pause).toBe(false);
   });
+
+  it("shows Cloudflare's status when a run ended without recording its result", async () => {
+    const { c, created, status } = ctx();
+    await startBench(c, "load", "a@example.com");
+    expect((await benchView(c)).state.status).toBe("running");
+    status.set(created[0], "complete");
+    const v = await benchView(c);
+    expect(v.state.status).toBe("idle");
+    expect(v.state.message).toMatch(/ended without recording a result/);
+    status.set(created[0], "errored");
+    expect((await benchView(c)).state.status).toBe("failed");
+  });
 });

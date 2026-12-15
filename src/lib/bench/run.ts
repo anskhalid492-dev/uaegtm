@@ -311,6 +311,7 @@ async function runSuite(deps: BenchDeps, step: Step, size: number): Promise<bool
 export async function runRefreshCounts(deps: BenchDeps, step: Step): Promise<void> {
   const ok = await step("check refresh", () => check(deps, "recomputing the precomputed counts", { d1RowsRead: 2_500_000, d1RowsWritten: 400_000, d1StorageBytes: 50_000_000, workflowSteps: 10, workersRequests: 20, workersCpuMs: 120_000, r2ClassA: 10, r2ClassB: 10 }, { [deps.dbIds.local]: 50_000_000 }));
   if (!ok.go) return;
+  await step("refresh counts started", () => setStatus(deps, "running", "Recomputing counts: reading every business (about 2–5 minutes at 1M)…"));
   await step("refresh counts", async () => {
     const m = newMeter();
     const db = metered(deps.local, m);

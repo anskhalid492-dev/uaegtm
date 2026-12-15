@@ -35,7 +35,14 @@ async function instanceStatus(ctx: BenchAdminCtx, id: string | null): Promise<st
 export async function benchView(ctx: BenchAdminCtx): Promise<BenchView> {
   const reason = availability(ctx);
   const [state, control] = await Promise.all([readState(ctx.store), readControl(ctx.store)]);
-  return { available: !reason, reason, state, instance: await instanceStatus(ctx, state.instanceId), paused: !!control?.pause, approvedPeriodStart: control?.approvedPeriodStart ?? null };
+  const instance = await instanceStatus(ctx, state.instanceId);
+  // The run's own record says running, but Cloudflare says the run has ended: show what Cloudflare
+  // says, so the page never claims work is happening when it isn't.
+  if (state.status === "running" && instance && !LIVE.has(instance) && instance !== "unknown") {
+    state.status = instance === "complete" ? "idle" : "failed";
+    state.message = instance === "complete" ? `The run ended without recording a result (${state.message ?? "no message"}). Check the step history in Cloudflare → Workflows → uaegtm-staging-benchmark.` : `The run ${instance === "errored" ? "failed" : instance}. Its last recorded message: ${state.message ?? "none"}.`;
+  }
+  return { available: !reason, reason, state, instance, paused: !!control?.pause, approvedPeriodStart: control?.approvedPeriodStart ?? null };
 }
 
 export async function startBench(ctx: BenchAdminCtx, kind: "load" | "pipeline" | "refresh_counts", actor: string): Promise<{ ok: true; instanceId: string } | { ok: false; error: string }> {
@@ -53,13 +60,15 @@ export async function startBench(ctx: BenchAdminCtx, kind: "load" | "pipeline" |
   const at = (ctx.now?.() ?? new Date()).toISOString();
   await writeControl(ctx.store, { pause: false, approvedPeriodStart: u.reading.period.start, by: actor, at });
   const id = `bench-${kind.replace("_", "-")}-${Date.now().toString(36)}`;
-  await ctx.workflow!.create({ id, params: { action: kind, actor } });
+  // Record the start BEFORE the run exists: the run writes the same state as soon as it starts, so
+  // writing after create() could overwrite what the run already recorded (found 2026-12-15).
   const fresh = await readState(ctx.store);
   fresh.instanceId = id;
   fresh.status = "running";
   fresh.message = kind === "pipeline" ? "Pipeline benchmark starting" : kind === "refresh_counts" ? "Recomputing counts" : "Search load starting";
   fresh.updatedAt = at;
   await ctx.store.put("benchmarks/phase-3.2/state.json", JSON.stringify(fresh));
+  await ctx.workflow!.create({ id, params: { action: kind, actor } });
   await writeAudit(ctx.core, { actor, action: "benchmark.started", targetType: "benchmark", targetId: id, detail: { kind, billingPeriodStart: u.reading.period.start } });
   return { ok: true, instanceId: id };
 }

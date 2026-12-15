@@ -68,8 +68,9 @@ export async function readHead(store: JournalStore): Promise<string> {
 }
 
 /** Time of the newest suppression change the database knows about. */
+export const LATEST_CHANGE_SQL = "SELECT MAX(x) AS at FROM (SELECT MAX(created_at) AS x FROM suppression_registry UNION ALL SELECT MAX(closed_at) FROM suppression_registry)";
 export async function dbLatestChange(core: Db): Promise<string> {
-  const r = await core.prepare("SELECT MAX(x) AS at FROM (SELECT MAX(created_at) AS x FROM suppression_registry UNION ALL SELECT MAX(closed_at) FROM suppression_registry)").first<{ at: string | null }>();
+  const r = await core.prepare(LATEST_CHANGE_SQL).first<{ at: string | null }>();
   return r?.at ?? "";
 }
 
