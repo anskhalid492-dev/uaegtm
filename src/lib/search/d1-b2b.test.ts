@@ -9,6 +9,7 @@ import { b2bPublicationReadiness, publishB2BBatch } from "@/lib/normalize/b2b-pu
 import { memoryHistory } from "@/lib/normalize/history.testutil";
 import { applySuppression, checkSubjects } from "@/lib/privacy/suppression";
 import { generateB2B } from "@/lib/synthetic/b2b";
+import { companyProfile, personProfile } from "@/lib/b2b/profiles";
 import { D1CompanySearch, D1PeopleSearch } from "./d1-b2b";
 import type { PrivacyGuard } from "./d1-local";
 
@@ -131,5 +132,35 @@ describe("Company search", () => {
     const r = await ctx.companies.search({ industries: { in: [ind] }, limit: 100 });
     expect(r.items.every((x) => x.industry === ind)).toBe(true);
     expect(r.items.length).toBe(all.facets.industry!.values[0].count);
+  });
+});
+
+describe("Profiles", () => {
+  it("person: what is on file (never values), derived values labelled, colleagues without the person", async () => {
+    const shared = await ctx.intake.prepare("SELECT company_id FROM search_people GROUP BY company_id HAVING COUNT(*) >= 2 LIMIT 1").first<{ company_id: string }>();
+    const id = (await ctx.intake.prepare("SELECT contact_id FROM search_people WHERE company_id = ? AND visible = 1 ORDER BY sort_key DESC LIMIT 1").bind(shared!.company_id).first<{ contact_id: string }>())!.contact_id;
+    const p = (await personProfile({ b2b: ctx.intake, identity: ctx.identity, guard: ctx.guard }, id))!;
+    expect(p.company?.id).toBe(shared!.company_id);
+    expect(p.onFile.linkedin).toBe(true);
+    expect(p.emailStatusSource).toBe("verified");
+    expect(p.colleagues.map((c) => c.id)).not.toContain(id);
+    expect(p.colleagues.length).toBeGreaterThan(0);
+    if (p.seniority.value) expect(p.seniority.method).toBe("rule");
+    expect(JSON.stringify(p)).not.toMatch(/@|\+971|555 01|linkedin\.com/);
+  });
+  it("company: keywords and technologies, people, contact kinds", async () => {
+    const id = (await ctx.intake.prepare("SELECT company_id FROM search_companies WHERE people > 0 ORDER BY people DESC LIMIT 1").first<{ company_id: string }>())!.company_id;
+    const c = (await companyProfile({ b2b: ctx.intake, identity: ctx.identity, guard: ctx.guard }, id))!;
+    expect(c.technologies.length + c.keywords.length).toBeGreaterThan(0);
+    expect(c.people.length).toBeGreaterThan(0);
+    expect(JSON.stringify(c)).not.toMatch(/@|\+971|555 01/);
+  });
+  it("unknown, malformed and suppressed profiles are not shown", async () => {
+    const deps = { b2b: ctx.intake, identity: ctx.identity, guard: ctx.guard };
+    expect(await personProfile(deps, "ct_nope")).toBeNull();
+    expect(await personProfile(deps, `ct_${"0".repeat(24)}`)).toBeNull();
+    expect(await companyProfile(deps, "co_x' OR 1=1 --")).toBeNull();
+    const suppressed = (await ctx.intake.prepare("SELECT contact_id FROM search_people ORDER BY sort_key LIMIT 1").first<{ contact_id: string }>())!.contact_id; // suppressed in an earlier test
+    expect(await personProfile(deps, suppressed)).toBeNull();
   });
 });

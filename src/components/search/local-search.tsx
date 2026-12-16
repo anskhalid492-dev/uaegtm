@@ -7,6 +7,7 @@
 // - When search is busy or rate-limited the page stays usable: a friendly retry state with a
 //   countdown, the filters kept, and no internal error text.
 
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Notice } from "@/components/ui";
@@ -225,7 +226,9 @@ export function LocalSearch({ workspaceId, emirates, categories }: { workspaceId
             <ul className="divide-y divide-line rounded border border-line">
               {items.map((h) => (
                 <li key={h.id} className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-2.5 text-sm">
-                  <span className="font-medium">{h.name}</span>
+                  <Link href={`/app/search/${h.id}`} className="font-medium text-primary hover:underline">
+                    {h.name}
+                  </Link>
                   <span className="text-muted">
                     {label(categories, h.primaryNodeId)} · {label(emirates, h.emirateCode)}
                   </span>

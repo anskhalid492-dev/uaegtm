@@ -5,6 +5,7 @@
 // filters in the address bar, and a friendly retry state when search is busy. Contact values are
 // never shown here: only whether something is on file.
 
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Notice } from "@/components/ui";
@@ -261,16 +262,32 @@ export function B2BSearch({ product, workspaceId, emirates }: { product: "people
                   {items.map((h) =>
                     people ? (
                       <tr key={h.id}>
-                        <td className="px-4 py-2 font-medium">{h.name}</td>
+                        <td className="px-4 py-2 font-medium">
+                          <Link href={`/app/people/${h.id}`} className="text-primary hover:underline">
+                            {h.name}
+                          </Link>
+                        </td>
                         <td className="px-4 py-2">{(h.title as string) ?? "—"}</td>
-                        <td className="px-4 py-2">{(h.companyName as string) ?? "—"}</td>
+                        <td className="px-4 py-2">
+                          {h.companyId ? (
+                            <Link href={`/app/companies/${h.companyId as string}`} className="hover:underline">
+                              {(h.companyName as string) ?? "—"}
+                            </Link>
+                          ) : (
+                            ((h.companyName as string) ?? "—")
+                          )}
+                        </td>
                         <td className="px-4 py-2">{labelOf(SENIORITY, h.seniority)}</td>
                         <td className="px-4 py-2">{h.emirate ? labelOf(emirates, h.emirate) : ((h.country as string) ?? "—")}</td>
                         <td className="px-4 py-2 text-muted">{h.flags.filter((f) => f !== "email_reported_verified").map((f) => labelOf(PEOPLE_HAS, f)).join(", ") || "—"}</td>
                       </tr>
                     ) : (
                       <tr key={h.id}>
-                        <td className="px-4 py-2 font-medium">{h.name}</td>
+                        <td className="px-4 py-2 font-medium">
+                          <Link href={`/app/companies/${h.id}`} className="text-primary hover:underline">
+                            {h.name}
+                          </Link>
+                        </td>
                         <td className="px-4 py-2">{(h.domain as string) ?? "—"}</td>
                         <td className="px-4 py-2">{h.industry ? capital(h.industry as string) : "—"}</td>
                         <td className="px-4 py-2">{(h.sizeBand as string) ?? "—"}</td>
