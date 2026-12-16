@@ -1,6 +1,6 @@
 # Phase 3.4 proposal: reveals and exports, built behind the launch gates, plus B2B data integrity
 
-Status: **Proposed** (2026-12-16), for founder approval before any code (P-16).
+Status: **Approved with requirements** (founder, 2026-12-16; C-56). §2B is replaced by §9 (no stored export files). §9 settlement policy awaits founder approval (P-17).
 
 ## 1. Why this milestone
 Phase 3.3 delivered search, profiles and lists, but customers can't yet get a contact value or a file. Those two features are the product's core value and its riskiest code (money, personal data, redistribution). Building and testing them now on synthetic data means that once L3 and pricing are decided, launch is a reviewed switch, not a new project. Every piece stays **disabled for real data and in production** until those approvals.
@@ -104,3 +104,103 @@ Also needed before any real B2B data can be published: the B2B side of the night
 1. **Approve this scope?** The alternative is to start Phase 4 billing first. My recommendation is this milestone first: billing has nothing to sell until reveals and exports exist, and its prices (O-03) are still open.
 2. **Excel at launch, or CSV only first?** I recommend CSV first, with Excel added in the same milestone if the Worker writer passes its size and CPU checks.
 3. **Export file expiry: 7 days?** That is the current setting; you can change it later in the admin.
+
+## 9. Final design: on-demand streamed exports and credit settlement (C-56)
+
+**Rule:** UAEGTM never stores a generated export file: not in R2, D1, KV, logs, temporary storage or any outside service. There is no retention period because there is nothing to retain. CSV rows are created in memory, batch by batch, written into the HTTP response and dropped.
+
+### 9.1 Can Cloudflare stream 10,000 records? (checked 2026-12-16, [Workers limits](https://developers.cloudflare.com/workers/platform/limits/))
+- **Duration:** Workers Paid has no hard duration limit while the client stays connected.
+- **CPU:** 30 s per request by default, raisable to 5 min. Projected for 10,000 records: decrypting ~20,000 values plus CSV formatting ≈ 0.3–1 s CPU. This is measured before acceptance (§9.7); waiting on the database costs no CPU.
+- **Memory:** 128 MB per isolate. A batch of 250 records is ≈ 100 KB, and a `ReadableStream` with `pull()` only fetches the next batch when the browser has taken the previous one (backpressure). Memory stays flat whatever the export size.
+- **Disconnect:** when the browser disconnects the stream is cancelled; no further batches are read or written.
+
+**Conclusion:** 10,000 records fit within the current plan without storage. If the measurement in §9.7 shows otherwise, I stop and report before changing anything.
+
+### 9.2 Flow
+1. **Preview** (`POST /api/app/actions` → `export.preview`), for a list or a selection plus chosen fields. The response shows:
+   - records;
+   - suppressed or unavailable records (left out);
+   - fields already unlocked (free);
+   - new fields with their cost per field;
+   - the total, the balance, and the balance afterwards;
+   - a quote token.
+2. **Confirm** (`export.confirm`, with an idempotency key from the page). In one step, the server:
+   - checks sign-in, membership, the `exports.create` permission, the feature switches, the limits and the synthetic-only rule;
+   - re-checks suppression;
+   - re-quotes, refusing with `quote_changed` if the price changed.
+   It then commits **one atomic D1 batch**:
+   - the credit charge for the new fields (existing ledger `spend`);
+   - the workspace unlocks of those fields;
+   - the privacy guard (a removal landing in between aborts everything: no charge);
+   - the export audit row.
+   A double click or a retry with the same key returns the same export, never a second charge.
+3. **Download** (`GET /api/app/exports/<id>/download`). The server:
+   - checks sign-in, that the export belongs to this workspace and was started by this user, and the per-user concurrency limit;
+   - sends `Content-Type: text/csv; charset=utf-8`, `Content-Disposition: attachment`, `Cache-Control: no-store, private` and `X-Content-Type-Options: nosniff`;
+   - streams the records in batches of 250, in the export's order. Before **each** batch it re-checks suppression and entitlement; a record suppressed meanwhile is left out and counted.
+   Values are decrypted only for fields the workspace is entitled to. A failed attempt shows a generic error; nothing internal and no values are logged.
+4. **Audit:** each download attempt records when it started, the rows written, when it ended and how: `completed` (the server wrote the last byte and closed the stream), `interrupted` (the browser disconnected), or `failed` (database or Worker error).
+
+### 9.3 Settlement and retry policy (P-17: for your approval)
+Over HTTP the server can't know that a browser saved the whole file. So the charge pays for the **permanent workspace unlock of the fields**, committed in step 2 before streaming, and **downloading again is free**:
+
+| What happens | Credits |
+|---|---|
+| Fails before confirm commits (validation, limits, insufficient credits, suppression, database error) | Nothing charged (atomic) |
+| Confirm committed, download never starts | Charged; the fields are unlocked for the workspace (visible on profiles); the export can be downloaded later at no cost |
+| Download fails or the browser disconnects midway | Charged once; "Download again" streams the same export at no cost, as often as needed while the export is valid |
+| Worker terminates unexpectedly | Same as a disconnect: the attempt is marked `interrupted` by the next attempt or the nightly cleanup; nothing is re-charged |
+| Download completes | Charged once; the audit shows `completed` (server-side only: proof that we sent the file, not that it was saved) |
+
+**Same export, downloaded again:**
+- It uses the same record list, kept as identifiers only.
+- It skips anyone suppressed since.
+- It is available for 7 days, after which "Download again" makes a new export at no cost for fields already unlocked.
+
+This 7-day window applies only to the list of record identifiers, never to a file.
+
+**Why not hold the credits and settle only when the download completes?** A completion signal can't be trusted, so that approach would either charge for undelivered data or let a customer stream every value and disconnect before the last byte to avoid paying. Committing the unlocks first avoids both. Refunds remain the existing admin refund tool, logged.
+
+### 9.4 What is stored (and what never is)
+- **`exports` row:**
+  - id, workspace, user, created time, format (`csv`), and field names;
+  - the source (list id or "selection");
+  - records requested, records included at confirm, and suppressed or unavailable counts;
+  - the credit ledger entry id;
+  - status, and the ordering seed;
+  - **record identifiers as one JSON list** (e.g. `ct_…`). These are needed for "Download again" and abuse monitoring, and are never contact values.
+- **`export_downloads` rows:** export id, user, started/ended, rows written, records left out for suppression, and outcome.
+- **Never stored:** CSV content, contact values, file copies, file hashes or fingerprints of content.
+- **Proof:**
+  - a test reads every D1 table and KV key after a test export and confirms no value from the file appears;
+  - the R2 bucket listing is unchanged;
+  - code search shows no `put` or `write` of export content;
+  - log lines carry ids and counts only.
+
+### 9.5 Order of records and abuse monitoring
+- **Order:** rows are ordered by name (predictable for customers), but records whose names are equal at a sort key are ordered by a per-export seed. This varies tie order without fake records. A full per-export shuffle is possible but would make exports less predictable, so it is not recommended.
+- **Abuse monitoring:** an admin view of exports per workspace and user by period, repeated exports of the same records, unusual frequency, and download attempts per export.
+- **Limitation:** without retaining files or inserting markers, a leaked file can't be proven to come from a specific export. At best, the record set can be matched against `exports.record_ids` when a suspicious file is found. That is the trade-off of the no-storage and no-fake-records rules.
+
+### 9.6 Limits and switches (admin settings, enforced on the server, audit-logged)
+- Reveals on/off.
+- Exports on/off.
+- Per-field prices (existing price admin).
+- Bulk reveal maximum (existing policy).
+- Records per export: 10,000.
+- Exports per user per day.
+- Exports per workspace per day.
+- Concurrent downloads per user and per workspace (counted in D1 with a lease that expires).
+- Export requests per minute (the existing rate limiter).
+
+**Defaults:** off in production. On staging, on for synthetic data only, and real-data records are refused in code.
+
+### 9.7 Measurements before acceptance
+Exports of 100, 1,000, 5,000 and 10,000 records on the real D1 engine:
+- CPU time, memory high-water mark, time to first byte and total time;
+- D1 rows read and written per export;
+- two concurrent exports;
+- an interrupted download.
+
+The same is measured once on staging. The results are reported with the account's actual current usage, not the assumed allowances.
