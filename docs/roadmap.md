@@ -88,9 +88,8 @@ Bounded D1 search with precomputed and labelled counts, protections and strict s
 - Precomputed counts for People and Companies (exact facet counts at 100k+ records; until then labelled "N+").
 
 ## Phase 4: Commercial launch
-**4.1 Billing and payments:** proposal awaiting review ([phase-4-proposal.md](product/phase-4-proposal.md), P-18). No code until approved; production billing disabled; test mode only.
-
-Second payment provider; pricing pages; transactional emails; marketing site; load and security review; explicit go-live approval for payments.
+**4.1 Billing and payments (test mode):** revised proposal v2 awaiting approval ([phase-4-proposal.md](product/phase-4-proposal.md), C-59, P-18). One-time credit purchases first (Stripe, then Dodo); subscriptions deferred until O-03. No code until approved; production billing disabled.
+Later in Phase 4: subscriptions (after O-03); pricing page; transactional emails; load and security review; explicit go-live approval for payments.
 
 ### Launch checklist: customer sign-in in production (from Phase 2.2)
 Google project `UAEGTM Production` and its sign-in screen exist (2026-12-13, separate from staging as Google requires). Still to do, in order:
@@ -104,6 +103,13 @@ Google project `UAEGTM Production` and its sign-in screen exist (2026-12-13, sep
 - [ ] Rotate `CF_API_TOKEN` and the Turnstile secret (security review O1/O2)
 - [ ] Open sign-in in Launch controls when approved
 
+## Frontend workstreams (separate from the phases, not started)
+The current screens are working interfaces for building and testing; the finished product needs its own design and build. Each workstream gets its own proposal. Features built in the phases (search, profiles, lists, reveals, exports, credits, billing) keep their logic in `src/lib/**` and use the shared components, so these workstreams restyle and reorganise them without changing business logic.
+- **W1 Marketing website** (`uaegtm.com`): product pages, pricing, about, legal pages (privacy, terms), sign-up entry, SEO. Needed before launch (also for the Google sign-in verification in the launch checklist).
+- **W2 Customer application frontend:** app shell and navigation, dashboard, onboarding, search and profile experiences, lists, reveals and exports, credits and billing, settings and team, on the final design system.
+- **W3 Admin frontend:** admin shell and navigation, the operational screens (data management, imports, privacy, credits, billing, health) on the same design system.
+- Design system v1 (Phase 2.1) awaits your review; W1–W3 start from it.
+
 ## Phase 5: Creator Intelligence
 Data source decision (O-06), schema, discovery UI.
 
@@ -111,6 +117,7 @@ Data source decision (O-06), schema, discovery UI.
 Search engine migration if benchmarks require it; Opportunity Finder advanced signals; CRM integrations; Arabic UI.
 
 ## Change log
+- 2026-12-16: Phase 4.1 proposal revised after founder review (C-59): one-time purchases first, admin-approved credit deductions, no stored payloads; frontend workstreams W1–W3 added to the roadmap.
 - 2026-12-16: Phase 3.4 complete on staging (C-58): reveals, streamed exports (C-57 settlement), B2B integrity checks; production unchanged. Phase 4 proposal in preparation.
 - 2026-12-13: Phase 2.2 complete: customer sign-in (magic link + Google), launch controls (C-39), account-linking policy (C-40); promoted with customer sign-in closed.
 - 2026-12-13: Logo approved (C-37, Hoist Monogram); brand assets and design system updated.
