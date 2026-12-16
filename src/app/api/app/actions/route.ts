@@ -1,6 +1,7 @@
 // All customer workspace actions (C-41). Checks: same origin, signed in, launch controls
 // (session reader), then the action's own membership/role/status checks in src/lib/workspaces.
 import { json, readJson } from "@/lib/http";
+import { revealDepsFor } from "@/lib/b2b/reveal-env";
 import { existsIn } from "@/lib/lists/exists";
 import { privacyGuard, searchEnv } from "@/lib/search/env";
 import { runAction } from "@/lib/workspaces/actions";
@@ -21,8 +22,12 @@ export async function POST(request: Request) {
         const guard = await privacyGuard(env);
         return existsIn({ b2b: env.B2B_DB, local: env.LOCAL_DB, guard });
       },
+      // Reveals: everything is checked on the server (switches, environment, real data, suppression).
+      revealDeps: () => revealDepsFor(c.core),
     });
-    return r.ok ? json(r) : json({ error: r.error }, r.status);
+    if (r.ok) return json(r);
+    const extra = r as { code?: string; quote?: unknown };
+    return json({ error: r.error, ...(extra.code ? { code: extra.code } : {}), ...(extra.quote ? { quote: extra.quote } : {}) }, r.status);
   } catch (e) {
     console.error("workspace action failed", { action: (body as { action?: unknown })?.action, error: String((e as Error)?.message ?? e).slice(0, 200) });
     return json({ error: "Something went wrong. Try again." }, 500);

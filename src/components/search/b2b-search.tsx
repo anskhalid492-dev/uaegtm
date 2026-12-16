@@ -9,6 +9,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Notice } from "@/components/ui";
+import { BulkReveal } from "@/components/b2b/reveal";
 import { AddToList, type ListOption } from "@/components/lists/list-controls";
 import { FUNCTIONS, SENIORITY, SIZE_BANDS } from "@/lib/b2b/labels";
 import { countLabel } from "./local-search";
@@ -439,6 +440,14 @@ export function B2BSearch({
                 kind={people ? "people" : "companies"}
                 refs={[...selected].map((id) => `b2b:${id}`)}
                 lists={lists}
+                onDone={(m) => {
+                  setSelected(new Set());
+                  setListNotice(m);
+                }}
+              />
+              <BulkReveal
+                workspaceId={workspaceId}
+                refs={[...selected].map((id) => `b2b:${id}`)}
                 onDone={(m) => {
                   setSelected(new Set());
                   setListNotice(m);

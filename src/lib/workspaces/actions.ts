@@ -6,10 +6,12 @@ import type { Db } from "@/lib/db/types";
 import type { LaunchControls } from "@/lib/launch/controls";
 import { maybeGrantTrial } from "@/lib/credits/trials";
 import { canCreateWorkspace } from "./access";
+import { confirmReveal, previewReveal, type RevealDeps } from "@/lib/b2b/reveals";
 import { addItems, createList, deleteList, removeItems, renameList, setSaved, type Exists } from "@/lib/lists/service";
 import { acceptInvitation, inviteToWorkspace, resendWorkspaceInvitation, revokeWorkspaceInvitation, type InvitationRow } from "./invitations";
 import { fail, ROLES, type Actor, type Fail, type Role } from "./model";
 import {
+  authorize,
   changeRole,
   createWorkspace,
   deleteWorkspace,
@@ -30,6 +32,8 @@ export type ActionDeps = {
   sendInvitation: (invitation: InvitationRow, token: string, workspaceName: string, inviterName: string | null) => Promise<void>;
   /** Lists: which records are available to add (published, visible, not suppressed). Built lazily by the route. */
   listsExists?: () => Promise<Exists>;
+  /** Reveals: product databases, contact keys and the privacy service. Built lazily by the route; fails closed. */
+  revealDeps?: () => Promise<RevealDeps>;
 };
 
 export type ActionResult = { ok: true; [k: string]: unknown } | Fail;
@@ -126,6 +130,18 @@ export async function runAction(core: Db, actor: Actor, raw: unknown, deps: Acti
     case "item.unsave": {
       if (!deps.listsExists) return fail(400, "Lists aren't available here.");
       return setSaved(core, actor, ws, b.ref, b.action === "item.save", await deps.listsExists());
+    }
+    // ---------- contact reveals (src/lib/b2b/reveals.ts) ----------
+    case "reveal.preview":
+    case "reveal.confirm": {
+      const a = await authorize(core, actor, ws, "credits.use");
+      if (!a.ok) return a;
+      if (!deps.revealDeps) return fail(400, "Reveals aren't available here.");
+      const rd = await deps.revealDeps();
+      const sel = { refs: b.refs, fields: b.fields };
+      const r = b.action === "reveal.preview" ? await previewReveal(rd, ws, sel) : await confirmReveal(rd, ws, actor.userId, sel, b.token, b.idempotencyKey);
+      if (!r.ok) return { ok: false, status: (r.status === 402 ? 409 : r.status) as Fail["status"], error: r.message, code: r.code, ...("quote" in r && r.quote ? { quote: r.quote } : {}) } as Fail;
+      return r as ActionResult;
     }
     default:
       return fail(400, "Unknown action.");

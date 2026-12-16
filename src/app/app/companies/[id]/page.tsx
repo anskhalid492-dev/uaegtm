@@ -3,6 +3,7 @@ import Link from "next/link";
 import { PageHeader, Panel } from "@/components/ui";
 import { capital, Facts, LoadProblem, OnFileList, PeopleList } from "@/components/b2b/profile-parts";
 import { loadProfile } from "@/lib/b2b/profile-load";
+import { ContactPanelFields } from "@/components/b2b/contact-panel";
 import { ProfileLists } from "@/components/lists/profile-lists";
 import { requireActiveWorkspacePage } from "@/lib/workspaces/server";
 
@@ -65,12 +66,20 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
         </div>
         <div className="space-y-6">
           <ProfileLists core={core} actor={actor} workspaceId={context.workspace.id} refId={`b2b:${c.id}`} kind="companies" />
-          <Panel title="Contact details" description="Locked. Revealing them isn't available yet.">
-            <OnFileList
-              items={[
-                ["Main phone (switchboard)", c.onFile.companyPhone],
-                ["General email (e.g. info@)", c.onFile.genericEmail],
-              ]}
+          <Panel title="Contact details" description="Shown partly hidden until your workspace unlocks them.">
+            <ContactPanelFields
+              core={core}
+              workspaceId={context.workspace.id}
+              refId={`b2b:${c.id}`}
+              labels={{ email: "General email (e.g. info@)", phone: "Main phone (switchboard)" }}
+              fallback={
+                <OnFileList
+                  items={[
+                    ["Main phone (switchboard)", c.onFile.companyPhone],
+                    ["General email (e.g. info@)", c.onFile.genericEmail],
+                  ]}
+                />
+              }
             />
           </Panel>
           {c.technologies.length > 0 && (
