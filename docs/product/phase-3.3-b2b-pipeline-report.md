@@ -61,7 +61,7 @@ Keyword and technology ids were switched from 52-bit hashes to small sequential 
   1. Move provenance attribution rows to private R2. This saves ≈ 0.46 KB per contact and ≈ 0.3 KB per business; to be measured.
   2. Remove staged copies right after Normalise instead of after publish. This lowers the peak but needs a reviewed change to the retention rule.
   3. Accept the higher D1 use. It costs nothing until the 5 GB included, but breaks the 4 GB target.
-- **The 200k figure:** the founder is asked whether it counts rows, unique contacts or companies. If it means 200k contacts with ~1 company each, B2B is ≈ 0.78–0.88 GB. The table above already assumes this.
+- **B2B figure (founder, 2026-12-16):** the founder's B2B count is a **combined total of people and companies**, not people alone. Projections therefore use separate rates: **person ≈ 3.2 KB** (row 754 B + provenance 463 B + contact points/links 822 B + search ≈ 1.2 KB, projection) and **company ≈ 1.3 KB** (row 804 B + search ≈ 0.5 KB, projection). With the sample's ratio (97 people : 95 companies), 200k combined ≈ 100k people + 100k companies ≈ **0.45 GB**; 400k combined ≈ **0.9 GB**. The real people and company counts will be reported separately, from in-memory aggregate profiling of the full files (no records kept), replacing these assumptions.
 
 ## 6. R2 (projection from measured sizes)
 | | Per B2B row | At 200k |
