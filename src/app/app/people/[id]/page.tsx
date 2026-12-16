@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Notice, PageHeader, Panel } from "@/components/ui";
 import { capital, DerivedValue, Facts, functionLabel, LoadProblem, OnFileList, PeopleList, seenDate, seniorityLabel } from "@/components/b2b/profile-parts";
 import { loadProfile } from "@/lib/b2b/profile-load";
+import { ProfileLists } from "@/components/lists/profile-lists";
 import { requireActiveWorkspacePage } from "@/lib/workspaces/server";
 
 export const dynamic = "force-dynamic";
@@ -70,6 +71,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
           )}
         </div>
         <div className="space-y-6">
+          <ProfileLists core={core} actor={actor} workspaceId={context.workspace.id} refId={`b2b:${p.id}`} kind="people" />
           <Panel title="Contact details" description="Contact details are locked. Revealing them isn't available yet.">
             <OnFileList
               items={[

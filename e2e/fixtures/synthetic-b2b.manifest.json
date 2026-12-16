@@ -1,0 +1,11 @@
+{
+ "seed": 9,
+ "people": 120,
+ "companies": 92,
+ "genericEmails": 4,
+ "sharedDomainCompanies": 0,
+ "titleChanges": 0,
+ "jobChanges": 0,
+ "recycledEmails": 0,
+ "note": "Entirely fictional. See the header of src/lib/synthetic/b2b.ts."
+}

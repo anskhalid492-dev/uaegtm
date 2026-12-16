@@ -64,6 +64,8 @@ describe("migrations", () => {
       "import_job_events",
       "import_jobs",
       "invitations",
+      "list_items", // 0018
+      "lists", // 0018
       "mapping_templates",
       "privacy_guard", // 0011
       "rateLimit",

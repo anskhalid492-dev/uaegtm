@@ -1,6 +1,8 @@
 // All customer workspace actions (C-41). Checks: same origin, signed in, launch controls
 // (session reader), then the action's own membership/role/status checks in src/lib/workspaces.
 import { json, readJson } from "@/lib/http";
+import { existsIn } from "@/lib/lists/exists";
+import { privacyGuard, searchEnv } from "@/lib/search/env";
 import { runAction } from "@/lib/workspaces/actions";
 import { requireCustomerApi, sendInvitationEmail } from "@/lib/workspaces/server";
 
@@ -13,6 +15,12 @@ export async function POST(request: Request) {
       controls: c.controls,
       sessionCreatedAt: c.session.session.createdAt,
       sendInvitation: sendInvitationEmail,
+      // Only list actions need the product databases and the privacy check (fails closed).
+      listsExists: async () => {
+        const env = await searchEnv();
+        const guard = await privacyGuard(env);
+        return existsIn({ b2b: env.B2B_DB, local: env.LOCAL_DB, guard });
+      },
     });
     return r.ok ? json(r) : json({ error: r.error }, r.status);
   } catch (e) {

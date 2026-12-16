@@ -3,6 +3,7 @@ import Link from "next/link";
 import { PageHeader, Panel } from "@/components/ui";
 import { capital, Facts, LoadProblem, OnFileList, PeopleList } from "@/components/b2b/profile-parts";
 import { loadProfile } from "@/lib/b2b/profile-load";
+import { ProfileLists } from "@/components/lists/profile-lists";
 import { requireActiveWorkspacePage } from "@/lib/workspaces/server";
 
 export const dynamic = "force-dynamic";
@@ -63,6 +64,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
           </Panel>
         </div>
         <div className="space-y-6">
+          <ProfileLists core={core} actor={actor} workspaceId={context.workspace.id} refId={`b2b:${c.id}`} kind="companies" />
           <Panel title="Contact details" description="Locked. Revealing them isn't available yet.">
             <OnFileList
               items={[

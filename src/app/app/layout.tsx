@@ -11,7 +11,7 @@ import { SignOutButton } from "./sign-out-button";
 
 export const dynamic = "force-dynamic";
 
-const SOON = ["People", "Companies", "Local businesses", "Saved lists", "Exports"];
+const SOON = ["Exports"];
 
 const toSwitcher = (w: Workspace, role: Role): SwitcherWorkspace => ({ id: w.id, name: w.name, initials: initials(w.name), role: ROLE_LABELS[role], suspended: w.status !== "active" });
 
@@ -49,6 +49,7 @@ export default async function CustomerLayout({ children }: { children: React.Rea
               <NavLink href="/app/people">People</NavLink>
               <NavLink href="/app/companies">Companies</NavLink>
               <NavLink href="/app/search">Local businesses</NavLink>
+              <NavLink href="/app/lists">Lists</NavLink>
               {role && can(role, "credits.view") && <NavLink href="/app/credits">Credits &amp; usage</NavLink>}
               {role && can(role, "members.view") && <NavLink href="/app/settings/team">Team</NavLink>}
               <NavLink href="/app/settings">Settings</NavLink>

@@ -6,6 +6,7 @@ import type { Db } from "@/lib/db/types";
 import type { LaunchControls } from "@/lib/launch/controls";
 import { maybeGrantTrial } from "@/lib/credits/trials";
 import { canCreateWorkspace } from "./access";
+import { addItems, createList, deleteList, removeItems, renameList, setSaved, type Exists } from "@/lib/lists/service";
 import { acceptInvitation, inviteToWorkspace, resendWorkspaceInvitation, revokeWorkspaceInvitation, type InvitationRow } from "./invitations";
 import { fail, ROLES, type Actor, type Fail, type Role } from "./model";
 import {
@@ -27,6 +28,8 @@ export type ActionDeps = {
   sessionCreatedAt: Date | string;
   /** Sends the invitation email (or records it in the local test outbox). */
   sendInvitation: (invitation: InvitationRow, token: string, workspaceName: string, inviterName: string | null) => Promise<void>;
+  /** Lists: which records are available to add (published, visible, not suppressed). Built lazily by the route. */
+  listsExists?: () => Promise<Exists>;
 };
 
 export type ActionResult = { ok: true; [k: string]: unknown } | Fail;
@@ -105,6 +108,24 @@ export async function runAction(core: Db, actor: Actor, raw: unknown, deps: Acti
       if (!token && !invitationId) return fail(400, "Invalid invitation.");
       const r = await acceptInvitation(core, actor, token ? { token } : { id: invitationId });
       return r.ok ? { ok: true, workspaceId: r.workspaceId } : r;
+    }
+    // ---------- saved items and lists (src/lib/lists) ----------
+    case "list.create":
+      return createList(core, actor, ws, { name: b.name, kind: b.kind, visibility: b.visibility });
+    case "list.rename":
+      return renameList(core, actor, ws, id(b.listId), b.name);
+    case "list.delete":
+      return deleteList(core, actor, ws, id(b.listId));
+    case "list.add": {
+      if (!deps.listsExists) return fail(400, "Lists aren't available here.");
+      return addItems(core, actor, ws, id(b.listId), b.refs, await deps.listsExists());
+    }
+    case "list.remove":
+      return removeItems(core, actor, ws, id(b.listId), b.refs);
+    case "item.save":
+    case "item.unsave": {
+      if (!deps.listsExists) return fail(400, "Lists aren't available here.");
+      return setSaved(core, actor, ws, b.ref, b.action === "item.save", await deps.listsExists());
     }
     default:
       return fail(400, "Unknown action.");
