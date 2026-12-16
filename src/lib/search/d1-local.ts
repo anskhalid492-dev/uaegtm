@@ -29,7 +29,8 @@ import { FLAG_BITS, FLAGS, type Flag } from "./local-index";
 import { InvalidQuery, type CountKind, type FacetCounts, type LocalCounts, type LocalFacet, type LocalHit, type LocalProfile, type LocalQuery, type LocalResult, type LocalSearchService } from "./types";
 
 /** Returns the ids that must not be shown. Production passes the privacy service (checkSubjects). */
-export type PrivacyGuard = (rows: { id: string; sourceRecord: string }[]) => Promise<Set<string>>;
+/** `begin`, when present, gives a guard for one request whose storage read has already started. */
+export type PrivacyGuard = ((rows: { id: string; sourceRecord: string }[]) => Promise<Set<string>>) & { begin?: () => PrivacyGuard };
 
 export type SearchLimits = {
   /** Driver rows one results page may scan. A full scan costs ~2 reads per row (+1 per row to find where it stopped). */
@@ -41,6 +42,15 @@ export type SearchLimits = {
 };
 /** ≤ ~45k rows read for any results page, ≤ ~50k for any counts call (initial engineering target: 50k). */
 export const DEFAULT_LIMITS: SearchLimits = { resultsWindow: 15_000, keywordWindow: 2_000, countsBudget: 50_000 };
+/** Keyword frequency is counted up to this many index entries per word when choosing which word drives. */
+const SELECTIVITY_CAP = 1_000;
+/**
+ * Scan window when several keywords are all common: the driver's matches are checked one by one for
+ * the other words, so a full window costs ~3 reads per row. A smaller window keeps such a page near
+ * 15k rows read at 1M (measured 45k with the full window); if it ends before the page is full the
+ * page is labelled partial and the cursor continues there.
+ */
+const MULTI_WORD_WINDOW = 5_000;
 /** D1 allows five SELECTs per compound query: one exact-word stream, one longer-words window, three category streams. */
 const MAX_CATEGORY_STREAMS = 3;
 
@@ -149,7 +159,7 @@ function residual(f: Filters): { sql: string; args: unknown[] } {
  */
 type Driver = { kind: "sorted"; from: string; where: string; args: unknown[]; size: string } | { kind: "keyword"; word: Word };
 function driver(f: Filters): Driver {
-  if (f.words.length) return { kind: "keyword", word: [...f.words].sort((a, b) => b.word.length - a.word.length)[0] }; // the longest word is usually the most selective
+  if (f.words.length) return { kind: "keyword", word: f.words[0] }; // words() puts the most selective first
   if (f.p?.length === 1) return { kind: "sorted", from: "search_local", where: "visible = 1 AND place_id = ?", args: [f.p[0]], size: `p:${f.p[0]}` };
   if (f.c?.length === 1) return { kind: "sorted", from: "search_local_categories", where: "node_id = ?", args: [f.c[0]], size: `c:${f.c[0]}` };
   if (f.e?.length === 1) return { kind: "sorted", from: "search_local", where: "visible = 1 AND emirate_code = ?", args: [f.e[0]], size: `e:${f.e[0]}` };
@@ -259,7 +269,30 @@ export class D1LocalSearch implements LocalSearchService {
     if (text !== undefined && (typeof text !== "string" || text.length > 200)) throw new InvalidQuery("Keywords are too long");
     const words = text ? [...new Set(normalizeName(text).split(" ").filter((w) => w && SAFE.test(w)))] : [];
     if (words.length > MAX_WORDS) throw new InvalidQuery(`At most ${MAX_WORDS} keywords`);
-    return Promise.all(words.map(async (word) => ({ word, nodes: (await this.categoryWords(word)).filter((n) => SAFE.test(n)).slice(0, 50) })));
+    const ws = await Promise.all(words.map(async (word) => ({ word, nodes: (await this.categoryWords(word)).filter((n) => SAFE.test(n)).slice(0, 50) })));
+    return ws.length > 1 ? this.bySelectivity(ws) : ws;
+  }
+
+  /**
+   * Several keywords: the one that matches the fewest businesses drives the scan, the others are
+   * checked per row (measured 2026-12-16: "golden fit…" driven by the common "golden" read 45k rows).
+   * Frequency comes from the keyword index itself, counted only up to SELECTIVITY_CAP entries per
+   * word (≤ ~1,000 rows read each, one query): no extra index or storage. A word that names a
+   * category also streams that category's businesses, so it counts as above the cap. Ties (both
+   * common): the longer word, as before.
+   */
+  private async bySelectivity(ws: Word[]): Promise<Word[]> {
+    const cap = SELECTIVITY_CAP;
+    const parts = ws.map((_, i) => `(SELECT COUNT(*) FROM (SELECT 1 FROM search_local_words WHERE term >= ? AND term < ? LIMIT ${cap})) AS n${i}`);
+    const row = await this.db
+      .prepare(`SELECT ${parts.join(", ")}`)
+      .bind(...ws.flatMap((w) => [w.word, `${w.word}\u{10FFFF}`]))
+      .first<Record<string, number>>();
+    const n = ws.map((w, i) => (w.nodes.length ? cap + 1 : Number(row?.[`n${i}`] ?? cap)));
+    return ws
+      .map((w, i) => ({ w, i, n: n[i] }))
+      .sort((a, b) => a.n - b.n || b.w.word.length - a.w.word.length || a.i - b.i)
+      .map((x) => x.w);
   }
 
   // ── Results ────────────────────────────────────────────────────────────────────────────────────
@@ -274,7 +307,8 @@ export class D1LocalSearch implements LocalSearchService {
       `SELECT r.*, l.origin_source_id || ':' || l.origin_record_key AS sr FROM (SELECT s.* FROM ${from} WHERE ${res.sql} ORDER BY c.sort_key, c.doc LIMIT ?) r JOIN locations l ON l.id = r.location_id ORDER BY r.sort_key, r.doc`;
     const bounded = this.limits.keywordWindow;
     // The driver window streams in name order: SQLite stops reading as soon as the page is full.
-    const w = windowSql(d, cursor, this.limits.resultsWindow, bounded);
+    const scan = f.words.length > 1 ? Math.min(MULTI_WORD_WINDOW, this.limits.resultsWindow) : this.limits.resultsWindow;
+    const w = windowSql(d, cursor, scan, bounded);
     const pageStmt = this.db.prepare(pageSql(`(${w.sql}) c CROSS JOIN search_local s ON s.doc = c.doc`)).bind(...w.args, ...res.args, limit + 1);
     let rows: (Row & { sr: string })[];
     let exhaustive = true;
@@ -289,7 +323,7 @@ export class D1LocalSearch implements LocalSearchService {
     if (rows.length <= limit) {
       // Page not full: either the matches ended, or the window ran out. The last row of the window
       // (if it was reached) is where the scan stopped; the next page continues after it.
-      const edge = windowSql(d, cursor, 1, bounded, this.limits.resultsWindow - 1);
+      const edge = windowSql(d, cursor, 1, bounded, scan - 1);
       const last = await this.db.prepare(edge.sql).bind(...edge.args).first<{ sort_key: string; doc: number }>();
       if (last) frontier = [last.sort_key, last.doc];
     }

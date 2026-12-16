@@ -29,10 +29,11 @@ export async function handleSearch(body: unknown, ctx: SearchCtx): Promise<{ res
   const fresh = served++ === 0;
   const m = newMeter();
   let guardMs = 0;
+  let base: PrivacyGuard = ctx.guard;
   const guard: PrivacyGuard = async (rows) => {
     const g0 = Date.now();
     try {
-      return await ctx.guard(rows);
+      return await base(rows);
     } finally {
       guardMs += Date.now() - g0;
     }
@@ -48,7 +49,12 @@ export async function handleSearch(body: unknown, ctx: SearchCtx): Promise<{ res
     const kind = op.op;
     const value = await protect(
       { kind, key: opKey(op), userId: ctx.userId, workspaceId: ctx.workspaceId },
-      async () => (op.op === "results" ? service.search(op.query) : op.op === "counts" ? service.counts(op.query, op.facets) : service.profile(op.id)),
+      async () => {
+        // Results and profiles are privacy-checked: start that check's storage read now, alongside
+        // the search query (counts show no records and don't read it).
+        if (op.op !== "counts") base = ctx.guard.begin?.() ?? ctx.guard;
+        return op.op === "results" ? service.search(op.query) : op.op === "counts" ? service.counts(op.query, op.facets) : service.profile(op.id);
+      },
       ctx.protection,
     );
     return finish(Response.json({ ok: true, data: value }, { headers: { "Cache-Control": "no-store" } }), true);

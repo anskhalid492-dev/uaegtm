@@ -12,7 +12,7 @@ import { auditStatement } from "@/lib/audit/log";
 import { newId, nowIso, type Db, type DbStatement } from "@/lib/db/types";
 import { email as normEmail, linkedin as normLinkedin, phone as normPhone } from "@/lib/imports/normalize";
 import { hmacHex, sha256Hex, type PrivacyKeys } from "./keys";
-import { ensureReconciled, journalRow, journalWrite, LATEST_CHANGE_SQL, PrivacyUnavailable, readHead, type JournalStore } from "./journal";
+import { ensureReconciled, journalRow, journalWrite, LATEST_CHANGE_SQL, PrivacyUnavailable, startHeadRead, type HeadRead, type JournalStore } from "./journal";
 
 export type IdentifierKind = "email" | "phone" | "linkedin" | "identity";
 export type Identifier = { kind: IdentifierKind; value: string };
@@ -251,15 +251,13 @@ const ACTIVE = "r.status = 'active' AND (r.effect = 'suppress' OR r.restrict_unt
  * What's blocked for each subject (only blocked subjects are returned). Used by every read path:
  * search results, previews, reveals, earlier unlocks, lists, exports, API, enrichment.
  */
-export async function checkSubjects(ctx: PrivacyCtx, subjects: Map<string, Subject>, now = new Date()): Promise<Map<string, Blocked>> {
+/** `head`: a journal-head read this request already started (startHeadRead); started here otherwise. */
+export async function checkSubjects(ctx: PrivacyCtx, subjects: Map<string, Subject>, now = new Date(), head?: HeadRead): Promise<Map<string, Blocked>> {
   // One round trip instead of three: the journal head (R2) is read while the database answers, in
   // one batch, both "newest change you know about" and the registry lookup. The fail-closed rule is
   // unchanged: if the head can't be read, or the database is behind it (a restore), nothing is
   // served until the database is reconciled, and then the lookup runs again.
-  const headP = readHead(ctx.journal).then(
-    (at) => ({ at, error: null as unknown }),
-    (error: unknown) => ({ at: "", error }),
-  );
+  const headP = head ?? startHeadRead(ctx.journal);
   const hashed = await hashSubjects(ctx.keys, subjects);
   const allHashes = [...new Set(hashed.flatMap((h) => h.hashes))];
   const allRefs = [...new Set(hashed.flatMap((h) => h.refs))];
@@ -276,10 +274,10 @@ export async function checkSubjects(ctx: PrivacyCtx, subjects: Map<string, Subje
     );
   }
   let results = await ctx.core.batch(statements);
-  const head = await headP;
-  if (head.error) throw new PrivacyUnavailable(`suppression journal unreadable (${String(head.error).slice(0, 80)})`);
+  const h = await headP;
+  if (h.error) throw new PrivacyUnavailable(`suppression journal unreadable (${String(h.error).slice(0, 80)})`);
   const latest = ((results[0]?.results?.[0] as { at: string | null } | undefined)?.at ?? "");
-  if (head.at && latest < head.at) {
+  if (h.at && latest < h.at) {
     await ensureReconciled(ctx.core, ctx.journal); // throws PrivacyUnavailable unless caught up
     results = await ctx.core.batch(statements);
   }

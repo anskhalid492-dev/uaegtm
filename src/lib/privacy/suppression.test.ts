@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { createTestDb, wrapTestDb } from "../db/sqlite-d1.testutil";
 import type { Db } from "../db/types";
 import { loadPrivacyKeys, sha256Hex, testPrivacyKeys } from "./keys";
-import { HEAD_KEY, journalPending, memoryJournal, PrivacyUnavailable, replayJournal, JOURNAL_PREFIX } from "./journal";
+import { HEAD_KEY, journalPending, memoryJournal, PrivacyUnavailable, replayJournal, JOURNAL_PREFIX, startHeadRead } from "./journal";
 import { applySuppression, checkSubjects, guardStatement, isBlocked, liftSuppression, suppressedIdentifiers, type PrivacyCtx } from "./suppression";
 
 let core: Db & { raw: DatabaseSync };
@@ -161,6 +161,18 @@ describe("2.6a safeguards", () => {
     // No cron involved: the first read reconciles before answering.
     expect(isBlocked((await checkSubjects(rctx, sub("gone@example.test"))).get("s"))).toBe(true);
     expect(await restored.prepare("SELECT COUNT(*) AS n FROM suppression_events WHERE action = 'replayed'").first()).toEqual({ n: 1 });
+  });
+
+  it("a head read started earlier in the request gives the same protection (restore, unreadable journal)", async () => {
+    await apply(ctx, "early@example.test");
+    const restored = createTestDb("core");
+    const rctx = { ...ctx, core: restored };
+    const head = startHeadRead(ctx.journal); // started before the search query, as the search handler does
+    expect(isBlocked((await checkSubjects(rctx, sub("early@example.test"), new Date(), head)).get("s"))).toBe(true);
+    ctx.journal.failReads = true;
+    const failed = startHeadRead(ctx.journal);
+    ctx.journal.failReads = false;
+    await expect(checkSubjects(ctx, sub("anyone@example.test"), new Date(), failed)).rejects.toBeInstanceOf(PrivacyUnavailable);
   });
 
   it("fails closed when the journal can't be read, or the database can't catch up", async () => {

@@ -67,6 +67,19 @@ export async function readHead(store: JournalStore): Promise<string> {
   return h ? (JSON.parse(await h.text()) as { at: string }).at : "";
 }
 
+/**
+ * Starts reading the journal head now; never rejects (the error is returned). Lets a request start
+ * this storage read while it does other work: it is still read fresh for that request and compared
+ * with the database afterwards, so nothing is cached between requests.
+ */
+export type HeadRead = Promise<{ at: string; error: unknown }>;
+export function startHeadRead(store: JournalStore): HeadRead {
+  return readHead(store).then(
+    (at) => ({ at, error: null as unknown }),
+    (error: unknown) => ({ at: "", error }),
+  );
+}
+
 /** Time of the newest suppression change the database knows about. */
 export const LATEST_CHANGE_SQL = "SELECT MAX(x) AS at FROM (SELECT MAX(created_at) AS x FROM suppression_registry UNION ALL SELECT MAX(closed_at) FROM suppression_registry)";
 export async function dbLatestChange(core: Db): Promise<string> {

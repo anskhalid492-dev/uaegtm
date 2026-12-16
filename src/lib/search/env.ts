@@ -5,6 +5,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { Db } from "@/lib/db/types";
 import type { JournalStore } from "@/lib/privacy/journal";
 import { loadPrivacyKeys, type PrivacyKeyEnv } from "@/lib/privacy/keys";
+import { startHeadRead, type HeadRead } from "@/lib/privacy/journal";
 import { checkSubjects } from "@/lib/privacy/suppression";
 import { taxonomyMatcher, type CategoryMatcher } from "./category-words";
 import type { PrivacyGuard } from "./d1-local";
@@ -30,10 +31,13 @@ export async function privacyGuard(env: SearchEnv): Promise<PrivacyGuard> {
   const keys = await loadPrivacyKeys(env);
   if (!keys.ok) throw new Error(`privacy keys unavailable: ${keys.reason}`);
   const ctx = { core: env.DB, keys: keys.keys, journal: env.FILES };
-  return async (rows) => {
-    const blocked = await checkSubjects(ctx, new Map(rows.map((r) => [r.id, { sourceRecords: [r.sourceRecord] }])));
+  const make = (head?: HeadRead): PrivacyGuard => async (rows) => {
+    const blocked = await checkSubjects(ctx, new Map(rows.map((r) => [r.id, { sourceRecords: [r.sourceRecord] }])), new Date(), head);
     return new Set([...blocked].filter(([, b]) => b === "all").map(([id]) => id));
   };
+  // begin(): one request's guard, with the journal-head read started now so it overlaps the search
+  // query. Single use per request (a fresh read each time; never shared between requests).
+  return Object.assign(make(), { begin: () => make(startHeadRead(ctx.journal)) });
 }
 
 // Per isolate: the taxonomy matcher (cached 5 min) and the index version (cached 2 s, for cache keys).
