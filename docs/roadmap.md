@@ -64,6 +64,10 @@ Architecture based on the real UAE Fitness Centers file: [phase-3-architecture.m
 | 3.1 | Identity DB, normalised local schema, normalise/match/publish pipeline, provenance, retention | ✅ staging (2026-12-15) | Identity + dev identity DBs bound; schemas identity 0001–0003, local 0002–0004, core 0015–0016; rule set v1; encryption + de-duplication keys; Normalise workflow; Duplicates & branches review with undo; Local businesses records with field history and corrections; privacy sweep, retention, reconciliation (nightly + on demand); publication readiness + Publish (blocked: synthetic data, L3, C-09); C-49 real/synthetic guard; synthetic 83-column dataset. Report: [phase-3.1-report.md](product/phase-3.1-report.md) | Real data not normalised (C-49). Production unchanged on `5bd9086` |
 People, Companies and Local Business search with advanced filters and counts; profiles; saved lists; contact unlocking; CSV export; Data Import Center UI; data quality and verification management; email verification provider; Opportunity Finder v1.
 
+### Post-launch improvements (recorded 2026-12-16, C-51)
+- Faster combined-filter and keyword counts (measured 662–865 ms server p95 at 1M; results never wait for them). Must stay bounded, labelled and rate limited meanwhile.
+- Cold starts beyond the straightforward reductions, if real customer usage shows a need.
+
 ## Phase 4: Commercial launch
 Second payment provider; pricing pages; transactional emails; marketing site; load and security review; explicit go-live approval for payments.
 
