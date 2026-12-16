@@ -10,6 +10,7 @@ import { checkSubjects } from "@/lib/privacy/suppression";
 import { taxonomyMatcher, type CategoryMatcher } from "./category-words";
 import type { PrivacyGuard } from "./d1-local";
 import { signalPressure, type PressureKv } from "./pressure";
+import { parsePolicy, sharedLimiter, type LimiterNamespace, type SharedLimiter } from "./limiter";
 import { cacheApi, type Limiter, type ProtectDeps } from "./protect";
 
 export type SearchEnv = PrivacyKeyEnv & {
@@ -19,7 +20,24 @@ export type SearchEnv = PrivacyKeyEnv & {
   KV?: PressureKv;
   SEARCH_USER_LIMIT?: Limiter;
   SEARCH_WORKSPACE_LIMIT?: Limiter;
+  /** Durable Object namespace for strict shared limits (staging first; absent = per-isolate + binding only). */
+  SEARCH_LIMITER?: LimiterNamespace;
+  /** JSON limits, e.g. {"userPer10s":40,"workspacePer10s":150,"countsCost":2,"lease":4}. */
+  SEARCH_LIMITS?: string;
 };
+
+// One limiter client per isolate (it keeps leased units between requests).
+let shared: { ns: LimiterNamespace; raw: string | undefined; limiter: SharedLimiter } | null = null;
+function sharedFor(env: SearchEnv): SharedLimiter | undefined {
+  if (!env.SEARCH_LIMITER) return undefined;
+  if (!shared || shared.ns !== env.SEARCH_LIMITER || shared.raw !== env.SEARCH_LIMITS)
+    shared = {
+      ns: env.SEARCH_LIMITER,
+      raw: env.SEARCH_LIMITS,
+      limiter: sharedLimiter(env.SEARCH_LIMITER, parsePolicy(env.SEARCH_LIMITS), (e) => console.error("search limiter unreachable; per-instance limits apply", { error: String(e).slice(0, 120) })),
+    };
+  return shared.limiter;
+}
 
 export async function searchEnv(): Promise<SearchEnv> {
   const { env } = await getCloudflareContext({ async: true });
@@ -58,6 +76,7 @@ export function versionReader(db: Db): () => Promise<number> {
 
 export function protectionFor(env: SearchEnv, db: Db): ProtectDeps {
   return {
+    shared: sharedFor(env),
     userLimiter: env.SEARCH_USER_LIMIT,
     workspaceLimiter: env.SEARCH_WORKSPACE_LIMIT,
     cache: cacheApi(typeof caches !== "undefined" ? (caches as unknown as { default: Cache }).default : undefined),

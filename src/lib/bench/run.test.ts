@@ -41,7 +41,7 @@ function reading(over: Partial<UsageReading["metrics"]> = {}, period = PERIOD): 
   return {
     period: { start: period, end: "2027-01-12T00:00:00.000Z" },
     readAt: new Date().toISOString(),
-    metrics: { d1RowsRead: 1e6, d1RowsWritten: 1e4, d1StorageBytes: 1e6, workersRequests: 1e4, workersCpuMs: 1e5, workflowSteps: 100, queueOperations: 10, r2ClassA: 100, r2ClassB: 100, r2StorageBytes: 1e6, ...over },
+    metrics: { d1RowsRead: 1e6, d1RowsWritten: 1e4, d1StorageBytes: 1e6, workersRequests: 1e4, workersCpuMs: 1e5, workflowSteps: 100, queueOperations: 10, r2ClassA: 100, r2ClassB: 100, r2StorageBytes: 1e6, doRequests: 100, ...over },
     databaseSizes: {},
     unavailable: {},
     notes: {},

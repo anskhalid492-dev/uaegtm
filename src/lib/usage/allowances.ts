@@ -4,6 +4,7 @@
 // Workflows https://developers.cloudflare.com/workflows/reference/pricing/
 // Queues https://developers.cloudflare.com/queues/platform/pricing/
 // R2 https://developers.cloudflare.com/r2/pricing/
+// Durable Objects https://developers.cloudflare.com/durable-objects/platform/pricing/ (checked 2026-12-16)
 // Re-check these pages when prices change; nothing else in the code hardcodes an allowance.
 
 export type Metric =
@@ -16,7 +17,9 @@ export type Metric =
   | "queueOperations"
   | "r2ClassA"
   | "r2ClassB"
-  | "r2StorageBytes";
+  | "r2StorageBytes"
+  | "doRequests"
+  | "doDurationGbS";
 
 const GB = 1e9;
 export const ALLOWANCES: Record<Metric, { included: number; unit: number; pricePerUnit: number; label: string }> = {
@@ -30,6 +33,8 @@ export const ALLOWANCES: Record<Metric, { included: number; unit: number; priceP
   r2ClassA: { included: 1e6, unit: 1e6, pricePerUnit: 4.5, label: "R2 Class A operations" },
   r2ClassB: { included: 10e6, unit: 1e6, pricePerUnit: 0.36, label: "R2 Class B operations" },
   r2StorageBytes: { included: 10 * GB, unit: GB, pricePerUnit: 0.0185, label: "R2 storage" },
+  doRequests: { included: 1e6, unit: 1e6, pricePerUnit: 0.15, label: "Durable Object requests" },
+  doDurationGbS: { included: 400e3, unit: 1e6, pricePerUnit: 12.5, label: "Durable Object duration (GB-s)" },
 };
 /** D1's hard limit per database: not a price, a cap. */
 export const D1_MAX_DATABASE_BYTES = 10 * GB;

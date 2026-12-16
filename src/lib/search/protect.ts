@@ -2,8 +2,9 @@
 // one customer, one burst or one slow moment of the database must not take search down for others.
 //
 // Per request, in order:
-// 1. Rate limits per user and per workspace: an exact count per isolate, always, plus the Workers
-//    Rate Limiting binding (shared across isolates per Cloudflare location, approximate).
+// 1. Rate limits per user and per workspace: an exact count per isolate, always; the Workers Rate
+//    Limiting binding (approximate, per location); and the strict shared limit (a Durable Object per
+//    workspace, limiter.ts) that holds across every instance.
 // 2. Circuit breaker: after repeated database overload errors, requests fail fast with "busy, retry"
 //    for a few seconds so the database can recover, then one probe request is let through.
 // 3. Counts are optional: at most a few run at once per isolate; beyond that they answer "busy"
@@ -39,6 +40,8 @@ export type OpKind = "results" | "counts" | "profile";
 export type CountsCache = { get(key: string): Promise<unknown | null>; put(key: string, value: unknown, ttlSec: number): Promise<void> };
 
 export type ProtectDeps = {
+  /** Strict limits shared by every Worker instance (Durable Object per workspace, limiter.ts). */
+  shared?: { take(userId: string, workspaceId: string, kind: OpKind): Promise<void> };
   userLimiter?: Limiter;
   workspaceLimiter?: Limiter;
   cache?: CountsCache;
@@ -124,6 +127,8 @@ export async function protect<T>(op: { kind: OpKind; key: string; userId: string
   const userOk = deps.userLimiter ? (await deps.userLimiter.limit({ key: `u:${op.userId}` })).success : true;
   const wsOk = deps.workspaceLimiter ? (await deps.workspaceLimiter.limit({ key: `w:${op.workspaceId}` })).success : true;
   if (!userOk || !wsOk) throw new RateLimited(10);
+  // Shared across instances: strict per member and per workspace (throws RateLimited).
+  if (deps.shared) await deps.shared.take(op.userId, op.workspaceId, op.kind);
   // 2. Circuit breaker: open → fail fast; after the open period one probe goes through.
   if (t < breaker.openUntil) throw new SearchBusy(Math.ceil((breaker.openUntil - t) / 1000));
   let probe = false;

@@ -167,6 +167,34 @@ export async function readUsage(cfg: UsageConfig, p: Period, now = new Date()): 
       },
     ],
     [
+      ["doRequests"],
+      async () => {
+        // Whole days from the period's start day: counts a little early usage, never less (safe side).
+        const d = await gql<Accounts<"durableObjectsInvocationsAdaptiveGroups", { sum: { requests: number } }>>(
+          cfg,
+          `query($accountTag: string!, $startDate: Date!, $endDate: Date!) { viewer { accounts(filter: { accountTag: $accountTag }) {
+             durableObjectsInvocationsAdaptiveGroups(limit: 10000, filter: { date_geq: $startDate, date_leq: $endDate }) { sum { requests } } } } }`,
+          vars,
+        );
+        out.metrics.doRequests = rowsOf(d, "durableObjectsInvocationsAdaptiveGroups").reduce((a, x) => a + x.sum.requests, 0);
+      },
+    ],
+    [
+      ["doDurationGbS"],
+      async () => {
+        // Unverified field (activeTime, microseconds); billed at 128 MB per active object. Reported,
+        // not required: if it can't be read the other checks still decide.
+        const d = await gql<Accounts<"durableObjectsPeriodicGroups", { sum: { activeTime: number } }>>(
+          cfg,
+          `query($accountTag: string!, $startDate: Date!, $endDate: Date!) { viewer { accounts(filter: { accountTag: $accountTag }) {
+             durableObjectsPeriodicGroups(limit: 10000, filter: { date_geq: $startDate, date_leq: $endDate }) { sum { activeTime } } } } }`,
+          vars,
+        );
+        out.metrics.doDurationGbS = (rowsOf(d, "durableObjectsPeriodicGroups").reduce((a, x) => a + x.sum.activeTime, 0) / 1e6) * 0.128;
+        out.notes.doDurationGbS = "active time × 128 MB (field unverified until first read)";
+      },
+    ],
+    [
       ["r2StorageBytes"],
       async () => {
         const d = await gql<Accounts<"r2StorageAdaptiveGroups", { max: { payloadSize: number; metadataSize: number }; dimensions: { bucketName: string; datetime: string } }>>(

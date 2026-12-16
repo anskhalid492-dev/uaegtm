@@ -12,7 +12,9 @@ export type Line = { metric: Metric; label: string; used: number | null; project
 export type Decision = { go: boolean; reasons: string[]; lines: Line[]; estimatedChargesUsd: number; databaseLines: { id: string; size: number; projected: number; limit: number; ok: boolean }[] };
 
 /** Metrics a run needs to read before it may start. Everything the founder listed (C-50). */
-export const REQUIRED: Metric[] = ["d1RowsRead", "d1RowsWritten", "d1StorageBytes", "workersRequests", "workersCpuMs", "workflowSteps", "queueOperations", "r2ClassA", "r2ClassB", "r2StorageBytes"];
+export const REQUIRED: Metric[] = ["d1RowsRead", "d1RowsWritten", "d1StorageBytes", "workersRequests", "workersCpuMs", "workflowSteps", "queueOperations", "r2ClassA", "r2ClassB", "r2StorageBytes", "doRequests"];
+/** Shown and priced, but a failed read doesn't pause work: the analytics field is not yet verified. */
+export const REPORTED_ONLY: Metric[] = ["doDurationGbS"];
 
 export function decide(reading: UsageReading | null, plan: Plan, opts: { margin?: number; required?: Metric[]; maxReadingAgeMs?: number; now?: Date } = {}): Decision {
   const margin = opts.margin ?? SAFETY_MARGIN;

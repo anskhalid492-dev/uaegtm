@@ -106,6 +106,10 @@
       // Search rate limits (founder, 2026-12-15): per user and per workspace, approximate and per
       // Cloudflare location. No charge is listed for the Rate Limiting binding on the Workers pricing
       // page (checked 2026-12-15). Production gets these with the Phase 3 production rollout.
+      // Strict shared search rate limits (C-51, ADR-0010): one Durable Object per workspace, memory
+      // only (no storage), hibernates when idle. Staging first; production only after approval.
+      "durable_objects": { "bindings": [{ "name": "SEARCH_LIMITER", "class_name": "SearchLimiter" }] },
+      "migrations": [{ "tag": "v1-search-limiter", "new_sqlite_classes": ["SearchLimiter"] }],
       "ratelimits": [
         { "name": "SEARCH_USER_LIMIT", "namespace_id": "3201", "simple": { "limit": 40, "period": 10 } },
         { "name": "SEARCH_WORKSPACE_LIMIT", "namespace_id": "3202", "simple": { "limit": 150, "period": 10 } }
@@ -190,6 +194,8 @@
       },
       "vars": {
         "APP_ENV": "staging",
+        // Shared search rate limits (limiter.ts): units per 10 s; counts cost more; lease = units per Durable Object request.
+        "SEARCH_LIMITS": "{\"userPer10s\":40,\"workspacePer10s\":150,\"countsCost\":2,\"lease\":4}",
         // Day the Cloudflare billing period starts (usage allowances reset), C-50. Next bill 2027-01-12.
         "BILLING_CYCLE_DAY": "12",
         // Database ids for the D1 export API (backups). Not secret.
@@ -215,6 +221,8 @@
 
       "previews": {
         "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "uaegtm-staging" }],
+        // Each Preview gets its own Durable Object namespace (Cloudflare Previews).
+        "durable_objects": { "bindings": [{ "name": "SEARCH_LIMITER", "class_name": "SearchLimiter" }] },
         "d1_databases": [
           {
             "binding": "DB",

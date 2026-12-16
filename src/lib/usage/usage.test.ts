@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { ALLOWANCES } from "./allowances";
 import { billingPeriod, readUsage, type UsageReading } from "./analytics";
-import { decide, REQUIRED } from "./guard";
+import { decide, REPORTED_ONLY, REQUIRED } from "./guard";
 
 const full = (over: Partial<UsageReading["metrics"]> = {}): UsageReading => ({
   period: { start: "2026-12-01T00:00:00Z", end: "2026-12-14T00:00:00Z" },
   readAt: new Date().toISOString(),
-  metrics: { d1RowsRead: 1e9, d1RowsWritten: 5e6, d1StorageBytes: 0.5e9, workersRequests: 1e5, workersCpuMs: 1e5, workflowSteps: 1000, queueOperations: 100, r2ClassA: 1000, r2ClassB: 1000, r2StorageBytes: 1e8, ...over },
+  metrics: { d1RowsRead: 1e9, d1RowsWritten: 5e6, d1StorageBytes: 0.5e9, workersRequests: 1e5, workersCpuMs: 1e5, workflowSteps: 1000, queueOperations: 100, r2ClassA: 1000, r2ClassB: 1000, r2StorageBytes: 1e8, doRequests: 1000, ...over },
   databaseSizes: { "bench-local": 0.2e9 },
   unavailable: {},
   notes: {},
@@ -45,7 +45,7 @@ describe("usage guard (C-50)", () => {
   });
 
   it("covers every metric the founder listed", () => {
-    expect(new Set(REQUIRED)).toEqual(new Set(Object.keys(ALLOWANCES)));
+    expect(new Set([...REQUIRED, ...REPORTED_ONLY])).toEqual(new Set(Object.keys(ALLOWANCES)));
   });
 });
 
