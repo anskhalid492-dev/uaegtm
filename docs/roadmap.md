@@ -1,5 +1,7 @@
 # Roadmap & progress tracker
 
+**Tracks (C-61):** progress is reported separately for (1) **backend** (the phases below), (2) **marketing website** (W1), (3) **customer application frontend** (W2) and (4) **admin dashboard frontend** (W3), with W0 as their shared foundation. A backend phase being complete never means the product or its frontend is complete.
+
 Last updated: 2026-12-13 · Legend: ✅ done · 🟡 in progress · ⬜ not started · ⏸ blocked
 
 ## Phase 0: Foundation
@@ -88,11 +90,11 @@ Bounded D1 search with precomputed and labelled counts, protections and strict s
 - Precomputed counts for People and Companies (exact facet counts at 100k+ records; until then labelled "N+").
 
 ## Phase 4: Commercial launch
-**4.1 Billing and payments (test mode):** proposal v3 approved with conditions (C-59, C-60); implementation starts after the founder confirms the final scope, dependencies and staging Access rule ([phase-4-proposal.md](product/phase-4-proposal.md), P-18). Backend and frontend are tracked separately:
+**4.1 Billing and payments (test mode):** scope confirmed (C-61); backend in progress on staging ([proposal](product/phase-4-proposal.md), [checklist](product/phase-4.1-checklist.md)). Backend completion here is backend only: it is not product or frontend completion.
 
 | | Backend (4.1) | Status |
 |---|---|---|
-| 4.1a | Billing core (orders, webhooks, verification, reconciliation, review queue, decisions trail, partial take-back) | ⬜ awaiting confirmation |
+| 4.1a | Billing core (orders, webhooks, verification, reconciliation, review queue, decisions trail, partial take-back) | 🟡 in progress |
 | 4.1b | Stripe adapter (one-time AED test packs) | ⬜ |
 | 4.1c | Dodo adapter (currency after AED check) | ⬜ |
 | 4.1e | Hardening, report, staging check | ⬜ |
@@ -115,9 +117,9 @@ Google project `UAEGTM Production` and its sign-in screen exist (2026-12-13, sep
 - [ ] Rotate `CF_API_TOKEN` and the Turnstile secret (security review O1/O2)
 - [ ] Open sign-in in Launch controls when approved
 
-## Frontend workstreams (separate from the phases, not started)
+## Frontend workstreams (separate from the phases and from backend completion)
 The current screens are working interfaces for building and testing; the finished product needs its own design and build. Each workstream gets its own proposal and is tracked separately from backend completion: a phase can be backend-complete while its screens wait for the frontend workstream. Features built in the phases (search, profiles, lists, reveals, exports, credits, billing) keep their logic in `src/lib/**` and use the shared components, so these workstreams restyle and reorganise them without changing business logic.
-- **W0 Frontend foundation** (first, needs its own proposal): design direction, tokens, layout system and base components shared by W1–W3; starting point possibly design system v1 (awaiting founder review). Required before the billing UI (4.1d).
+- **W0 Frontend foundation** (proposal in preparation, C-61; no implementation before approval): design direction, tokens, layout system and base components shared by W1–W3; starting point possibly design system v1 (awaiting founder review). Required before the billing UI (4.1d).
 - **W1 Marketing website** (`uaegtm.com`): product pages, pricing, about, legal pages (privacy, terms), sign-up entry, SEO. Needed before launch (also for the Google sign-in verification in the launch checklist).
 - **W2 Customer application frontend:** app shell and navigation, dashboard, onboarding, search and profile experiences, lists, reveals and exports, credits and billing, settings and team, on the final design system.
 - **W3 Admin frontend:** admin shell and navigation, the operational screens (data management, imports, privacy, credits, billing, health) on the same design system.
@@ -130,6 +132,7 @@ Data source decision (O-06), schema, discovery UI.
 Search engine migration if benchmarks require it; Opportunity Finder advanced signals; CRM integrations; Arabic UI.
 
 ## Change log
+- 2026-12-16: Phase 4.1 scope confirmed (C-61): backend on staging; Access rule not applied; W0 proposal in preparation; roadmap tracked as backend + marketing + customer app + admin frontend.
 - 2026-12-16: Phase 4.1 proposal v3 (C-60): billing UI built only inside the shared frontend design system (4.1d after W0); exact staging Access rule documented, not applied; awaiting final confirmation.
 - 2026-12-16: Phase 4.1 proposal revised after founder review (C-59): one-time purchases first, admin-approved credit deductions, no stored payloads; frontend workstreams W1–W3 added to the roadmap.
 - 2026-12-16: Phase 3.4 complete on staging (C-58): reveals, streamed exports (C-57 settlement), B2B integrity checks; production unchanged. Phase 4 proposal in preparation.

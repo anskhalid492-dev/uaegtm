@@ -1,6 +1,6 @@
 # Phase 4.1 proposal: billing and payments (Stripe + Dodo Payments, test mode)
 
-Status: **Approved with conditions** (founder, 2026-12-16; v1 → C-59, v2 → C-60). This v3 builds in the conditions. **Implementation starts only after the founder's final confirmation** of §11 (scope), §12 (dependencies) and §9 (the exact staging Access change; Access stays untouched until then).
+Status: **Confirmed scope (C-61, 2026-12-16)**: backend 4.1a–c, 4.1e may proceed on staging, tracked in [phase-4.1-checklist.md](phase-4.1-checklist.md). The §9 Access rule is approved in principle only and is **not applied** until the pre-checks are reported and the founder confirms immediately before. Billing UI (4.1d) waits for the W0 frontend foundation. Production not approved. (v1 → C-59, v2 → C-60, v3 → C-61.)
 
 **Boundaries throughout:**
 - production billing disabled; test mode only;
