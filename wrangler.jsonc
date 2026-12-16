@@ -44,7 +44,7 @@
     { "name": "uaegtm-import", "binding": "IMPORT_WORKFLOW", "class_name": "ImportWorkflow" },
     { "name": "uaegtm-backup", "binding": "BACKUP_WORKFLOW", "class_name": "BackupWorkflow" }
   ],
-  // Nightly backups at 22:00 UTC = 02:00 UAE (quietest hour; an export blocks the database).
+  // 22:00 UTC = 02:00 UAE: nightly maintenance; backup files only on the 1st of the month (C-52).
   // Every 15 minutes: credit sweep (expire allocations, release abandoned holds), C-43.
   "triggers": { "crons": ["0 22 * * *", "*/15 * * * *"] },
   // Up to 5 minutes CPU per invocation (large import chunks, backup copies).
@@ -141,17 +141,6 @@
           "migrations_dir": "migrations/identity"
         },
         {
-          // Phase 3.2 benchmark only (C-50): synthetic data, deleted after the report. Never production.
-          "binding": "BENCH_LOCAL_DB",
-          "database_name": "uaegtm-staging-bench-local-db",
-          "database_id": "3b91d1f6-6688-426b-a385-2d92614e40f1"
-        },
-        {
-          "binding": "BENCH_IDENTITY_DB",
-          "database_name": "uaegtm-staging-bench-identity-db",
-          "database_id": "9c0a0c61-5623-4a1f-8236-28f42914674b"
-        },
-        {
           // Restore drills only: always emptied before a drill, never migrated (not in DATABASES of deploy-target.mjs).
           "binding": "RESTORE_DRILL_DB",
           "database_name": "uaegtm-staging-restore-drill-db",
@@ -161,11 +150,9 @@
       "workflows": [
         { "name": "uaegtm-staging-import", "binding": "IMPORT_WORKFLOW", "class_name": "ImportWorkflow" },
         { "name": "uaegtm-staging-backup", "binding": "BACKUP_WORKFLOW", "class_name": "BackupWorkflow" },
-        { "name": "uaegtm-staging-normalize", "binding": "NORMALIZE_WORKFLOW", "class_name": "NormalizeWorkflow" },
-        // Phase 3.2 benchmark (C-50): staging only, temporary; removed with the benchmark databases.
-        { "name": "uaegtm-staging-benchmark", "binding": "BENCH_WORKFLOW", "class_name": "BenchmarkWorkflow" }
+        { "name": "uaegtm-staging-normalize", "binding": "NORMALIZE_WORKFLOW", "class_name": "NormalizeWorkflow" }
       ],
-      // Nightly backups at 22:00 UTC = 02:00 UAE (quietest hour; an export blocks the database).
+      // 22:00 UTC = 02:00 UAE: nightly maintenance; backup files only on the 1st of the month (C-52).
       // Every 15 minutes: credit sweep (expire allocations, release abandoned holds), C-43.
       "triggers": { "crons": ["0 22 * * *", "*/15 * * * *"] },
       // Placement hint (free on all plans): run the Worker next to its data instead of next to the
@@ -200,8 +187,6 @@
         "D1_DATABASE_IDS": { "core": "18f5f378-8bc5-4797-bb15-f37c94adaa31", "b2b": "6f04217a-46bd-405b-abbb-72df8c551c0b", "local": "1d5888ef-7df5-40d3-86f2-7a786096fef8", "identity": "8ff8bd68-72c1-4e5c-9f69-df6e93d85b3a" },
         "CF_ACCOUNT_ID": "4d98f031d7294625a7d3ff01ed41d4de",
         "RESTORE_DRILL_DB_ID": "aa2cf6e2-ff13-4b9e-afa8-bc612a8a1700",
-        // Phase 3.2 benchmark databases (temporary): for the per-database size check before each batch.
-        "BENCH_DATABASE_IDS": { "local": "3b91d1f6-6688-426b-a385-2d92614e40f1", "identity": "9c0a0c61-5623-4a1f-8236-28f42914674b" },
         "PUBLIC_ADMIN_URL": "https://uaegtm-staging.uaegtm.workers.dev",
         "PUBLIC_APP_URL": "https://uaegtm-staging.uaegtm.workers.dev",
         // Cloudflare's official always-pass Turnstile TEST keys (public by design):

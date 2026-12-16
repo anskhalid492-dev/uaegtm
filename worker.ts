@@ -18,7 +18,6 @@ import type { BackupParams } from "./src/workflows/backup-workflow";
 export { ImportWorkflow } from "./src/workflows/import-workflow";
 export { BackupWorkflow } from "./src/workflows/backup-workflow";
 export { NormalizeWorkflow } from "./src/workflows/normalize-workflow";
-export { BenchmarkWorkflow } from "./src/workflows/benchmark-workflow";
 // Durable Object classes, likewise: strict shared search rate limits (staging first, C-51).
 export { SearchLimiter } from "./src/lib/search/limiter-object";
 
