@@ -1,6 +1,6 @@
 # Phase 3.4 report: reveals, exports and B2B integrity
 
-Status: **Verified on staging by the founder (2026-12-16)**; awaiting the founder's approval of Phase 3.4 as complete (C-56, C-57). Production unchanged: reveals and exports are locked there in code (`PRODUCTION_ACTIVATION_APPROVED = false`), and real-data records are refused until L3.
+Status: **Confirmed. Phase 3.4 approved as complete by the founder on 2026-12-16 (C-58)**, after staging verification. Built under C-56 and C-57. Production unchanged: reveals and exports are locked there in code (`PRODUCTION_ACTIVATION_APPROVED = false`), and real-data records are refused until L3.
 
 ## 0. Staging verification (founder, 2026-12-16, build `2084c86`)
 Reported by the founder on staging, with synthetic data and test prices:

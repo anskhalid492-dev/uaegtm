@@ -70,7 +70,7 @@ Bounded D1 search with precomputed and labelled counts, protections and strict s
 ### Phase 3.3: B2B pipeline, throughput, profiles and lists ✅ (approved complete 2026-12-16, C-55)
 1. ✅ B2B sample profiling (in memory, aggregates only) → 2. ✅ schema approved (C-54) → 3. ✅ B2B normaliser on synthetic data (matching, contact kinds, employment history, recycled emails; staging-only, real data refused until L3) → 4. ✅ throughput on the local D1 engine: Local Business 17 → 319 records/s, B2B 319 records/s; writes 23.1 per business, 17.4 per B2B contact; **staging: 10,000 B2B rows in ≈ 1 minute (≈ 150–200 records/s)** → 5. ✅ storage and cost projections ([report](product/phase-3.3-b2b-pipeline-report.md)) → 6a. ✅ B2B publish (staging preview for synthetic data) + People and Companies search (bounded, counts labelled) on `/app/people` and `/app/companies` (staging: 10,000 synthetic people / 7,692 companies published as preview and tried by the founder, 2026-12-16) → 6b. ✅ contact, company and local business profiles (contact details shown only as "on file · locked"; derived values labelled; earlier roles with observation dates; other people at the company) → 6c. ✅ saved items and lists: a private "Saved" list per person and kind, private or workspace lists, bulk add from People/Companies results, add from any profile; workspace access checked on the server; limits enforced by the database (10,000 records per list, 200 lists per workspace); items are references, so removed or suppressed records show as unavailable. Browser test `e2e/b2b.spec.ts` covers import → normalise → preview publish → search → profiles → save → lists. Reveals and exports stay off until L3.
 
-### Phase 3.4: reveals and exports behind the launch gates + B2B data integrity (in progress, C-56)
+### Phase 3.4: reveals and exports behind the launch gates + B2B data integrity (complete, C-58)
 [Proposal and final design](product/phase-3.4-proposal.md) §9. Staging only; production locked in code (`PRODUCTION_ACTIVATION_APPROVED = false`).
 - [x] B2B nightly consistency checks (reconcile, privacy sweep, retention) and batch withdrawal with reason, audit-logged
 - [x] Server-side masking; single and bulk reveals per contact point through the credit ledger (quote, price-change refusal, suppression recheck, idempotent, workspace-only); profile and search-selection controls
@@ -79,7 +79,7 @@ Bounded D1 search with precomputed and labelled counts, protections and strict s
 - [x] Streamed CSV exports (C-57 settlement): list or selection, preview and quote, atomic charge + unlocks + export row, batches of 250 with suppression per batch, leases, free re-downloads for 7 days, id lists deleted after 7 days, Exports page, admin monitoring
 - [x] Performance at 100/1k/5k/10k on the real D1 engine ([§9.7](product/phase-3.4-proposal.md)); browser tests for reveals and exports
 - [x] Founder's staging verification (2026-12-16): reveal, profile value, export, download, free re-download ([report](product/phase-3.4-report.md))
-- [ ] Founder's approval of Phase 3.4 as complete
+- [x] Founder's approval of Phase 3.4 as complete (2026-12-16, C-58). Production unchanged: reveals and exports locked in code; real data refused until L3
 
 ### Post-launch improvements (recorded 2026-12-16, C-51)
 - Faster combined-filter and keyword counts (measured 662–865 ms server p95 at 1M; results never wait for them). Must stay bounded, labelled and rate limited meanwhile.
@@ -109,6 +109,7 @@ Data source decision (O-06), schema, discovery UI.
 Search engine migration if benchmarks require it; Opportunity Finder advanced signals; CRM integrations; Arabic UI.
 
 ## Change log
+- 2026-12-16: Phase 3.4 complete on staging (C-58): reveals, streamed exports (C-57 settlement), B2B integrity checks; production unchanged. Phase 4 proposal in preparation.
 - 2026-12-13: Phase 2.2 complete: customer sign-in (magic link + Google), launch controls (C-39), account-linking policy (C-40); promoted with customer sign-in closed.
 - 2026-12-13: Logo approved (C-37, Hoist Monogram); brand assets and design system updated.
 - 2026-12-13: Phase 1B complete in production (backups verified, restore drill passed on staging). Phase 2 planned; C-34 (magic link + Google), C-35 (error red), C-36 (English-only UI).
