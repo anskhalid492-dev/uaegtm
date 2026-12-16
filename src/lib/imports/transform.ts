@@ -93,8 +93,10 @@ function cleanValue(field: CatalogField, raw: string): N.Clean<unknown> {
 function recordKey(product: Product, f: Record<string, unknown>): string | RejectCode {
   const s = (k: string) => (typeof f[k] === "string" && f[k] !== "" ? (f[k] as string) : undefined);
   if (product === "b2b") {
-    if (s("person.email")) return `email:${s("person.email")}`;
+    // LinkedIn profile first: a work email can be recycled to a new employee, and keying by it
+    // would overwrite a different person (C-54).
     if (s("person.linkedin_url")) return `linkedin:${s("person.linkedin_url")}`;
+    if (s("person.email")) return `email:${s("person.email")}`;
     const name = s("person.full_name") ?? [s("person.first_name"), s("person.last_name")].filter(Boolean).join(" ");
     const company = s("company.domain") ?? (s("company.name") ? N.companyMatchKey(s("company.name")!) : undefined);
     if (name && company) return `name:${N.nameMatchKey(name)}|${company}`;
