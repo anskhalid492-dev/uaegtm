@@ -117,6 +117,9 @@ Assumptions: local businesses **2.85 KB** each (measured, synthetic); B2B people
 
 The few "limited" answers in the one-user table are the strict limit working: that part of the test sends every operation as a single user in quick bursts (counts cost 2 units).
 
+## 9b. Cleanup (Measured, Cloudflare dashboard, 2026-12-16 04:10 PST)
+The two benchmark databases (1.33 GB with the 1M synthetic index, and the benchmark identity database) were deleted after their results were recorded here; the remote benchmark code was removed from the app (`1feacc5`). **All D1 databases of the account now total ≈ 3.6 MB** (14 databases: production, staging, development and the two restore-drill databases). The empty Workflow `uaegtm-staging-benchmark` may still be listed under Workers → Workflows; it is unused and can be deleted at any time. Local D1-engine benchmarks (`src/lib/bench/bench.d1.test.ts`) stay for regression checks.
+
 ## 10. Remaining limitations and post-launch work
 - Live combined-filter and keyword counts ~0.7–0.9 s (bounded, labelled; post-launch).
 - Cold starts: the first request of a new Worker instance can take 1–2 s; bundle 2.1 MB compressed, mostly Next.js; deferred until real usage shows a need.
