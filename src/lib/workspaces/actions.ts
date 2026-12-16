@@ -6,6 +6,7 @@ import type { Db } from "@/lib/db/types";
 import type { LaunchControls } from "@/lib/launch/controls";
 import { maybeGrantTrial } from "@/lib/credits/trials";
 import { canCreateWorkspace } from "./access";
+import { confirmExport, previewExport } from "@/lib/b2b/exports";
 import { confirmReveal, previewReveal, type RevealDeps } from "@/lib/b2b/reveals";
 import { addItems, createList, deleteList, removeItems, renameList, setSaved, type Exists } from "@/lib/lists/service";
 import { acceptInvitation, inviteToWorkspace, resendWorkspaceInvitation, revokeWorkspaceInvitation, type InvitationRow } from "./invitations";
@@ -141,6 +142,17 @@ export async function runAction(core: Db, actor: Actor, raw: unknown, deps: Acti
       const sel = { refs: b.refs, fields: b.fields };
       const r = b.action === "reveal.preview" ? await previewReveal(rd, ws, sel) : await confirmReveal(rd, ws, actor.userId, sel, b.token, b.idempotencyKey);
       if (!r.ok) return { ok: false, status: (r.status === 402 ? 409 : r.status) as Fail["status"], error: r.message, code: r.code, ...("quote" in r && r.quote ? { quote: r.quote } : {}) } as Fail;
+      return r as ActionResult;
+    }
+    case "export.preview":
+    case "export.confirm": {
+      // Membership, the exports.create permission, switches, limits and suppression are all checked
+      // inside the export service (src/lib/b2b/exports.ts).
+      if (!deps.revealDeps) return fail(400, "Exports aren't available here.");
+      const rd = await deps.revealDeps();
+      const sel = { kind: b.kind, fields: b.fields, listId: b.listId, refs: b.refs };
+      const r = b.action === "export.preview" ? await previewExport(rd, actor, ws, sel) : await confirmExport(rd, actor, ws, sel, b.token, b.idempotencyKey);
+      if (!r.ok) return { ok: false, status: (r.status === 402 ? 409 : r.status === 410 ? 409 : r.status) as Fail["status"], error: r.message, code: r.code, ...("quote" in r && r.quote ? { quote: r.quote } : {}) } as Fail;
       return r as ActionResult;
     }
     default:

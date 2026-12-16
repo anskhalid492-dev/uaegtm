@@ -58,7 +58,7 @@ export function validateAccess(v: unknown): AccessSettings | string {
     ["concurrentDownloadsPerUser", 1, 5, "Concurrent downloads per user must be 1 to 5."],
     ["concurrentDownloadsPerWorkspace", 1, 20, "Concurrent downloads per workspace must be 1 to 20."],
     ["exportRequestsPerMinute", 1, 60, "Export requests per minute must be 1 to 60."],
-    ["redownloadDays", 1, 30, "Free re-download window must be 1 to 30 days."],
+    ["redownloadDays", 1, 7, "Free re-download window must be 1 to 7 days (C-57: record lists are deleted after 7 days)."],
   ];
   for (const [k, min, max, msg] of checks) if (!int(o[k], min, max)) return msg;
   return Object.fromEntries(Object.keys(DEFAULT_ACCESS).map((k) => [k, o[k]])) as AccessSettings;
