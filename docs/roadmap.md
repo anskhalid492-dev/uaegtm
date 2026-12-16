@@ -67,6 +67,9 @@ People, Companies and Local Business search with advanced filters and counts; pr
 ### Phase 3.2: search, capacity, storage (done 2026-12-16)
 Bounded D1 search with precomputed and labelled counts, protections and strict shared rate limits (ADR-0010), Worker placed next to its data, keyword index in name order; storage 16.3 → 2.85 KB per local business and 48.7 → 43.4 writes per business (ADR-0009 §10); monthly backups (C-52). Verified on staging (100 users, 0 errors; 20/60 rate-limited). Report: [phase-3.2-benchmark-report.md](product/phase-3.2-benchmark-report.md). Benchmark databases deleted; D1 total ≈ 3.6 MB. Production unchanged (search, identity and rate limits reach production with Phase 3 after approval).
 
+### Phase 3.3: B2B pipeline, throughput, profiles and lists (approved 2026-12-16, C-53; in progress)
+1. B2B sample profiling (in memory, aggregates only) → 2. schema + storage estimate for approval → 3. B2B normaliser on synthetic data → 4. Normalise throughput (≥ 100 records/s, ~30 writes/record) → 5. storage and cost validation with projections → 6. profiles, related contacts, saved items and lists (reveals/exports off until L3).
+
 ### Post-launch improvements (recorded 2026-12-16, C-51)
 - Faster combined-filter and keyword counts (measured 662–865 ms server p95 at 1M; results never wait for them). Must stay bounded, labelled and rate limited meanwhile.
 - Cold starts beyond the straightforward reductions, if real customer usage shows a need.
