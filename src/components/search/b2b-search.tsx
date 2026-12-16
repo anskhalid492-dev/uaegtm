@@ -9,6 +9,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Notice } from "@/components/ui";
+import { FUNCTIONS, SENIORITY, SIZE_BANDS } from "@/lib/b2b/labels";
 import { countLabel } from "./local-search";
 
 type Option = { id: string; label: string };
@@ -17,14 +18,6 @@ type Counts = { total: Count; facets: Record<string, { kind: Count["kind"]; valu
 type Problem = { kind: "busy" | "rate_limited" | "unavailable" | "invalid"; message: string; retryAfter: number };
 type Row = Record<string, unknown> & { id: string; name: string; flags: string[] };
 type Results = { items: Row[]; nextCursor: string | null; partial: boolean; exhaustive: boolean };
-
-export const SENIORITY: Option[] = [
-  ["owner", "Owner"], ["founder", "Founder"], ["c_suite", "C-suite"], ["partner", "Partner"], ["vp", "Vice president"], ["head", "Head"], ["director", "Director"], ["manager", "Manager"], ["senior", "Senior"], ["entry", "Entry level"], ["intern", "Intern"],
-].map(([id, label]) => ({ id, label }));
-export const FUNCTIONS: Option[] = [
-  ["executive", "Executive"], ["sales", "Sales"], ["marketing", "Marketing"], ["business_development", "Business development"], ["finance", "Finance"], ["human_resources", "Human resources"], ["operations", "Operations"], ["information_technology", "IT"], ["engineering", "Engineering"], ["product", "Product"], ["design", "Design"], ["legal", "Legal"], ["customer_service", "Customer service"], ["procurement", "Procurement"], ["consulting", "Consulting"], ["education", "Education"], ["medical", "Medical"], ["administrative", "Administrative"], ["real_estate", "Real estate"], ["media", "Media"],
-].map(([id, label]) => ({ id, label }));
-export const SIZE_BANDS: Option[] = ["1-10", "11-50", "51-200", "201-500", "501-1000", "1001-5000", "5001-10000", "10001+"].map((id) => ({ id, label: `${id} employees` }));
 
 const PEOPLE_HAS: Option[] = [
   { id: "email", label: "Email on file" },

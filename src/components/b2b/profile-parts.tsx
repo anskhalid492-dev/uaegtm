@@ -1,7 +1,7 @@
 // Small presentational pieces shared by the contact and company profiles.
 import Link from "next/link";
 import { EmptyState, Notice, StatusBadge } from "@/components/ui";
-import { FUNCTIONS, SENIORITY } from "@/components/search/b2b-search";
+import { FUNCTIONS, SENIORITY } from "@/lib/b2b/labels";
 import type { Derived, PersonRef } from "@/lib/b2b/profiles";
 
 const DATE = new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric", timeZone: "Asia/Dubai" });
