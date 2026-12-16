@@ -267,10 +267,14 @@ export async function checkSubjects(ctx: PrivacyCtx, subjects: Map<string, Subje
     statements.push(
       ctx.core
         .prepare(
+          // Two indexed lookups (hash, ref) instead of one OR that scans every active entry.
           `SELECT r.kind, r.value_hash, r.ref, r.fields FROM suppression_registry r
-            WHERE ${ACTIVE} AND (r.value_hash IN (SELECT value FROM json_each(?)) OR (r.kind || ':' || r.ref) IN (SELECT value FROM json_each(?)))`,
+            WHERE ${ACTIVE} AND r.value_hash IN (SELECT value FROM json_each(?))
+           UNION
+           SELECT r.kind, r.value_hash, r.ref, r.fields FROM suppression_registry r
+            WHERE ${ACTIVE} AND r.ref IN (SELECT substr(value, instr(value, ':') + 1) FROM json_each(?)) AND (r.kind || ':' || r.ref) IN (SELECT value FROM json_each(?))`,
         )
-        .bind(now.toISOString(), JSON.stringify(allHashes.slice(i, i + 500)), JSON.stringify(allRefs.slice(i, i + 500))),
+        .bind(now.toISOString(), JSON.stringify(allHashes.slice(i, i + 500)), now.toISOString(), JSON.stringify(allRefs.slice(i, i + 500)), JSON.stringify(allRefs.slice(i, i + 500))),
     );
   }
   let results = await ctx.core.batch(statements);
@@ -318,13 +322,16 @@ export async function guardStatement(ctx: PrivacyCtx, subjects: { subject: Subje
   const fields = [...new Set(subjects.flatMap((s) => s.fields))];
   return ctx.core
     .prepare(
+      // Two indexed EXISTS (hash, ref) rather than one OR that scans every active entry.
       `INSERT INTO privacy_guard (blocked)
        SELECT EXISTS (SELECT 1 FROM suppression_registry r
-         WHERE ${ACTIVE}
-           AND (r.value_hash IN (SELECT value FROM json_each(?)) OR (r.kind || ':' || r.ref) IN (SELECT value FROM json_each(?)))
+         WHERE ${ACTIVE} AND r.value_hash IN (SELECT value FROM json_each(?))
+           AND (r.fields IS NULL OR EXISTS (SELECT 1 FROM json_each(r.fields) f WHERE f.value IN (SELECT value FROM json_each(?)))))
+       OR EXISTS (SELECT 1 FROM suppression_registry r
+         WHERE ${ACTIVE} AND r.ref IN (SELECT substr(value, instr(value, ':') + 1) FROM json_each(?)) AND (r.kind || ':' || r.ref) IN (SELECT value FROM json_each(?))
            AND (r.fields IS NULL OR EXISTS (SELECT 1 FROM json_each(r.fields) f WHERE f.value IN (SELECT value FROM json_each(?)))))`,
     )
-    .bind(now.toISOString(), JSON.stringify(hashes), JSON.stringify(refs), JSON.stringify(fields));
+    .bind(now.toISOString(), JSON.stringify(hashes), JSON.stringify(fields), now.toISOString(), JSON.stringify(refs), JSON.stringify(refs), JSON.stringify(fields));
 }
 
 /**

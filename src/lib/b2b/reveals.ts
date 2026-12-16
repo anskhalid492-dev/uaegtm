@@ -26,7 +26,7 @@ const ROLES: Record<"contact" | "company", Record<RevealField, string[]>> = {
   contact: { email: ["work_email", "personal"], phone: ["direct_phone"] },
   company: { email: ["generic_email"], phone: ["switchboard"] },
 };
-const REF = /^b2b:(ct|co)_[a-f0-9]{24}$/;
+export const REF = /^b2b:(ct|co)_[a-f0-9]{24}$/;
 const j = (v: unknown) => JSON.stringify(v);
 
 export type RevealDeps = { core: Db; b2b: Db; identity: Db; contactKeys: ContactKeys; privacy: PrivacyCtx; appEnv: string | undefined };
@@ -47,11 +47,11 @@ export function mask(kind: ContactKind, value: string): string {
   return `+${digits.slice(0, Math.max(1, digits.length - 9))} ••• ••${digits.slice(-2)}`;
 }
 
-type Target = { ref: string; field: RevealField; cpId: string; kind: ContactKind; value: string; subject: Subject };
-type Owner = { ref: string; available: boolean; real: boolean; subject: Subject };
+export type Target = { ref: string; field: RevealField; cpId: string; kind: ContactKind; value: string; subject: Subject };
+export type Owner = { ref: string; available: boolean; real: boolean; subject: Subject };
 
 /** Owners that are published and visible, and whether their data is real (refused before L3). */
-async function owners(deps: RevealDeps, refs: string[]): Promise<Map<string, Owner>> {
+export async function owners(deps: RevealDeps, refs: string[]): Promise<Map<string, Owner>> {
   const people = refs.filter((r) => r.startsWith("b2b:ct_")).map((r) => r.slice(4));
   const companies = refs.filter((r) => r.startsWith("b2b:co_")).map((r) => r.slice(4));
   const [{ results: ps }, { results: cs }] = await Promise.all([
@@ -80,7 +80,7 @@ async function owners(deps: RevealDeps, refs: string[]): Promise<Map<string, Own
 }
 
 /** The contact point behind each (owner, field), with its value decrypted in memory (server only). */
-async function targets(deps: RevealDeps, own: Map<string, Owner>, fields: RevealField[]): Promise<Target[]> {
+export async function targets(deps: RevealDeps, own: Map<string, Owner>, fields: RevealField[]): Promise<Target[]> {
   const refs = [...own.values()].filter((o) => o.available).map((o) => o.ref);
   if (!refs.length) return [];
   const { results } = await deps.identity
@@ -90,12 +90,21 @@ async function targets(deps: RevealDeps, own: Map<string, Owner>, fields: Reveal
     )
     .bind(j(refs))
     .all<{ owner_ref: string; owner_type: "contact" | "company"; role: string; id: string; kind: ContactKind; value_enc: string; enc_key_version: number }>();
+  // Rows by owner (one pass): a lookup per owner instead of a scan of every row, which was
+  // quadratic (measured ~3.8 s CPU for 10,000 records).
+  const byOwner = new Map<string, typeof results>();
+  for (const r of results) {
+    const list = byOwner.get(r.owner_ref);
+    if (list) list.push(r);
+    else byOwner.set(r.owner_ref, [r]);
+  }
   const out: Target[] = [];
   for (const ref of refs)
     for (const field of fields) {
       const type = ref.startsWith("b2b:ct_") ? "contact" : "company";
+      const mine = byOwner.get(ref) ?? [];
       // First matching kind in priority order (e.g. a work email before a personal one).
-      const row = ROLES[type][field].map((role) => results.find((r) => r.owner_ref === ref && r.role === role && r.owner_type === type)).find(Boolean);
+      const row = ROLES[type][field].map((role) => mine.find((r) => r.role === role && r.owner_type === type)).find(Boolean);
       if (!row) continue;
       const value = await decryptValue(deps.contactKeys, row.kind, row.value_enc, row.enc_key_version);
       const o = own.get(ref)!;
@@ -104,20 +113,33 @@ async function targets(deps: RevealDeps, own: Map<string, Owner>, fields: Reveal
   return out;
 }
 
-const cpRef = (t: Target): RecordRef => ({ product: "identity", recordType: "cp", recordId: t.cpId });
+export const cpRef = (t: Target): RecordRef => ({ product: "identity", recordType: "cp", recordId: t.cpId });
 
 /** The credit service's view of privacy for these targets: a read check and the commit-time guard. */
-function port(deps: RevealDeps, ts: Target[]): PrivacyPort {
+export function port(deps: RevealDeps, ts: Target[]): PrivacyPort {
   const byCp = new Map<string, Target[]>();
   for (const t of ts) byCp.set(t.cpId, [...(byCp.get(t.cpId) ?? []), t]);
   const merged = (cp: string): Subject => {
     const list = byCp.get(cp) ?? [];
     return { sourceRecords: list.flatMap((t) => t.subject.sourceRecords ?? []), contactIds: list.flatMap((t) => t.subject.contactIds ?? []), identifiers: list.flatMap((t) => t.subject.identifiers ?? []).slice(0, 1) };
   };
+  // A port lives for one request: each contact point is checked once per request, not once per
+  // quote (a 10,000-record export quotes several times). The commit itself is still guarded inside
+  // the charge batch (guard below), so a removal that lands meanwhile still blocks the charge.
+  const seen = new Map<string, "all" | Set<string> | null>();
   return {
     check: async (refs) => {
-      const b = await checkSubjects(deps.privacy, new Map(refs.map((r) => [refKey(r), merged(r.recordId)])));
-      return new Map([...b].map(([k, v]) => [k, v === "all" ? "all" : v]));
+      const missing = refs.filter((r) => !seen.has(refKey(r)));
+      if (missing.length) {
+        const b = await checkSubjects(deps.privacy, new Map(missing.map((r) => [refKey(r), merged(r.recordId)])));
+        for (const r of missing) seen.set(refKey(r), b.get(refKey(r)) ?? null);
+      }
+      const out = new Map<string, "all" | Set<string>>();
+      for (const r of refs) {
+        const v = seen.get(refKey(r));
+        if (v) out.set(refKey(r), v);
+      }
+      return out;
     },
     guard: async (items) => guardStatement(deps.privacy, items.map((i) => ({ subject: merged(i.ref.recordId), fields: i.fields }))),
   };

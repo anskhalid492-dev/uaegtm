@@ -74,20 +74,23 @@ function validate(items: unknown, max: number): UnlockItem[] | CreditFail {
 
 async function existingUnlocks(core: Db, ws: string, items: UnlockItem[]): Promise<Set<string>> {
   const have = new Set<string>();
-  for (let i = 0; i < items.length; i += 40) {
-    const chunk = items.slice(i, i + 40);
+  // One indexed lookup per record (primary key prefix), 1,000 records per statement. CROSS JOIN
+  // keeps the list first: otherwise SQLite may walk every unlock of the workspace and scan the list
+  // for each one (measured: ~94M rows read for a 10,000-record export).
+  for (let i = 0; i < items.length; i += 1000) {
+    const chunk = items.slice(i, i + 1000).map((c) => [c.product, c.recordType, c.recordId]);
     const { results } = await core
-      .prepare(`SELECT product, record_type, record_id, field FROM unlocks WHERE workspace_id = ? AND (${chunk.map(() => "(product = ? AND record_type = ? AND record_id = ?)").join(" OR ")})`)
-      .bind(ws, ...chunk.flatMap((c) => [c.product, c.recordType, c.recordId]))
+      .prepare("SELECT u.product, u.record_type, u.record_id, u.field FROM json_each(?) j CROSS JOIN unlocks u ON u.workspace_id = ? AND u.product = j.value->>0 AND u.record_type = j.value->>1 AND u.record_id = j.value->>2")
+      .bind(JSON.stringify(chunk), ws)
       .all<{ product: UnlockProduct; record_type: string; record_id: string; field: string }>();
     for (const r of results) have.add(fieldKey({ product: r.product, recordType: r.record_type, recordId: r.record_id }, r.field));
   }
   return have;
 }
 
-async function buildQuote(core: Db, ws: string, raw: unknown, availability: AvailabilityCheck): Promise<{ quote: Quote; items: UnlockItem[]; newOnes: { item: UnlockItem; field: string; action: string }[] } | CreditFail> {
+async function buildQuote(core: Db, ws: string, raw: unknown, availability: AvailabilityCheck, maxFields?: number): Promise<{ quote: Quote; items: UnlockItem[]; newOnes: { item: UnlockItem; field: string; action: string }[] } | CreditFail> {
   const policies = await getPolicies(core);
-  const items = validate(raw, policies.maxUnlockFields);
+  const items = validate(raw, maxFields ?? policies.maxUnlockFields);
   if ("ok" in items) return items;
   const blocked = await availability(items);
   let restricted = 0;
@@ -137,8 +140,15 @@ async function buildQuote(core: Db, ws: string, raw: unknown, availability: Avai
 }
 
 /** The cost preview shown before any unlock (single or bulk). Charges nothing. */
-export async function quoteUnlock(core: Db, ws: string, items: unknown, privacy: PrivacyPort): Promise<{ ok: true; quote: Quote } | CreditFail> {
-  const q = await buildQuote(core, ws, items, privacy.check);
+/** Options for callers with their own, server-side limits (exports: records × fields, C-56). */
+export type UnlockOptions = {
+  maxFields?: number;
+  /** Statements committed in the same atomic batch as the charge (e.g. the export's audit row). */
+  extra?: (entryIds: string[], credits: number) => DbStatement[];
+};
+
+export async function quoteUnlock(core: Db, ws: string, items: unknown, privacy: PrivacyPort, opts: UnlockOptions = {}): Promise<{ ok: true; quote: Quote } | CreditFail> {
+  const q = await buildQuote(core, ws, items, privacy.check, opts.maxFields);
   return "ok" in q ? q : { ok: true, quote: q.quote };
 }
 
@@ -155,9 +165,10 @@ export async function confirmUnlock(
   token: unknown,
   idempotencyKey: string,
   privacy: PrivacyPort,
+  opts: UnlockOptions = {},
 ): Promise<(Ok<ChargeResult> & { unlocked: number; alreadyUnlocked: number }) | (CreditFail & { quote?: Quote })> {
   const availability = privacy.check;
-  const first = await buildQuote(core, ws, items, availability);
+  const first = await buildQuote(core, ws, items, availability, opts.maxFields);
   if ("ok" in first) return first;
   if (typeof token !== "string" || token !== first.quote.token) return { ...creditFail("quote_changed", "The cost changed since you reviewed it. Check the new cost before confirming.", 409), quote: first.quote };
   if (first.newOnes.length === 0) return { ok: true, replayed: false, entryIds: [], charged: 0, balanceAfter: first.quote.balance, priceIds: [], unlocked: 0, alreadyUnlocked: first.quote.fieldsAlreadyUnlocked };
@@ -175,7 +186,7 @@ export async function confirmUnlock(
     lines: first.quote.lines.map((l) => ({ actionKey: l.action, quantity: l.fields })),
     // Re-quote inside each attempt: if a parallel request unlocked some fields, they're free now.
     check: async () => {
-      const q = await buildQuote(core, ws, items, availability);
+      const q = await buildQuote(core, ws, items, availability, opts.maxFields);
       if ("ok" in q) return q;
       if (q.quote.total > first.quote.total || q.quote.lines.some((l) => !agreed.includes(l.priceId))) return creditFail("quote_changed", "The cost changed since you reviewed it.", 409);
       current = q;
@@ -187,16 +198,19 @@ export async function confirmUnlock(
     after: (entryIds, priceIds) => {
       const byAction = new Map(current.quote.lines.map((l, i) => [l.action, { entryId: entryIds[i], priceId: priceIds[i] }]));
       const at = new Date().toISOString();
-      const rows = current.newOnes.map((n) => [ws, n.item.product, n.item.recordType, n.item.recordId, n.field, byAction.get(n.action)!.entryId, byAction.get(n.action)!.priceId, actor.id, at]);
+      const rows = current.newOnes.map((n) => [n.item.product, n.item.recordType, n.item.recordId, n.field, byAction.get(n.action)!.entryId, byAction.get(n.action)!.priceId]);
       const out: DbStatement[] = guard ? [guard] : [];
-      for (let i = 0; i < rows.length; i += 10) {
-        const chunk = rows.slice(i, i + 10);
+      // Bulk insert, 1,000 fields per statement (an export can unlock up to 20,000 at once).
+      for (let i = 0; i < rows.length; i += 1000)
         out.push(
           core
-            .prepare(`INSERT INTO unlocks (workspace_id, product, record_type, record_id, field, entry_id, price_id, unlocked_by, unlocked_at) VALUES ${chunk.map(() => "(?, ?, ?, ?, ?, ?, ?, ?, ?)").join(", ")}`)
-            .bind(...chunk.flat()),
+            .prepare(
+              `INSERT INTO unlocks (workspace_id, product, record_type, record_id, field, entry_id, price_id, unlocked_by, unlocked_at)
+               SELECT ?, value->>0, value->>1, value->>2, value->>3, value->>4, value->>5, ?, ? FROM json_each(?)`,
+            )
+            .bind(ws, actor.id, at, JSON.stringify(rows.slice(i, i + 1000))),
         );
-      }
+      if (opts.extra) out.push(...opts.extra(entryIds, current.quote.total));
       return out;
     },
   });

@@ -53,7 +53,9 @@ export type CreditErrorCode =
   | "not_found"
   | "invalid"
   | "quote_changed"
-  | "forbidden";
+  | "forbidden"
+  | "rate_limited"
+  | "expired";
 
 export type CreditFail = { ok: false; code: CreditErrorCode; message: string; status: number; detail?: Record<string, unknown> };
 export const creditFail = (code: CreditErrorCode, message: string, status = 400, detail?: Record<string, unknown>): CreditFail => ({ ok: false, code, message, status, detail });
