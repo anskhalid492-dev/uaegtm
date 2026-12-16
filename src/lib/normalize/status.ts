@@ -52,8 +52,9 @@ export type B2BNormalizeStatus = {
   product: "b2b";
   jobId: string | null;
   staged: number;
-  batch: (Omit<BatchRow, "counts"> & { counts: B2BCounts }) | null;
+  batch: (Omit<BatchRow, "counts"> & { counts: B2BCounts; preview?: number }) | null;
   contacts: number;
+  published: number;
   companies: number;
   groups: number;
   ruleVersion: number;
@@ -61,17 +62,18 @@ export type B2BNormalizeStatus = {
 
 /** The same, for a B2B dataset: draft contacts and companies, and review groups. Counts only. */
 export async function b2bNormalizeStatus(core: Db, b2b: Db, identity: Db | null, sourceId: string): Promise<B2BNormalizeStatus> {
-  const empty = { product: "b2b" as const, jobId: null, staged: 0, batch: null, contacts: 0, companies: 0, groups: 0, ruleVersion: RULESET_VERSION };
+  const empty = { product: "b2b" as const, jobId: null, staged: 0, batch: null, contacts: 0, published: 0, companies: 0, groups: 0, ruleVersion: RULESET_VERSION };
   const job = await core.prepare("SELECT id FROM import_jobs WHERE source_id = ? AND status = 'completed' ORDER BY created_at DESC LIMIT 1").bind(sourceId).first<{ id: string }>();
   if (!job) return empty;
   const batchId = await deterministicId("nb", job.id, String(RULESET_VERSION));
   const sk = sourceKey(sourceId);
-  const [staged, row, contacts, companies] = await Promise.all([
+  const [staged, row, contacts, published, companies] = await Promise.all([
     b2b.prepare("SELECT COUNT(*) AS n FROM staged_records WHERE job_id = ?").bind(job.id).first<{ n: number }>(),
     b2b.prepare("SELECT * FROM normalize_batches WHERE batch_id = ?").bind(batchId).first<BatchRow>(),
     b2b.prepare("SELECT COUNT(*) AS n FROM contacts WHERE origin_source_id = ? AND publish_status = 'draft'").bind(sk).first<{ n: number }>(),
+    b2b.prepare("SELECT COUNT(*) AS n FROM contacts WHERE origin_source_id = ? AND publish_status = 'published'").bind(sk).first<{ n: number }>(),
     b2b.prepare("SELECT COUNT(DISTINCT entity_id) AS n FROM b2b_provenance WHERE entity_type = 'company' AND source_id = ?").bind(sk).first<{ n: number }>(),
   ]);
   const groups = identity ? await identity.prepare("SELECT COUNT(*) AS n FROM match_groups WHERE entity_type IN ('contact','company') AND status = 'open'").first<{ n: number }>() : null;
-  return { ...empty, jobId: job.id, staged: staged?.n ?? 0, batch: row ? { ...row, counts: JSON.parse(row.counts) as B2BCounts } : null, contacts: contacts?.n ?? 0, companies: companies?.n ?? 0, groups: groups?.n ?? 0 };
+  return { ...empty, jobId: job.id, staged: staged?.n ?? 0, batch: row ? { ...row, counts: JSON.parse(row.counts) as B2BCounts } : null, contacts: contacts?.n ?? 0, published: published?.n ?? 0, companies: companies?.n ?? 0, groups: groups?.n ?? 0 };
 }

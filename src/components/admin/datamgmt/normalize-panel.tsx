@@ -50,6 +50,7 @@ export function NormalizePanel({ status, available, readiness }: { status: Norma
     status.product === "b2b"
       ? [
           ["Draft contacts", status.contacts],
+          ["Published contacts", status.published],
           ["Companies", status.companies],
           ["New contacts", c?.contactsCreated],
           ["Joined to an existing contact", c?.contactsLinked],
@@ -97,7 +98,7 @@ export function NormalizePanel({ status, available, readiness }: { status: Norma
       }
       actions={
         <span className="flex items-center gap-2">
-          {b && <StatusBadge tone={STATUS[b.status].tone}>{STATUS[b.status].label}</StatusBadge>}
+          {b && <StatusBadge tone={STATUS[b.status].tone}>{b.status === "published" && (b as { preview?: number }).preview ? "Published (staging preview)" : STATUS[b.status].label}</StatusBadge>}
           {action}
         </span>
       }
