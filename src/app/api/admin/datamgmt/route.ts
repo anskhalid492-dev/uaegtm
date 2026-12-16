@@ -7,6 +7,7 @@ import { importEnv } from "@/lib/imports/env";
 import { resolveItem, runChecks, type ResolveInput } from "@/lib/datamgmt/review";
 import type { Product } from "@/lib/data-sources/model";
 import { decideCandidate, decideGroup, markGroupDuplicate, undoDecision, undoGroup, type Decision, type GroupDecision } from "@/lib/identity/review";
+import { startB2BNormalize } from "@/lib/normalize/b2b-batch";
 import { cancelNormalize, startNormalize } from "@/lib/normalize/batch";
 import { correctField, type CorrectableField } from "@/lib/normalize/records";
 import { publicationReadiness, publishBatch } from "@/lib/normalize/publish";
@@ -35,14 +36,19 @@ export async function POST(request: Request) {
   }
   if (b.action === "normalize.start") {
     if (!env.identity || !env.normalizeWorkflow) return json({ error: "Normalising needs the identity database, which exists on staging only for now." }, 503);
-    const r = await startNormalize({ core: env.core, local: env.intakeFor("local") }, typeof b.jobId === "string" ? b.jobId : "", auth.email);
+    const jobId = typeof b.jobId === "string" ? b.jobId : "";
+    const job = await env.core.prepare("SELECT product FROM import_jobs WHERE id = ?").bind(jobId).first<{ product: Product }>();
+    if (!job) return json({ error: "Import not found." }, 404);
+    const product = job.product === "b2b" ? "b2b" : "local";
+    const r = product === "b2b" ? await startB2BNormalize({ core: env.core, b2b: env.intakeFor("b2b") }, jobId, auth.email) : await startNormalize({ core: env.core, local: env.intakeFor("local") }, jobId, auth.email);
     if (!r.ok) return json({ error: r.error }, 400);
     // A finished batch isn't run again; a new or resumed one gets a fresh background run.
-    if (r.status === "running") await env.normalizeWorkflow.create({ id: `${r.batchId}-${Date.now()}`, params: { batchId: r.batchId, actor: auth.email } });
+    if (r.status === "running") await env.normalizeWorkflow.create({ id: `${r.batchId}-${Date.now()}`, params: { batchId: r.batchId, actor: auth.email, product } });
     return json(r);
   }
   if (b.action === "normalize.cancel") {
-    const ok = await cancelNormalize(env.intakeFor("local"), typeof b.batchId === "string" ? b.batchId : "");
+    const id = typeof b.batchId === "string" ? b.batchId : "";
+    const ok = (await cancelNormalize(env.intakeFor("local"), id)) || (await cancelNormalize(env.intakeFor("b2b"), id));
     return ok ? json({ ok: true }) : json({ error: "Only a running step can be cancelled." }, 409);
   }
   const str = (v: unknown) => (typeof v === "string" ? v : "");

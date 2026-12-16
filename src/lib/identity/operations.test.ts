@@ -78,7 +78,7 @@ describe("reconciliation", () => {
     expect(r).toMatchObject({ status: "issues", repointedMerged: 1, missingOrganizations: 1, hiddenFromSearch: 1, danglingContactLinks: 1, danglingEntityLinks: 1, batchMismatches: 1 });
     expect(await n(d.local, "SELECT 1 - visible AS n FROM search_local WHERE location_id = ?", second.id)).toBe(1);
     expect(await n(d.local, "SELECT COUNT(*) AS n FROM locations WHERE id = ? AND organization_id = ?", gym.id, yoga.organization_id)).toBe(1);
-    expect(JSON.stringify(r)).not.toMatch(/555|@/); // ids and counts only
+    expect(JSON.stringify(r)).not.toMatch(/@|\+971|555 01/) /* contact values never appear (hex ids may contain "555") */; // ids and counts only
   });
 });
 
@@ -157,11 +157,11 @@ describe("publication", () => {
     // A (the kept record) is published, B (its duplicate) and the suppressed record are not.
     expect(rows.map((x) => (x as { name: string }).name).sort()).toEqual([dup.a!.name, "Yoga House"].sort());
     expect(rows.find((x) => (x as { name: string }).name === "Yoga House")).toMatchObject({ flags: FLAG_BITS.phone | FLAG_BITS.email, visible: 1 });
-    expect(JSON.stringify(rows)).not.toMatch(/555|@/);
+    expect(JSON.stringify(rows)).not.toMatch(/@|\+971|555 01/) /* contact values never appear (hex ids may contain "555") */;
     // Keywords come from the name and the category names; no contact values.
     const terms = (await d.local.prepare("SELECT term FROM search_local_words t JOIN search_local s ON s.doc = t.doc WHERE s.name = 'Yoga House'").all<{ term: string }>()).results.map((t) => t.term);
     expect(terms).toEqual(expect.arrayContaining(["yoga", "house"]));
-    expect(terms.join(" ")).not.toMatch(/555|@/);
+    expect(terms.join(" ")).not.toMatch(/@|\+971|555 01/) /* contact values never appear (hex ids may contain "555") */;
     expect(await publishBatch(d, d.batchId, "admin", { ok: true })).toEqual({ ok: true, published: 2, excluded: 2 });
     expect(await n(d.local, "SELECT COUNT(*) AS n FROM search_local")).toBe(2);
   });

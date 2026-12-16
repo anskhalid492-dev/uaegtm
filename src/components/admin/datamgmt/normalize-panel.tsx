@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button, Notice, Panel, StatusBadge } from "@/components/ui";
 import type { Check } from "@/lib/normalize/publish";
-import type { NormalizeStatus } from "@/lib/normalize/status";
+import type { B2BNormalizeStatus, NormalizeStatus } from "@/lib/normalize/status";
 import { adminPost } from "./api";
 
 const n = (x: number | undefined) => (x ?? 0).toLocaleString("en-US");
@@ -21,7 +21,7 @@ const STATUS: Record<string, { label: string; tone: "ok" | "warn" | "error" | "n
 };
 const CANDIDATE: Record<string, string> = { possible_duplicate: "Possible duplicates", possible_branch: "Possible branches", conflicting_identity: "Conflicting identities" };
 
-export function NormalizePanel({ status, available, readiness }: { status: NormalizeStatus; available: boolean; readiness: { ok: boolean; checks: Check[] } | null }) {
+export function NormalizePanel({ status, available, readiness }: { status: NormalizeStatus | B2BNormalizeStatus; available: boolean; readiness: { ok: boolean; checks: Check[] } | null }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -44,7 +44,37 @@ export function NormalizePanel({ status, available, readiness }: { status: Norma
     router.refresh();
   };
 
-  const c = b?.counts;
+  const b2b = status.product === "b2b";
+  const c = b?.counts as (Record<string, number | undefined> & { problems?: Record<string, number> }) | undefined;
+  const figures: [string, number | undefined][] =
+    status.product === "b2b"
+      ? [
+          ["Draft contacts", status.contacts],
+          ["Companies", status.companies],
+          ["New contacts", c?.contactsCreated],
+          ["Joined to an existing contact", c?.contactsLinked],
+          ["Updated (re-export)", c?.contactsUpdated],
+          ["Unchanged", c?.unchanged],
+          ["Role changes kept as history", c?.roleChanges],
+          ["Recycled work emails", c?.recycledEmails],
+          ["Older file (newer values kept)", c?.olderObservations],
+          ["Contact points", c?.contactPoints],
+          ["of which new", c?.newContactPoints],
+          ["Records left out (suppressed)", c?.suppressedRecords],
+          ["Contact values left out (suppressed)", c?.suppressedContacts],
+          ["Skipped (already published)", c?.alreadyPublished],
+          ["Skipped (no person)", c?.skippedNoPerson],
+        ]
+      : [
+          ["Draft businesses", status.drafts],
+          ["Added to an existing business", c?.linkedExisting],
+          ["Contact points", c?.contactPoints],
+          ["of which new", c?.newContactPoints],
+          ["Records left out (suppressed)", c?.suppressedRecords],
+          ["Contact values left out (suppressed)", c?.suppressedContacts],
+          ["Skipped (already published)", c?.alreadyPublished],
+          ["Skipped (no name)", c?.skippedNoName],
+        ];
   const problems = Object.entries(c?.problems ?? {}).sort((x, y) => y[1] - x[1]);
   const action =
     !b || b.status === "failed" || b.status === "cancelled" ? (
@@ -60,7 +90,11 @@ export function NormalizePanel({ status, available, readiness }: { status: Norma
   return (
     <Panel
       title="Normalise"
-      description={`Turns staged records into draft businesses with shared identities, using rule set v${status.ruleVersion}. Drafts are never searchable; publishing is a separate, later step.`}
+      description={
+        b2b
+          ? `Turns staged rows into draft contacts and companies (each company once), using rule set v${status.ruleVersion}. Never merges on a name. Drafts are never searchable or exportable.`
+          : `Turns staged records into draft businesses with shared identities, using rule set v${status.ruleVersion}. Drafts are never searchable; publishing is a separate, later step.`
+      }
       actions={
         <span className="flex items-center gap-2">
           {b && <StatusBadge tone={STATUS[b.status].tone}>{STATUS[b.status].label}</StatusBadge>}
@@ -80,36 +114,31 @@ export function NormalizePanel({ status, available, readiness }: { status: Norma
               Processed <strong>{n(c?.records)}</strong> of {n(status.staged)} staged records{running ? "…" : "."}
             </p>
             <dl className="grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-3">
-              {[
-                ["Draft businesses", status.drafts],
-                ["Added to an existing business", c?.linkedExisting],
-                ["Contact points", c?.contactPoints],
-                ["of which new", c?.newContactPoints],
-                ["Records left out (suppressed)", c?.suppressedRecords],
-                ["Contact values left out (suppressed)", c?.suppressedContacts],
-                ["Skipped (already published)", c?.alreadyPublished],
-                ["Skipped (no name)", c?.skippedNoName],
-              ].map(([label, v]) => (
+              {figures.map(([label, v]) => (
                 <div key={label as string} className="flex justify-between gap-3 border-b border-line py-1">
                   <dt className="text-muted">{label}</dt>
                   <dd className="tabular-nums">{n(v as number)}</dd>
                 </div>
               ))}
             </dl>
-            <div>
-              <h3 className="font-medium">Match candidates for review</h3>
-              {status.candidates.length ? (
-                <ul className="mt-1 list-inside list-disc text-muted">
-                  {status.candidates.map((x) => (
-                    <li key={x.kind}>
-                      {CANDIDATE[x.kind] ?? x.kind}: {n(x.n)}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="mt-1 text-muted">None. Nothing is ever merged automatically.</p>
-              )}
-            </div>
+            {status.product === "b2b" ? (
+              <p className="text-muted">Open review groups (shared work email, LinkedIn profile, domain or switchboard): {n(status.groups)}. Nothing is ever merged automatically.</p>
+            ) : (
+              <div>
+                <h3 className="font-medium">Match candidates for review</h3>
+                {status.candidates.length ? (
+                  <ul className="mt-1 list-inside list-disc text-muted">
+                    {status.candidates.map((x) => (
+                      <li key={x.kind}>
+                        {CANDIDATE[x.kind] ?? x.kind}: {n(x.n)}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-1 text-muted">None. Nothing is ever merged automatically.</p>
+                )}
+              </div>
+            )}
             {readiness && (b.status === "normalized" || b.status === "published") && (
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2">

@@ -17,17 +17,18 @@
 import { auditStatement } from "@/lib/audit/log";
 import type { Db, DbStatement } from "@/lib/db/types";
 import { dedupCandidates, dedupKey, encryptValue, type ContactKeys, type ContactKind } from "@/lib/identity/crypto";
-import { deterministicId, sha256Hex } from "@/lib/identity/ids";
+import { groupStatements } from "@/lib/identity/group-writes";
+import { deterministicId } from "@/lib/identity/ids";
 import type { JobMapping } from "@/lib/imports/mapping";
 import { hmacHex } from "@/lib/privacy/keys";
 import { checkSubjects, type PrivacyCtx, type Subject } from "@/lib/privacy/suppression";
-import { buildGeoIndex, similarity } from "@/lib/reference/geography";
-import { buildCategoryIndex } from "@/lib/reference/taxonomy";
+import { similarity } from "@/lib/reference/geography";
 import { sourceKey } from "@/lib/sources/key";
 import { normalizeB2B, type B2BContactPoint, type B2BDraft, type CompanyDraft, type Tag } from "./b2b";
 import { REAL_DATA_PROCESSING_APPROVED, type BatchStatus } from "./batch";
 import { encodeSocials } from "./compact";
 import { encodeDetail, type DetailStore } from "./provenance-store";
+import { referenceIndexes } from "./reference-cache";
 import { RULESET_VERSION } from "./rules";
 
 export type B2BDeps = { core: Db; b2b: Db; identity: Db; contactKeys: ContactKeys; privacy: PrivacyCtx; history: DetailStore; actor: string; now?: () => Date };
@@ -65,9 +66,42 @@ export function b2bDetailKey(sourceKey: string, jobId: string, ruleVersion: numb
   return `provenance/b2b/${sourceKey}/${jobId}/r${ruleVersion}/${part}.ndjson.gz`;
 }
 
-/** Dictionary ids for keywords and technologies: stable 52-bit numbers from (kind, name), so any chunk can insert without a lookup. */
-export async function tagId(t: Pick<Tag, "kind" | "name">): Promise<number> {
-  return parseInt((await sha256Hex(`${t.kind}\u0000${t.name}`)).slice(0, 13), 16);
+/**
+ * Dictionary ids for keywords and technologies: small sequential numbers (a company holds ~35 of them,
+ * so short ids matter for storage). Each isolate remembers the ids it has seen; only names it hasn't
+ * seen cost a read, and only names nobody has stored cost a write.
+ */
+const tagCache = new WeakMap<Db, Map<string, number>>();
+export async function tagIds(b2b: Db, tags: Iterable<Pick<Tag, "kind" | "name" | "label">>): Promise<Map<string, number>> {
+  let known = tagCache.get(b2b);
+  if (!known) tagCache.set(b2b, (known = new Map()));
+  const key = (t: { kind: string; name: string }) => `${t.kind}\u0000${t.name}`;
+  const want = new Map<string, Pick<Tag, "kind" | "name" | "label">>();
+  for (const t of tags) if (!known.has(key(t))) want.set(key(t), t);
+  const look = async (list: Pick<Tag, "kind" | "name" | "label">[]) => {
+    if (!list.length) return;
+    const { results } = await b2b
+      .prepare("SELECT id, kind, name FROM tags WHERE (kind, name) IN (SELECT value->>0, value->>1 FROM json_each(?))")
+      .bind(j(list.map((t) => [t.kind, t.name])))
+      .all<{ id: number; kind: string; name: string }>();
+    for (const r of results) {
+      known!.set(key(r), r.id);
+      want.delete(key(r));
+    }
+  };
+  await look([...want.values()]);
+  if (want.size) {
+    const { results } = await b2b
+      .prepare("INSERT INTO tags (kind, name, label) SELECT value->>0, value->>1, value->>2 FROM json_each(?) WHERE true ON CONFLICT DO NOTHING RETURNING id, kind, name")
+      .bind(j([...want.values()].map((t) => [t.kind, t.name, t.label])))
+      .all<{ id: number; kind: string; name: string }>();
+    for (const r of results) {
+      known.set(key(r), r.id);
+      want.delete(key(r));
+    }
+    await look([...want.values()]); // stored meanwhile by another run
+  }
+  return known;
 }
 
 export async function startB2BNormalize(deps: { core: Db; b2b: Db; now?: () => Date }, jobId: string, actor: string): Promise<{ ok: true; batchId: string; status: BatchStatus } | { ok: false; error: string }> {
@@ -107,8 +141,8 @@ const COMPANY_COLUMNS = ["name", "name_normalized", "alt_name", "domain", "linke
 type CompanyValues = Record<(typeof COMPANY_COLUMNS)[number], string | number | null>;
 const CONTACT_COLUMNS = ["first_name", "last_name", "full_name", "name_normalized", "linkedin_slug", "company_id", "title", "title_normalized", "seniority", "seniority_method", "function", "function_method", "department", "department_method", "country", "emirate", "place_id", "city", "email_status_source"] as const;
 
-async function companyValues(c: CompanyDraft): Promise<CompanyValues> {
-  const tags = c.tags.length ? j(await Promise.all(c.tags.map(tagId))) : null;
+function companyValues(c: CompanyDraft, ids: Map<string, number>): CompanyValues {
+  const tags = c.tags.length ? j(c.tags.map((t) => ids.get(`${t.kind}\u0000${t.name}`)).filter((x) => x !== undefined)) : null;
   return {
     name: c.name.slice(0, 300),
     name_normalized: c.nameNormalized,
@@ -265,6 +299,9 @@ export async function normalizeB2BChunk(deps: B2BDeps, batchId: string, limit = 
     return id;
   };
 
+  // Keyword and technology ids (usually all known already: no round trip).
+  const tagIdMap = await tagIds(deps.b2b, drafts.flatMap(({ d }) => d.company?.tags ?? []));
+
   // 3. Matching.
   const groups = new Map<string, { entity: "contact" | "company"; signal: GroupSignal; value: string; refs: Set<string> }>();
   const group = (entity: "contact" | "company", signal: GroupSignal, value: string, refs: string[]) => {
@@ -276,7 +313,7 @@ export async function normalizeB2BChunk(deps: B2BDeps, batchId: string, limit = 
   const pool: CompanyRow[] = [...companyRows];
 
   async function resolveCompany(c: CompanyDraft, s: Staged): Promise<string> {
-    const values = await companyValues(c);
+    const values = companyValues(c, tagIdMap);
     const similar = (r: CompanyRow, min: number) => similarity(r.name_normalized, c.nameNormalized) >= min || (!!r.alt_name && similarity(r.alt_name.toLowerCase(), c.nameNormalized) >= min);
     let hit: CompanyRow | undefined;
     if (c.linkedinSlug) {
@@ -455,21 +492,8 @@ export async function normalizeB2BChunk(deps: B2BDeps, batchId: string, limit = 
         .bind(observedAt, c.ref, j(c.keep)),
     );
   const real = [...groups.values()].filter((g) => g.refs.size >= 2);
-  for (const g of real) {
-    const id = await deterministicId("mg", g.entity, g.signal, g.value);
-    counts.groupMembers += g.refs.size;
-    idStmts.push(
-      deps.identity.prepare("INSERT INTO match_groups (id, entity_type, signal, members, created_at, updated_at) VALUES (?, ?, ?, 0, ?, ?) ON CONFLICT (id) DO NOTHING").bind(id, g.entity, g.signal, at, at),
-      deps.identity.prepare("INSERT INTO match_group_members (group_id, ref, added_at) SELECT ?, value, ? FROM json_each(?) WHERE true ON CONFLICT DO NOTHING").bind(id, at, j([...g.refs])),
-      deps.identity
-        .prepare(
-          `UPDATE match_groups SET status = CASE WHEN (SELECT COUNT(*) FROM match_group_members WHERE group_id = ?1) > members THEN 'open' ELSE status END,
-             members = (SELECT COUNT(*) FROM match_group_members WHERE group_id = ?1), updated_at = ?2
-           WHERE id = ?1 AND members <> (SELECT COUNT(*) FROM match_group_members WHERE group_id = ?1)`,
-        )
-        .bind(id, at),
-    );
-  }
+  for (const g of real) counts.groupMembers += g.refs.size;
+  idStmts.push(...groupStatements(deps.identity, await Promise.all(real.map(async (g) => ({ id: await deterministicId("mg", g.entity, g.signal, g.value), entityType: g.entity, signal: g.signal, refs: [...g.refs] }))), at));
   if (idStmts.length) await deps.identity.batch(idStmts);
 
   // 5. Per-field provenance detail to private R2, before the rows that point to it.
@@ -488,14 +512,6 @@ export async function normalizeB2BChunk(deps: B2BDeps, batchId: string, limit = 
 
   // 6. B2B DB: one atomic batch, checkpoint included.
   const stmts: DbStatement[] = [];
-  const tags = new Map<number, Tag>();
-  for (const p of plans) for (const t of p.d.company?.tags ?? []) tags.set(await tagId(t), t);
-  if (tags.size)
-    stmts.push(
-      deps.b2b
-        .prepare("INSERT INTO tags (id, kind, name, label) SELECT value->>0, value->>1, value->>2, value->>3 FROM json_each(?) WHERE true ON CONFLICT DO NOTHING")
-        .bind(j([...tags].map(([id, t]) => [id, t.kind, t.name, t.label]))),
-    );
   const newCompanies = [...companyWrites].filter(([, w]) => w.isNew).map(([id, w]) => ({ id, ...w.values }));
   if (newCompanies.length)
     stmts.push(
@@ -578,10 +594,16 @@ export async function normalizeB2BChunk(deps: B2BDeps, batchId: string, limit = 
         .bind(j(seenNeedingWrite), observedAt),
     );
   // Attribution: one row per entity and source record (detail in R2).
+  // A company gets its own row only from the record that created or filled it; every other row about
+  // it is already traceable through the contact's row (storage: one company row per person avoided).
   const prov: unknown[][] = [];
+  const attributed = new Set<string>();
   for (const p of changed) {
     prov.push(["contact", p.contactId, p.s.id, p.s.file_id, p.s.row_number, p.recordHash, p.linkMethod]);
-    if (p.companyId) prov.push(["company", p.companyId, p.s.id, p.s.file_id, p.s.row_number, p.recordHash, p.linkMethod === "own" ? "own" : "domain"]);
+    if (p.companyId && companyWrites.has(p.companyId) && !attributed.has(p.companyId)) {
+      attributed.add(p.companyId);
+      prov.push(["company", p.companyId, p.s.id, p.s.file_id, p.s.row_number, p.recordHash, companyWrites.get(p.companyId)!.isNew ? "own" : "domain"]);
+    }
   }
   if (prov.length)
     stmts.push(
@@ -611,21 +633,21 @@ function mergeCounts(a: B2BCounts, b: B2BCounts): B2BCounts {
   return out;
 }
 
-// Reference data changes rarely; one copy per job and isolate saves three reads per chunk.
-const contextCache = new Map<string, { at: number; value: Awaited<ReturnType<typeof readContext>> }>();
+// A completed job's mapping and date never change: kept per isolate (small, bounded).
+const jobCache = new Map<string, Promise<{ mapping: string | null; created_at: string } | null>>();
 async function loadContext(core: Db, jobId: string) {
-  const hit = contextCache.get(jobId);
-  if (hit && Date.now() - hit.at < 60_000) return hit.value;
-  const value = await readContext(core, jobId);
-  contextCache.set(jobId, { at: Date.now(), value });
-  if (contextCache.size > 20) contextCache.delete(contextCache.keys().next().value!);
-  return value;
-}
-async function readContext(core: Db, jobId: string) {
-  const [geo, categories, job] = await Promise.all([
-    buildGeoIndex(core),
-    buildCategoryIndex(core),
-    core.prepare("SELECT mapping, created_at FROM import_jobs WHERE id = ?").bind(jobId).first<{ mapping: string | null; created_at: string }>(),
+  const [{ geo, categories }, job] = await Promise.all([
+    referenceIndexes(core),
+    (() => {
+      let job = jobCache.get(jobId);
+      if (!job) {
+        job = core.prepare("SELECT mapping, created_at FROM import_jobs WHERE id = ?").bind(jobId).first<{ mapping: string | null; created_at: string }>();
+        job.catch(() => jobCache.delete(jobId));
+        jobCache.set(jobId, job);
+        if (jobCache.size > 50) jobCache.delete(jobCache.keys().next().value!);
+      }
+      return job;
+    })(),
   ]);
   const headerOf = new Map<string, string>();
   const mapping = job?.mapping ? (JSON.parse(job.mapping) as JobMapping) : null;

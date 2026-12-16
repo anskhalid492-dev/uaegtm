@@ -7,15 +7,22 @@ import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloud
 import type { Db } from "../lib/db/types";
 import { loadContactKeys } from "../lib/identity/crypto";
 import { privacySweep, reconcile, retention } from "../lib/identity/operations";
+import { normalizeB2BChunk } from "../lib/normalize/b2b-batch";
 import { failNormalize, normalizeChunk, type HistoryStore } from "../lib/normalize/batch";
 import type { JournalStore } from "../lib/privacy/journal";
 import { loadPrivacyKeys, type PrivacyKeyEnv } from "../lib/privacy/keys";
 import { yieldToSearch, type PressureKv } from "../lib/search/pressure";
 
-type Env = { DB: Db; LOCAL_DB: Db; IDENTITY_DB?: Db; FILES: JournalStore; KV?: PressureKv } & PrivacyKeyEnv;
+type Env = { DB: Db; LOCAL_DB: Db; B2B_DB: Db; IDENTITY_DB?: Db; FILES: JournalStore; KV?: PressureKv } & PrivacyKeyEnv;
 // A normalisation run, or the identity checks (nightly and on demand): privacy sweep, retention, reconciliation.
-type Params = { batchId: string; actor: string } | { kind: "maintenance"; actor: string };
+type Params = { batchId: string; actor: string; product?: "local" | "b2b" } | { kind: "maintenance"; actor: string };
 
+/**
+ * Records per step. Each chunk costs a fixed number of round trips whatever its size (bulk writes,
+ * C-53 §4), so larger chunks are faster; 250 keeps a step well inside 30 s of CPU and 1 MiB of result,
+ * and 1.5M records stay far below the 10,000-steps-per-instance limit (6,000 chunks + pauses).
+ */
+const CHUNK_SIZE = 250;
 const CHUNK_STEP = { retries: { limit: 5, delay: "10 seconds", backoff: "exponential" }, timeout: "10 minutes" } as const;
 
 export class NormalizeWorkflow extends WorkflowEntrypoint<Env, Params> {
@@ -27,7 +34,7 @@ export class NormalizeWorkflow extends WorkflowEntrypoint<Env, Params> {
     const [privacyKeys, contactKeys] = await Promise.all([loadPrivacyKeys(env), loadContactKeys(env)]);
     const missing = !env.IDENTITY_DB ? "the identity database isn't bound here" : !privacyKeys.ok ? privacyKeys.reason : !contactKeys.ok ? contactKeys.reason : null;
     if (missing || !env.IDENTITY_DB || !privacyKeys.ok || !contactKeys.ok) {
-      if ("batchId" in p) await step.do("fail", () => failNormalize(env.LOCAL_DB, p.batchId, `Not started: ${missing}. Nothing was written.`));
+      if ("batchId" in p) await step.do("fail", () => failNormalize(p.product === "b2b" ? env.B2B_DB : env.LOCAL_DB, p.batchId, `Not started: ${missing}. Nothing was written.`));
       else console.error("identity checks not started", { reason: missing });
       return;
     }
@@ -41,17 +48,19 @@ export class NormalizeWorkflow extends WorkflowEntrypoint<Env, Params> {
       return;
     }
     const batchId = p.batchId;
+    const b2b = p.product === "b2b";
+    const chunk = () => (b2b ? normalizeB2BChunk({ ...deps, b2b: env.B2B_DB }, batchId, CHUNK_SIZE) : normalizeChunk(deps, batchId, CHUNK_SIZE));
     try {
       for (let i = 0; ; i++) {
         // A cancelled batch stops at the next chunk (normalizeChunk returns done when not running).
-        const r = await step.do(`chunk ${i}`, CHUNK_STEP, () => normalizeChunk(deps, batchId));
+        const r = await step.do(`chunk ${i}`, CHUNK_STEP, chunk);
         if (r.done) break;
         // Customer searches come first: pause while search reports database pressure.
         if (i % 5 === 4) await yieldToSearch(step, env.KV, String(i));
       }
     } catch (e) {
       const message = e instanceof Error ? e.message : "The step failed.";
-      await step.do("fail", () => failNormalize(env.LOCAL_DB, batchId, message));
+      await step.do("fail", () => failNormalize(b2b ? env.B2B_DB : env.LOCAL_DB, batchId, message));
     }
   }
 }

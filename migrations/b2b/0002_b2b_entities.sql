@@ -18,7 +18,8 @@ CREATE TABLE normalize_batches (
 );
 
 -- Keywords and technologies: a dictionary; companies hold the ids (structured, filterable later
--- with one INSERT … SELECT into an index table; no filter index until approved, C-54 B).
+-- with one INSERT … SELECT into an index table; no filter index until approved, C-54 B). Small
+-- sequential ids: a company holds ~35, so their length matters for storage.
 CREATE TABLE tags (
   id    INTEGER PRIMARY KEY,
   kind  TEXT NOT NULL CHECK (kind IN ('keyword','technology')),

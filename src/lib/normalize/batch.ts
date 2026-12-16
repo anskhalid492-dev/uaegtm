@@ -17,8 +17,9 @@ import type { JobMapping } from "@/lib/imports/mapping";
 import { hmacHex } from "@/lib/privacy/keys";
 import { checkSubjects, type PrivacyCtx, type Subject } from "@/lib/privacy/suppression";
 import { storedClasses, suggestClass, type FieldClass } from "@/lib/reference/classify";
-import { buildGeoIndex, similarity } from "@/lib/reference/geography";
-import { buildCategoryIndex } from "@/lib/reference/taxonomy";
+import { similarity } from "@/lib/reference/geography";
+import { referenceIndexes } from "./reference-cache";
+import { groupStatements } from "@/lib/identity/group-writes";
 import { normalizeLocal, type ContactDraft, type LocationDraft } from "./local";
 import { encodeHours, encodeSocials } from "./compact";
 import { detailKey, encodeDetail, type DetailRow, type DetailStore } from "./provenance-store";
@@ -144,21 +145,34 @@ export async function normalizeChunk(deps: NormalizeDeps, batchId: string, limit
     subjects.set(`r:${s.id}`, { sourceRecords: [`${src}:${s.record_key}`, `${sk}:${s.record_key}`] });
     for (const c of d.contacts) subjects.set(`i:${c.kind}:${c.value}`, { identifiers: [{ kind: c.kind === "email" ? "email" : "phone", value: c.value }] });
   }
-  const blocked = await checkSubjects(deps.privacy, subjects);
-
-  // Existing locations this chunk may refer to: own ids (already published?) and shared external ids.
+  // Existing locations this chunk may refer to (own ids, shared external ids), their corrections and
+  // the contact points already stored: read together with the suppression check, in parallel.
   const ownIds = await Promise.all(drafts.map(({ s }) => deterministicId("loc", src, s.record_key)));
-  const ownExisting = await selectLocations(deps.local, "id", ownIds);
   const extKeys = drafts.flatMap(({ d }) => d.externalIds.map((e) => [e.system, e.value]));
-  const { results: extRows } = extKeys.length
-    ? await deps.local
-        .prepare(
-          `SELECT e.system, e.value, l.id, l.organization_id, l.name_normalized, l.publish_status, l.place_id, l.lat, l.lng, l.domain FROM external_ids e JOIN locations l ON l.id = e.location_id
-           WHERE (e.system, e.value) IN (SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?))`,
-        )
-        .bind(j(extKeys))
-        .all<Existing & { system: string; value: string }>()
-    : { results: [] };
+  const candidatesByValue = new Map<string, string[]>();
+  for (const { d } of drafts)
+    for (const c of d.contacts) {
+      const k = `${c.kind}:${c.value}`;
+      if (!candidatesByValue.has(k)) candidatesByValue.set(k, await dedupCandidates(deps.contactKeys, c.kind as ContactKind, c.value));
+    }
+  const allKeys = [...candidatesByValue.values()].flat();
+  const [blocked, ownExisting, { results: extRows }, { results: corr }, { results: found }] = await Promise.all([
+    checkSubjects(deps.privacy, subjects),
+    selectLocations(deps.local, "id", ownIds),
+    extKeys.length
+      ? deps.local
+          .prepare(
+            `SELECT e.system, e.value, l.id, l.organization_id, l.name_normalized, l.publish_status, l.place_id, l.lat, l.lng, l.domain FROM external_ids e JOIN locations l ON l.id = e.location_id
+             WHERE (e.system, e.value) IN (SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?))`,
+          )
+          .bind(j(extKeys))
+          .all<Existing & { system: string; value: string }>()
+      : Promise.resolve({ results: [] as (Existing & { system: string; value: string })[] }),
+    deps.local.prepare("SELECT location_id, field FROM location_corrections WHERE location_id IN (SELECT value FROM json_each(?))").bind(j(ownIds)).all<{ location_id: string; field: string }>(),
+    allKeys.length
+      ? deps.identity.prepare("SELECT id, dedup_key, value_enc FROM contact_points WHERE dedup_key IN (SELECT value FROM json_each(?))").bind(j(allKeys)).all<{ id: string; dedup_key: string; value_enc: string }>()
+      : Promise.resolve({ results: [] as { id: string; dedup_key: string; value_enc: string }[] }),
+  ]);
   const byExt = new Map(extRows.map((r) => [`${r.system}:${r.value}`, r as Existing]));
 
   const plans: Plan[] = [];
@@ -218,19 +232,11 @@ export async function normalizeChunk(deps: NormalizeDeps, batchId: string, limit
 
   // 2. Identity DB (one atomic batch).
   const allContacts = plans.flatMap((p) => p.contacts);
-  const candidatesByValue = new Map<string, string[]>();
-  for (const c of allContacts) {
-    const k = `${c.kind}:${c.value}`;
-    if (!candidatesByValue.has(k)) candidatesByValue.set(k, await dedupCandidates(deps.contactKeys, c.kind as ContactKind, c.value));
-  }
-  const allKeys = [...candidatesByValue.values()].flat();
-  const { results: found } = allKeys.length
-    ? await deps.identity.prepare("SELECT id, dedup_key, value_enc FROM contact_points WHERE dedup_key IN (SELECT value FROM json_each(?))").bind(j(allKeys)).all<{ id: string; dedup_key: string; value_enc: string }>()
-    : { results: [] };
   const idByKey = new Map(found.map((r) => [r.dedup_key, r.id]));
   const erased = new Set(found.filter((r) => r.value_enc === "").map((r) => r.id));
   const idStmts: DbStatement[] = [];
   const cpIdByValue = new Map<string, string>();
+  const newPoints: unknown[][] = [];
   for (const c of allContacts) {
     const k = `${c.kind}:${c.value}`;
     if (cpIdByValue.has(k)) continue;
@@ -250,57 +256,63 @@ export async function normalizeChunk(deps: NormalizeDeps, batchId: string, limit
     const cpId = await deterministicId("cp", dk.key);
     cpIdByValue.set(k, cpId);
     counts.newContactPoints++;
+    newPoints.push([cpId, c.kind, dk.key, dk.version, enc.enc, enc.version, c.kind === "email" ? null : c.lineType, c.kind === "email" ? null : c.country, c.kind === "email" ? c.emailDomain : null]);
+  }
+  // One statement per table for the whole chunk (rows as a JSON list).
+  if (newPoints.length)
     idStmts.push(
       deps.identity
         .prepare(
           `INSERT INTO contact_points (id, kind, dedup_key, dedup_key_version, value_enc, enc_key_version, line_type, country, email_domain, format_status, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'valid', ?, ?) ON CONFLICT (dedup_key) DO NOTHING`,
+           SELECT value->>0, value->>1, value->>2, value->>3, value->>4, value->>5, value->>6, value->>7, value->>8, 'valid', ?2, ?2 FROM json_each(?1) WHERE true ON CONFLICT (dedup_key) DO NOTHING`,
         )
-        .bind(cpId, c.kind, dk.key, dk.version, enc.enc, enc.version, c.kind === "email" ? null : c.lineType, c.kind === "email" ? null : c.country, c.kind === "email" ? c.emailDomain : null, at, at),
+        .bind(j(newPoints), at),
     );
-  }
   counts.contactPoints = cpIdByValue.size;
+  const orgs: unknown[][] = [];
+  const links: unknown[][] = [];
+  const entityLinks: unknown[][] = [];
   for (const p of plans) {
     for (const c of p.contacts) c.cpId = cpIdByValue.get(`${c.kind}:${c.value}`)!;
-    if (p.mode === "own" && p.orgId)
-      idStmts.push(
-        deps.identity
-          .prepare(
-            `INSERT INTO organizations (id, name_en, name_normalized, domain, origin_source_id, origin_record_key, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-             ON CONFLICT (origin_source_id, origin_record_key) DO UPDATE SET name_en = excluded.name_en, name_normalized = excluded.name_normalized, domain = excluded.domain, version = version + 1, updated_at = excluded.updated_at WHERE organizations.status = 'active'`,
-          )
-          .bind(p.orgId, p.d.name.slice(0, 300), p.d.nameNormalized || p.d.name.toLowerCase(), p.d.domain, sk, p.staged.record_key, at, at),
-      );
+    if (p.mode === "own" && p.orgId) orgs.push([p.orgId, p.d.name.slice(0, 300), p.d.nameNormalized || p.d.name.toLowerCase(), p.d.domain, p.staged.record_key]);
     const ownerRef = `local:${p.locId}`;
-    for (const c of p.contacts)
-      idStmts.push(
-        deps.identity
-          .prepare("INSERT INTO contact_links (contact_point_id, owner_type, owner_ref, role, source_id, source_record_key, created_at) VALUES (?, 'location', ?, 'main', ?, ?, ?) ON CONFLICT DO NOTHING")
-          .bind(c.cpId, ownerRef, sk, p.staged.record_key, at),
-      );
+    for (const c of p.contacts) links.push([c.cpId, ownerRef, p.staged.record_key]);
     // A second source joining an existing business is recorded as a link; a business's own first
     // source is already on the business row (origin source and record), so no link row repeats it.
-    if (p.mode === "linked")
+    // The reason is stored only when it says more than the method.
+    if (p.mode === "linked") entityLinks.push([await deterministicId("el", "location", src, p.staged.record_key), ownerRef, p.staged.record_key, p.linkReason ?? ""]);
+  }
+  if (orgs.length)
     idStmts.push(
       deps.identity
-        .prepare("INSERT INTO entity_links (id, entity_type, entity_ref, source_id, source_record_key, method, confidence, reason, decided_by, decided_at) VALUES (?, 'location', ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING")
-        // The reason is stored only when it says more than the method ("created": a new record).
-        .bind(await deterministicId("el", "location", src, p.staged.record_key), ownerRef, sk, p.staged.record_key, "external_id", 0.95, p.linkReason ?? "", deps.actor, at),
+        .prepare(
+          `INSERT INTO organizations (id, name_en, name_normalized, domain, origin_source_id, origin_record_key, created_at, updated_at) SELECT value->>0, value->>1, value->>2, value->>3, ?2, value->>4, ?3, ?3 FROM json_each(?1) WHERE true
+           ON CONFLICT (origin_source_id, origin_record_key) DO UPDATE SET name_en = excluded.name_en, name_normalized = excluded.name_normalized, domain = excluded.domain, version = version + 1, updated_at = excluded.updated_at WHERE organizations.status = 'active'`,
+        )
+        .bind(j(orgs), sk, at),
     );
-  }
+  if (links.length)
+    idStmts.push(
+      deps.identity
+        .prepare("INSERT INTO contact_links (contact_point_id, owner_type, owner_ref, role, source_id, source_record_key, created_at) SELECT value->>0, 'location', value->>1, 'main', ?2, value->>2, ?3 FROM json_each(?1) WHERE true ON CONFLICT DO NOTHING")
+        .bind(j(links), sk, at),
+    );
+  if (entityLinks.length)
+    idStmts.push(
+      deps.identity
+        .prepare("INSERT INTO entity_links (id, entity_type, entity_ref, source_id, source_record_key, method, confidence, reason, decided_by, decided_at) SELECT value->>0, 'location', value->>1, ?2, value->>2, 'external_id', 0.95, value->>3, ?3, ?4 FROM json_each(?1) WHERE true ON CONFLICT DO NOTHING")
+        .bind(j(entityLinks), sk, deps.actor, at),
+    );
   if (idStmts.length) await deps.identity.batch(idStmts);
 
   // 3. Local DB (one atomic batch): drafts and children; linked records add provenance only.
-  const { results: corr } = plans.length
-    ? await deps.local.prepare("SELECT location_id, field FROM location_corrections WHERE location_id IN (SELECT value FROM json_each(?))").bind(j(plans.map((p) => p.locId))).all<{ location_id: string; field: string }>()
-    : { results: [] };
   ctx.corrections = new Map();
   for (const c of corr) ctx.corrections.set(c.location_id, [...(ctx.corrections.get(c.location_id) ?? []), c.field]);
   const localStmts: DbStatement[] = [];
   await archiveHistory(deps, plans, sk, batch.batch_id, rows[0].id, at);
   const detail: DetailRow[] = [];
   const part = rows[0].id;
-  for (const p of plans) localStmts.push(...(await locationStatements(deps.local, p, sk, batch, ctx, at, p.recordHash, part, detail)));
+  localStmts.push(...(await locationWrites(deps.local, plans, sk, batch, ctx, at, part, detail)));
   // Per-field provenance detail goes to private R2 BEFORE the rows that point to it (a retry writes
   // the same object again; a row never points at a missing object).
   if (detail.length) await deps.history.put(detailKey(sk, batch.job_id, batch.rule_version, part), await encodeDetail(detail));
@@ -358,9 +370,8 @@ async function selectLocations(local: Db, column: "id", ids: string[]): Promise<
 
 type Ctx = Awaited<ReturnType<typeof loadContext>>;
 async function loadContext(core: Db, sourceId: string, jobId: string) {
-  const [geo, categories, stored, source, job] = await Promise.all([
-    buildGeoIndex(core),
-    buildCategoryIndex(core),
+  const [{ geo, categories }, stored, source, job] = await Promise.all([
+    referenceIndexes(core),
     storedClasses(core, sourceId),
     core.prepare("SELECT usage_permission FROM data_sources WHERE id = ?").bind(sourceId).first<{ usage_permission: string }>(),
     core.prepare("SELECT mapping FROM import_jobs WHERE id = ?").bind(jobId).first<{ mapping: string | null }>(),
@@ -383,79 +394,100 @@ function valueOf(d: LocationDraft, field: string): unknown {
   return key[field] ? d[key[field]] : null;
 }
 
-async function locationStatements(local: Db, p: Plan, src: string, batch: BatchRow, ctx: Ctx, at: string, recordHash: string, part: number, detail: DetailRow[]): Promise<DbStatement[]> {
-  const { d, locId, staged } = p;
+/**
+ * All of a chunk's Local DB writes as a fixed number of statements (one per table, rows as a JSON list),
+ * whatever the chunk size: statement count, not rows, is what made large chunks slow (C-53 §4).
+ */
+async function locationWrites(local: Db, plans: Plan[], src: string, batch: BatchRow, ctx: Ctx, at: string, part: number, detail: DetailRow[]): Promise<DbStatement[]> {
   const out: DbStatement[] = [];
-  const own = p.mode === "own";
-  if (own) {
-    // Compact formats (storage plan D): see compact.ts.
-    const hours = encodeHours(d.hours);
-    const socials = encodeSocials(d.socials);
+  const rows: unknown[][] = [];
+  const corrected: string[] = [];
+  const replaced: string[] = [];
+  const cats: unknown[][] = [];
+  const exts: unknown[][] = [];
+  const attrs: unknown[][] = [];
+  const prov: unknown[][] = [];
+  for (const p of plans) {
+    const { d, locId, staged } = p;
+    const own = p.mode === "own";
+    if (own) {
+      // Compact formats (storage plan D): see compact.ts.
+      rows.push([locId, p.orgId, staged.record_key, d.name, d.nameNormalized || d.name.toLowerCase(), d.emirateCode, d.placeId, d.address, d.street, d.lat, d.lng, d.businessStatus, d.description, d.website, d.domain, encodeHours(d.hours), encodeSocials(d.socials), p.recordHash, d.ruleVersion]);
+      if (ctx.corrections.has(locId)) corrected.push(locId);
+      // Children of a changed draft are replaced; new records have none, so nothing is deleted.
+      if (p.existed) replaced.push(locId);
+      for (const c of d.categories) cats.push([locId, c.nodeId, c.isPrimary ? 1 : 0, c.sourceTerm]);
+      for (const e of d.externalIds) exts.push([e.system, e.value, locId]);
+      for (const a of d.attributes) attrs.push([locId, a.key, a.value, a.type]);
+    }
+    // Field history: one row per business per source record. A linked record's values are kept as
+    // alternatives (selected = 0): the existing value is never overwritten by the newest one.
+    const fields: Record<string, { c: string | null; h: string; l: string; p: string; v: string }> = {};
+    const add = (field: string, from: string | null, target: string | null, hash: string, verification: "unverified" | "format_valid") => {
+      const header = target ? (ctx.headerOf.get(target) ?? null) : from;
+      const cls = ctx.classOf(header, target);
+      fields[field] = { c: header, h: hash, l: cls.licence, p: cls.privacy, v: verification };
+    };
+    for (const o of d.origins) {
+      const isTarget = /^business\./.test(o.from);
+      add(o.field, isTarget ? null : o.from, isTarget ? o.from : null, (await sha256Hex(j(valueOf(d, o.field)))).slice(0, 16), "unverified");
+    }
+    // Contact values: the contact point id stands in for the value (no readable or guessable hash).
+    for (const c of p.contacts) add(`contact:${c.cpId}`, null, c.fields[0], c.cpId, "format_valid");
+    // D1 keeps the attribution and the count of fields whose licence isn't 'permitted' (C-09 check);
+    // the per-field detail goes to R2 with the chunk (detail_part names the object).
+    detail.push({ location_id: locId, source_id: src, staged_record_id: staged.id, fields });
+    const restricted = Object.values(fields).filter((f) => f.l !== "permitted").length;
+    prov.push([locId, staged.id, staged.file_id, staged.row_number, d.ruleVersion, staged.updated_at, p.recordHash, own ? 1 : 0, restricted]);
+  }
+  if (rows.length)
     out.push(
       local
         .prepare(
           `INSERT INTO locations (id, organization_id, origin_source_id, origin_record_key, name, name_normalized, emirate_code, place_id, address, street, lat, lng, business_status, description, website, domain, hours, socials, record_hash, batch_id, rule_version, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           SELECT value->>0, value->>1, ?2, value->>2, value->>3, value->>4, value->>5, value->>6, value->>7, value->>8, value->>9, value->>10, value->>11, value->>12, value->>13, value->>14, value->>15, value->>16, value->>17, ?3, value->>18, ?4, ?4 FROM json_each(?1) WHERE true
            ON CONFLICT (origin_source_id, origin_record_key) DO UPDATE SET organization_id = COALESCE(excluded.organization_id, locations.organization_id), name = excluded.name, name_normalized = excluded.name_normalized, emirate_code = excluded.emirate_code, place_id = excluded.place_id,
              address = excluded.address, street = excluded.street, lat = excluded.lat, lng = excluded.lng, business_status = excluded.business_status, description = excluded.description, website = excluded.website, domain = excluded.domain,
              hours = excluded.hours, socials = excluded.socials, record_hash = excluded.record_hash, batch_id = excluded.batch_id, rule_version = excluded.rule_version, version = locations.version + 1, updated_at = excluded.updated_at
            WHERE locations.publish_status = 'draft'`,
         )
-        .bind(locId, p.orgId, src, staged.record_key, d.name, d.nameNormalized || d.name.toLowerCase(), d.emirateCode, d.placeId, d.address, d.street, d.lat, d.lng, d.businessStatus, d.description, d.website, d.domain, hours, socials, recordHash, batch.batch_id, d.ruleVersion, at, at),
+        .bind(j(rows), src, batch.batch_id, at),
     );
-    // Admin corrections win over source values (they survive every re-normalisation).
-    if (ctx.corrections.has(locId))
-      out.push(
-        local
-          .prepare(
-            `UPDATE locations SET
-               name = COALESCE((SELECT value FROM location_corrections WHERE location_id = ?1 AND field = 'name'), name),
-               business_status = COALESCE((SELECT value FROM location_corrections WHERE location_id = ?1 AND field = 'business_status'), business_status),
-               place_id = CASE WHEN EXISTS (SELECT 1 FROM location_corrections WHERE location_id = ?1 AND field = 'place_id') THEN (SELECT value FROM location_corrections WHERE location_id = ?1 AND field = 'place_id') ELSE place_id END,
-               website = CASE WHEN EXISTS (SELECT 1 FROM location_corrections WHERE location_id = ?1 AND field = 'website') THEN (SELECT value FROM location_corrections WHERE location_id = ?1 AND field = 'website') ELSE website END
-             WHERE id = ?1`,
-          )
-          .bind(locId),
-      );
-    // Children of a changed draft are replaced; new records have none, so nothing is deleted.
-    if (p.existed) {
-      out.push(local.prepare("DELETE FROM location_categories WHERE location_id = ?").bind(locId));
-      out.push(local.prepare("DELETE FROM external_ids WHERE location_id = ?").bind(locId));
-      out.push(local.prepare("DELETE FROM location_attributes WHERE location_id = ? AND source_id = ?").bind(locId, src));
-    }
-    for (const c of d.categories) out.push(local.prepare("INSERT INTO location_categories (location_id, node_id, is_primary, source_term) VALUES (?, ?, ?, ?)").bind(locId, c.nodeId, c.isPrimary ? 1 : 0, c.sourceTerm));
-    // An identifier already held by another location stays there (that pair is a review item).
-    for (const e of d.externalIds) out.push(local.prepare("INSERT INTO external_ids (system, value, location_id) VALUES (?, ?, ?) ON CONFLICT DO NOTHING").bind(e.system, e.value, locId));
-    for (const a of d.attributes) out.push(local.prepare("INSERT INTO location_attributes (location_id, key, value, value_type, source_id) VALUES (?, ?, ?, ?, ?)").bind(locId, a.key, a.value, a.type, src));
-  }
-  // Field history: one row per business per source record. A linked record's values are kept as
-  // alternatives (selected = 0): the existing value is never overwritten by the newest one.
-  const fields: Record<string, { c: string | null; h: string; l: string; p: string; v: string }> = {};
-  const add = (field: string, from: string | null, target: string | null, hash: string, verification: "unverified" | "format_valid") => {
-    const header = target ? (ctx.headerOf.get(target) ?? null) : from;
-    const cls = ctx.classOf(header, target);
-    fields[field] = { c: header, h: hash, l: cls.licence, p: cls.privacy, v: verification };
-  };
-  for (const o of d.origins) {
-    const isTarget = /^business\./.test(o.from);
-    add(o.field, isTarget ? null : o.from, isTarget ? o.from : null, (await sha256Hex(j(valueOf(d, o.field)))).slice(0, 16), "unverified");
-  }
-  // Contact values: the contact point id stands in for the value (no readable or guessable hash).
-  for (const c of p.contacts) add(`contact:${c.cpId}`, null, c.fields[0], c.cpId, "format_valid");
-  // D1 keeps the attribution and the count of fields whose licence isn't 'permitted' (C-09 check);
-  // the per-field detail goes to R2 with the chunk (detail_part names the object).
-  detail.push({ location_id: locId, source_id: src, staged_record_id: staged.id, fields });
-  const restricted = Object.values(fields).filter((f) => f.l !== "permitted").length;
-  out.push(
-    local
-      .prepare(
-        `INSERT INTO location_provenance (location_id, source_id, staged_record_id, job_id, file_id, row_number, rule_version, observed_at, record_hash, selected, fields, detail_part, restricted, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '{}', ?, ?, ?)
-         ON CONFLICT (location_id, source_id, staged_record_id) DO UPDATE SET job_id = excluded.job_id, file_id = excluded.file_id, row_number = excluded.row_number, rule_version = excluded.rule_version,
-           observed_at = excluded.observed_at, record_hash = excluded.record_hash, selected = excluded.selected, fields = '{}', detail_part = excluded.detail_part, restricted = excluded.restricted, updated_at = excluded.updated_at`,
-      )
-      .bind(locId, src, staged.id, batch.job_id, staged.file_id, staged.row_number, d.ruleVersion, staged.updated_at, recordHash, own ? 1 : 0, part, restricted, at),
-  );
+  // Admin corrections win over source values (they survive every re-normalisation).
+  if (corrected.length)
+    out.push(
+      local
+        .prepare(
+          `UPDATE locations SET
+             name = COALESCE((SELECT value FROM location_corrections c WHERE c.location_id = locations.id AND field = 'name'), name),
+             business_status = COALESCE((SELECT value FROM location_corrections c WHERE c.location_id = locations.id AND field = 'business_status'), business_status),
+             place_id = CASE WHEN EXISTS (SELECT 1 FROM location_corrections c WHERE c.location_id = locations.id AND field = 'place_id') THEN (SELECT value FROM location_corrections c WHERE c.location_id = locations.id AND field = 'place_id') ELSE place_id END,
+             website = CASE WHEN EXISTS (SELECT 1 FROM location_corrections c WHERE c.location_id = locations.id AND field = 'website') THEN (SELECT value FROM location_corrections c WHERE c.location_id = locations.id AND field = 'website') ELSE website END
+           WHERE id IN (SELECT value FROM json_each(?))`,
+        )
+        .bind(j(corrected)),
+    );
+  if (replaced.length)
+    out.push(
+      local.prepare("DELETE FROM location_categories WHERE location_id IN (SELECT value FROM json_each(?))").bind(j(replaced)),
+      local.prepare("DELETE FROM external_ids WHERE location_id IN (SELECT value FROM json_each(?))").bind(j(replaced)),
+      local.prepare("DELETE FROM location_attributes WHERE location_id IN (SELECT value FROM json_each(?)) AND source_id = ?").bind(j(replaced), src),
+    );
+  if (cats.length) out.push(local.prepare("INSERT INTO location_categories (location_id, node_id, is_primary, source_term) SELECT value->>0, value->>1, value->>2, value->>3 FROM json_each(?) WHERE true ON CONFLICT DO NOTHING").bind(j(cats)));
+  // An identifier already held by another location stays there (that pair is a review item).
+  if (exts.length) out.push(local.prepare("INSERT INTO external_ids (system, value, location_id) SELECT value->>0, value->>1, value->>2 FROM json_each(?) WHERE true ON CONFLICT DO NOTHING").bind(j(exts)));
+  if (attrs.length) out.push(local.prepare("INSERT INTO location_attributes (location_id, key, value, value_type, source_id) SELECT value->>0, value->>1, value->>2, value->>3, ?2 FROM json_each(?1) WHERE true ON CONFLICT DO NOTHING").bind(j(attrs), src));
+  if (prov.length)
+    out.push(
+      local
+        .prepare(
+          `INSERT INTO location_provenance (location_id, source_id, staged_record_id, job_id, file_id, row_number, rule_version, observed_at, record_hash, selected, fields, detail_part, restricted, updated_at)
+           SELECT value->>0, ?2, value->>1, ?3, value->>2, value->>3, value->>4, value->>5, value->>6, value->>7, '{}', ?4, value->>8, ?5 FROM json_each(?1) WHERE true
+           ON CONFLICT (location_id, source_id, staged_record_id) DO UPDATE SET job_id = excluded.job_id, file_id = excluded.file_id, row_number = excluded.row_number, rule_version = excluded.rule_version,
+             observed_at = excluded.observed_at, record_hash = excluded.record_hash, selected = excluded.selected, fields = '{}', detail_part = excluded.detail_part, restricted = excluded.restricted, updated_at = excluded.updated_at`,
+        )
+        .bind(j(prov), src, batch.job_id, part, at),
+    );
   return out;
 }
 
@@ -483,33 +515,40 @@ async function writeCandidates(deps: NormalizeDeps, plans: Plan[], conflicts: { 
     for (const r of refs) groups.get(k)!.refs.add(r);
   };
   const locs = new Map<string, Loc>();
-  // Shared contact points (across every product that links them): the value itself is never used,
-  // only the contact point id.
+  // Shared contact points (across every product that links them; only the contact point id is used,
+  // never the value), and every existing business with the same domain or normalised name (bounded):
+  // three reads in parallel.
   const cpIds = [...new Set(plans.flatMap((p) => p.contacts.map((c) => c.cpId)))];
-  const cpOwners = new Map<string, { kind: string; refs: string[] }>();
-  if (cpIds.length) {
-    const { results } = await deps.identity
-      .prepare("SELECT l.contact_point_id, l.owner_ref, c.kind FROM contact_links l JOIN contact_points c ON c.id = l.contact_point_id WHERE l.contact_point_id IN (SELECT value FROM json_each(?)) AND l.owner_type = 'location'")
-      .bind(j(cpIds))
-      .all<{ contact_point_id: string; owner_ref: string; kind: string }>();
-    for (const r of results) {
-      if (!cpOwners.has(r.contact_point_id)) cpOwners.set(r.contact_point_id, { kind: r.kind, refs: [] });
-      cpOwners.get(r.contact_point_id)!.refs.push(r.owner_ref);
-    }
-    for (const [cp, o] of cpOwners) if (o.refs.some((r) => mine.has(r))) join(`shared_${o.kind}` as GroupSignal, cp, o.refs);
-  }
-  // Same domain or same normalised name: every existing business with that value (bounded read).
   const own = plans.filter((p) => p.mode === "own");
-  for (const [col, signal] of [
-    ["domain", "shared_domain"],
-    ["name_normalized", "same_name"],
-  ] as const) {
+  const byValue = (col: "domain" | "name_normalized") => {
     const values = [...new Set(own.map((p) => (col === "domain" ? p.d.domain : p.d.nameNormalized)).filter((v): v is string => !!v))];
-    if (!values.length) continue;
-    const { results } = await deps.local
-      .prepare(`SELECT id, organization_id, name_normalized, publish_status, place_id, lat, lng, domain, ${col} AS v FROM locations WHERE ${col} IN (SELECT value FROM json_each(?)) AND publish_status <> 'withdrawn' LIMIT 5000`)
-      .bind(j(values))
-      .all<Existing & { v: string }>();
+    return values.length
+      ? deps.local
+          .prepare(`SELECT id, organization_id, name_normalized, publish_status, place_id, lat, lng, domain, ${col} AS v FROM locations WHERE ${col} IN (SELECT value FROM json_each(?)) AND publish_status <> 'withdrawn' LIMIT 5000`)
+          .bind(j(values))
+          .all<Existing & { v: string }>()
+      : Promise.resolve({ results: [] as (Existing & { v: string })[] });
+  };
+  const [owned, sameDomain, sameName] = await Promise.all([
+    cpIds.length
+      ? deps.identity
+          .prepare("SELECT l.contact_point_id, l.owner_ref, c.kind FROM contact_links l JOIN contact_points c ON c.id = l.contact_point_id WHERE l.contact_point_id IN (SELECT value FROM json_each(?)) AND l.owner_type = 'location'")
+          .bind(j(cpIds))
+          .all<{ contact_point_id: string; owner_ref: string; kind: string }>()
+      : Promise.resolve({ results: [] as { contact_point_id: string; owner_ref: string; kind: string }[] }),
+    byValue("domain"),
+    byValue("name_normalized"),
+  ]);
+  const cpOwners = new Map<string, { kind: string; refs: string[] }>();
+  for (const r of owned.results) {
+    if (!cpOwners.has(r.contact_point_id)) cpOwners.set(r.contact_point_id, { kind: r.kind, refs: [] });
+    cpOwners.get(r.contact_point_id)!.refs.push(r.owner_ref);
+  }
+  for (const [cp, o] of cpOwners) if (o.refs.some((r) => mine.has(r))) join(`shared_${o.kind}` as GroupSignal, cp, o.refs);
+  for (const [{ results }, signal] of [
+    [sameDomain, "shared_domain"],
+    [sameName, "same_name"],
+  ] as const) {
     const by = new Map<string, string[]>();
     for (const r of results) {
       locs.set(`local:${r.id}`, { ...r, ref: `local:${r.id}` });
@@ -524,26 +563,8 @@ async function writeCandidates(deps: NormalizeDeps, plans: Plan[], conflicts: { 
   let groupMembers = 0;
   const real = [...groups.values()].filter((g) => g.refs.size >= 2);
   const ids = await Promise.all(real.map((g) => deterministicId("mg", "location", g.signal, g.value)));
-  const { results: known } = real.length ? await deps.identity.prepare("SELECT id FROM match_groups WHERE id IN (SELECT value FROM json_each(?))").bind(j(ids)).all<{ id: string }>() : { results: [] };
-  const exists = new Set(known.map((r) => r.id));
-  for (const [i, g] of real.entries()) {
-    const id = ids[i];
-    // An existing group only needs this chunk's members; a new one gets everyone sharing the value.
-    const refs = exists.has(id) ? [...g.refs].filter((r) => mine.has(r)) : [...g.refs];
-    if (!refs.length) continue;
-    groupMembers += refs.length;
-    stmts.push(
-      deps.identity.prepare("INSERT INTO match_groups (id, entity_type, signal, members, created_at, updated_at) VALUES (?, 'location', ?, 0, ?, ?) ON CONFLICT (id) DO NOTHING").bind(id, g.signal, at, at),
-      deps.identity.prepare("INSERT INTO match_group_members (group_id, ref, added_at) SELECT ?, value, ? FROM json_each(?) WHERE true ON CONFLICT DO NOTHING").bind(id, at, j(refs)),
-      deps.identity
-        .prepare(
-          `UPDATE match_groups SET status = CASE WHEN (SELECT COUNT(*) FROM match_group_members WHERE group_id = ?1) > members THEN 'open' ELSE status END,
-             members = (SELECT COUNT(*) FROM match_group_members WHERE group_id = ?1), updated_at = ?2
-           WHERE id = ?1 AND members <> (SELECT COUNT(*) FROM match_group_members WHERE group_id = ?1)`, // no write when nobody joined
-        )
-        .bind(id, at),
-    );
-  }
+  for (const g of real) groupMembers += [...g.refs].filter((r) => mine.has(r)).length;
+  stmts.push(...groupStatements(deps.identity, real.map((g, i) => ({ id: ids[i], entityType: "location", signal: g.signal, refs: [...g.refs] })), at));
 
   // Pairs for strong signals only, each new record keeping its strongest few.
   const partners = new Map<string, Map<string, Set<string>>>(); // mine ref → other ref → signals
@@ -562,6 +583,7 @@ async function writeCandidates(deps: NormalizeDeps, plans: Plan[], conflicts: { 
   const missing = [...new Set([...partners.keys(), ...[...partners.values()].flatMap((m) => [...m.keys()])])].filter((r) => !locs.has(r));
   if (missing.length) for (const [id, l] of await selectLocations(deps.local, "id", missing.map((r) => r.slice(6)))) locs.set(`local:${id}`, { ...l, ref: `local:${id}` });
   let pairs = 0;
+  const pairRows: unknown[][] = [];
   for (const [x, others] of partners) {
     const la = locs.get(x);
     if (!la) continue;
@@ -582,13 +604,15 @@ async function writeCandidates(deps: NormalizeDeps, plans: Plan[], conflicts: { 
     }
     for (const f of found.sort((p, q) => q.confidence - p.confidence).slice(0, MAX_PAIRS_PER_RECORD)) {
       pairs++;
-      stmts.push(
-        deps.identity
-          .prepare("INSERT INTO match_candidates (id, kind, entity_type, a_ref, b_ref, signals, confidence, created_at) VALUES (?, ?, 'location', ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING")
-          .bind(await deterministicId("mc", f.kind, f.a, f.b), f.kind, f.a, f.b, j(f.sig), f.confidence, at),
-      );
+      pairRows.push([await deterministicId("mc", f.kind, f.a, f.b), f.kind, f.a, f.b, j(f.sig), f.confidence]);
     }
   }
+  if (pairRows.length)
+    stmts.push(
+      deps.identity
+        .prepare("INSERT INTO match_candidates (id, kind, entity_type, a_ref, b_ref, signals, confidence, created_at) SELECT value->>0, value->>1, 'location', value->>2, value->>3, value->>4, value->>5, ?2 FROM json_each(?1) WHERE true ON CONFLICT DO NOTHING")
+        .bind(j(pairRows), at),
+    );
   if (stmts.length) await deps.identity.batch(stmts);
   return { pairs, groupMembers };
 }
