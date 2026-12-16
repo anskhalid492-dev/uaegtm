@@ -1,0 +1,406 @@
+{
+ "rows": 20000,
+ "note": "SQLite dbstat page bytes on the real schema (node:sqlite). D1 adds its own small overhead per database.",
+ "asGenerated": {
+  "businesses": 19851,
+  "rows": {
+   "contactPoints": 9106,
+   "contactLinks": 31665,
+   "matchCandidates": 22642,
+   "matchGroups": 7527,
+   "groupMembers": 56201,
+   "organizations": 0,
+   "provenance": 20000,
+   "staged": 0
+  },
+  "local": {
+   "total": 42377216,
+   "perBusiness": 2135,
+   "tables": [
+    {
+     "name": "locations",
+     "bytes": 12185600,
+     "perBusiness": 614
+    },
+    {
+     "name": "location_provenance",
+     "bytes": 5222400,
+     "perBusiness": 263
+    },
+    {
+     "name": "search_local",
+     "bytes": 4562944,
+     "perBusiness": 230
+    },
+    {
+     "name": "search_local_words",
+     "bytes": 2883584,
+     "perBusiness": 145
+    },
+    {
+     "name": "external_ids_location",
+     "bytes": 2822144,
+     "perBusiness": 142
+    },
+    {
+     "name": "external_ids",
+     "bytes": 2805760,
+     "perBusiness": 141
+    },
+    {
+     "name": "location_categories",
+     "bytes": 1622016,
+     "perBusiness": 82
+    },
+    {
+     "name": "search_local_categories",
+     "bytes": 1187840,
+     "perBusiness": 60
+    },
+    {
+     "name": "locations_batch",
+     "bytes": 1015808,
+     "perBusiness": 51
+    },
+    {
+     "name": "location_provenance_selected",
+     "bytes": 1003520,
+     "perBusiness": 51
+    },
+    {
+     "name": "sqlite_autoindex_locations_2",
+     "bytes": 974848,
+     "perBusiness": 49
+    },
+    {
+     "name": "search_local_emirate",
+     "bytes": 884736,
+     "perBusiness": 45
+    },
+    {
+     "name": "location_categories_primary",
+     "bytes": 884736,
+     "perBusiness": 45
+    },
+    {
+     "name": "sqlite_autoindex_search_local_1",
+     "bytes": 827392,
+     "perBusiness": 42
+    },
+    {
+     "name": "sqlite_autoindex_locations_1",
+     "bytes": 798720,
+     "perBusiness": 40
+    },
+    {
+     "name": "search_local_place",
+     "bytes": 770048,
+     "perBusiness": 39
+    },
+    {
+     "name": "search_local_sort",
+     "bytes": 745472,
+     "perBusiness": 38
+    },
+    {
+     "name": "locations_name",
+     "bytes": 638976,
+     "perBusiness": 32
+    },
+    {
+     "name": "locations_domain",
+     "bytes": 438272,
+     "perBusiness": 22
+    },
+    {
+     "name": "sqlite_schema",
+     "bytes": 16384,
+     "perBusiness": 1
+    }
+   ]
+  },
+  "identity": {
+   "total": 27467776,
+   "perBusiness": 1384,
+   "tables": [
+    {
+     "name": "match_candidates",
+     "bytes": 6348800,
+     "perBusiness": 320
+    },
+    {
+     "name": "match_group_members",
+     "bytes": 6082560,
+     "perBusiness": 306
+    },
+    {
+     "name": "contact_links",
+     "bytes": 5279744,
+     "perBusiness": 266
+    },
+    {
+     "name": "contact_links_owner",
+     "bytes": 2949120,
+     "perBusiness": 149
+    },
+    {
+     "name": "contact_points",
+     "bytes": 2473984,
+     "perBusiness": 125
+    },
+    {
+     "name": "match_candidates_status",
+     "bytes": 1699840,
+     "perBusiness": 86
+    },
+    {
+     "name": "match_groups",
+     "bytes": 913408,
+     "perBusiness": 46
+    },
+    {
+     "name": "sqlite_autoindex_contact_points_2",
+     "bytes": 745472,
+     "perBusiness": 38
+    },
+    {
+     "name": "sqlite_autoindex_contact_points_1",
+     "bytes": 360448,
+     "perBusiness": 18
+    },
+    {
+     "name": "sqlite_autoindex_match_groups_1",
+     "bytes": 303104,
+     "perBusiness": 15
+    },
+    {
+     "name": "match_groups_review",
+     "bytes": 139264,
+     "perBusiness": 7
+    },
+    {
+     "name": "entity_links",
+     "bytes": 36864,
+     "perBusiness": 2
+    },
+    {
+     "name": "sqlite_schema",
+     "bytes": 16384,
+     "perBusiness": 1
+    },
+    {
+     "name": "entity_links_entity",
+     "bytes": 16384,
+     "perBusiness": 1
+    },
+    {
+     "name": "entity_links_active",
+     "bytes": 16384,
+     "perBusiness": 1
+    }
+   ]
+  },
+  "stagedBytesPerBusiness": 0
+ },
+ "distinct": {
+  "businesses": 19851,
+  "rows": {
+   "contactPoints": 15355,
+   "contactLinks": 15355,
+   "matchCandidates": 2350,
+   "matchGroups": 1002,
+   "groupMembers": 27109,
+   "organizations": 0,
+   "provenance": 20000,
+   "staged": 0
+  },
+  "local": {
+   "total": 42323968,
+   "perBusiness": 2132,
+   "tables": [
+    {
+     "name": "locations",
+     "bytes": 12185600,
+     "perBusiness": 614
+    },
+    {
+     "name": "location_provenance",
+     "bytes": 5218304,
+     "perBusiness": 263
+    },
+    {
+     "name": "search_local",
+     "bytes": 4558848,
+     "perBusiness": 230
+    },
+    {
+     "name": "search_local_words",
+     "bytes": 2887680,
+     "perBusiness": 145
+    },
+    {
+     "name": "external_ids",
+     "bytes": 2809856,
+     "perBusiness": 142
+    },
+    {
+     "name": "external_ids_location",
+     "bytes": 2801664,
+     "perBusiness": 141
+    },
+    {
+     "name": "location_categories",
+     "bytes": 1605632,
+     "perBusiness": 81
+    },
+    {
+     "name": "search_local_categories",
+     "bytes": 1171456,
+     "perBusiness": 59
+    },
+    {
+     "name": "locations_batch",
+     "bytes": 1011712,
+     "perBusiness": 51
+    },
+    {
+     "name": "location_provenance_selected",
+     "bytes": 1003520,
+     "perBusiness": 51
+    },
+    {
+     "name": "sqlite_autoindex_locations_2",
+     "bytes": 974848,
+     "perBusiness": 49
+    },
+    {
+     "name": "location_categories_primary",
+     "bytes": 905216,
+     "perBusiness": 46
+    },
+    {
+     "name": "search_local_emirate",
+     "bytes": 880640,
+     "perBusiness": 44
+    },
+    {
+     "name": "sqlite_autoindex_search_local_1",
+     "bytes": 827392,
+     "perBusiness": 42
+    },
+    {
+     "name": "sqlite_autoindex_locations_1",
+     "bytes": 819200,
+     "perBusiness": 41
+    },
+    {
+     "name": "search_local_place",
+     "bytes": 749568,
+     "perBusiness": 38
+    },
+    {
+     "name": "search_local_sort",
+     "bytes": 733184,
+     "perBusiness": 37
+    },
+    {
+     "name": "locations_name",
+     "bytes": 638976,
+     "perBusiness": 32
+    },
+    {
+     "name": "locations_domain",
+     "bytes": 438272,
+     "perBusiness": 22
+    },
+    {
+     "name": "sqlite_schema",
+     "bytes": 16384,
+     "perBusiness": 1
+    }
+   ]
+  },
+  "identity": {
+   "total": 14249984,
+   "perBusiness": 718,
+   "tables": [
+    {
+     "name": "contact_points",
+     "bytes": 4198400,
+     "perBusiness": 211
+    },
+    {
+     "name": "match_group_members",
+     "bytes": 2973696,
+     "perBusiness": 150
+    },
+    {
+     "name": "contact_links",
+     "bytes": 2551808,
+     "perBusiness": 129
+    },
+    {
+     "name": "contact_links_owner",
+     "bytes": 1417216,
+     "perBusiness": 71
+    },
+    {
+     "name": "sqlite_autoindex_contact_points_2",
+     "bytes": 1265664,
+     "perBusiness": 64
+    },
+    {
+     "name": "match_candidates",
+     "bytes": 708608,
+     "perBusiness": 36
+    },
+    {
+     "name": "sqlite_autoindex_contact_points_1",
+     "bytes": 593920,
+     "perBusiness": 30
+    },
+    {
+     "name": "match_candidates_status",
+     "bytes": 180224,
+     "perBusiness": 9
+    },
+    {
+     "name": "match_groups",
+     "bytes": 126976,
+     "perBusiness": 6
+    },
+    {
+     "name": "sqlite_autoindex_match_groups_1",
+     "bytes": 40960,
+     "perBusiness": 2
+    },
+    {
+     "name": "entity_links",
+     "bytes": 36864,
+     "perBusiness": 2
+    },
+    {
+     "name": "match_groups_review",
+     "bytes": 20480,
+     "perBusiness": 1
+    },
+    {
+     "name": "sqlite_schema",
+     "bytes": 16384,
+     "perBusiness": 1
+    },
+    {
+     "name": "entity_links_entity",
+     "bytes": 16384,
+     "perBusiness": 1
+    },
+    {
+     "name": "entity_links_active",
+     "bytes": 16384,
+     "perBusiness": 1
+    }
+   ]
+  },
+  "stagedBytesPerBusiness": 0
+ }
+}

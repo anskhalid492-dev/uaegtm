@@ -1,0 +1,67 @@
+{
+ "businesses": 240,
+ "perBusiness": {
+  "import": {
+   "local": {
+    "written": 6.2,
+    "read": 8.9
+   },
+   "identity": {
+    "written": 0,
+    "read": 0
+   },
+   "core": {
+    "written": 0.4,
+    "read": 0.8
+   }
+  },
+  "normalize": {
+   "local": {
+    "written": 13.7,
+    "read": 20.5
+   },
+   "identity": {
+    "written": 11.4,
+    "read": 32
+   },
+   "core": {
+    "written": 0,
+    "read": 1.3
+   }
+  },
+  "renormalizeUnchanged": {
+   "local": {
+    "written": 0,
+    "read": 14.1
+   },
+   "identity": {
+    "written": 0,
+    "read": 1.6
+   },
+   "core": {
+    "written": 0,
+    "read": 1.3
+   }
+  },
+  "publish": {
+   "local": {
+    "written": 11.7,
+    "read": 21.1
+   },
+   "identity": {
+    "written": 0,
+    "read": 7.8
+   },
+   "core": {
+    "written": 0,
+    "read": 0
+   }
+  }
+ },
+ "totalWrittenPerBusiness": 43.4,
+ "sizeBytes": {
+  "local": 1748992,
+  "identity": 458752,
+  "core": 815104
+ }
+}
