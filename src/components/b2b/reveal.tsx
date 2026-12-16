@@ -338,7 +338,8 @@ export function BulkReveal({
         onClose={() => setOpen(false)}
         onDone={(m) => {
           setOpen(false);
-          onDone(m);
+          // Search results show only what is on file; the full values are on each profile.
+          onDone(`${m} Open a profile to see the full details.`);
         }}
       />
     </span>
