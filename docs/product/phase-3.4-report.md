@@ -1,6 +1,16 @@
 # Phase 3.4 report: reveals, exports and B2B integrity
 
-Status: **Draft**, awaiting the founder's staging verification (C-56, C-57). Production unchanged: reveals and exports are locked there in code (`PRODUCTION_ACTIVATION_APPROVED = false`), and real-data records are refused until L3.
+Status: **Verified on staging by the founder (2026-12-16)**; awaiting the founder's approval of Phase 3.4 as complete (C-56, C-57). Production unchanged: reveals and exports are locked there in code (`PRODUCTION_ACTIVATION_APPROVED = false`), and real-data records are refused until L3.
+
+## 0. Staging verification (founder, 2026-12-16, build `2084c86`)
+Reported by the founder on staging, with synthetic data and test prices:
+- Switches: with reveals off, the server refused a reveal; after switching on, the controls appeared.
+- Price: with the email reveal price disabled, the reveal was refused; after enabling a test price (1 credit), it went through.
+- Reveal: bulk reveal from People search; the full email then showed on the person's profile.
+- Export: a selection exported to CSV, the file downloaded and opened.
+- Re-download: from the Exports page, the same export downloaded again.
+
+Not separately reported: the admin "Recent exports" view, and an interrupted download on staging (both covered by automated tests). One fix came out of the check: after a bulk reveal in search, the message now says the full details are on each profile (`2084c86`).
 
 ## 1. What was built
 - **B2B integrity:** nightly consistency checks (reconcile, privacy sweep, retention) and batch withdrawal with a reason (audit-logged).

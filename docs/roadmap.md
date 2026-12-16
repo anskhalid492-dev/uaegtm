@@ -78,7 +78,8 @@ Bounded D1 search with precomputed and labelled counts, protections and strict s
 - [x] Tests: unit (masking, switches, production lock, credits, suppression, real-data refusal), D1 engine (double-click concurrency, cross-workspace isolation, 0019 upgrade with data)
 - [x] Streamed CSV exports (C-57 settlement): list or selection, preview and quote, atomic charge + unlocks + export row, batches of 250 with suppression per batch, leases, free re-downloads for 7 days, id lists deleted after 7 days, Exports page, admin monitoring
 - [x] Performance at 100/1k/5k/10k on the real D1 engine ([§9.7](product/phase-3.4-proposal.md)); browser tests for reveals and exports
-- [ ] Founder's staging verification, then the completion report
+- [x] Founder's staging verification (2026-12-16): reveal, profile value, export, download, free re-download ([report](product/phase-3.4-report.md))
+- [ ] Founder's approval of Phase 3.4 as complete
 
 ### Post-launch improvements (recorded 2026-12-16, C-51)
 - Faster combined-filter and keyword counts (measured 662–865 ms server p95 at 1M; results never wait for them). Must stay bounded, labelled and rate limited meanwhile.
