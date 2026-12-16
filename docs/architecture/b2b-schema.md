@@ -1,6 +1,6 @@
 # B2B schema: professional contacts and companies (Phase 3.3)
 
-Status: **Proposed** (2026-12-16), for founder approval before implementation (C-53 §2).
+Status: **Confirmed** (C-54, 2026-12-16) with the founder's requirements; §6 records them in the design.
 Based on the measured sample profile ([b2b-sample-2026-12-16.md](../data/profiles/b2b-sample-2026-12-16.md)): one flat row per person with the company repeated; keys = person LinkedIn URL + work email, company domain + company LinkedIn URL; person location = country; company location = headquarters (often abroad); company switchboard phone only; no personal phones, no seniority, no job history.
 
 ## 1. Three entities, linked without duplication
@@ -55,3 +55,12 @@ The sample has ≈ 1 company per contact (large multinationals with one UAE cont
 
 ## 5. What this deliberately leaves out
 No identity `people` rows (A), no technology filter table (B), no per-employee copy of company phones, no separate seniority/function tables (codes are fixed lists in code and reference data).
+
+## 6. Approved requirements reflected in the design (C-54)
+- **Kinds of contact information** (identity `contact_links.role`, owner types `contact` and `company` added): `work_email` (an individual's work address), `generic_email` (role addresses such as info@/sales@, linked to the **company**, never shown as the person's), `direct_phone` (a person's own number, when a source gives one), `switchboard` (company main number, linked to the company), `shared` (one value used by several businesses: a review signal). A company number is never presented as someone's direct phone.
+- **Recycled work emails:** an address that later appears on a different person is not merged: the old link gets `valid_to` (the export date it stopped being seen) and both people form a review group.
+- **Shared domains, branches, subsidiaries:** a domain can be shared (group domains, hosting); company matching uses domain *and* company LinkedIn slug, and a disagreement makes a review item, never a merge. Branch/subsidiary relations use the existing reviewed `org_relationships`.
+- **Value layers:** original value as given (`title`, names, provenance detail in R2), normalised value (`*_normalized`, slugs, domains), derived value with method (`seniority`/`function`/`department` + `*_method` = `source` or `rule`), source-reported verification (`email_status_source`), UAEGTM verification (identity `contact_points.verification_status`).
+- **Filters:** contact name, title (keyword index), seniority, function, department, emirate, city (`place_id`), email available, email verification status (source claim or UAEGTM result, labelled), phone available, LinkedIn available; company name, industry, sub-industry (taxonomy child when a source provides it), employee count (range) and size band, annual revenue (range, "as reported"), HQ country/emirate/city, domain, founded year, company type, LinkedIn available. Columns for sub-industry, founded year and company type exist but stay empty for sources that don't provide them; filters appear only for data present. Flags and codes are filtered from the search row (no extra indexes beyond the search design).
+- **Keywords and technologies:** a `tags` dictionary (id, kind keyword/technology, normalised name, label) and an integer id list on the company row (`tag_ids`). Structured and normalised; a later filter only needs one `INSERT … SELECT` from the id lists into an index table, no reshaping.
+- **Source registration:** ownership "internal team", collection method as declared, `usage_permission` stays pending until approved; publication separately gated.

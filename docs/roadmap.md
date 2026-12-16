@@ -73,6 +73,7 @@ Bounded D1 search with precomputed and labelled counts, protections and strict s
 ### Post-launch improvements (recorded 2026-12-16, C-51)
 - Faster combined-filter and keyword counts (measured 662–865 ms server p95 at 1M; results never wait for them). Must stay bounded, labelled and rate limited meanwhile.
 - Cold starts beyond the straightforward reductions, if real customer usage shows a need.
+- Technology and keyword filters for B2B companies (data already stored structured, C-54).
 
 ## Phase 4: Commercial launch
 Second payment provider; pricing pages; transactional emails; marketing site; load and security review; explicit go-live approval for payments.
