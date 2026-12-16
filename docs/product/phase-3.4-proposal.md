@@ -142,7 +142,7 @@ Also needed before any real B2B data can be published: the B2B side of the night
    Values are decrypted only for fields the workspace is entitled to. A failed attempt shows a generic error; nothing internal and no values are logged.
 4. **Audit:** each download attempt records when it started, the rows written, when it ended and how: `completed` (the server wrote the last byte and closed the stream), `interrupted` (the browser disconnected), or `failed` (database or Worker error).
 
-### 9.3 Settlement and retry policy (P-17: for your approval)
+### 9.3 Settlement and retry policy (approved as C-57, 2026-12-16)
 Over HTTP the server can't know that a browser saved the whole file. So the charge pays for the **permanent workspace unlock of the fields**, committed in step 2 before streaming, and **downloading again is free**:
 
 | What happens | Credits |
@@ -159,6 +159,14 @@ Over HTTP the server can't know that a browser saved the whole file. So the char
 - It is available for 7 days, after which "Download again" makes a new export at no cost for fields already unlocked.
 
 This 7-day window applies only to the list of record identifiers, never to a file.
+
+**Safeguards required by the founder (C-57), and how they are built:**
+1. **Minimum identifiers, owning workspace only, deleted after 7 days.** `exports.record_ids` holds only record ids (`ct_…`/`co_…`). Downloads require a session, membership of the export's workspace (`exports.create`), and that the export was started by the same user. The 15-minute cron sets `record_ids` to NULL and the status to `expired` once `valid_until` has passed; a download of an expired export is refused (410) even before the cron runs.
+2. **Suppression before every batch and every re-download.** Each batch of 250 asks the suppression service (with the privacy-guard reconcile) first; suppressed or no-longer-published records are left out and counted in `rows_suppressed`.
+3. **Fixed records and fields.** A re-download reads the stored id list and field names; the request carries no records or fields, so nothing can be added or changed. Contact values are only written for fields the workspace has unlocked.
+4. **Interrupted stays interrupted.** An attempt is `completed` only when the server wrote the last row and closed the stream; a cancelled stream is `interrupted`, an error `failed`, and a lease that runs out without either (Worker stopped) is marked `interrupted` by the cron. The export keeps its charge; retries charge nothing.
+5. **New export after expiry.** Fields already unlocked are free (they are workspace unlocks, and `platform.csv_export` costs 0), so a new export of the same records only charges fields never unlocked.
+6. **Nothing of the file is kept.** No CSV, values, contents or fingerprints in R2, D1, KV, caches or logs; tests check every D1 table and KV key after an export.
 
 **Why not hold the credits and settle only when the download completes?** A completion signal can't be trusted, so that approach would either charge for undelivered data or let a customer stream every value and disconnect before the last byte to avoid paying. Committing the unlocks first avoids both. Refunds remain the existing admin refund tool, logged.
 
