@@ -33,7 +33,7 @@ export default async function DataAccessPage() {
   const appEnv = (env as unknown as { APP_ENV?: string }).APP_ENV;
   const core = await getCoreDb();
   const since = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-30 days')";
-  const [settings, usage, exportsRows, audit] = await Promise.all([
+  const [settings, usage, exportsRows, audit, recent] = await Promise.all([
     getAccess(core),
     core
       .prepare(
@@ -58,6 +58,15 @@ export default async function DataAccessPage() {
         "SELECT id, at, actor, detail FROM admin_audit_log WHERE action = 'settings.data_access_changed' ORDER BY id DESC LIMIT 20",
       )
       .all<{ id: number; at: string; actor: string; detail: string | null }>(),
+    // Abuse monitoring (C-56 §9.5): metadata only, never record ids or values on screen.
+    core
+      .prepare(
+        `SELECT e.id, e.created_at, e.kind, e.fields, e.records_included, e.records_excluded, e.credits_charged, e.status, w.name AS workspace, u.email,
+                SUM(d.outcome = 'completed') AS completed, SUM(d.outcome = 'interrupted') AS interrupted, SUM(d.outcome = 'failed') AS failed
+         FROM exports e JOIN workspaces w ON w.id = e.workspace_id LEFT JOIN "user" u ON u.id = e.user_id LEFT JOIN export_downloads d ON d.export_id = e.id
+         GROUP BY e.id ORDER BY e.created_at DESC LIMIT 50`,
+      )
+      .all<{ id: string; created_at: string; kind: string; fields: string; records_included: number; records_excluded: number; credits_charged: number; status: string; workspace: string; email: string | null; completed: number | null; interrupted: number | null; failed: number | null }>(),
   ]);
   const exp = new Map(exportsRows.results.map((r) => [r.workspace_id, r]));
   const rows: UsageRow[] = usage.results.map((r) => ({
@@ -130,7 +139,25 @@ export default async function DataAccessPage() {
           .
         </p>
       </div>
-      <DataAccessPanel initial={settings} usage={rows} audit={auditRows} />
+      <DataAccessPanel
+        initial={settings}
+        usage={rows}
+        audit={auditRows}
+        recent={recent.results.map((r) => {
+          const fields = JSON.parse(r.fields) as string[];
+          return {
+            id: r.id,
+            created: formatUaeTime(r.created_at),
+            workspace: r.workspace,
+            user: r.email ?? "(deleted user)",
+            what: `${r.records_included.toLocaleString("en-US")} ${r.kind}${fields.length ? ` + ${fields.join(", ")}` : ""}`,
+            excluded: r.records_excluded,
+            credits: r.credits_charged,
+            downloads: `${r.completed ?? 0} completed · ${r.interrupted ?? 0} interrupted · ${r.failed ?? 0} failed`,
+            status: r.status,
+          };
+        })}
+      />
     </>
   );
 }

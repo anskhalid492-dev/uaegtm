@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState, Notice, PageHeader, Panel } from "@/components/ui";
+import { ExportButton } from "@/components/b2b/export";
 import { ListActions, RemoveItem } from "@/components/lists/list-manage";
+import { dataAccessFor } from "@/lib/access/server";
 import { resolveRefs, type Resolved } from "@/lib/lists/resolve";
 import { listItems } from "@/lib/lists/service";
 import { privacyGuard, searchEnv } from "@/lib/search/env";
@@ -24,6 +26,8 @@ export default async function ListPage({ params, searchParams }: { params: Promi
     items = null; // the privacy check couldn't run: show nothing rather than risk a removed record
   }
   const l = r.list;
+  const access = await dataAccessFor(core);
+  const exportable = access.exports && l.itemCount > 0 && (l.kind === "people" || l.kind === "companies");
   return (
     <div className="space-y-6">
       <p className="text-sm">
@@ -31,7 +35,15 @@ export default async function ListPage({ params, searchParams }: { params: Promi
           ← Lists
         </Link>
       </p>
-      <PageHeader title={l.name} description={`${l.itemCount.toLocaleString("en-US")} records · ${l.visibility === "workspace" ? "Shared with your workspace" : "Only you can see this list"}`} actions={l.canManage ? <ListActions workspaceId={ws} listId={l.id} name={l.name} /> : undefined} />
+      <PageHeader title={l.name} description={`${l.itemCount.toLocaleString("en-US")} records · ${l.visibility === "workspace" ? "Shared with your workspace" : "Only you can see this list"}`} actions={
+          exportable || l.canManage ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {exportable && <ExportButton workspaceId={ws} kind={l.kind as "people" | "companies"} listId={l.id} />}
+              {l.canManage && <ListActions workspaceId={ws} listId={l.id} name={l.name} />}
+            </div>
+          ) : undefined
+        }
+      />
       <Panel>
         {items === null ? (
           <Notice tone="warn" title="Temporarily unavailable">We couldn&rsquo;t load this list right now. Reload in a moment.</Notice>

@@ -11,8 +11,6 @@ import { SignOutButton } from "./sign-out-button";
 
 export const dynamic = "force-dynamic";
 
-const SOON = ["Exports"];
-
 const toSwitcher = (w: Workspace, role: Role): SwitcherWorkspace => ({ id: w.id, name: w.name, initials: initials(w.name), role: ROLE_LABELS[role], suspended: w.status !== "active" });
 
 export default async function CustomerLayout({ children }: { children: React.ReactNode }) {
@@ -50,17 +48,12 @@ export default async function CustomerLayout({ children }: { children: React.Rea
               <NavLink href="/app/companies">Companies</NavLink>
               <NavLink href="/app/search">Local businesses</NavLink>
               <NavLink href="/app/lists">Lists</NavLink>
+              {role && can(role, "exports.create") && <NavLink href="/app/exports">Exports</NavLink>}
               {role && can(role, "credits.view") && <NavLink href="/app/credits">Credits &amp; usage</NavLink>}
               {role && can(role, "members.view") && <NavLink href="/app/settings/team">Team</NavLink>}
               <NavLink href="/app/settings">Settings</NavLink>
             </>
           )}
-          {SOON.map((n) => (
-            <span key={n} className="hidden items-center justify-between gap-3 rounded px-2.5 py-2 text-sm text-muted lg:flex">
-              {n}
-              <span className="text-xs">Soon</span>
-            </span>
-          ))}
         </nav>
         <div className="space-y-2 border-t border-line pt-4 lg:mt-auto">
           <p className="truncate text-sm font-medium" title={session.user.email}>

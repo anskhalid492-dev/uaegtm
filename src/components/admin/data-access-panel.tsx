@@ -7,6 +7,7 @@ import type { AccessSettings } from "@/lib/access/settings";
 
 export type UsageRow = { workspaceId: string; name: string; emails: number; phones: number; exports: number; exportedRecords: number; last: string };
 export type AuditRow = { id: number; at: string; actor: string; changes: string };
+export type RecentExport = { id: string; created: string; workspace: string; user: string; what: string; excluded: number; credits: number; downloads: string; status: string };
 
 type NumKey = Exclude<keyof AccessSettings, "revealsEnabled" | "exportsEnabled">;
 const LIMITS: [NumKey, string, string][] = [
@@ -17,12 +18,12 @@ const LIMITS: [NumKey, string, string][] = [
   ["concurrentDownloadsPerUser", "Downloads at once per user", "1 to 5."],
   ["concurrentDownloadsPerWorkspace", "Downloads at once per workspace", "1 to 20."],
   ["exportRequestsPerMinute", "Export requests per user per minute", "1 to 60."],
-  ["redownloadDays", "Free re-download window (days)", "How long the same export can be downloaded again without a new charge. 1 to 30."],
+  ["redownloadDays", "Free re-download window (days)", "How long the same export can be downloaded again without a new charge. Its record list is deleted afterwards. 1 to 7."],
 ];
 
 const n = (v: number) => v.toLocaleString("en-US");
 
-export function DataAccessPanel({ initial, usage, audit }: { initial: AccessSettings; usage: UsageRow[]; audit: AuditRow[] }) {
+export function DataAccessPanel({ initial, usage, audit, recent }: { initial: AccessSettings; usage: UsageRow[]; audit: AuditRow[]; recent: RecentExport[] }) {
   const router = useRouter();
   const [reveals, setReveals] = useState(initial.revealsEnabled);
   const [exportsOn, setExportsOn] = useState(initial.exportsEnabled);
@@ -50,6 +51,16 @@ export function DataAccessPanel({ initial, usage, audit }: { initial: AccessSett
     { key: "exports", header: "Exports", align: "right", sortValue: (r) => r.exports, render: (r) => n(r.exports) },
     { key: "records", header: "Records exported", align: "right", sortValue: (r) => r.exportedRecords, render: (r) => n(r.exportedRecords) },
     { key: "last", header: "Last reveal (UAE)", sortValue: (r) => r.last, render: (r) => r.last },
+  ];
+  const recentCols: Column<RecentExport>[] = [
+    { key: "created", header: "Created (UAE)", render: (r) => r.created },
+    { key: "workspace", header: "Workspace", sortValue: (r) => r.workspace, render: (r) => r.workspace },
+    { key: "user", header: "User", sortValue: (r) => r.user, render: (r) => r.user },
+    { key: "what", header: "Contents", render: (r) => r.what },
+    { key: "excluded", header: "Left out", align: "right", render: (r) => n(r.excluded) },
+    { key: "credits", header: "Credits", align: "right", sortValue: (r) => r.credits, render: (r) => n(r.credits) },
+    { key: "downloads", header: "Downloads", render: (r) => r.downloads },
+    { key: "status", header: "Status", render: (r) => (r.status === "expired" ? "Expired (record list deleted)" : r.status === "downloaded" ? "Downloaded" : "Confirmed") },
   ];
   const auditCols: Column<AuditRow>[] = [
     { key: "at", header: "When (UAE)", render: (r) => r.at },
@@ -80,6 +91,9 @@ export function DataAccessPanel({ initial, usage, audit }: { initial: AccessSett
       </Panel>
       <Panel title="Usage, last 30 days" description="Counts only. Contact values are never shown here.">
         <DataTable caption="Reveal and export usage per workspace, last 30 days" columns={usageCols} rows={usage} rowKey={(r) => r.workspaceId} empty={{ title: "No reveals or exports yet", body: "Usage appears here once a workspace reveals a field or exports records." }} />
+      </Panel>
+      <Panel title="Recent exports" description="The last 50 exports on the platform, for spotting unusual activity. Metadata only: no record identifiers, values or files.">
+        <DataTable caption="Recent exports" columns={recentCols} rows={recent} rowKey={(r) => r.id} empty={{ title: "No exports yet", body: "Exports appear here when customers confirm them." }} />
       </Panel>
       <Panel title="Settings history" description="The last 20 changes to this page.">
         <DataTable caption="Changes to reveal and export settings" columns={auditCols} rows={audit} rowKey={(r) => String(r.id)} empty={{ title: "No changes yet", body: "Saved changes appear here with who made them." }} />

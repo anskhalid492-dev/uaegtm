@@ -1,6 +1,7 @@
 // Phase 3.3 end to end on a local Worker: synthetic B2B data (fictional values only, C-49) → import →
 // Normalise → publish as a non-production preview → People/Companies search → profiles → save and lists.
 import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
@@ -178,6 +179,7 @@ test("synthetic B2B: publish as preview, search, open profiles, save and build a
   // The customer reveals a company's main phone: preview, confirm, value shown; a second reveal is free.
   await page.goto("/app/companies");
   let phoneShown = false;
+  let revealedRow = -1;
   let previewBody: Record<string, unknown> | null = null;
   page.on("request", (r) => {
     if (
@@ -214,6 +216,7 @@ test("synthetic B2B: publish as preview, search, open profiles, save and build a
     await expect(phoneRow).toContainText("+971");
     await expect(phoneRow).not.toContainText("•");
     phoneShown = true;
+    revealedRow = i;
   }
   expect(phoneShown).toBe(true);
 
@@ -244,4 +247,109 @@ test("synthetic B2B: publish as preview, search, open profiles, save and build a
   });
   expect(res.status()).toBe(403);
   expect(await res.json()).toMatchObject({ code: "action_disabled" });
+
+  // Exports (C-56, C-57): streamed CSV, never stored; free when the details are already unlocked.
+  await admin.getByLabel("Exports on").check();
+  await admin.getByRole("button", { name: "Save settings" }).click();
+  await expect(
+    admin.getByText("Saved. Changes apply to the next request."),
+  ).toBeVisible();
+
+  // A list of people, names only (no contact fields): free.
+  await page.goto("/app/lists");
+  await page.getByRole("link", { name: "Dubai targets" }).click();
+  await page.getByRole("button", { name: "Export CSV" }).click();
+  const exp = page.getByRole("dialog", { name: "Export to CSV" });
+  await exp.getByLabel("Emails").uncheck();
+  await expect(exp.getByText("0 credits", { exact: true })).toBeVisible();
+  await axe(page);
+  const [listFile] = await Promise.all([
+    page.waitForEvent("download"),
+    exp.getByRole("button", { name: "Export", exact: true }).click(),
+  ]);
+  expect(listFile.suggestedFilename()).toMatch(
+    /^uaegtm-people-\d{4}-\d{2}-\d{2}-[a-f0-9]{8}\.csv$/,
+  );
+  const listCsv = (await readFile((await listFile.path())!, "utf8"))
+    .replace(/^\uFEFF/, "")
+    .trim()
+    .split("\r\n");
+  expect(listCsv[0]).toBe(
+    "UAEGTM ID,Full name,First name,Last name,Title,Seniority,Function,Company,Company domain,City,Emirate,Country",
+  );
+  expect(listCsv).toHaveLength(4);
+  expect(listCsv.join("\n")).toContain(name);
+  expect(listCsv.join("\n")).not.toMatch(/@|\+971/); // no contact fields were chosen
+
+  // The company whose main phone was revealed: exporting that field again costs nothing.
+  await page.goto("/app/companies");
+  await page.locator("tbody tr").nth(revealedRow).getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Export 1" }).click();
+  const exp2 = page.getByRole("dialog", { name: "Export to CSV" });
+  await exp2.getByLabel("General emails").uncheck();
+  await exp2.getByLabel("Main phones").check();
+  await expect(
+    exp2
+      .getByText("Details already unlocked (free)")
+      .locator("xpath=following-sibling::dd[1]"),
+  ).toHaveText("1");
+  await expect(exp2.getByText("0 credits", { exact: true })).toBeVisible();
+  const [coFile] = await Promise.all([
+    page.waitForEvent("download"),
+    exp2.getByRole("button", { name: "Export", exact: true }).click(),
+  ]);
+  const coCsv = (await readFile((await coFile.path())!, "utf8"))
+    .replace(/^\uFEFF/, "")
+    .trim()
+    .split("\r\n");
+  expect(coCsv[0]).toMatch(/,Main phone$/);
+  expect(coCsv[1].split(",").at(-1)).toMatch(/^\+\d{8,15}$/);
+
+  // Exports page: both listed, downloadable again for free.
+  await page
+    .getByRole("navigation", { name: "Workspace" })
+    .getByRole("link", { name: "Exports", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Exports", level: 1 }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Download again" })).toHaveCount(
+    2,
+  );
+  await axe(page);
+  const href = (await page
+    .getByRole("link", { name: "Download again" })
+    .first()
+    .getAttribute("href"))!;
+  expect(href).toMatch(/^\/api\/app\/exports\/exp_[a-f0-9]{24}\/download$/);
+  const again = await page.request.get(href);
+  expect(again.status()).toBe(200);
+  expect(again.headers()["cache-control"]).toContain("no-store");
+  expect(again.headers()["content-disposition"]).toMatch(/^attachment;/);
+  expect(
+    (await again.text())
+      .replace(/^\uFEFF/, "")
+      .trim()
+      .split("\r\n").length,
+  ).toBeGreaterThan(1);
+
+  // Nobody else can download it: signed out, or another customer.
+  const anon = await (await browser.newContext()).request.get(href);
+  expect(anon.status()).toBe(401);
+  const other = await (await browser.newContext()).newPage();
+  await newCustomer(
+    other,
+    "other@b2b.example",
+    "Omar Other",
+    "Other Workspace",
+  );
+  expect((await other.request.get(href)).status()).toBe(404);
+  // A download started from another site is refused.
+  expect(
+    (
+      await page.request.get(href, {
+        headers: { "sec-fetch-site": "cross-site" },
+      })
+    ).status(),
+  ).toBe(403);
 });

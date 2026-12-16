@@ -9,6 +9,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Notice } from "@/components/ui";
+import { ExportButton } from "@/components/b2b/export";
 import { BulkReveal } from "@/components/b2b/reveal";
 import { AddToList, type ListOption } from "@/components/lists/list-controls";
 import { FUNCTIONS, SENIORITY, SIZE_BANDS } from "@/lib/b2b/labels";
@@ -59,11 +60,14 @@ export function B2BSearch({
   workspaceId,
   emirates,
   lists,
+  access,
 }: {
   product: "people" | "companies";
   workspaceId: string;
   emirates: Option[];
   lists: ListOption[];
+  /** Which actions are switched on here (display only; the server re-checks every action). */
+  access: { reveals: boolean; exports: boolean };
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -445,14 +449,24 @@ export function B2BSearch({
                   setListNotice(m);
                 }}
               />
-              <BulkReveal
-                workspaceId={workspaceId}
-                refs={[...selected].map((id) => `b2b:${id}`)}
-                onDone={(m) => {
-                  setSelected(new Set());
-                  setListNotice(m);
-                }}
-              />
+              {access.exports && (
+                <ExportButton
+                  workspaceId={workspaceId}
+                  kind={people ? "people" : "companies"}
+                  refs={[...selected].map((id) => `b2b:${id}`)}
+                  label={`Export ${selected.size}`}
+                />
+              )}
+              {access.reveals && (
+                <BulkReveal
+                  workspaceId={workspaceId}
+                  refs={[...selected].map((id) => `b2b:${id}`)}
+                  onDone={(m) => {
+                    setSelected(new Set());
+                    setListNotice(m);
+                  }}
+                />
+              )}
               <Button
                 size="sm"
                 variant="quiet"
