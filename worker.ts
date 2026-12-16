@@ -61,10 +61,14 @@ export default {
     // Identity checks (Phase 3.1, staging and previews only): privacy sweep, retention, reconciliation.
     const nw = (env as unknown as { NORMALIZE_WORKFLOW?: { create(o: { id: string; params: { kind: "maintenance"; actor: string } }): Promise<unknown> } }).NORMALIZE_WORKFLOW;
     if (nw) ctx.waitUntil(nw.create({ id: `maintenance-${new Date(controller.scheduledTime).toISOString().slice(0, 10)}`, params: { kind: "maintenance", actor: "system" } }).catch(() => undefined));
+    // Backup files: monthly (founder, 2026-12-16), on the 1st at 02:00 UAE time. Time Travel keeps
+    // 30 days of point-in-time recovery on top; the nightly checks above still run every night.
     const wf = (env as unknown as { BACKUP_WORKFLOW?: BackupStarter }).BACKUP_WORKFLOW;
     if (!wf) return;
-    const day = new Date(controller.scheduledTime).toISOString().slice(0, 10);
-    ctx.waitUntil(wf.create({ id: `backup-${day}`, params: { kind: "backup", trigger: "scheduled", actor: "system" } }).catch(() => undefined));
+    const uae = new Date(controller.scheduledTime + 4 * 3_600_000);
+    if (uae.getUTCDate() !== 1) return;
+    const month = uae.toISOString().slice(0, 7);
+    ctx.waitUntil(wf.create({ id: `backup-${month}`, params: { kind: "backup", trigger: "scheduled", actor: "system" } }).catch(() => undefined));
   },
 } satisfies ExportedHandler<CloudflareEnv, JobMessage>;
 

@@ -91,7 +91,7 @@ export function BackupsPanel(props: {
           the fastest way to undo a mistake.
         </p>
         <p>
-          <span className="font-medium">Nightly backup files</span> (this page): a SQL copy of each database at 02:00 UAE time, stored privately with row counts and a checksum.
+          <span className="font-medium">Monthly backup files</span> (this page): a SQL copy of each database on the 1st of every month at 02:00 UAE time, stored privately with row counts and a checksum.
           Restore drills prove they work. They&apos;re in the same Cloudflare account, so download one now and then to keep a copy elsewhere.
         </p>
       </section>
@@ -101,7 +101,7 @@ export function BackupsPanel(props: {
         <div className="flex flex-wrap items-end gap-6 text-sm">
           <label className="flex items-center gap-2">
             <input type="checkbox" className="h-4 w-4 accent-brand-green" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
-            Nightly backups on
+            Monthly backups on
           </label>
           <label className="space-y-1">
             <span className="block text-muted">Keep backup files for (days)</span>
@@ -116,7 +116,7 @@ export function BackupsPanel(props: {
             Save settings
           </button>
         </div>
-        <p className="text-xs text-muted">The 3 newest successful backups of each database are always kept, whatever their age.</p>
+        <p className="text-xs text-muted">The 2 newest successful backups of each database are always kept, whatever their age.</p>
       </section>
 
       <section aria-labelledby="hist-h" className="space-y-3">

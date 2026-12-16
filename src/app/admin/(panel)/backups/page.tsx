@@ -19,7 +19,7 @@ export default async function BackupsPage() {
 
   return (
     <>
-      <PageHeader title="Backup management" description="Nightly database backups to private storage, their history, and restore drills that prove they work." />
+      <PageHeader title="Backup management" description="Monthly database backups to private storage, their history, and restore drills that prove they work." />
       <BackupsPanel
         configured={env.config.ok}
         missing={env.config.ok ? [] : env.config.missing}

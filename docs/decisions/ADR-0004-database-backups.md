@@ -9,9 +9,9 @@ D1 Time Travel restores any minute of the last 30 days (Workers Paid), but it li
 1. **Two layers.** Time Travel for recent mistakes; nightly SQL exports of core, B2B and local DBs into private R2 for everything else.
 2. **Export path:** the Cloudflare D1 export REST API, called from a Workflow (`BACKUP_WORKFLOW`), authenticated with an account API token limited to **D1 Edit** (`CF_API_TOKEN`, Worker Secret). The Workers D1 binding can't export. Edit (not Read) is needed because the API's export and import endpoints both require it.
 3. **Integrity:** the dump streams into R2 while its SHA-256 and per-table row counts are computed; size is checked against R2.
-4. **Retention:** configurable 7–365 days (default 30); the 3 newest successful backups per database are always kept.
+4. **Retention:** configurable 7–365 days (default 62 since 2026-12-16, i.e. two monthly files); the 2 newest successful backups per database are always kept.
 5. **Restore drills:** a dedicated, always-empty drill database per environment. A drill imports a backup with the D1 import API and compares row counts per table. Code refuses to use a live database as the drill target.
-6. **Schedule:** 02:00 UAE daily via Cron Trigger. Failures alert admins (notification + email in production).
+6. **Schedule:** monthly, on the 1st at 02:00 UAE (founder, 2026-12-16; was daily). Time Travel gives 30-day point-in-time recovery on top. The nightly maintenance on the same Cron Trigger (privacy sweep, retention, reconciliation, auth cleanup) still runs every night. Failures alert admins (notification + email in production). Reason: uncompressed daily exports kept 30 days were projected at 60–90 GB of R2 at 600k records (10 GB included).
 
 ## Consequences
 - During its export a database is briefly unavailable (Cloudflare limitation), hence the night-time schedule.

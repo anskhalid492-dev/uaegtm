@@ -131,7 +131,7 @@ describe("runs, retention and alerts", () => {
     expect(failureEmail("production", (await listRuns(core)).filter((r) => r.status === "failed"), "https://x/admin/backups").subject).toBe("UAEGTM production: 1 database backup failed");
   });
 
-  it("deletes files past retention but always keeps the 3 newest per database", async () => {
+  it("deletes files past retention but always keeps the 2 newest per database", async () => {
     const bucket = memBucket();
     const now = new Date("2026-12-31T00:00:00Z");
     for (let day = 1; day <= 6; day++) {
@@ -141,13 +141,13 @@ describe("runs, retention and alerts", () => {
       await markSucceeded(core, id, { r2Key: `k${day}`, sizeBytes: 1, sha256: "a".repeat(64), tables: {} });
       bucket.objects.set(`k${day}`, enc.encode("x"));
     }
-    expect(await applyRetention(core, bucket, { enabled: true, retentionDays: 30 }, now)).toBe(3);
-    expect([...bucket.objects.keys()].sort()).toEqual(["k4", "k5", "k6"]);
-    expect((await listRuns(core)).filter((r) => r.status === "expired")).toHaveLength(3);
+    expect(await applyRetention(core, bucket, { enabled: true, retentionDays: 30 }, now)).toBe(4);
+    expect([...bucket.objects.keys()].sort()).toEqual(["k5", "k6"]);
+    expect((await listRuns(core)).filter((r) => r.status === "expired")).toHaveLength(4);
   });
 
   it("settings: defaults, validation, saving with audit", async () => {
-    expect(await getBackupSettings(core)).toEqual({ enabled: true, retentionDays: 30 });
+    expect(await getBackupSettings(core)).toEqual({ enabled: true, retentionDays: 62 }); // monthly backups: two months
     expect(validateBackupSettings({ enabled: true, retentionDays: 3 })).toMatch(/7 to 365/);
     expect(validateBackupSettings({ enabled: "yes", retentionDays: 30 })).toMatch(/Choose/);
     const v = validateBackupSettings({ enabled: false, retentionDays: 90 });

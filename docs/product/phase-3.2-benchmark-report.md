@@ -1,6 +1,6 @@
 # Phase 3.2 benchmark report: search, capacity, storage and cost
 
-Status: **Draft** (2026-12-16) until the founder accepts it. Synthetic data only; production unchanged.
+Status: **Final draft** (2026-12-16), for the founder's acceptance. Synthetic data only; production unchanged.
 Every figure is labelled **Measured** (with where and how) or **Projection** (with its assumptions).
 
 ## 1. Summary
@@ -10,7 +10,8 @@ Every figure is labelled **Measured** (with where and how) or **Projection** (wi
 - **Overload (measured):** with 60 users firing only the heaviest operations back-to-back, the database first asked for back-off at **98 searches/s after 10.7 s**; protections opened and searches recovered in **1.75 s** without intervention. This test ran before the keyword fix; it has not been repeated, so no higher capacity is claimed.
 - **Storage (measured, real schema, 20k synthetic businesses):** **16.3 → 2.85 KB per local business**; billable writes **48.7 → 43.4 per business**.
 - **Infrastructure cost so far: $0** beyond the $5 Workers Paid plan.
-- **One cost risk found:** nightly database backups are uncompressed SQL files kept 30 days. At 600k records they are projected to exceed the 10 GB R2 allowance. Fix options in §8; decision needed.
+- **One cost risk found and resolved:** daily uncompressed backups kept 30 days were projected at 60–90 GB of R2 at 600k records (10 GB included). Backups are now **monthly** (founder, C-52), projected ≈ 4–6 GB (§8).
+- **Verified on staging today (§9):** the strict shared rate limit blocked exactly **20 of 60** simultaneous searches from one user (limit 40); the two-word search fell from **45,006 to 17,006 rows**; the privacy check fell to **8–77 ms**; 100 users ran with **0 errors**.
 
 ## 2. Search: before and after
 
@@ -99,14 +100,22 @@ Assumptions: local businesses **2.85 KB** each (measured, synthetic); B2B people
 - **Durable Objects:** ≈ $0 up to ~300 active users; ≤ $0.35/month at 1,000 active users (ADR-0010).
 - **R2:** originals ≈ 1.3 KB per business (0.8 GB at 600k), provenance detail 155 B (0.1 GB), history archives small. **Backups are the risk** (§8).
 
-## 8. Cost risk: database backups (Projection)
-Nightly SQL exports (C-33, ADR-0004) are stored uncompressed and kept 30 days. A SQL export is roughly 1–1.5× the database size, so at 600k records ≈ 2–3 GB per night × 30 days ≈ **60–90 GB of R2**, against 10 GB included: ≈ **$0.75–1.20 per month** beyond the plan, and growing with the data. This is the first charge that would likely appear. Options (founder decision, as C-33 is confirmed):
-1. Compress exports (SQL typically shrinks 5–8×) **and** keep 7–14 days of nightly exports. D1 Time Travel already gives 30-day point-in-time recovery inside the account. Projected ≈ 2.5–5 GB at 600k: within allowance. **Recommended.**
-2. Compress only, keep 30 days: ≈ 8–18 GB: over allowance at today's size.
-3. Shorter retention only (7 days, uncompressed): ≈ 14–21 GB: still over.
+## 8. Backups (decision C-52)
+**Before (Projection):** nightly uncompressed SQL exports kept 30 days. A SQL export is roughly 1–1.5× the database size, so at 600k records ≈ 2–3 GB per night × 30 ≈ 60–90 GB of R2 against 10 GB included (≈ $0.75–1.20 per month, growing with data): the first charge that would have appeared.
+**Now:** monthly exports (1st of the month, 02:00 UAE), retention 62 days, the 2 newest always kept; D1 Time Travel keeps 30-day point-in-time recovery; the nightly maintenance still runs nightly. **Projection:** ≈ 2 × 2–3 GB ≈ 4–6 GB at 600k, plus originals and provenance detail ≈ 0.9 GB: **≈ 5–7 GB of R2, within the 8 GB target**. At 1.5M the same policy reaches ≈ 11–16 GB: compressing the export files (SQL typically 5–8× smaller) is the growth path before then.
 
-## 9. Staging verification of the latest changes
-_To be completed from the search test run on 2026-12-16 (two-word keyword fix, strict shared rate limit: at least 20 of 60 simultaneous searches from one user must be blocked)._
+## 9. Staging verification of the latest changes (Measured, 2026-12-16 03:17 PST, staging, 1M index)
+| Check | Result |
+|---|---|
+| Strict shared rate limit (one user, 60 searches at once, limit 40 per 10 s) | **20 of 60 blocked** (before: 0 of 60 with per-instance counting) |
+| Two common words | **17,006 rows** read (was 45,006) |
+| Privacy check p95 | **8–77 ms** (was 48–146 ms) |
+| Results, server p95 (one user) | 46–217 ms (two-word search 217 ms) |
+| 5 / 10 / 25 / 50 / 100 users | 0 errors, 0 busy at every level; 100 users: 1,017 searches, 34/s, p95 1.07 s (browser), server p95 568 ms |
+| Mean rows read per search under load | **900–1,200** (was 2,100–3,500; 6,000–10,000 before the keyword index) |
+| New Worker instances | up to 188 at 100 users; the occasional 1–5 s server maximum coincides with them (cold starts, §10) |
+
+The few "limited" answers in the one-user table are the strict limit working: that part of the test sends every operation as a single user in quick bursts (counts cost 2 units).
 
 ## 10. Remaining limitations and post-launch work
 - Live combined-filter and keyword counts ~0.7–0.9 s (bounded, labelled; post-launch).

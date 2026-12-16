@@ -4,10 +4,11 @@ import { auditStatement } from "../audit/log";
 import { nowIso, type Db } from "../db/types";
 
 export type BackupSettings = { enabled: boolean; retentionDays: number };
-export const DEFAULT_BACKUP_SETTINGS: BackupSettings = { enabled: true, retentionDays: 30 };
+/** Monthly backups (founder, 2026-12-16): ~62 days keeps the last two months' files. */
+export const DEFAULT_BACKUP_SETTINGS: BackupSettings = { enabled: true, retentionDays: 62 };
 export const RETENTION_LIMITS = { min: 7, max: 365 };
 /** The newest successful backups per database are always kept, whatever their age. */
-export const ALWAYS_KEEP = 3;
+export const ALWAYS_KEEP = 2;
 const KEY = "backups";
 
 export async function getBackupSettings(core: Db): Promise<BackupSettings> {
@@ -22,7 +23,7 @@ export async function getBackupSettings(core: Db): Promise<BackupSettings> {
 
 export function validateBackupSettings(raw: unknown): BackupSettings | string {
   const r = (raw ?? {}) as Record<string, unknown>;
-  if (typeof r.enabled !== "boolean") return "Choose whether nightly backups are on.";
+  if (typeof r.enabled !== "boolean") return "Choose whether monthly backups are on.";
   const d = r.retentionDays;
   if (typeof d !== "number" || !Number.isInteger(d) || d < RETENTION_LIMITS.min || d > RETENTION_LIMITS.max)
     return `Keep backups for ${RETENTION_LIMITS.min} to ${RETENTION_LIMITS.max} days.`;
