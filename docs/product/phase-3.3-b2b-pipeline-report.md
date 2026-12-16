@@ -52,7 +52,8 @@ Keyword and technology ids were switched from 52-bit hashes to small sequential 
 ## 5. Projections (D1; local:B2B mix 2:1 as today; core < 0.1 GB)
 | Records | Local | B2B | D1 (persistent) | ≤ 3 GB intelligence? | ≤ 4 GB D1? |
 |---|---|---|---|---|---|
-| **600k (today)** | 400k | 200k | **1.9–2.3 GB** | Yes | Yes |
+| 600k (earlier assumption) | 400k | 200k | 1.9–2.3 GB | Yes | Yes |
+| **800k (today: 400k local + 200k people + 200k companies)** | 400k | 400k | **2.0–2.3 GB** (local 1.14–1.4 + people 0.64 + companies 0.26) | Yes (≈ 0.7 GB headroom) | Yes |
 | 750k | 500k | 250k | 2.4–2.9 GB | Yes (thin at the top) | Yes |
 | 1M | 667k | 333k | 3.2–3.8 GB | **No** | Yes |
 | 1.25M | 833k | 417k | 4.0–4.8 GB | No | **No** |
@@ -63,18 +64,19 @@ Keyword and technology ids were switched from 52-bit hashes to small sequential 
   1. Move provenance attribution rows to private R2. This saves ≈ 0.46 KB per contact and ≈ 0.3 KB per business; to be measured.
   2. Remove staged copies right after Normalise instead of after publish. This lowers the peak but needs a reviewed change to the retention rule.
   3. Accept the higher D1 use. It costs nothing until the 5 GB included, but breaks the 4 GB target.
-- **B2B figure (founder, 2026-12-16):** the founder's B2B count is a **combined total of people and companies**, not people alone. Projections therefore use separate rates: **person ≈ 3.2 KB** (row 754 B + provenance 463 B + contact points/links 822 B + search ≈ 1.2 KB, projection) and **company ≈ 1.3 KB** (row 804 B + search ≈ 0.5 KB, projection). With the sample's ratio (97 people : 95 companies), 200k combined ≈ 100k people + 100k companies ≈ **0.45 GB**; 400k combined ≈ **0.9 GB**. The real people and company counts will be reported separately, from in-memory aggregate profiling of the full files (no records kept), replacing these assumptions.
+- **B2B figure (founder, 2026-12-16):** about **200k people and 200k companies** (400k B2B records in total), plus ≈ 400k local businesses: ≈ 800k records. Projections use separate rates: **person ≈ 3.2 KB** (row 754 B + provenance 463 B + contact points/links 822 B + search ≈ 1.2 KB, projection) and **company ≈ 1.3 KB** (row 804 B + search ≈ 0.5 KB, projection), so B2B ≈ 0.64 + 0.26 = **≈ 0.9 GB**. These are the founder's approximate counts; the exact counts will come from in-memory aggregate profiling of the full files (no records kept) and replace them in the final report.
+- **What 800k means for the limits:** within the 3 GB intelligence and 4 GB D1 targets, with ≈ 0.7 GB headroom. Staged copies are temporary but large (≈ 0.9 GB for all B2B, ≈ 1.7 GB for all local), so import and publish **one batch at a time** and let the post-publish cleanup run before the next; loading everything at once would pass 3 GB until cleanup. Growth beyond ≈ 1M records needs option 1 or 2 above.
 
 ## 6. R2 (projection from measured sizes)
-| | Per B2B row | At 200k |
+| | Per B2B row | At 400k (200k people + 200k companies) |
 |---|---|---|
-| Original CSV | 0.87 KB (gzip 0.13 KB) | 0.17 GB |
-| Provenance detail (gzip) | 0.11 KB | 0.02 GB |
+| Original CSV | 0.87 KB (gzip 0.13 KB) | ≈ 0.35 GB |
+| Provenance detail (gzip) | 0.11 KB | ≈ 0.04 GB |
 
-Together with local businesses and monthly backups (Phase 3.2 §8): **≈ 5.5–7.5 GB at 600k**, within the 8 GB target. Compressing backup files is the growth path beyond ~1M records.
+Together with local businesses and monthly backups (Phase 3.2 §8): **≈ 6–8 GB at 800k**, at the top of the 8 GB target (R2 includes 10 GB a month, so no charge); compressing backup files is the first step if it gets close. Compressing backup files is the growth path beyond ~1M records.
 
 ## 7. D1 usage per cycle
-The first full load of 600k records costs ≈ 600k × (5 import + ~20 normalise + publish/search ~10) ≈ **21M rows written**, within the 50M included each month. Monthly refreshes write only for changed rows. Reads are ≈ 32 per contact to normalise (≈ 19M for the whole load), far below the 25B included.
+The first full load of ≈ 800k records costs ≈ 800k × (5 import + ~20 normalise + publish/search ~10) ≈ **28M rows written**, within the 50M included each month. Monthly refreshes write only for changed rows. Reads are ≈ 32 per contact to normalise (≈ 13M for 400k B2B records), far below the 25B included.
 
 ## 8. What is verified and what is not
 - **Verified (tests, real D1 engine):** throughput, writes, storage, matching, contact kinds, employment history, recycled emails, older files, unchanged re-imports, the refusal of real data, the identity migration upgraded with data present, and the regression guards in the cost test.
