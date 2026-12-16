@@ -16,6 +16,7 @@ import type { Db } from "@/lib/db/types";
 import { checkSubjects, type PrivacyCtx, type Subject } from "@/lib/privacy/suppression";
 import { decryptValue, type ContactKeys, type ContactKind } from "./crypto";
 import { hideStatement, removeStatements, versionBump } from "@/lib/search/local-index";
+import { sourceRefForms } from "@/lib/sources/key";
 import { deterministicId } from "./ids";
 
 export const RETENTION_DAYS = 30;
@@ -144,7 +145,9 @@ export async function privacySweep(deps: Deps & { contactKeys: ContactKeys; priv
       if (!results.length) break;
       after = results[results.length - 1].id;
       s.locationsChecked += results.length;
-      const blocked = await checkSubjects(deps.privacy, new Map(results.map((l) => [l.id, { sourceRecords: [`${l.origin_source_id}:${l.origin_record_key}`] }])));
+      // Rows store the compact source key; the suppression registry holds full source ids.
+      const refs = await sourceRefForms(deps.privacy.core, results.map((l) => `${l.origin_source_id}:${l.origin_record_key}`));
+      const blocked = await checkSubjects(deps.privacy, new Map(results.map((l, i) => [l.id, { sourceRecords: refs[i] }])));
       const ids = [...blocked].filter(([, b]) => b === "all").map(([id]) => id);
       if (!ids.length) continue;
       const at = now().toISOString();

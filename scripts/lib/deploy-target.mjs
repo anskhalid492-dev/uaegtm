@@ -68,8 +68,9 @@ export function resolveDeployTarget({ isWorkersCI, branch, deployTarget }) {
  */
 export const DATABASES = {
   production: ["DB", "B2B_DB", "LOCAL_DB"],
-  // BENCH_*: Phase 3.2 benchmark databases (synthetic, staging only, removed after the report).
-  staging: ["DB", "B2B_DB", "LOCAL_DB", "IDENTITY_DB", "BENCH_LOCAL_DB", "BENCH_IDENTITY_DB"],
+  // The Phase 3.2 benchmark databases (BENCH_*) no longer receive migrations (2026-12-16): their
+  // measurements are done and they are deleted after the report; local 0010 would rewrite 1M rows.
+  staging: ["DB", "B2B_DB", "LOCAL_DB", "IDENTITY_DB"],
   development: ["DB", "B2B_DB", "LOCAL_DB", "IDENTITY_DB"],
 };
 

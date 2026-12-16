@@ -44,7 +44,13 @@ describe("normalise step", () => {
     expect(r.counts).toMatchObject({ records: 5, created: 5, linkedExisting: 0, suppressedRecords: 0 });
     expect(await count(deps.local, "SELECT COUNT(*) AS n FROM locations WHERE publish_status = 'draft'")).toBe(5);
     expect(await count(deps.local, "SELECT COUNT(*) AS n FROM locations WHERE publish_status <> 'draft'")).toBe(0);
-    expect(await count(deps.identity, "SELECT COUNT(*) AS n FROM organizations")).toBe(5);
+    // Standalone businesses get no organisation record (created on demand: chain or B2B link), and no
+    // link row repeating their own first source (it is on the business row).
+    expect(await count(deps.identity, "SELECT COUNT(*) AS n FROM organizations")).toBe(0);
+    expect(await count(deps.local, "SELECT COUNT(*) AS n FROM locations WHERE organization_id IS NULL")).toBe(5);
+    expect(await count(deps.identity, "SELECT COUNT(*) AS n FROM entity_links")).toBe(0);
+    // Compact source key on every row; the location id still derives from the full source id.
+    expect(await count(deps.local, "SELECT COUNT(*) AS n FROM locations WHERE length(origin_source_id) = 8")).toBe(5);
     // The shared landline is one contact point linked to two businesses, which stay two entities.
     const shared = await deps.identity.prepare("SELECT contact_point_id, COUNT(*) AS n FROM contact_links GROUP BY contact_point_id HAVING n > 1").all<{ contact_point_id: string; n: number }>();
     expect(shared.results).toHaveLength(1);

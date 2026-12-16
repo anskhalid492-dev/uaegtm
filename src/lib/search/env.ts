@@ -11,6 +11,7 @@ import { taxonomyMatcher, type CategoryMatcher } from "./category-words";
 import type { PrivacyGuard } from "./d1-local";
 import { signalPressure, type PressureKv } from "./pressure";
 import { parsePolicy, sharedLimiter, type LimiterNamespace, type SharedLimiter } from "./limiter";
+import { sourceRefForms } from "@/lib/sources/key";
 import { cacheApi, type Limiter, type ProtectDeps } from "./protect";
 
 export type SearchEnv = PrivacyKeyEnv & {
@@ -50,7 +51,9 @@ export async function privacyGuard(env: SearchEnv): Promise<PrivacyGuard> {
   if (!keys.ok) throw new Error(`privacy keys unavailable: ${keys.reason}`);
   const ctx = { core: env.DB, keys: keys.keys, journal: env.FILES };
   const make = (head?: HeadRead): PrivacyGuard => async (rows) => {
-    const blocked = await checkSubjects(ctx, new Map(rows.map((r) => [r.id, { sourceRecords: [r.sourceRecord] }])), new Date(), head);
+    // Rows carry the compact source key; the suppression registry holds full source ids.
+    const refs = await sourceRefForms(env.DB, rows.map((r) => r.sourceRecord));
+    const blocked = await checkSubjects(ctx, new Map(rows.map((r, i) => [r.id, { sourceRecords: refs[i] }])), new Date(), head);
     return new Set([...blocked].filter(([, b]) => b === "all").map(([id]) => id));
   };
   // begin(): one request's guard, with the journal-head read started now so it overlaps the search

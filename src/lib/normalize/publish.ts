@@ -12,6 +12,7 @@ import type { Db } from "@/lib/db/types";
 import { checkSubjects, type PrivacyCtx } from "@/lib/privacy/suppression";
 import type { BatchRow } from "./batch";
 import { REAL_DATA_PROCESSING_APPROVED } from "./batch";
+import { sourceRefForms } from "@/lib/sources/key";
 import { flagsOf, removeStatements, termsOf, upsertStatements, versionBump } from "@/lib/search/local-index";
 
 export type Check = { key: string; label: string; ok: boolean; detail: string };
@@ -75,7 +76,8 @@ export async function publishBatch(deps: { core: Db; local: Db; identity: Db; pr
     if (!locs.length) break;
     after = locs[locs.length - 1].id;
     // One batched suppression check per page (fails closed), plus contact presence from identity.
-    const blocked = await checkSubjects(deps.privacy, new Map(locs.map((l) => [l.id, { sourceRecords: [`${l.origin_source_id}:${l.origin_record_key}`] }])));
+    const refs = await sourceRefForms(deps.core, locs.map((l) => `${l.origin_source_id}:${l.origin_record_key}`));
+    const blocked = await checkSubjects(deps.privacy, new Map(locs.map((l, i) => [l.id, { sourceRecords: refs[i] }])));
     const { results: kinds } = await deps.identity
       .prepare("SELECT l.owner_ref, c.kind FROM contact_links l JOIN contact_points c ON c.id = l.contact_point_id WHERE l.owner_ref IN (SELECT value FROM json_each(?)) AND c.value_enc <> '' GROUP BY l.owner_ref, c.kind")
       .bind(j(locs.map((l) => `local:${l.id}`)))

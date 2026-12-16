@@ -144,14 +144,12 @@
           // Phase 3.2 benchmark only (C-50): synthetic data, deleted after the report. Never production.
           "binding": "BENCH_LOCAL_DB",
           "database_name": "uaegtm-staging-bench-local-db",
-          "database_id": "3b91d1f6-6688-426b-a385-2d92614e40f1",
-          "migrations_dir": "migrations/local"
+          "database_id": "3b91d1f6-6688-426b-a385-2d92614e40f1"
         },
         {
           "binding": "BENCH_IDENTITY_DB",
           "database_name": "uaegtm-staging-bench-identity-db",
-          "database_id": "9c0a0c61-5623-4a1f-8236-28f42914674b",
-          "migrations_dir": "migrations/identity"
+          "database_id": "9c0a0c61-5623-4a1f-8236-28f42914674b"
         },
         {
           // Restore drills only: always emptied before a drill, never migrated (not in DATABASES of deploy-target.mjs).

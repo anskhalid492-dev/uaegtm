@@ -9,6 +9,7 @@
 import { auditStatement } from "@/lib/audit/log";
 import type { Db } from "@/lib/db/types";
 import { deterministicId } from "./ids";
+import { ensureOrganization } from "./organizations";
 
 export type Decision = "not_related" | "branch" | "duplicate";
 export const DECISION_LABEL: Record<Decision, string> = { not_related: "Not related", branch: "Branches of one business", duplicate: "Same business (duplicate)" };
@@ -97,9 +98,9 @@ export async function decideCandidate(deps: { identity: Db; local: Db; core: Db 
     if (!(r.meta?.changes ?? 0)) return { ok: false, status: 409, error: "One of these records is already marked as a duplicate. Undo that decision first." };
   }
   if (decision === "branch") {
-    const org = await deps.local.prepare("SELECT organization_id FROM locations WHERE id = ?").bind(a).first<{ organization_id: string | null }>();
-    if (!org?.organization_id) return { ok: false, status: 409, error: "The first record has no organisation yet. Run Normalise again." };
-    parentOrg = org.organization_id;
+    // A standalone business gets its organisation now, when it becomes the parent of a branch.
+    parentOrg = await ensureOrganization(deps, a, now);
+    if (!parentOrg) return { ok: false, status: 409, error: "The first record no longer exists." };
     relationshipId = await deterministicId("rel", "branch", c.id, at);
   }
   const stmts = [
@@ -208,9 +209,9 @@ export async function decideGroup(deps: { identity: Db; local: Db; core: Db }, i
   if (decision === "branch") {
     headRef = head ?? g.head_ref ?? (await deps.identity.prepare("SELECT ref FROM match_group_members WHERE group_id = ? ORDER BY added_at, ref LIMIT 1").bind(id).first<{ ref: string }>())?.ref ?? null;
     if (!headRef || !(await deps.identity.prepare("SELECT 1 AS ok FROM match_group_members WHERE group_id = ? AND ref = ?").bind(id, headRef).first())) return { ok: false, status: 400, error: "Choose a member of this group as the main business." };
-    const org = await deps.local.prepare("SELECT organization_id FROM locations WHERE id = ?").bind(headRef.slice(6)).first<{ organization_id: string | null }>();
-    if (!org?.organization_id) return { ok: false, status: 409, error: "The main business has no organisation yet. Run Normalise again." };
-    parentOrg = org.organization_id;
+    // The main business gets its organisation now if it was standalone until this decision.
+    parentOrg = await ensureOrganization(deps, headRef.slice(6), now);
+    if (!parentOrg) return { ok: false, status: 409, error: "The main business no longer exists." };
   }
   // Every later statement only acts if this one decided the group (it fails as a whole otherwise).
   const decided = "EXISTS (SELECT 1 FROM match_groups WHERE id = ?1 AND status = 'decided' AND decided_at = ?2 AND decided_by = ?3)";

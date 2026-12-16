@@ -2,6 +2,7 @@
 import type { Db } from "@/lib/db/types";
 import { deterministicId } from "@/lib/identity/ids";
 import type { BatchCounts, BatchRow } from "./batch";
+import { sourceKey } from "@/lib/sources/key";
 import { RULESET_VERSION } from "./rules";
 
 export type NormalizeStatus = {
@@ -20,11 +21,11 @@ export async function normalizeStatus(core: Db, local: Db, identity: Db | null, 
   const [staged, row, drafts] = await Promise.all([
     local.prepare("SELECT COUNT(*) AS n FROM staged_records WHERE job_id = ?").bind(job.id).first<{ n: number }>(),
     local.prepare("SELECT * FROM normalize_batches WHERE batch_id = ?").bind(batchId).first<BatchRow>(),
-    local.prepare("SELECT COUNT(*) AS n FROM locations WHERE origin_source_id = ? AND publish_status = 'draft'").bind(sourceId).first<{ n: number }>(),
+    local.prepare("SELECT COUNT(*) AS n FROM locations WHERE origin_source_id = ? AND publish_status = 'draft'").bind(sourceKey(sourceId)).first<{ n: number }>(),
   ]);
   let candidates: NormalizeStatus["candidates"] = [];
   if (identity) {
-    const { results: locs } = await local.prepare("SELECT 'local:' || id AS ref FROM locations WHERE origin_source_id = ?").bind(sourceId).all<{ ref: string }>();
+    const { results: locs } = await local.prepare("SELECT 'local:' || id AS ref FROM locations WHERE origin_source_id = ?").bind(sourceKey(sourceId)).all<{ ref: string }>();
     if (locs.length) {
       const refs = JSON.stringify(locs.map((l) => l.ref));
       const { results } = await identity

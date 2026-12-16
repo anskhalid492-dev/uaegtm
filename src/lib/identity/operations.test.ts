@@ -10,6 +10,7 @@ import { applySuppression } from "@/lib/privacy/suppression";
 import { testContactKeys } from "./crypto";
 import { decideCandidate, listCandidates } from "./review";
 import { lastRuns, privacySweep, reconcile, retention } from "./operations";
+import { ensureOrganization } from "./organizations";
 import { memoryHistory } from "@/lib/normalize/history.testutil";
 import { FLAG_BITS } from "@/lib/search/local-index";
 
@@ -59,6 +60,8 @@ describe("reconciliation", () => {
   it("finds missing and merged organisations, dangling links and batch mismatches", async () => {
     const d = await setup();
     expect(await reconcile(d, "admin")).toMatchObject({ status: "ok", locations: 4, missingOrganizations: 0, batchMismatches: 0 });
+    // Organisations exist on demand (e.g. after a branch decision): create them as that would.
+    for (const name of ["Gym One", "Yoga House", "GYM ONE"]) await ensureOrganization(d, (await loc(d.local, name)).id);
     const gym = (await d.local.prepare("SELECT id, organization_id FROM locations WHERE name = 'Gym One'").first<{ id: string; organization_id: string }>())!;
     const yoga = (await d.local.prepare("SELECT id, organization_id FROM locations WHERE name = 'Yoga House'").first<{ id: string; organization_id: string }>())!;
     // A merged organisation is followed; a lost one is reported and hidden from search.
@@ -67,6 +70,8 @@ describe("reconciliation", () => {
     await d.local.prepare("INSERT INTO search_local (location_id, name, sort_key, updated_at) VALUES (?, 'GYM ONE', 'gym 1', 'x')").bind(second.id).run();
     await d.identity.prepare("DELETE FROM organizations WHERE id = ?").bind(second.organization_id).run(); // a lost identity write
     const quiet = await loc(d.local, "Quiet Studio"); // a lost product write (e.g. local DB restored)
+    // A second source linked to it (multiple-source relationship): its link row would dangle too.
+    await d.identity.prepare("INSERT INTO entity_links (id, entity_type, entity_ref, source_id, source_record_key, method, confidence, reason, decided_by, decided_at) VALUES ('el_x', 'location', ?, 'src2key0', 'r9', 'external_id', 0.95, 'x', 't', 'x')").bind(`local:${quiet.id}`).run();
     for (const t of ["location_categories", "external_ids", "location_attributes", "location_provenance"]) await d.local.prepare(`DELETE FROM ${t} WHERE location_id = ?`).bind(quiet.id).run();
     await d.local.prepare("DELETE FROM locations WHERE id = ?").bind(quiet.id).run();
     const r = await reconcile(d, "admin");

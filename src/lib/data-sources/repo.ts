@@ -1,5 +1,6 @@
 import { auditStatement } from "../audit/log";
 import { isUniqueViolation, newId, nowIso, type Db } from "../db/types";
+import { sourceKey } from "@/lib/sources/key";
 import { changedFields, type DataSource, type FieldErrors, type SourceInput } from "./model";
 
 type Row = {
@@ -67,7 +68,10 @@ export type SaveResult = { ok: true; source: DataSource } | { ok: false; status:
 const duplicateName: SaveResult = { ok: false, status: 409, errors: { name: "A source with this name already exists." } };
 
 export async function createSource(db: Db, input: SourceInput, actor: Actor): Promise<SaveResult> {
-  const id = newId();
+  // The product and identity databases store a source by its first 8 characters (sources/key.ts):
+  // pick an id whose key no other source has (core 0017 enforces it too).
+  let id = newId();
+  for (let i = 0; i < 5 && (await db.prepare("SELECT 1 AS x FROM data_sources WHERE substr(id, 1, 8) = ?").bind(sourceKey(id)).first()); i++) id = newId();
   const at = nowIso();
   try {
     await db.batch([

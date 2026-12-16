@@ -22,6 +22,7 @@ import { buildCategoryIndex } from "@/lib/reference/taxonomy";
 import { normalizeLocal, type ContactDraft, type LocationDraft } from "./local";
 import { encodeHours, encodeSocials } from "./compact";
 import { detailKey, encodeDetail, type DetailRow, type DetailStore } from "./provenance-store";
+import { sourceKey } from "@/lib/sources/key";
 import { RULESET_VERSION } from "./rules";
 
 /**
@@ -106,7 +107,8 @@ type Plan = {
   d: LocationDraft;
   mode: "own" | "linked";
   locId: string;
-  orgId: string;
+  /** Null for a standalone business: organisations are created on demand (identity/organizations.ts). */
+  orgId: string | null;
   contacts: (ContactDraft & { cpId: string })[];
   linkReason?: string;
   /** The location existed before this run (its children are replaced, its history archived). */
@@ -129,6 +131,8 @@ export async function normalizeChunk(deps: NormalizeDeps, batchId: string, limit
     return { done: true, processed: 0 };
   }
   const src = batch.source_id;
+  // Product and identity rows store the compact source key; ids and suppression refs use the full id.
+  const sk = sourceKey(src);
   const ctx = await loadContext(deps.core, src, batch.job_id);
   const counts: BatchCounts = { ...EMPTY, problems: {} };
 
@@ -136,7 +140,8 @@ export async function normalizeChunk(deps: NormalizeDeps, batchId: string, limit
   const drafts = rows.map((s) => ({ s, d: normalizeLocal(JSON.parse(s.fields), s.extra ? JSON.parse(s.extra) : null, ctx.normalize) }));
   const subjects = new Map<string, Subject>();
   for (const { s, d } of drafts) {
-    subjects.set(`r:${s.id}`, { sourceRecords: [`${src}:${s.record_key}`] });
+    // Both forms of the source: a removal may be registered with the full id or the compact key.
+    subjects.set(`r:${s.id}`, { sourceRecords: [`${src}:${s.record_key}`, `${sk}:${s.record_key}`] });
     for (const c of d.contacts) subjects.set(`i:${c.kind}:${c.value}`, { identifiers: [{ kind: c.kind === "email" ? "email" : "phone", value: c.value }] });
   }
   const blocked = await checkSubjects(deps.privacy, subjects);
@@ -189,7 +194,9 @@ export async function normalizeChunk(deps: NormalizeDeps, batchId: string, limit
       break;
     }
     const locId = target?.id ?? ownId;
-    const orgId = target?.organization_id ?? (await deterministicId("org", src, s.record_key));
+    // An organisation only if the business already has one (it joined a chain or a company before);
+    // a standalone business gets none (ADR-0009 §6).
+    const orgId = target ? target.organization_id : (ownExisting.get(ownId)?.organization_id ?? null);
     const kept = d.contacts.filter((c) => {
       const fieldBlocked = rb instanceof Set && (rb.has(c.kind) || (c.kind !== "email" && rb.has("phone")));
       const valueBlocked = blocked.get(`i:${c.kind}:${c.value}`) === "all";
@@ -255,27 +262,30 @@ export async function normalizeChunk(deps: NormalizeDeps, batchId: string, limit
   counts.contactPoints = cpIdByValue.size;
   for (const p of plans) {
     for (const c of p.contacts) c.cpId = cpIdByValue.get(`${c.kind}:${c.value}`)!;
-    if (p.mode === "own")
+    if (p.mode === "own" && p.orgId)
       idStmts.push(
         deps.identity
           .prepare(
             `INSERT INTO organizations (id, name_en, name_normalized, domain, origin_source_id, origin_record_key, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT (origin_source_id, origin_record_key) DO UPDATE SET name_en = excluded.name_en, name_normalized = excluded.name_normalized, domain = excluded.domain, version = version + 1, updated_at = excluded.updated_at WHERE organizations.status = 'active'`,
           )
-          .bind(p.orgId, p.d.name.slice(0, 300), p.d.nameNormalized || p.d.name.toLowerCase(), p.d.domain, src, p.staged.record_key, at, at),
+          .bind(p.orgId, p.d.name.slice(0, 300), p.d.nameNormalized || p.d.name.toLowerCase(), p.d.domain, sk, p.staged.record_key, at, at),
       );
     const ownerRef = `local:${p.locId}`;
     for (const c of p.contacts)
       idStmts.push(
         deps.identity
           .prepare("INSERT INTO contact_links (contact_point_id, owner_type, owner_ref, role, source_id, source_record_key, created_at) VALUES (?, 'location', ?, 'main', ?, ?, ?) ON CONFLICT DO NOTHING")
-          .bind(c.cpId, ownerRef, src, p.staged.record_key, at),
+          .bind(c.cpId, ownerRef, sk, p.staged.record_key, at),
       );
+    // A second source joining an existing business is recorded as a link; a business's own first
+    // source is already on the business row (origin source and record), so no link row repeats it.
+    if (p.mode === "linked")
     idStmts.push(
       deps.identity
         .prepare("INSERT INTO entity_links (id, entity_type, entity_ref, source_id, source_record_key, method, confidence, reason, decided_by, decided_at) VALUES (?, 'location', ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING")
         // The reason is stored only when it says more than the method ("created": a new record).
-        .bind(await deterministicId("el", "location", src, p.staged.record_key), ownerRef, src, p.staged.record_key, p.mode === "own" ? "created" : "external_id", p.mode === "own" ? 1 : 0.95, p.linkReason ?? "", deps.actor, at),
+        .bind(await deterministicId("el", "location", src, p.staged.record_key), ownerRef, sk, p.staged.record_key, "external_id", 0.95, p.linkReason ?? "", deps.actor, at),
     );
   }
   if (idStmts.length) await deps.identity.batch(idStmts);
@@ -287,13 +297,13 @@ export async function normalizeChunk(deps: NormalizeDeps, batchId: string, limit
   ctx.corrections = new Map();
   for (const c of corr) ctx.corrections.set(c.location_id, [...(ctx.corrections.get(c.location_id) ?? []), c.field]);
   const localStmts: DbStatement[] = [];
-  await archiveHistory(deps, plans, src, batch.batch_id, rows[0].id, at);
+  await archiveHistory(deps, plans, sk, batch.batch_id, rows[0].id, at);
   const detail: DetailRow[] = [];
   const part = rows[0].id;
-  for (const p of plans) localStmts.push(...(await locationStatements(deps.local, p, src, batch, ctx, at, p.recordHash, part, detail)));
+  for (const p of plans) localStmts.push(...(await locationStatements(deps.local, p, sk, batch, ctx, at, p.recordHash, part, detail)));
   // Per-field provenance detail goes to private R2 BEFORE the rows that point to it (a retry writes
   // the same object again; a row never points at a missing object).
-  if (detail.length) await deps.history.put(detailKey(src, batch.job_id, batch.rule_version, part), await encodeDetail(detail));
+  if (detail.length) await deps.history.put(detailKey(sk, batch.job_id, batch.rule_version, part), await encodeDetail(detail));
   if (localStmts.length) await deps.local.batch(localStmts);
   counts.created = plans.filter((p) => p.mode === "own").length;
   counts.linkedExisting = plans.filter((p) => p.mode === "linked").length;
@@ -386,7 +396,7 @@ async function locationStatements(local: Db, p: Plan, src: string, batch: BatchR
         .prepare(
           `INSERT INTO locations (id, organization_id, origin_source_id, origin_record_key, name, name_normalized, emirate_code, place_id, address, street, lat, lng, business_status, description, website, domain, hours, socials, record_hash, batch_id, rule_version, created_at, updated_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-           ON CONFLICT (origin_source_id, origin_record_key) DO UPDATE SET organization_id = excluded.organization_id, name = excluded.name, name_normalized = excluded.name_normalized, emirate_code = excluded.emirate_code, place_id = excluded.place_id,
+           ON CONFLICT (origin_source_id, origin_record_key) DO UPDATE SET organization_id = COALESCE(excluded.organization_id, locations.organization_id), name = excluded.name, name_normalized = excluded.name_normalized, emirate_code = excluded.emirate_code, place_id = excluded.place_id,
              address = excluded.address, street = excluded.street, lat = excluded.lat, lng = excluded.lng, business_status = excluded.business_status, description = excluded.description, website = excluded.website, domain = excluded.domain,
              hours = excluded.hours, socials = excluded.socials, record_hash = excluded.record_hash, batch_id = excluded.batch_id, rule_version = excluded.rule_version, version = locations.version + 1, updated_at = excluded.updated_at
            WHERE locations.publish_status = 'draft'`,
@@ -592,16 +602,17 @@ function distance(lat1: number, lng1: number, lat2: number, lng2: number): numbe
 /** Marks the batch normalised and stores matching counts in both databases (used by reconciliation). */
 async function finishNormalize(deps: NormalizeDeps, batch: BatchRow, at: string): Promise<void> {
   const loc = await deps.local.prepare("SELECT COUNT(*) AS n FROM locations WHERE batch_id = ?").bind(batch.batch_id).first<{ n: number }>();
+  const org = await deps.local.prepare("SELECT COUNT(*) AS n FROM locations WHERE batch_id = ? AND organization_id IS NOT NULL").bind(batch.batch_id).first<{ n: number }>();
   const cps = await deps.identity
     .prepare("SELECT COUNT(DISTINCT contact_point_id) AS n FROM contact_links WHERE source_id = ? AND owner_type = 'location'")
-    .bind(batch.source_id)
+    .bind(sourceKey(batch.source_id))
     .first<{ n: number }>();
   await deps.identity
     .prepare(
       `INSERT INTO identity_batches (batch_id, source_id, job_id, records, organizations, contact_points, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (batch_id) DO UPDATE SET records = excluded.records, organizations = excluded.organizations, contact_points = excluded.contact_points, updated_at = excluded.updated_at`,
     )
-    .bind(batch.batch_id, batch.source_id, batch.job_id, loc?.n ?? 0, loc?.n ?? 0, cps?.n ?? 0, at)
+    .bind(batch.batch_id, batch.source_id, batch.job_id, loc?.n ?? 0, org?.n ?? 0, cps?.n ?? 0, at)
     .run();
   const r = await deps.local.prepare("UPDATE normalize_batches SET status = 'normalized', updated_at = ? WHERE batch_id = ? AND status = 'running'").bind(at, batch.batch_id).run();
   if ((r.meta?.changes ?? 0) > 0) await auditStatement(deps.core, { actor: deps.actor, action: "datamgmt.normalize_completed", targetType: "import_job", targetId: batch.job_id, detail: { batchId: batch.batch_id, counts: JSON.parse(batch.counts) } }, at).run();

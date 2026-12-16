@@ -6,6 +6,7 @@ import type { Db } from "@/lib/db/types";
 import { website as cleanWebsite } from "@/lib/imports/normalize";
 import { detailKey, readDetail, type DetailStore, type ProvenanceField } from "./provenance-store";
 import { decodeHours, decodeSocials } from "./compact";
+import { sourceKey } from "@/lib/sources/key";
 import { RULESET_VERSION } from "./rules";
 
 export type LocationRow = { id: string; name: string; emirate_code: string | null; place_id: string | null; business_status: string; publish_status: string; duplicate_of: string | null; origin_source_id: string; primary_node: string | null; updated_at: string };
@@ -19,7 +20,7 @@ export async function listLocations(local: Db, f: { sourceId?: string; status?: 
     where.push(sql);
     args.push(...v);
   };
-  if (f.sourceId) add("l.origin_source_id = ?", f.sourceId);
+  if (f.sourceId) add("l.origin_source_id = ?", sourceKey(f.sourceId));
   if (f.status && (STATUSES as readonly string[]).includes(f.status)) add("l.publish_status = ? AND l.duplicate_of IS NULL", f.status);
   if (f.status === "duplicate") add("l.duplicate_of IS NOT NULL");
   if (f.emirate) add("l.emirate_code = ?", f.emirate);

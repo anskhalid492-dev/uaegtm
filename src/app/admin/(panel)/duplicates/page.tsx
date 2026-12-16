@@ -19,6 +19,7 @@ import {
 import { importEnv } from "@/lib/imports/env";
 import { emirateName } from "@/lib/imports/transform";
 import { listPlaces } from "@/lib/reference/geography";
+import { sourceKey } from "@/lib/sources/key";
 import { listNodes, nodePaths } from "@/lib/reference/taxonomy";
 
 export const dynamic = "force-dynamic";
@@ -76,7 +77,15 @@ export default async function DuplicatesPage({
   ]);
   const placeName = new Map(places.map((p) => [p.id, p.nameEn]));
   const paths = nodePaths(nodes);
-  const sourceName = new Map(sources.results.map((s) => [s.id, s.name]));
+  const sourceName = new Map(
+    sources.results.flatMap(
+      (s) =>
+        [
+          [s.id, s.name],
+          [sourceKey(s.id), s.name],
+        ] as [string, string][],
+    ),
+  );
   const side = (s: Side | null) =>
     s
       ? {
