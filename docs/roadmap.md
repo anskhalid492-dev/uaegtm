@@ -88,6 +88,8 @@ Bounded D1 search with precomputed and labelled counts, protections and strict s
 - Precomputed counts for People and Companies (exact facet counts at 100k+ records; until then labelled "N+").
 
 ## Phase 4: Commercial launch
+**4.1 Billing and payments:** proposal awaiting review ([phase-4-proposal.md](product/phase-4-proposal.md), P-18). No code until approved; production billing disabled; test mode only.
+
 Second payment provider; pricing pages; transactional emails; marketing site; load and security review; explicit go-live approval for payments.
 
 ### Launch checklist: customer sign-in in production (from Phase 2.2)

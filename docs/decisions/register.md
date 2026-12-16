@@ -69,6 +69,7 @@ Last updated: 2026-12-13 (Phase 2 start). Only the founder moves items to **Conf
 
 | ID | Proposal | Why | Doc |
 |---|---|---|---|
+| P-18 | **Phase 4.1 billing and payments** ([proposal](../product/phase-4-proposal.md), 2026-12-16): provider-independent core, then Stripe, then Dodo (updates P-02's order), test mode only; credits granted only from verified, re-fetched provider payments to the workspace on our own order row; credit-ledger additions B3–B5 (billing-initiated take-back, partial take-back, dispute blocks spending until lost); decisions B1–B10 | Awaiting founder review |
 | P-02 | Build the billing core + **one** adapter first (the MoR, since it handles tax without a registered entity), then add the second | Three adapters at once triples webhook/refund/tax edge cases before the first customer exists | [billing](../billing/payments.md) |
 | P-03 | Provider credentials stay in **Worker secrets**; the admin panel shows status, test connectivity and non-secret config (price IDs, enabled, default) but does not store raw API keys in D1 | Keeping secrets out of the database limits the blast radius of an SQL bug or a leaked backup. Alternative: encrypted-at-rest in D1 with a key in a Worker secret | [billing](../billing/payments.md) |
 | P-10 | Playwright smoke tests against staging from Phase 2 (Vitest unit tests are live) | Catch UI regressions before production | [deployment](../operations/deployment.md) |
