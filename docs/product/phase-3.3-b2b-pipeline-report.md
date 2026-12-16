@@ -1,6 +1,6 @@
 # Phase 3.3: B2B pipeline, throughput, storage and cost (report)
 
-Status: **Measured** on the real D1 engine (local workerd) with synthetic data, 2026-12-16. Staging confirmation of throughput is pending. Production unchanged.
+Status: **Measured** on the real D1 engine (local workerd) with synthetic data, and **verified on staging** (2026-12-16). Production unchanged.
 
 ## 1. Summary
 - **B2B Normalise built** to the approved schema (C-54). It creates contacts and companies (each company once), keeps the kinds of contact information apart (work email, generic company email, personal, direct phone, switchboard), keeps employment history and recycled work emails, and never merges on a name. Real data is refused until L3 is reviewed.
@@ -9,6 +9,8 @@ Status: **Measured** on the real D1 engine (local workerd) with synthetic data, 
 - **Storage:** **≈ 2.66 KB per B2B contact** before search tables (measured), and **≈ 3.9–4.4 KB** with them (projection). The 600k dataset fits the targets. Around **1M records** the 3 GB intelligence target is reached, so a storage step is needed before then (§5).
 
 ## 2. Throughput and round trips (measured)
+**Staging (2026-12-16, `54ebea5`, founder-run):** 10,000 synthetic B2B rows normalised in ≈ 1 minute (timed by hand) → **≈ 150–200 records/s**. Panel: 10,000 of 10,000 processed, 10,000 draft contacts, 7,692 companies (exactly the generator's count), 11,269 contact points (10,975 new; the others are fictional phone values already stored by earlier synthetic data), 0 suppressed, 0 skipped, 76 open review groups (exactly the 76 planted shared-domain pairs), nothing merged.
+
 | | Before | After |
 |---|---|---|
 | Local Business, records/s on the local engine | 17 (chunk 50) | **319** (chunk 250) |
@@ -76,7 +78,8 @@ The first full load of 600k records costs ≈ 600k × (5 import + ~20 normalise 
 
 ## 8. What is verified and what is not
 - **Verified (tests, real D1 engine):** throughput, writes, storage, matching, contact kinds, employment history, recycled emails, older files, unchanged re-imports, the refusal of real data, the identity migration upgraded with data present, and the regression guards in the cost test.
+- **Verified on staging:** B2B throughput ≈ 150–200 records/s (§2).
 - **Not verified yet:**
-  - throughput on staging (needs a synthetic B2B import on staging);
+  - Local Business throughput on staging after the bulk-write change;
   - storage with real files (L3);
   - the size of the search tables (they don't exist yet).
