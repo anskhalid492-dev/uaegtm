@@ -1,0 +1,68 @@
+// B2B search service interfaces (CLAUDE.md §9): People and Companies. Features use these only, never
+// the search tables. Same contract as Local Business search: bounded, results and counts separate,
+// counts labelled exact / at least.
+
+import type { CompanyFlag, PeopleFlag } from "./b2b-index";
+import type { Count, CountKind, IncludeExclude } from "./types";
+
+export type Range = { min?: number; max?: number };
+
+export type PeopleQuery = {
+  /** Every word must match the start of a word in the person's name or job title. */
+  text?: string;
+  seniority?: IncludeExclude;
+  function?: IncludeExclude;
+  emirates?: IncludeExclude;
+  /** The company's industry (normalised term). */
+  industries?: IncludeExclude;
+  /** The company's size band. */
+  sizeBands?: IncludeExclude;
+  companyId?: string;
+  flags?: { all?: PeopleFlag[]; none?: PeopleFlag[] };
+  cursor?: string;
+  limit?: number;
+};
+export type PeopleFacet = "seniority" | "function" | "emirate" | "industry" | "size_band";
+
+export type CompanyQuery = {
+  /** Every word must match the start of a word in the company name or its domain name. */
+  text?: string;
+  industries?: IncludeExclude;
+  sizeBands?: IncludeExclude;
+  emirates?: IncludeExclude;
+  countries?: IncludeExclude;
+  employees?: Range;
+  revenue?: Range;
+  founded?: Range;
+  domain?: string;
+  flags?: { all?: CompanyFlag[]; none?: CompanyFlag[] };
+  cursor?: string;
+  limit?: number;
+};
+export type CompanyFacet = "industry" | "size_band" | "emirate" | "country";
+
+export type PersonHit = { id: string; name: string; title: string | null; companyId: string | null; companyName: string | null; seniority: string | null; function: string | null; emirate: string | null; country: string | null; flags: PeopleFlag[] };
+export type CompanyHit = { id: string; name: string; domain: string | null; industry: string | null; sizeBand: string | null; employees: number | null; hqCountry: string | null; hqEmirate: string | null; people: number; flags: CompanyFlag[] };
+
+export type Page<T> = {
+  items: T[];
+  nextCursor: string | null;
+  /** The page stopped at the scan budget before it was full: follow nextCursor for more. */
+  partial: boolean;
+  /** False when a keyword's longer forms ("eng" → engineer, engineering…) were more than one search can sort. */
+  exhaustive: boolean;
+  /** Results removed by the privacy check after the query (normally 0). */
+  withheld: number;
+};
+
+export type FacetCounts = { kind: CountKind; values: { value: string | null; count: number }[] };
+export type B2BCounts<F extends string> = { total: Count; facets: Partial<Record<F, FacetCounts>> };
+
+export interface PeopleSearchService {
+  search(q: PeopleQuery): Promise<Page<PersonHit>>;
+  counts(q: PeopleQuery, facets: PeopleFacet[]): Promise<B2BCounts<PeopleFacet>>;
+}
+export interface CompanySearchService {
+  search(q: CompanyQuery): Promise<Page<CompanyHit>>;
+  counts(q: CompanyQuery, facets: CompanyFacet[]): Promise<B2BCounts<CompanyFacet>>;
+}

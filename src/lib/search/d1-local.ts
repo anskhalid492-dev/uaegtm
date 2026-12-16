@@ -31,7 +31,8 @@ import { InvalidQuery, type CountKind, type FacetCounts, type LocalCounts, type 
 
 /** Returns the ids that must not be shown. Production passes the privacy service (checkSubjects). */
 /** `begin`, when present, gives a guard for one request whose storage read has already started. */
-export type PrivacyGuard = ((rows: { id: string; sourceRecord: string }[]) => Promise<Set<string>>) & { begin?: () => PrivacyGuard };
+/** `contactId`, when given, is also checked (e.g. "b2b:contact:ct_…": a removal registered for that record). */
+export type PrivacyGuard = ((rows: { id: string; sourceRecord: string; contactId?: string }[]) => Promise<Set<string>>) & { begin?: () => PrivacyGuard };
 
 export type SearchLimits = {
   /** Driver rows one results page may scan. A full scan costs ~2 reads per row (+1 per row to find where it stopped). */

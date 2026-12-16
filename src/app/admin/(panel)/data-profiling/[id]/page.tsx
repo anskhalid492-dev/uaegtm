@@ -14,6 +14,8 @@ import { importEnv } from "@/lib/imports/env";
 import { emirateName } from "@/lib/imports/transform";
 import { publicationReadiness } from "@/lib/normalize/publish";
 import { b2bNormalizeStatus, normalizeStatus } from "@/lib/normalize/status";
+import { b2bPublicationReadiness } from "@/lib/normalize/b2b-publish";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 
 export const dynamic = "force-dynamic";
 const n = (x: number) => x.toLocaleString("en-US");
@@ -35,7 +37,10 @@ export default async function DataProfilingPage({ params }: PageProps<"/admin/da
         ? await b2bNormalizeStatus(env.core, env.intakeFor("b2b"), env.identity, id)
         : null;
   // Publishing B2B records is a later, approved step (reveals and exports stay off until L3).
-  const publish = norm?.product === "local" && norm.batch ? await publicationReadiness({ core: env.core, local: env.intakeFor("local"), identity: env.identity }, norm.batch.batch_id) : null;
+  const { env: raw } = await getCloudflareContext({ async: true });
+  const publish = norm?.product === "b2b" && norm.batch
+    ? await b2bPublicationReadiness({ core: env.core, b2b: env.intakeFor("b2b"), identity: env.identity, appEnv: (raw as unknown as { APP_ENV?: string }).APP_ENV }, norm.batch.batch_id)
+    : norm?.product === "local" && norm.batch ? await publicationReadiness({ core: env.core, local: env.intakeFor("local"), identity: env.identity }, norm.batch.batch_id) : null;
   const c = p.checks?.summary;
   const damagedCols = p.columns.filter((x) => x.scientific > 0);
   const readiness: Array<{ label: string; ok: boolean; detail: string }> = [

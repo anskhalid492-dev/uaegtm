@@ -17,6 +17,7 @@ import { cacheApi, type Limiter, type ProtectDeps } from "./protect";
 export type SearchEnv = PrivacyKeyEnv & {
   DB: Db;
   LOCAL_DB: Db;
+  B2B_DB: Db;
   FILES: JournalStore;
   KV?: PressureKv;
   SEARCH_USER_LIMIT?: Limiter;
@@ -53,7 +54,7 @@ export async function privacyGuard(env: SearchEnv): Promise<PrivacyGuard> {
   const make = (head?: HeadRead): PrivacyGuard => async (rows) => {
     // Rows carry the compact source key; the suppression registry holds full source ids.
     const refs = await sourceRefForms(env.DB, rows.map((r) => r.sourceRecord));
-    const blocked = await checkSubjects(ctx, new Map(rows.map((r, i) => [r.id, { sourceRecords: refs[i] }])), new Date(), head);
+    const blocked = await checkSubjects(ctx, new Map(rows.map((r, i) => [r.id, { sourceRecords: refs[i], ...(r.contactId ? { contactIds: [r.contactId] } : {}) }])), new Date(), head);
     return new Set([...blocked].filter(([, b]) => b === "all").map(([id]) => id));
   };
   // begin(): one request's guard, with the journal-head read started now so it overlaps the search
@@ -66,24 +67,28 @@ let matcher: CategoryMatcher | null = null;
 export function categoryWordsFor(core: Db): CategoryMatcher {
   return (matcher ??= taxonomyMatcher(core));
 }
-const versions = new Map<Db, { at: number; v: number }>();
-export function versionReader(db: Db): () => Promise<number> {
+const versions = new Map<string, { at: number; v: number }>();
+const dbIds = new WeakMap<Db, number>();
+let nextDbId = 0;
+export function versionReader(db: Db, table: "search_local_state" | "search_b2b_state" = "search_local_state"): () => Promise<number> {
+  if (!dbIds.has(db)) dbIds.set(db, nextDbId++);
+  const key = `${dbIds.get(db)}:${table}`;
   return async () => {
-    const hit = versions.get(db);
+    const hit = versions.get(key);
     if (hit && Date.now() - hit.at < 2000) return hit.v;
-    const v = (await db.prepare("SELECT version FROM search_local_state WHERE id = 1").first<{ version: number }>())?.version ?? 0;
-    versions.set(db, { at: Date.now(), v });
+    const v = (await db.prepare(`SELECT version FROM ${table} WHERE id = 1`).first<{ version: number }>())?.version ?? 0;
+    versions.set(key, { at: Date.now(), v });
     return v;
   };
 }
 
-export function protectionFor(env: SearchEnv, db: Db): ProtectDeps {
+export function protectionFor(env: SearchEnv, db: Db, state: "search_local_state" | "search_b2b_state" = "search_local_state"): ProtectDeps {
   return {
     shared: sharedFor(env),
     userLimiter: env.SEARCH_USER_LIMIT,
     workspaceLimiter: env.SEARCH_WORKSPACE_LIMIT,
     cache: cacheApi(typeof caches !== "undefined" ? (caches as unknown as { default: Cache }).default : undefined),
-    version: versionReader(db),
+    version: versionReader(db, state),
     onPressure: () => void signalPressure(env.KV),
   };
 }

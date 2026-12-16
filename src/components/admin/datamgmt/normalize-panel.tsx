@@ -21,7 +21,7 @@ const STATUS: Record<string, { label: string; tone: "ok" | "warn" | "error" | "n
 };
 const CANDIDATE: Record<string, string> = { possible_duplicate: "Possible duplicates", possible_branch: "Possible branches", conflicting_identity: "Conflicting identities" };
 
-export function NormalizePanel({ status, available, readiness }: { status: NormalizeStatus | B2BNormalizeStatus; available: boolean; readiness: { ok: boolean; checks: Check[] } | null }) {
+export function NormalizePanel({ status, available, readiness }: { status: NormalizeStatus | B2BNormalizeStatus; available: boolean; readiness: { ok: boolean; preview?: boolean; checks: Check[] } | null }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -143,8 +143,8 @@ export function NormalizePanel({ status, available, readiness }: { status: Norma
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-medium">Publication readiness</h3>
-                  <Button size="sm" disabled={busy || !readiness.ok || b.status === "published"} onClick={() => act({ action: "normalize.publish", batchId: b.batch_id })}>
-                    {b.status === "published" ? "Published" : "Publish"}
+                  <Button size="sm" disabled={busy || !readiness.ok || b.status === "published"} onClick={() => act({ action: "normalize.publish", batchId: b.batch_id, product: status.product })}>
+                    {b.status === "published" ? (readiness.preview ? "Published as preview" : "Published") : readiness.preview ? "Publish preview (staging only)" : "Publish"}
                   </Button>
                 </div>
                 <ul className="mt-1 divide-y divide-line">

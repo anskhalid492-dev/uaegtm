@@ -11,6 +11,7 @@ import { startB2BNormalize } from "@/lib/normalize/b2b-batch";
 import { cancelNormalize, startNormalize } from "@/lib/normalize/batch";
 import { correctField, type CorrectableField } from "@/lib/normalize/records";
 import { publicationReadiness, publishBatch } from "@/lib/normalize/publish";
+import { b2bPublicationReadiness, publishB2BBatch } from "@/lib/normalize/b2b-publish";
 import { auditStatement } from "@/lib/audit/log";
 
 export const dynamic = "force-dynamic";
@@ -78,6 +79,21 @@ export async function POST(request: Request) {
     await env.normalizeWorkflow.create({ id: `maintenance-${Date.now()}`, params: { kind: "maintenance", actor: auth.email } });
     await auditStatement(env.core, { actor: auth.email, action: "identity.operation_run", ip: actor.ip, detail: { kinds: ["privacy_sweep", "retention", "reconcile"] } }).run();
     return json({ ok: true });
+  }
+  if (b.action === "normalize.publish" && b.product === "b2b") {
+    // Readiness is computed here on the server from the raw APP_ENV: a synthetic batch can be
+    // published as a preview on staging/development only, never in production.
+    if (!env.identity) return json({ error: "Publishing needs the identity database, which exists on staging only for now." }, 503);
+    const { env: raw } = await getCloudflareContext({ async: true });
+    const appEnv = (raw as unknown as { APP_ENV?: string }).APP_ENV;
+    const b2b = env.intakeFor("b2b");
+    const ready = await b2bPublicationReadiness({ core: env.core, b2b, identity: env.identity, appEnv }, str(b.batchId));
+    if (!ready.ok) return json({ error: "Publishing is blocked: see the readiness checks.", checks: ready.checks }, 409);
+    const keys = await loadPrivacyKeys(raw as unknown as PrivacyKeyEnv);
+    if (!keys.ok) return json({ error: `Privacy keys unavailable: ${keys.reason}` }, 503);
+    const privacy = { core: env.core, keys: keys.keys, journal: (raw as unknown as { FILES: JournalStore }).FILES };
+    const r = await publishB2BBatch({ core: env.core, b2b, identity: env.identity, privacy }, str(b.batchId), auth.email, ready);
+    return r.ok ? json(r) : json({ error: r.error }, 409);
   }
   if (b.action === "normalize.publish") {
     // Readiness is always computed here on the server; nothing from the browser can bypass it.

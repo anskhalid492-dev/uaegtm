@@ -15,6 +15,8 @@ import { importCsvForTest } from "@/lib/imports/testkit.testutil";
 import { generateB2B } from "@/lib/synthetic/b2b";
 import { generateFitness } from "@/lib/synthetic/fitness";
 import { normalizeB2BChunk, startB2BNormalize } from "./b2b-batch";
+import { b2bPublicationReadiness, publishB2BBatch } from "./b2b-publish";
+import { D1CompanySearch, D1PeopleSearch } from "@/lib/search/d1-b2b";
 import { normalizeChunk, startNormalize } from "./batch";
 import { memoryHistory } from "./history.testutil";
 
@@ -89,6 +91,27 @@ it("measures B2B and Local Business normalisation cost and round trips", async (
   await norm(imp2.jobId);
   const s4 = snap();
 
+  // Publish as a staging preview, then search on the real D1 engine (SQL validity + rows read).
+  const ready = await b2bPublicationReadiness({ core, b2b, identity, appEnv: "staging" }, (await env.B2B_DB.prepare("SELECT batch_id FROM normalize_batches ORDER BY created_at LIMIT 1").first<{ batch_id: string }>())!.batch_id);
+  const pub = await publishB2BBatch({ core, b2b, identity, privacy: deps.privacy }, (await env.B2B_DB.prepare("SELECT batch_id FROM normalize_batches ORDER BY created_at LIMIT 1").first<{ batch_id: string }>())!.batch_id, "cost", ready);
+  expect(pub.ok).toBe(true);
+  const sm = newMeter();
+  const sdb = metered(env.B2B_DB, sm);
+  const peopleSearch = new D1PeopleSearch(sdb, async () => new Set());
+  const companySearch = new D1CompanySearch(sdb);
+  const searchReads: Record<string, number> = {};
+  const measure = async (name: string, run: () => Promise<unknown>) => {
+    const before = sm.rowsRead;
+    await run();
+    searchReads[name] = sm.rowsRead - before;
+  };
+  await measure("people: first page", () => peopleSearch.search({}));
+  await measure("people: keyword", () => peopleSearch.search({ text: "sales" }));
+  await measure("people: seniority + emirate", () => peopleSearch.search({ seniority: { in: ["head"] }, emirates: { in: ["AE-DU"] } }));
+  await measure("people: counts with facets", () => peopleSearch.counts({ seniority: { in: ["head"] } }, ["seniority", "function", "emirate", "industry", "size_band"]));
+  await measure("companies: employee range", () => companySearch.search({ employees: { min: 10_001 } }));
+  await measure("companies: counts", () => companySearch.counts({}, ["industry", "size_band", "emirate", "country"]));
+
   // Local Business, same engine, for comparison (C-53 §4: measured separately).
   const fit = generateFitness({ rows: PEOPLE, seed: 42, distinct: true });
   const impL = await importCsvForTest(fit.csv, { core: core as never, intake: local, name: "Synthetic local cost" });
@@ -144,6 +167,7 @@ it("measures B2B and Local Business normalisation cost and round trips", async (
       chunkSize: Number(process.env.UAEGTM_LOCAL_CHUNK ?? 50),
       localRecordsPerSecond: Math.round(businesses / (nl.ms / 1000)),
     },
+    searchRowsRead: searchReads,
     sizeBytes: { b2b: m.b2b.sizeAfter, identity: m.identity.sizeAfter, local: m.local.sizeAfter, stagedB2BRows: stagedB2B },
   };
   if (process.env.UAEGTM_B2B_COST_OUT) writeFileSync(process.env.UAEGTM_B2B_COST_OUT, JSON.stringify(report, null, 1));
@@ -152,4 +176,6 @@ it("measures B2B and Local Business normalisation cost and round trips", async (
   expect(report.normalizeB2B.writtenPerContact.total).toBeLessThanOrEqual(30);
   expect(report.normalizeB2B.tripsPerChunk).toBeLessThanOrEqual(12);
   expect(report.normalizeLocal.writtenPerBusiness).toBeLessThanOrEqual(30);
+  // Bounded search (C-51): no call reads more than ~50k rows.
+  for (const v of Object.values(searchReads)) expect(v).toBeLessThanOrEqual(50_000);
 }, 900_000);

@@ -27,3 +27,12 @@ Per-user and per-workspace rate limits (Workers Rate Limiting binding; approxima
 
 ## Measured
 Local D1 engine (not Cloudflare), 200k synthetic businesses: heaviest operation 46.4k rows read; landing page, category, emirate, area pages ~104 rows; profile 2 rows. Staging results at 1M: `docs/product/phase-3.2-benchmark-report.md`.
+
+## B2B: People and Companies (Phase 3.3, 2026-12-16)
+Status: **Confirmed design, built on staging** (synthetic preview only).
+- Index: migration b2b/0003 (`search_people`, `search_companies`, name-ordered keyword tables, `search_b2b_state`). Written by Publish only (`src/lib/normalize/b2b-publish.ts`, bulk statements, unchanged docs write nothing). No contact values: presence flags (`email`, `direct_phone`, `linkedin`, `company_phone`, `email_reported_verified`; companies `website`, `linkedin`, `phone`, `generic_email`, socials).
+- Engine: `src/lib/search/d1-b2b.ts` behind `PeopleSearchService` / `CompanySearchService`. Same rules as Local Business: one driver index read through a LIMIT window in name order (keyword, an indexed single-value filter, or the name order), every other filter checked on the row with comparisons and instr(); partial pages continue with the cursor.
+- Counts: separate call, budget in rows read (≈ 3 reads per counted row; half for the total, half shared by the facets). Exact when the window held everything, otherwise labelled "at least". Measured on the D1 engine at 5k: ≤ 32k rows read per counts call, ≤ 1.4k per results page. **Known limit:** at 100k+ records most facet counts will show "N+" until precomputed counts exist for B2B (same follow-up as Local Business, post-launch list).
+- People results are privacy-checked after the query (source record + `b2b:contact:<id>`), suppressed people are also never written at publish. Companies carry no personal data.
+- API: `POST /api/app/b2b-search` (same origin, session, launch controls, workspace membership, shared rate limits and cache; cache keys include the product). Pages: `/app/people`, `/app/companies`.
+- **Staging preview:** a synthetic batch can be published on staging/development only (`previewEnvironment`, raw `APP_ENV`), recorded on the batch (`preview = 1`) and in the audit log. Real batches need permission + L3 + B2B reconciliation (not built yet), so they stay blocked.
