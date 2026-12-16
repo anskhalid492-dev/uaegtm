@@ -1,0 +1,41 @@
+{
+ "people": 5000,
+ "companies": 3846,
+ "contacts": 5010,
+ "businesses": 4990,
+ "contactPoints": 5883,
+ "links": 5891,
+ "tags": 70,
+ "import": {
+  "writtenPerRow": 5.2
+ },
+ "normalizeB2B": {
+  "writtenPerContact": {
+   "b2b": 11.6,
+   "identity": 5.8,
+   "total": 17.4
+  },
+  "readPerContact": 31.5,
+  "tripsPerChunk": 8.4,
+  "chunkSize": 250,
+  "d1MsPerChunk": 27.4,
+  "localRecordsPerSecond": 319
+ },
+ "reExport": {
+  "changedRows": 409,
+  "writtenTotal": 3489,
+  "localMs": 5581
+ },
+ "normalizeLocal": {
+  "writtenPerBusiness": 23.1,
+  "tripsPerChunk": 17.8,
+  "chunkSize": 250,
+  "localRecordsPerSecond": 319
+ },
+ "sizeBytes": {
+  "b2b": 20447232,
+  "identity": 9224192,
+  "local": 28909568,
+  "stagedB2BRows": 5010
+ }
+}

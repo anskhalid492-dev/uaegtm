@@ -14,47 +14,50 @@ Based on the measured sample profile ([b2b-sample-2026-12-16.md](../data/profile
 
 **Decision for approval (A):** no `people` row in the identity database for a B2B contact. Professional contacts exist in one product only, so their own row *is* their identity; contact points still link to them (`owner_ref = 'b2b:ct_…'`). If a second product ever needs the same person (Creator), an identity person is created on demand, exactly like organisations. Saves ≈ 350 B and 3 writes per contact; same matching, suppression and audit.
 
-## 2. Tables (B2B database, migration b2b/0002)
+## 2. Tables (B2B database, migration b2b/0002, as built)
 ### `companies`
-`id`, `name`, `name_normalized` (suffixes stripped for matching only), `legal_name` (the "Company Name for Emails" when it differs), `domain` (normalised, unique when present), `linkedin_slug` (from `/company/…`, unique when present), `website`, `industry_code` (taxonomy node), `employees` (integer as given) + `size_band`, `annual_revenue` (integer, currency unknown → shown as "as reported"), `hq_country`, `hq_emirate`, `hq_place_id` (only for UAE HQs), `hq_address`, `socials` (compact), `keywords` and `technologies` (compact text lists, see B), `organization_id` (null unless linked), origin source key + record key, `record_hash` (128-bit), `publish_status`, `version`, timestamps.
-Indexes: unique `domain`, unique `linkedin_slug`, `(name_normalized)` for matching.
+`id`, `name` (as given), `name_normalized` (suffixes stripped, matching only), `alt_name` (another name the source gives, e.g. "Company Name for Emails", only when it really differs), `domain` and `linkedin_slug` (both **not unique**: group companies and subsidiaries share domains; a disagreement is a review group), `website`, `industry` (as given) + `industry_code` (taxonomy node when mapped), `sub_industry_code`, `employees` (as given) + `size_band` (derived), `annual_revenue` (as reported, currency not stated), `founded_year`, `company_type`, `hq_country` (ISO-2), `hq_emirate`, `hq_place_id`, `hq_city`, `hq_address`, `description`, `socials` (compact), `tag_ids` (keyword and technology ids, see B), `organization_id` (only when linked), `record_hash`, `publish_status`, `duplicate_of`, `version`, timestamps.
+Indexes: `linkedin_slug`, `domain` (partial), `name_normalized` (matching only). No filter indexes yet: filters come with the search tables.
 
 ### `contacts`
-`id`, `first_name`, `last_name`, `name_normalized`, `linkedin_slug` (from `/in/…`, unique when present), `company_id` (current), `title` (as given), `title_normalized`, `seniority`, `function`, `department` (each a code **plus how it was derived**: `source` or `rule`, so inferred values are never presented as facts), `country`, `emirate`, `place_id` (person location when given), `email_status_source` (e.g. "Verified" as the source reported it; never our verification), origin source key + record key, `record_hash`, `publish_status`, `version`, timestamps.
-Indexes: unique `(origin source, record key)`, unique `linkedin_slug`, `(company_id)` for "contacts at this company".
+`id`, `first_name`, `last_name`, `full_name`, `name_normalized`, `linkedin_slug`, `company_id` (current), `title` (as given) + `title_normalized`, `seniority`, `function`, `department`, each with `*_method` (`source` = the file said so, `rule` = derived; inferred values are never shown as facts), `country`, `emirate`, `place_id`, `city` (as given), `email_status_source` (the source's claim, never our verification), `role_seen_from`, `first_seen_at`, `last_seen_at` (**when our files showed it**, never hire or leave dates), origin source key + record key, `record_hash`, `publish_status`, `duplicate_of`, `version`, timestamps.
+Indexes: unique `(origin source, record key)`, `linkedin_slug`, `company_id`, `batch_id`.
 
 ### `employment_history`
-Rows only when a later source export shows a **different** company or title for the same person: `contact_id`, `company_id`, `title`, `valid_from` / `valid_to` (export dates: "seen from / until", not hire dates), source. Empty at first import (the files have one current role).
+Written only when a newer file shows a different company or title: `contact_id`, `seen_from`, `seen_until` (dates our files showed the earlier role), `company_id`, `title`, source. An older file imported later never replaces newer values; it only moves `first_seen_at` back.
 
-### Provenance, corrections, search
-- `contact_provenance` / `company_provenance`: one compact row per record and source; per-field detail in private R2 (as for local businesses).
-- `corrections`: admin corrections per entity and field (win over sources, survive re-imports).
-- Search: `search_contacts`, `search_companies` and one name-ordered keyword table each, same bounded design and counts as Local Business search. Filters: seniority, function, department, industry, company size, emirate/country, has email/phone/LinkedIn.
+### `tags`
+Keywords and technologies: `id` (small sequential number), `kind`, `name` (normalised), `label` (first spelling). Companies hold the ids; a filter later is one `INSERT … SELECT` from `tag_ids` into an index table.
 
-### Contact points (identity database, existing tables)
-Work email → `contact_points` (kind email) linked to the contact. Company phone → contact point linked to the **company** (not to every employee). Email status from the source is kept as a source claim on the contact; our own verification (Phase 3, provider) is separate.
+### Provenance and corrections
+- `b2b_provenance`: one row per contact and source record, plus one per company from the record that created or filled it; `link_method` (`own`, `linkedin`, `email`); per-field detail (source column + keyed value hash) in private R2.
+- `b2b_corrections`: admin corrections per entity and field; they win over every source and survive re-imports.
+- Search tables come with the customer features (same bounded design as Local Business search).
 
-**Decision for approval (B):** keywords (~8 per company) and technologies (~26 per company) are stored as compact lists on the company row and shown on the profile, but **not filterable in v1**. A technology filter later adds a small table of ≈ 0.5 KB per company.
+### Contact points (identity database)
+Migration identity/0008 adds owner types `contact` and `company`, the roles `work_email`, `generic_email`, `direct_phone`, `switchboard`, `shared`, and lets review groups cover contacts and companies (signal `shared_linkedin` added). Role mailboxes (info@, sales@ …) belong to the company; a person's phone equal to the company number is the switchboard, never a direct line; free-mail addresses are personal. A recycled work address ends the earlier holder's link (`valid_to`) and both people form a review group; a job change ends the earlier work address.
 
 ## 3. Matching rules (never merge on a name alone)
-- Company: domain → company LinkedIn slug → (normalised name **and** same country) as a *review* candidate only.
-- Contact: same source + record key (re-import) → LinkedIn slug → work email; anything weaker is a review group, never an automatic merge.
-- A re-export with more columns updates the same records (unchanged ones skipped by fingerprint).
+- Company: same LinkedIn slug + similar name (or same domain) → same company; same domain + no conflicting LinkedIn + similar name → same company; anything else is a new company, and shared domain, LinkedIn slug, name or switchboard become review groups.
+- Contact: same source + record key (re-export) → same contact; another source: same LinkedIn profile + similar name, or same work email + similar name when the LinkedIn profiles don't conflict → joined (`link_method`); otherwise a new contact plus a review group.
+- Unchanged rows are skipped at import (content hash) and at Normalise (keyed fingerprint): no writes.
 
-## 4. Storage estimate (Projection; to be measured on synthetic data shaped like the profile)
-Built from measured sizes of the equivalent local-business tables (ADR-0009 §10).
-| Part | Per contact | Per company |
-|---|---|---|
-| Row + its indexes | ≈ 450 B | ≈ 700 B (incl. keywords/technologies ≈ 350 B) |
-| Contact points (email; company phone) | ≈ 430 B | ≈ 300 B |
-| Provenance (D1 part) | ≈ 260 B | ≈ 260 B |
-| Search row + keywords + filter indexes | ≈ 600 B | ≈ 450 B |
-| **Total** | **≈ 1.7–2.0 KB** | **≈ 1.6–1.9 KB** |
+## 4. Storage and cost (Measured, 2026-12-16, real D1 engine, 5,000 synthetic contacts shaped like the profile)
+Measurements: [b2b-pipeline-5k-2026-12-16.json](../product/benchmarks/b2b-pipeline-5k-2026-12-16.json); test `src/lib/normalize/b2b-cost.d1.test.ts`.
+| Part | Measured |
+|---|---|
+| Contact row + indexes | 754 B per contact |
+| Company row + indexes | 804 B per company (1.3 contacts per company in this run) |
+| Provenance (D1 part) | 463 B per contact |
+| Contact points + links (identity) | 822 B per contact |
+| **Total without search tables** | **≈ 2.66 KB per contact** (≈ 2.84 KB if every contact has its own company, as in the sample) |
+| Search tables (not built yet) | ≈ 1.2 KB per contact, by analogy with Local Business search (Projection) |
+| Staged copy (until publish + reconcile) | ≈ 2.2 KB per row, temporary |
 
-The sample has ≈ 1 company per contact (large multinationals with one UAE contact each), so **≈ 3.3–3.9 KB per B2B row** while companies don't repeat; less as contacts per company grow. For the current 200k B2B rows: **≈ 0.65–0.8 GB**. Together with 400k local businesses (≈ 1.14 GB): **≈ 1.8–1.9 GB** for 600k records (within 3 GB). Measured numbers replace these before the B2B pipeline is accepted.
+Writes: **17.4 per contact** to normalise (11.6 B2B + 5.8 identity) + 5.2 per row to import; a re-export writes only for changed rows (409 changed rows → 3,489 writes). Projection with search: **≈ 3.9–4.4 KB per B2B contact**, including longer real descriptions. Full projections: [phase-3.3 report](../product/phase-3.3-b2b-pipeline-report.md).
 
 ## 5. What this deliberately leaves out
-No identity `people` rows (A), no technology filter table (B), no per-employee copy of company phones, no separate seniority/function tables (codes are fixed lists in code and reference data).
+No identity `people` rows (A), no keyword/technology filter table yet (B), no per-employee copy of company phones, no separate seniority/function tables (codes are fixed lists in code: `src/lib/normalize/b2b.ts`, rules listed in Admin → Normalisation rules).
 
 ## 6. Approved requirements reflected in the design (C-54)
 - **Kinds of contact information** (identity `contact_links.role`, owner types `contact` and `company` added): `work_email` (an individual's work address), `generic_email` (role addresses such as info@/sales@, linked to the **company**, never shown as the person's), `direct_phone` (a person's own number, when a source gives one), `switchboard` (company main number, linked to the company), `shared` (one value used by several businesses: a review signal). A company number is never presented as someone's direct phone.
