@@ -25,3 +25,26 @@ INSERT INTO contact_links_v3 SELECT contact_point_id, owner_type, owner_ref, rol
 DROP TABLE contact_links;
 ALTER TABLE contact_links_v3 RENAME TO contact_links;
 CREATE INDEX contact_links_owner ON contact_links (owner_ref);
+
+-- Review groups for B2B contacts and companies (shared work email = possibly recycled address,
+-- shared LinkedIn profile with a different name, shared domain or switchboard between companies).
+-- No table references match_groups (members carry the group id without a foreign key).
+CREATE TABLE match_groups_v2 (
+  id          TEXT PRIMARY KEY,
+  entity_type TEXT NOT NULL CHECK (entity_type IN ('organization','person','location','contact','company')),
+  signal      TEXT NOT NULL CHECK (signal IN ('same_name','shared_domain','shared_phone','shared_email','shared_whatsapp','shared_linkedin')),
+  members     INTEGER NOT NULL DEFAULT 0,
+  status      TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','decided')),
+  decision    TEXT CHECK (decision IS NULL OR decision IN ('not_related','branch')),
+  head_ref    TEXT,
+  decided_by  TEXT,
+  decided_at  TEXT,
+  reason      TEXT,
+  created_at  TEXT NOT NULL,
+  updated_at  TEXT NOT NULL,
+  CHECK (status = 'open' OR (decision IS NOT NULL AND decided_by IS NOT NULL AND decided_at IS NOT NULL AND reason IS NOT NULL))
+);
+INSERT INTO match_groups_v2 SELECT id, entity_type, signal, members, status, decision, head_ref, decided_by, decided_at, reason, created_at, updated_at FROM match_groups;
+DROP TABLE match_groups;
+ALTER TABLE match_groups_v2 RENAME TO match_groups;
+CREATE INDEX match_groups_review ON match_groups (status, members);

@@ -31,7 +31,7 @@ CREATE TABLE companies (
   id                TEXT PRIMARY KEY CHECK (id GLOB 'co_*'),
   name              TEXT NOT NULL,       -- as given
   name_normalized   TEXT NOT NULL,       -- legal suffixes removed, for matching only
-  legal_name        TEXT,                -- e.g. "Company Name for Emails" when it differs
+  alt_name          TEXT,                -- another name the source gives (e.g. "Company Name for Emails") when it differs
   domain            TEXT,                -- normalised; NOT unique: groups and subsidiaries can share one
   linkedin_slug     TEXT,                -- from linkedin.com/company/<slug>
   website           TEXT,
@@ -61,7 +61,8 @@ CREATE TABLE companies (
   created_at        TEXT NOT NULL,
   updated_at        TEXT NOT NULL
 );
-CREATE UNIQUE INDEX companies_linkedin ON companies (linkedin_slug) WHERE linkedin_slug IS NOT NULL; -- matching
+-- Not unique: a profile URL shared by two entities whose names disagree is a review case, not a merge.
+CREATE INDEX companies_linkedin ON companies (linkedin_slug) WHERE linkedin_slug IS NOT NULL;      -- matching
 CREATE INDEX companies_domain ON companies (domain) WHERE domain IS NOT NULL;                     -- matching
 CREATE INDEX companies_name ON companies (name_normalized);                                       -- review groups
 
@@ -86,6 +87,7 @@ CREATE TABLE contacts (
   place_id            TEXT,
   city                TEXT,              -- as given
   email_status_source TEXT,              -- what the source reported, never UAEGTM's verification
+  role_seen_from      TEXT NOT NULL,     -- when our files first showed the current company + title
   first_seen_at       TEXT NOT NULL,     -- when our source files first showed this person
   last_seen_at        TEXT NOT NULL,     -- … and last showed them (not employment dates)
   origin_source_id    TEXT NOT NULL,     -- compact source key
@@ -100,7 +102,7 @@ CREATE TABLE contacts (
   updated_at          TEXT NOT NULL,
   UNIQUE (origin_source_id, origin_record_key)                                                     -- re-imports
 );
-CREATE UNIQUE INDEX contacts_linkedin ON contacts (linkedin_slug) WHERE linkedin_slug IS NOT NULL;  -- matching
+CREATE INDEX contacts_linkedin ON contacts (linkedin_slug) WHERE linkedin_slug IS NOT NULL;         -- matching
 CREATE INDEX contacts_company ON contacts (company_id);                                           -- company's contacts
 CREATE INDEX contacts_batch ON contacts (batch_id);                                               -- publish, retention
 
@@ -129,6 +131,9 @@ CREATE TABLE b2b_provenance (
   observed_at      TEXT NOT NULL,
   record_hash      TEXT NOT NULL,
   selected         INTEGER NOT NULL CHECK (selected IN (0,1)),
+  -- How this source record was attached: its own record, or joined to an existing entity by an exact
+  -- LinkedIn profile or work email plus a similar name (never by name alone).
+  link_method      TEXT NOT NULL DEFAULT 'own' CHECK (link_method IN ('own','linkedin','email','domain')),
   detail_part      INTEGER,
   restricted       INTEGER NOT NULL DEFAULT 0,
   updated_at       TEXT NOT NULL,

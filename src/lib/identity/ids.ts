@@ -7,6 +7,6 @@ export async function sha256Hex(s: string): Promise<string> {
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-export async function deterministicId(prefix: "org" | "loc" | "cp" | "cl" | "el" | "mc" | "nb" | "rel" | "mg", ...parts: string[]): Promise<string> {
+export async function deterministicId(prefix: "org" | "loc" | "cp" | "cl" | "el" | "mc" | "nb" | "rel" | "mg" | "co" | "ct", ...parts: string[]): Promise<string> {
   return `${prefix}_${(await sha256Hex(parts.join("\u0000"))).slice(0, 24)}`;
 }

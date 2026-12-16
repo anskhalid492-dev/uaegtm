@@ -6,6 +6,7 @@ import { testPrivacyKeys } from "../privacy/keys";
 import { memoryJournal } from "../privacy/journal";
 import type { PrivacyCtx } from "../privacy/suppression";
 import { processChunk, type PipelineBucket, type Plan } from "./pipeline";
+import { createJob } from "./repo";
 import { addSyntheticFile, createSyntheticJob, finishSyntheticJob } from "./synthetic-job";
 import { finishRun, loadPlan, startImport, startValidation, type WorkflowStarter } from "./runs";
 
@@ -32,13 +33,20 @@ function memoryBucket(): PipelineBucket {
   };
 }
 
-export async function importCsvForTest(csv: string, opts: { name?: string; core?: ReturnType<typeof createTestDb>; intake?: Db; dataKind?: "real" | "synthetic" } = {}) {
+async function newJob(core: Db, sourceId: string) {
+  const j = await createJob(core, sourceId, admin);
+  if (!j.ok) throw new Error(`Could not create the import job: ${JSON.stringify(j)}`);
+  return { sourceId, jobId: j.job.id };
+}
+
+export async function importCsvForTest(csv: string, opts: { name?: string; core?: ReturnType<typeof createTestDb>; intake?: Db; dataKind?: "real" | "synthetic"; product?: "local" | "b2b"; jobName?: string; sourceId?: string } = {}) {
   const core = opts.core ?? createTestDb("core");
-  const intake = opts.intake ?? createTestDb("local");
+  const intake = opts.intake ?? createTestDb(opts.product ?? "local");
   const bucket = memoryBucket();
   const privacy: PrivacyCtx = { core, keys: await testPrivacyKeys(), journal: memoryJournal() };
   const workflow: WorkflowStarter = { create: async () => undefined };
-  const { sourceId, jobId } = await createSyntheticJob(core, opts.name ?? "Test businesses", "", admin, opts.dataKind ?? "synthetic");
+  // A later import into an existing source (a re-export), or a new source.
+  const { sourceId, jobId } = opts.sourceId ? await newJob(core, opts.sourceId) : await createSyntheticJob(core, opts.name ?? "Test businesses", "", admin, opts.dataKind ?? "synthetic", opts.product ?? "local");
   await addSyntheticFile(core, bucket, jobId, crypto.randomUUID(), "file.csv", csv, { inMemoryTest: true });
   await finishSyntheticJob(core, jobId, admin);
   const runAll = async (plan: Plan) => {

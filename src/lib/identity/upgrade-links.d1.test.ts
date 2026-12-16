@@ -33,6 +33,7 @@ it("B2B contact-link kinds keep existing links when upgrading a database with da
   wrangler("execute", "IDENTITY_DB", "--command", [
     `INSERT INTO contact_points (id, kind, dedup_key, dedup_key_version, value_enc, enc_key_version, format_status, created_at, updated_at) VALUES ('cp_1', 'phone', '${"a".repeat(64)}', 1, 'enc', 1, 'valid', '${at}', '${at}')`,
     `INSERT INTO contact_links (contact_point_id, owner_type, owner_ref, role, source_id, source_record_key, valid_from, created_at) VALUES ('cp_1', 'location', 'local:loc_a', 'main', 'abcd1234', 'k', '${at}', '${at}'), ('cp_1', 'organization', 'org_a', 'branch', 'abcd1234', 'k2', NULL, '${at}')`,
+    `INSERT INTO match_groups (id, entity_type, signal, members, status, decision, decided_by, decided_at, reason, created_at, updated_at) VALUES ('mg_1', 'location', 'shared_phone', 2, 'decided', 'branch', 't', '${at}', 'r', '${at}', '${at}')`,
   ].join("; "));
   copy(null);
   wrangler("migrations", "apply", "IDENTITY_DB");
@@ -46,6 +47,8 @@ it("B2B contact-link kinds keep existing links when upgrading a database with da
   ]);
   await identity.prepare(`INSERT INTO contact_links (contact_point_id, owner_type, owner_ref, role, source_id, source_record_key, created_at) VALUES ('cp_1', 'company', 'b2b:co_x', 'switchboard', 'abcd1234', 'k3', ?)`).bind(at).run();
   await expect(identity.prepare(`INSERT INTO contact_links (contact_point_id, owner_type, owner_ref, role, source_id, source_record_key, created_at) VALUES ('cp_1', 'contact', 'b2b:ct_x', 'bogus', 'abcd1234', 'k4', ?)`).bind(at).run()).rejects.toThrow();
+  expect(await identity.prepare("SELECT id, members, decision FROM match_groups").all().then((r) => r.results)).toEqual([{ id: "mg_1", members: 2, decision: "branch" }]);
+  await identity.prepare(`INSERT INTO match_groups (id, entity_type, signal, created_at, updated_at) VALUES ('mg_2', 'contact', 'shared_linkedin', ?, ?)`).bind(at, at).run();
   const idx = await identity.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'contact_links' AND name = 'contact_links_owner'").first();
   expect(idx).not.toBeNull();
 }, 120_000);
