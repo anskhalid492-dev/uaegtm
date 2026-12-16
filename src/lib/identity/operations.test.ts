@@ -82,6 +82,7 @@ describe("retention", () => {
     const d = await setup(false);
     await normalizeChunk(d, d.batchId, 2);
     await cancelNormalize(d.local, d.batchId);
+    const membersBefore = await n(d.identity, "SELECT COUNT(*) AS n FROM match_group_members");
     expect((await retention(d, "admin")).draftsDeleted).toBe(0); // too recent
     const later = () => new Date(Date.now() + 31 * 86400_000);
     const r = await retention({ ...d, now: later }, "admin");
@@ -90,21 +91,42 @@ describe("retention", () => {
     expect(await n(d.local, "SELECT COUNT(*) AS n FROM locations")).toBe(0);
     expect(await n(d.identity, "SELECT COUNT(*) AS n FROM contact_links")).toBe(0);
     expect(await n(d.identity, "SELECT COUNT(*) AS n FROM contact_points WHERE value_enc <> ''")).toBe(0);
+    // The deleted drafts also left their review groups (found by key, no index needed).
+    expect(membersBefore).toBeGreaterThan(0);
+    expect(await n(d.identity, "SELECT COUNT(*) AS n FROM match_group_members")).toBe(0);
+    expect(await n(d.identity, "SELECT COUNT(*) AS n FROM match_groups WHERE members <> 0")).toBe(0);
   });
 });
 
 describe("staged copies", () => {
-  it("are removed only after publishing, the retention period and a clean reconciliation", async () => {
+  it("are removed once published and a clean reconciliation ran after publishing (no 30-day wait)", async () => {
     const d = await setup();
     await publishBatch(d, d.batchId, "admin", { ok: true });
     const staged = async () => n(d.local, "SELECT COUNT(*) AS n FROM staged_records");
     expect(await staged()).toBe(4);
-    const later = () => new Date(Date.now() + 31 * 86400_000);
+    const later = () => new Date(Date.now() + 60_000);
     expect((await retention({ ...d, now: later }, "admin")).stagedCopiesRemoved).toBe(0); // no reconciliation yet
     await reconcile({ ...d, now: later }, "admin");
     expect((await retention({ ...d, now: later }, "admin")).stagedCopiesRemoved).toBe(4);
     // Field history still points at the source file and row.
     expect(await n(d.local, "SELECT COUNT(*) AS n FROM location_provenance WHERE file_id IS NOT NULL AND row_number > 0")).toBe(4);
+  });
+});
+
+describe("closed review pairs", () => {
+  it("move to private R2 after the retention period; branch and duplicate decisions stay", async () => {
+    const d = await setup();
+    const old = new Date(Date.now() - 40 * 86400_000).toISOString();
+    for (const [id, status, decision] of [["mc_a", "rejected", "not_related"], ["mc_b", "accepted", "duplicate"], ["mc_c", "rejected", "not_related"]] as const)
+      await d.identity
+        .prepare("INSERT INTO match_candidates (id, kind, entity_type, a_ref, b_ref, signals, confidence, status, decision, decided_by, decided_at, reason, created_at) VALUES (?, 'possible_duplicate', 'location', ?, ?, '[]', 0.5, ?, ?, 'r@example.com', ?, 'x', ?)")
+        .bind(id, `local:a${id}`, `local:b${id}`, status, decision, id === "mc_c" ? new Date().toISOString() : old, old)
+        .run();
+    const files = new Map<string, string>();
+    const r = await retention({ ...d, archive: { put: async (k: string, v: string) => void files.set(k, v) } }, "admin");
+    expect(r.closedPairsArchived).toBe(1); // mc_c was decided today
+    expect((await d.identity.prepare("SELECT id FROM match_candidates WHERE id IN ('mc_a', 'mc_b', 'mc_c') ORDER BY id").all<{ id: string }>()).results.map((x) => x.id)).toEqual(["mc_b", "mc_c"]);
+    expect([...files.values()].join("")).toContain('"id":"mc_a"');
   });
 });
 

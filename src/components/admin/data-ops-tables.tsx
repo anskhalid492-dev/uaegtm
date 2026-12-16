@@ -240,6 +240,8 @@ const ACTION_LABELS: Record<AuditAction, string> = {
   "datamgmt.normalize_completed": "Normalisation finished",
   "identity.match_decided": "Duplicate/branch decided",
   "identity.match_undone": "Duplicate/branch decision undone",
+  "identity.group_decided": "Group of businesses decided",
+  "identity.group_undone": "Group decision undone",
   "local.record_corrected": "Business record corrected",
   "datamgmt.batch_published": "Normalised batch published",
   "identity.operation_run": "Identity check run",

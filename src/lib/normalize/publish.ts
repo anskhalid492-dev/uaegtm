@@ -25,7 +25,7 @@ export async function publicationReadiness(deps: { core: Db; local: Db; identity
   const src = await deps.core.prepare("SELECT usage_permission, publish_allowed, data_kind FROM data_sources WHERE id = ?").bind(b.source_id).first<{ usage_permission: string; publish_allowed: number; data_kind: string }>();
   const [uncertain, review, runs] = await Promise.all([
     deps.local
-      .prepare("SELECT COUNT(*) AS n FROM location_provenance p JOIN locations l ON l.id = p.location_id, json_each(p.fields) f WHERE l.batch_id = ? AND p.selected = 1 AND json_extract(f.value, '$.l') <> 'permitted'")
+      .prepare("SELECT COALESCE(SUM(p.restricted), 0) AS n FROM location_provenance p JOIN locations l ON l.id = p.location_id WHERE l.batch_id = ? AND p.selected = 1")
       .bind(batchId)
       .first<{ n: number }>(),
     deps.core.prepare("SELECT COUNT(*) AS n FROM review_items WHERE source_id = ? AND status = 'open' AND kind IN ('personal_field','restricted_field','damaged_value')").bind(b.source_id).first<{ n: number }>(),
@@ -67,7 +67,7 @@ export async function publishBatch(deps: { core: Db; local: Db; identity: Db; pr
         `SELECT l.id, l.name, l.name_normalized, l.emirate_code, l.place_id, l.business_status, l.website, l.origin_source_id, l.origin_record_key, l.duplicate_of, l.publish_status,
                 (SELECT node_id FROM location_categories c WHERE c.location_id = l.id AND c.is_primary = 1) AS primary_node,
                 (SELECT json_group_array(node_id) FROM location_categories c WHERE c.location_id = l.id) AS nodes,
-                (SELECT json_group_array(DISTINCT json_extract(value, '$.n')) FROM json_each(COALESCE(l.socials, '[]'))) AS networks
+                (SELECT json_group_array(DISTINCT COALESCE(json_extract(value, '$[0]'), json_extract(value, '$.n'))) FROM json_each(COALESCE(l.socials, '[]'))) AS networks
          FROM locations l WHERE l.batch_id = ? AND l.id > ? ORDER BY l.id LIMIT 200`,
       )
       .bind(batchId, after)

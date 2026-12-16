@@ -2,13 +2,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AccessDenied } from "@/components/admin/access-denied";
 import { CorrectField } from "@/components/admin/datamgmt/correct-field";
-import { PageHeader, Panel, StatusBadge } from "@/components/ui";
+import { Notice, PageHeader, Panel, StatusBadge } from "@/components/ui";
 import { getAdminAccess } from "@/lib/admin/guard";
 import { formatUaeTime } from "@/lib/format";
 import { importEnv } from "@/lib/imports/env";
 import { emirateName } from "@/lib/imports/transform";
 import { CORRECTABLE, getLocation } from "@/lib/normalize/records";
 import { listPlaces } from "@/lib/reference/geography";
+import type { DetailStore } from "@/lib/normalize/provenance-store";
 import { listNodes, nodePaths } from "@/lib/reference/taxonomy";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +22,7 @@ export default async function LocalBusinessPage({ params }: PageProps<"/admin/lo
   if (!access.ok) return <AccessDenied reason={access.reason} email={access.email} missing={access.missing} />;
   const { id } = await params;
   const env = await importEnv();
-  const r = await getLocation(env.intakeFor("local"), env.identity, id);
+  const r = await getLocation(env.intakeFor("local"), env.identity, id, env.bucket as unknown as DetailStore);
   if (!r) notFound();
   const [places, nodes, sources] = await Promise.all([listPlaces(env.core), listNodes(env.core), env.core.prepare("SELECT id, name, data_kind FROM data_sources").all<{ id: string; name: string; data_kind: string }>()]);
   const placeName = new Map(places.map((p) => [p.id, p.nameEn]));
@@ -91,6 +92,7 @@ export default async function LocalBusinessPage({ params }: PageProps<"/admin/lo
           <CorrectField id={id} version={l.version} fields={Object.entries(CORRECTABLE).map(([key, label]) => ({ key, label, current: str(key) }))} places={placeOptions} />
         </Panel>
         <Panel title={`Field history (${r.provenance.length})`} description="Where every value came from: dataset, column, rule set, licence and privacy class. The selected value is the one shown.">
+          {r.detailUnavailable > 0 && <Notice tone="warn">The field-level detail of {r.detailUnavailable} source record{r.detailUnavailable === 1 ? "" : "s"} is kept in private storage and couldn&apos;t be read just now. The source, file and row are still recorded. Reload to try again.</Notice>}
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="text-xs text-muted">

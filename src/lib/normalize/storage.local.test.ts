@@ -20,6 +20,7 @@ import { generateFitness } from "@/lib/synthetic/fitness";
 import { normalizeChunk, startNormalize } from "./batch";
 import { memoryHistory } from "./history.testutil";
 import { publishBatch } from "./publish";
+import { reconcile, retention } from "@/lib/identity/operations";
 
 const ROWS = Number(process.env.UAEGTM_STORAGE_ROWS ?? 0);
 
@@ -39,13 +40,18 @@ async function measure(csv: string) {
   if (!s.ok) throw new Error(s.error);
   for (let i = 0; i < 100_000; i++) if ((await normalizeChunk(deps, s.batchId, 200)).done) break;
   await publishBatch({ core: imp.core, local, identity, privacy: deps.privacy }, s.batchId, "storage", { ok: true });
+  // The nightly checks, as on staging: a clean reconciliation after publishing lets retention remove
+  // the staged copies (storage plan A).
+  await new Promise((r) => setTimeout(r, 5)); // the check runs after publishing, as it does nightly
+  await reconcile({ local, identity }, "storage");
+  await retention({ local, identity, archive: memoryHistory() }, "storage");
   const n = (local.raw.prepare("SELECT COUNT(*) AS n FROM locations").get() as { n: number }).n;
   const count = (db: typeof local, t: string) => (db.raw.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as { n: number }).n;
   // Staged copies are deleted 30 days after a verified publish (retention): measured separately.
   const staged = sizes(local.raw as never, n).tables.filter((t) => /staged|job_|import_check/.test(t.name)).reduce((a, t) => a + t.bytes, 0);
   return {
     businesses: n,
-    rows: { contactPoints: count(identity, "contact_points"), contactLinks: count(identity, "contact_links"), matchCandidates: count(identity, "match_candidates"), organizations: count(identity, "organizations"), provenance: count(local, "location_provenance") },
+    rows: { contactPoints: count(identity, "contact_points"), contactLinks: count(identity, "contact_links"), matchCandidates: count(identity, "match_candidates"), matchGroups: count(identity, "match_groups"), groupMembers: count(identity, "match_group_members"), organizations: count(identity, "organizations"), provenance: count(local, "location_provenance"), staged: count(local, "staged_records") },
     local: sizes(local.raw as never, n),
     identity: sizes(identity.raw as never, n),
     stagedBytesPerBusiness: Math.round(staged / n),

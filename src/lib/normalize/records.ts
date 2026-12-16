@@ -4,6 +4,8 @@
 import { auditStatement } from "@/lib/audit/log";
 import type { Db } from "@/lib/db/types";
 import { website as cleanWebsite } from "@/lib/imports/normalize";
+import { detailKey, readDetail, type DetailStore, type ProvenanceField } from "./provenance-store";
+import { decodeHours, decodeSocials } from "./compact";
 import { RULESET_VERSION } from "./rules";
 
 export type LocationRow = { id: string; name: string; emirate_code: string | null; place_id: string | null; business_status: string; publish_status: string; duplicate_of: string | null; origin_source_id: string; primary_node: string | null; updated_at: string };
@@ -35,7 +37,8 @@ export async function listLocations(local: Db, f: { sourceId?: string; status?: 
   return { rows: results.slice(0, limit), next: results.length > limit ? results[limit - 1].id : null };
 }
 
-export async function getLocation(local: Db, identity: Db | null, id: string) {
+/** `details`: private R2, where per-field provenance detail is kept (storage plan B). */
+export async function getLocation(local: Db, identity: Db | null, id: string, details?: DetailStore) {
   const loc = await local.prepare("SELECT * FROM locations WHERE id = ?").bind(id).first<Record<string, unknown> & { id: string; organization_id: string | null; version: number }>();
   if (!loc) return null;
   const q = <T,>(sql: string) => local.prepare(sql).bind(id).all<T>().then((r) => r.results);
@@ -43,22 +46,32 @@ export async function getLocation(local: Db, identity: Db | null, id: string) {
     q<{ node_id: string; is_primary: number; source_term: string | null }>("SELECT node_id, is_primary, source_term FROM location_categories WHERE location_id = ? ORDER BY is_primary DESC"),
     q<{ system: string; value: string }>("SELECT system, value FROM external_ids WHERE location_id = ?"),
     q<{ key: string; value: string; value_type: string; source_id: string }>("SELECT key, value, value_type, source_id FROM location_attributes WHERE location_id = ?"),
-    q<{ source_id: string; job_id: string; rule_version: number; observed_at: string; selected: number; fields: string; row_number: number | null }>(
-      "SELECT source_id, job_id, rule_version, observed_at, selected, fields, row_number FROM location_provenance WHERE location_id = ? ORDER BY selected DESC, observed_at",
+    q<{ source_id: string; job_id: string; rule_version: number; observed_at: string; selected: number; fields: string; row_number: number | null; staged_record_id: number; detail_part: number | null }>(
+      "SELECT source_id, job_id, rule_version, observed_at, selected, fields, row_number, staged_record_id, detail_part FROM location_provenance WHERE location_id = ? ORDER BY selected DESC, observed_at",
     ),
     q<{ field: string; value: string | null; reason: string; corrected_by: string; corrected_at: string }>("SELECT field, value, reason, corrected_by, corrected_at FROM location_corrections WHERE location_id = ?"),
   ]);
   // Opening hours and social profiles are stored on the business row (local 0005).
-  const hours = (JSON.parse((loc.hours as string | null) ?? "[]") as { d: number; o: string | null; c: string | null; h24: number; x: number }[]).map((h) => ({ weekday: h.d, opens: h.o, closes: h.c, is_24h: h.h24, closed: h.x }));
-  const socials = (JSON.parse((loc.socials as string | null) ?? "[]") as { n: string; u: string; h: string | null }[]).map((x) => ({ network: x.n, url: x.u, handle: x.h }));
+  const hours = decodeHours(loc.hours as string | null).map((h) => ({ weekday: h.weekday, opens: h.opens, closes: h.closes, is_24h: h.is24h ? 1 : 0, closed: h.closed ? 1 : 0 }));
+  const socials = decodeSocials(loc.socials as string | null);
   // Field history: one row per source record, expanded per field for display. A corrected field
   // shows the admin correction; the source value stays recorded but isn't shown.
   const corrected = new Set(corrections.map((c) => c.field));
-  type Fld = { c: string | null; h: string; l: string; p: string; v: string };
+  type Fld = ProvenanceField;
+  // Rows written since local/0009 keep their per-field detail in R2 (one object per Normalise chunk).
+  let detailUnavailable = 0;
+  const fieldsOf = await Promise.all(
+    sources.map(async (s) => {
+      if (s.fields !== "{}" || s.detail_part === null) return JSON.parse(s.fields) as Record<string, Fld>;
+      const f = await readDetail(details, detailKey(s.source_id, s.job_id, s.rule_version, s.detail_part), id, s.source_id, s.staged_record_id);
+      if (!f) detailUnavailable++;
+      return f ?? {};
+    }),
+  );
   const provenance = [
     ...corrections.map((c) => ({ field: c.field, source_id: "admin", job_id: "admin", original_column: null, rule_version: RULESET_VERSION, observed_at: c.corrected_at, licence_class: "permitted", privacy_class: "none", verification: "unverified", admin_correction: 1, selected: 1 })),
-    ...sources.flatMap((s) =>
-      Object.entries(JSON.parse(s.fields) as Record<string, Fld>).map(([field, f]) => ({
+    ...sources.flatMap((s, i) =>
+      Object.entries(fieldsOf[i]).map(([field, f]) => ({
         field,
         source_id: s.source_id,
         job_id: s.job_id,
@@ -81,7 +94,7 @@ export async function getLocation(local: Db, identity: Db | null, id: string) {
           .all<{ id: string; kind: string; line_type: string | null; country: string | null; email_domain: string | null; verification_status: string; role: string }>()
       ).results
     : [];
-  return { location: loc, categories, hours, socials, externalIds, attributes, provenance, corrections, contacts };
+  return { location: loc, categories, hours, socials, externalIds, attributes, provenance, corrections, contacts, detailUnavailable };
 }
 
 export const CORRECTABLE = { name: "Name", business_status: "Business status", place_id: "Place", website: "Website" } as const;

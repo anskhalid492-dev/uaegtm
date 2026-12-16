@@ -97,12 +97,16 @@ export function sharedLimiter(ns: LimiterNamespace | undefined, policy: LimitPol
   const local = new Map<string, { units: number; until: number }>();
   // Requests on this instance that need units at the same moment share one object request.
   const pending = new Map<string, Promise<LeaseResult | null>>();
+  // Units the requests on this instance are waiting for, per key: a lease asks for no more than that
+  // (up to `lease`), so units aren't taken that nobody here will spend.
+  const waiting = new Map<string, number>();
   const lease = (key: string, userId: string, workspaceId: string, cost: number): Promise<LeaseResult | null> => {
     let p = pending.get(key);
     if (!p) {
+      const want = Math.max(cost, Math.min(policy.lease, waiting.get(key) ?? cost));
       p = (async () => {
         try {
-          const r = await ns!.get(ns!.idFromName(`ws:${workspaceId}`)).lease({ user: userId, want: Math.max(cost, policy.lease), need: cost, policy });
+          const r = await ns!.get(ns!.idFromName(`ws:${workspaceId}`)).lease({ user: userId, want, need: cost, policy });
           const b = local.get(key);
           // Units left from an older window are gone; this window's spare units are kept.
           local.set(key, { units: (b && b.until === r.windowEnds ? b.units : 0) + r.granted, until: r.windowEnds });
@@ -123,17 +127,26 @@ export function sharedLimiter(ns: LimiterNamespace | undefined, policy: LimitPol
       if (!ns) return;
       const cost = kind === "counts" ? policy.countsCost : 1;
       const key = `${workspaceId}\u0000${userId}`;
-      // Ends: every round either spends, is refused, or was granted units (at most the window's limit).
-      for (;;) {
-        const b = local.get(key);
-        if (b && b.until > now() && b.units >= cost) {
-          b.units -= cost;
-          return;
+      waiting.set(key, (waiting.get(key) ?? 0) + cost);
+      try {
+        // Ends: every round either spends, is refused, or was granted units (at most the window's limit).
+        for (;;) {
+          const b = local.get(key);
+          if (b && b.until > now() && b.units >= cost) {
+            b.units -= cost;
+            return;
+          }
+          // Let other requests that arrive at the same moment be counted before asking.
+          if (!pending.has(key)) await Promise.resolve();
+          const r = await lease(key, userId, workspaceId, cost);
+          if (r === null) return; // unreachable: the per-instance limits and the binding still apply
+          if (r.granted === 0) throw new RateLimited(r.retryAfterSec || 1);
+          if (local.size > 10_000) for (const [k, v] of local) if (v.until <= now()) local.delete(k); // expired leases
         }
-        const r = await lease(key, userId, workspaceId, cost);
-        if (r === null) return; // unreachable: the per-instance limits and the binding still apply
-        if (r.granted === 0) throw new RateLimited(r.retryAfterSec || 1);
-        if (local.size > 10_000) for (const [k, v] of local) if (v.until <= now()) local.delete(k); // expired leases
+      } finally {
+        const w = (waiting.get(key) ?? cost) - cost;
+        if (w > 0) waiting.set(key, w);
+        else waiting.delete(key);
       }
     },
   };

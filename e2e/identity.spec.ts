@@ -69,8 +69,17 @@ test("synthetic data: import, normalise, review duplicates and branches, correct
   await axe(page);
   await shot(page, "p31-identity-checks");
 
-  // Duplicates & branches: decide a duplicate, then undo it.
-  await page.goto("/admin/duplicates?kind=possible_duplicate");
+  // Groups: businesses sharing a name, domain or contact point are one review item each.
+  await page.goto("/admin/duplicates");
+  await expect(page.getByRole("heading", { name: "Duplicates & branches" })).toBeVisible();
+  const group = page.locator("li", { has: page.getByRole("button", { name: "Branches of one business" }) }).first();
+  await expect(group).toBeVisible();
+  await expect(group.getByText(/\d+ businesses/)).toBeVisible();
+  await axe(page);
+  await shot(page, "p32-groups");
+
+  // Pairs: decide a duplicate, then undo it.
+  await page.goto("/admin/duplicates?view=pairs&kind=possible_duplicate");
   await expect(page.getByRole("heading", { name: "Duplicates & branches" })).toBeVisible();
   const first = page.locator("li", { has: page.getByText("Possible duplicate") }).first();
   await expect(first).toBeVisible();
@@ -83,13 +92,13 @@ test("synthetic data: import, normalise, review duplicates and branches, correct
   }).toPass({ timeout: 20_000 });
   const bName = (await first.locator("a").nth(1).textContent())!;
   await first.getByRole("button", { name: "Same business" }).click();
-  await page.goto("/admin/duplicates?status=decided");
+  await page.goto("/admin/duplicates?view=pairs&status=decided");
   const decided = page.locator("li", { hasText: "Same business (duplicate)" }).first();
   await expect(decided).toBeVisible();
   await shot(page, "p31-decided");
   await page.goto("/admin/local-businesses?status=duplicate");
   await expect(page.getByRole("link", { name: bName })).toBeVisible();
-  await page.goto("/admin/duplicates?status=decided");
+  await page.goto("/admin/duplicates?view=pairs&status=decided");
   await expect(async () => {
     await decided.getByLabel("Reason to undo").fill("Checked again: different businesses");
     await expect(decided.getByRole("button", { name: "Undo" })).toBeEnabled({ timeout: 1000 });

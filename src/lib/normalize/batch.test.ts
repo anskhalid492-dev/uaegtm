@@ -8,6 +8,7 @@ import { importCsvForTest } from "@/lib/imports/testkit.testutil";
 import { memoryJournal } from "@/lib/privacy/journal";
 import { applySuppression, type PrivacyCtx } from "@/lib/privacy/suppression";
 import { normalizeChunk, startNormalize, type BatchCounts, type NormalizeDeps } from "./batch";
+import { decodeDetail } from "./provenance-store";
 import { memoryHistory } from "./history.testutil";
 
 const CSV = [
@@ -47,16 +48,23 @@ describe("normalise step", () => {
     // The shared landline is one contact point linked to two businesses, which stay two entities.
     const shared = await deps.identity.prepare("SELECT contact_point_id, COUNT(*) AS n FROM contact_links GROUP BY contact_point_id HAVING n > 1").all<{ contact_point_id: string; n: number }>();
     expect(shared.results).toHaveLength(1);
-    const cand = await deps.identity.prepare("SELECT kind, signals FROM match_candidates").all<{ kind: string; signals: string }>();
-    expect(cand.results.some((c) => c.kind === "possible_branch" && c.signals.includes("shared_phone") && c.signals.includes("shared_domain"))).toBe(true);
+    // Shared phone and shared domain: review groups (one row per member), not pairs.
+    const groups = await deps.identity.prepare("SELECT signal, members FROM match_groups").all<{ signal: string; members: number }>();
+    expect(groups.results.filter((g) => g.signal === "shared_phone" || g.signal === "shared_domain").every((g) => g.members >= 2)).toBe(true);
+    expect(new Set(groups.results.map((g) => g.signal))).toEqual(new Set(["shared_phone", "shared_domain"]));
+    expect(await count(deps.identity, "SELECT COUNT(*) AS n FROM match_candidates WHERE kind = 'possible_branch'")).toBe(0);
     // No value in readable form in the identity DB or in provenance; decryptable with the key.
     const dump = JSON.stringify((await deps.identity.prepare("SELECT * FROM contact_points").all()).results) + JSON.stringify((await deps.local.prepare("SELECT * FROM location_provenance").all()).results);
     expect(dump).not.toMatch(/4300111|info@gym-one|marina@gym-one|hello@yoga|501112222/); // the email domain alone is a stored descriptor
     const cp = await deps.identity.prepare("SELECT kind, value_enc, enc_key_version FROM contact_points WHERE email_domain = 'yoga.example'").first<{ kind: "email"; value_enc: string; enc_key_version: number }>();
     expect(await decryptValue(deps.contactKeys, cp!.kind, cp!.value_enc, cp!.enc_key_version)).toBe("hello@yoga.example");
-    // Every location has provenance for its name, with class and rule version.
-    expect(await count(deps.local, "SELECT COUNT(*) AS n FROM location_provenance WHERE selected = 1 AND rule_version = 1 AND json_extract(fields, '$.name.c') = 'Name'")).toBe(5);
-    expect(await count(deps.local, "SELECT COUNT(*) AS n FROM location_provenance p, json_each(p.fields) f WHERE f.key LIKE 'contact:%' AND json_extract(f.value, '$.p') <> 'none' AND json_extract(f.value, '$.v') = 'format_valid'")).toBeGreaterThan(0);
+    // Every location has provenance for its name, with class and rule version: attribution in D1,
+    // per-field detail in private R2 (storage plan B), written before the rows that point to it.
+    expect(await count(deps.local, "SELECT COUNT(*) AS n FROM location_provenance WHERE selected = 1 AND rule_version = 1 AND fields = '{}' AND detail_part IS NOT NULL")).toBe(5);
+    const detail = (await Promise.all([...deps.history.objects].filter(([k]) => k.startsWith("provenance/")).map(([, v]) => decodeDetail(v as Uint8Array)))).flat();
+    expect(detail.filter((r) => r.fields.name?.c === "Name")).toHaveLength(5);
+    expect(detail.some((r) => Object.entries(r.fields).some(([k, f]) => k.startsWith("contact:") && f.p !== "none" && f.v === "format_valid"))).toBe(true);
+    expect(JSON.stringify(detail)).not.toMatch(/4300111|info@gym-one|501112222/); // no contact value in the detail either
   });
 
   it("a chunk repeated after a crash creates nothing twice", async () => {
@@ -128,7 +136,7 @@ describe("normalise step", () => {
     expect(r.counts).toMatchObject({ records: 2, linkedExisting: 1, created: 1 });
     expect(await count(first.intake, "SELECT COUNT(*) AS n FROM locations")).toBe(6);
     // The existing name is still the selected value; the new source's value is an alternative.
-    const names = await first.intake.prepare("SELECT l.name, p.selected FROM location_provenance p JOIN locations l ON l.id = p.location_id JOIN external_ids e ON e.location_id = l.id WHERE e.value = 'PID-1' AND json_extract(p.fields, '$.name') IS NOT NULL ORDER BY p.selected DESC").all<{ name: string; selected: number }>();
+    const names = await first.intake.prepare("SELECT l.name, p.selected FROM location_provenance p JOIN locations l ON l.id = p.location_id JOIN external_ids e ON e.location_id = l.id WHERE e.value = 'PID-1' ORDER BY p.selected DESC").all<{ name: string; selected: number }>();
     expect(names.results).toEqual([{ name: "Gym One", selected: 1 }, { name: "Gym One", selected: 0 }]);
     // Same place ID but a different name: a conflict for review, not a link.
     expect(await count(first.identity, "SELECT COUNT(*) AS n FROM match_candidates WHERE kind = 'conflicting_identity'")).toBe(1);

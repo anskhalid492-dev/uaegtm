@@ -5,7 +5,7 @@
 //   1. suppression check for every record and contact value (one batched call; fails closed)
 //   2. identity DB: one atomic batch, deterministic ids + ON CONFLICT DO NOTHING (retry-safe)
 //   3. local DB: one atomic batch of draft locations and their children (retry-safe upserts)
-//   4. match candidates (shared contact, domain, name): signals for review, never merges
+//   4. review signals: groups (shared name, domain, contact point) and strong pairs; never merges
 //   5. checkpoint (local DB). A crash before it repeats the chunk; every step above is idempotent.
 // Drafts are never searchable. Publishing is a separate step.
 
@@ -20,6 +20,8 @@ import { storedClasses, suggestClass, type FieldClass } from "@/lib/reference/cl
 import { buildGeoIndex, similarity } from "@/lib/reference/geography";
 import { buildCategoryIndex } from "@/lib/reference/taxonomy";
 import { normalizeLocal, type ContactDraft, type LocationDraft } from "./local";
+import { encodeHours, encodeSocials } from "./compact";
+import { detailKey, encodeDetail, type DetailRow, type DetailStore } from "./provenance-store";
 import { RULESET_VERSION } from "./rules";
 
 /**
@@ -29,8 +31,11 @@ import { RULESET_VERSION } from "./rules";
  */
 export const REAL_DATA_PROCESSING_APPROVED = false;
 
-/** Private R2 (FILES): earlier versions of field history are archived here, not kept in D1. */
-export type HistoryStore = { put(key: string, value: string): Promise<unknown> };
+/**
+ * Private R2 (FILES): earlier versions of field history are archived here, and per-field provenance
+ * detail is kept here (storage plan B), not in D1.
+ */
+export type HistoryStore = DetailStore;
 export type NormalizeDeps = { core: Db; local: Db; identity: Db; contactKeys: ContactKeys; privacy: PrivacyCtx; history: HistoryStore; actor: string; now?: () => Date };
 
 export type BatchCounts = {
@@ -45,9 +50,11 @@ export type BatchCounts = {
   contactPoints: number;
   newContactPoints: number;
   candidates: number;
+  /** Memberships added to review groups (shared name, domain or contact point). */
+  groupMembers: number;
   problems: Record<string, number>;
 };
-const EMPTY: BatchCounts = { records: 0, unchanged: 0, created: 0, linkedExisting: 0, alreadyPublished: 0, skippedNoName: 0, suppressedRecords: 0, suppressedContacts: 0, contactPoints: 0, newContactPoints: 0, candidates: 0, problems: {} };
+const EMPTY: BatchCounts = { records: 0, unchanged: 0, created: 0, linkedExisting: 0, alreadyPublished: 0, skippedNoName: 0, suppressedRecords: 0, suppressedContacts: 0, contactPoints: 0, newContactPoints: 0, candidates: 0, groupMembers: 0, problems: {} };
 
 export type BatchStatus = "running" | "normalized" | "failed" | "cancelled" | "published" | "withdrawn";
 export type BatchRow = { batch_id: string; source_id: string; job_id: string; rule_version: number; status: BatchStatus; next_staged_id: number; counts: string; error: string | null; created_at: string; updated_at: string };
@@ -191,7 +198,8 @@ export async function normalizeChunk(deps: NormalizeDeps, batchId: string, limit
     });
     // Content fingerprint (keyed, so it can't be used to test guesses): unchanged records are skipped
     // entirely, with no write in either database.
-    const recordHash = await hmacHex(deps.contactKeys.dedup.keys.get(deps.contactKeys.dedup.current)!, j({ v: d.ruleVersion, d: { ...d, origins: undefined, problems: undefined }, c: kept.map((c) => [c.kind, c.value]) }));
+    // 128 bits are plenty to detect a change (storage plan D: was 256 bits as 64 hex characters).
+    const recordHash = (await hmacHex(deps.contactKeys.dedup.keys.get(deps.contactKeys.dedup.current)!, j({ v: d.ruleVersion, d: { ...d, origins: undefined, problems: undefined }, c: kept.map((c) => [c.kind, c.value]) }))).slice(0, 32);
     if (mode === "own" && ownExisting.get(ownId)?.record_hash === recordHash) {
       counts.unchanged++;
       continue;
@@ -266,7 +274,8 @@ export async function normalizeChunk(deps: NormalizeDeps, batchId: string, limit
     idStmts.push(
       deps.identity
         .prepare("INSERT INTO entity_links (id, entity_type, entity_ref, source_id, source_record_key, method, confidence, reason, decided_by, decided_at) VALUES (?, 'location', ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING")
-        .bind(await deterministicId("el", "location", src, p.staged.record_key), ownerRef, src, p.staged.record_key, p.mode === "own" ? "created" : "external_id", p.mode === "own" ? 1 : 0.95, p.linkReason ?? "New record from this source", deps.actor, at),
+        // The reason is stored only when it says more than the method ("created": a new record).
+        .bind(await deterministicId("el", "location", src, p.staged.record_key), ownerRef, src, p.staged.record_key, p.mode === "own" ? "created" : "external_id", p.mode === "own" ? 1 : 0.95, p.linkReason ?? "", deps.actor, at),
     );
   }
   if (idStmts.length) await deps.identity.batch(idStmts);
@@ -279,13 +288,20 @@ export async function normalizeChunk(deps: NormalizeDeps, batchId: string, limit
   for (const c of corr) ctx.corrections.set(c.location_id, [...(ctx.corrections.get(c.location_id) ?? []), c.field]);
   const localStmts: DbStatement[] = [];
   await archiveHistory(deps, plans, src, batch.batch_id, rows[0].id, at);
-  for (const p of plans) localStmts.push(...(await locationStatements(deps.local, p, src, batch, ctx, at, p.recordHash)));
+  const detail: DetailRow[] = [];
+  const part = rows[0].id;
+  for (const p of plans) localStmts.push(...(await locationStatements(deps.local, p, src, batch, ctx, at, p.recordHash, part, detail)));
+  // Per-field provenance detail goes to private R2 BEFORE the rows that point to it (a retry writes
+  // the same object again; a row never points at a missing object).
+  if (detail.length) await deps.history.put(detailKey(src, batch.job_id, batch.rule_version, part), await encodeDetail(detail));
   if (localStmts.length) await deps.local.batch(localStmts);
   counts.created = plans.filter((p) => p.mode === "own").length;
   counts.linkedExisting = plans.filter((p) => p.mode === "linked").length;
 
   // 4. Match candidates: signals for a person to review. Never merges anything.
-  counts.candidates = await writeCandidates(deps, plans, conflicts, at);
+  const review = await writeCandidates(deps, plans, conflicts, at);
+  counts.candidates = review.pairs;
+  counts.groupMembers = review.groupMembers;
 
   // 5. Checkpoint, with the chunk's counts (repeats are impossible once this commits).
   const merged = mergeCounts(JSON.parse(batch.counts) as BatchCounts, counts);
@@ -357,13 +373,14 @@ function valueOf(d: LocationDraft, field: string): unknown {
   return key[field] ? d[key[field]] : null;
 }
 
-async function locationStatements(local: Db, p: Plan, src: string, batch: BatchRow, ctx: Ctx, at: string, recordHash: string): Promise<DbStatement[]> {
+async function locationStatements(local: Db, p: Plan, src: string, batch: BatchRow, ctx: Ctx, at: string, recordHash: string, part: number, detail: DetailRow[]): Promise<DbStatement[]> {
   const { d, locId, staged } = p;
   const out: DbStatement[] = [];
   const own = p.mode === "own";
   if (own) {
-    const hours = d.hours.length ? j(d.hours.map((h) => ({ d: h.weekday, o: h.opens, c: h.closes, h24: h.is24h ? 1 : 0, x: h.closed ? 1 : 0 }))) : null;
-    const socials = d.socials.length ? j(d.socials.map((s) => ({ n: s.network, u: s.url, h: s.handle }))) : null;
+    // Compact formats (storage plan D): see compact.ts.
+    const hours = encodeHours(d.hours);
+    const socials = encodeSocials(d.socials);
     out.push(
       local
         .prepare(
@@ -415,84 +432,155 @@ async function locationStatements(local: Db, p: Plan, src: string, batch: BatchR
   }
   // Contact values: the contact point id stands in for the value (no readable or guessable hash).
   for (const c of p.contacts) add(`contact:${c.cpId}`, null, c.fields[0], c.cpId, "format_valid");
+  // D1 keeps the attribution and the count of fields whose licence isn't 'permitted' (C-09 check);
+  // the per-field detail goes to R2 with the chunk (detail_part names the object).
+  detail.push({ location_id: locId, source_id: src, staged_record_id: staged.id, fields });
+  const restricted = Object.values(fields).filter((f) => f.l !== "permitted").length;
   out.push(
     local
       .prepare(
-        `INSERT INTO location_provenance (location_id, source_id, staged_record_id, job_id, file_id, row_number, rule_version, observed_at, record_hash, selected, fields, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO location_provenance (location_id, source_id, staged_record_id, job_id, file_id, row_number, rule_version, observed_at, record_hash, selected, fields, detail_part, restricted, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '{}', ?, ?, ?)
          ON CONFLICT (location_id, source_id, staged_record_id) DO UPDATE SET job_id = excluded.job_id, file_id = excluded.file_id, row_number = excluded.row_number, rule_version = excluded.rule_version,
-           observed_at = excluded.observed_at, record_hash = excluded.record_hash, selected = excluded.selected, fields = excluded.fields, updated_at = excluded.updated_at`,
+           observed_at = excluded.observed_at, record_hash = excluded.record_hash, selected = excluded.selected, fields = '{}', detail_part = excluded.detail_part, restricted = excluded.restricted, updated_at = excluded.updated_at`,
       )
-      .bind(locId, src, staged.id, batch.job_id, staged.file_id, staged.row_number, d.ruleVersion, staged.updated_at, recordHash, own ? 1 : 0, j(fields), at),
+      .bind(locId, src, staged.id, batch.job_id, staged.file_id, staged.row_number, d.ruleVersion, staged.updated_at, recordHash, own ? 1 : 0, part, restricted, at),
   );
   return out;
 }
 
-async function writeCandidates(deps: NormalizeDeps, plans: Plan[], conflicts: { a: string; b: string; signals: string[] }[], at: string): Promise<number> {
-  const mine = new Map(plans.map((p) => [`local:${p.locId}`, p]));
-  const pairs = new Map<string, { a: string; b: string; signals: Set<string> }>();
-  const add = (x: string, y: string, signal: string) => {
-    if (x === y) return;
-    const [a, b] = x < y ? [x, y] : [y, x];
-    const k = `${a}|${b}`;
-    if (!pairs.has(k)) pairs.set(k, { a, b, signals: new Set() });
-    pairs.get(k)!.signals.add(signal);
+/** At most this many open pairs are created per new record (the strongest). */
+export const MAX_PAIRS_PER_RECORD = 3;
+/** A contact point shared by more businesses than this is reviewed as a group only (e.g. a call centre). */
+export const CONTACT_PAIR_LIMIT = 5;
+type GroupSignal = "same_name" | "shared_domain" | "shared_phone" | "shared_email" | "shared_whatsapp";
+type Loc = Existing & { ref: string };
+
+/**
+ * Review signals for this chunk (storage plan C, C-51; ADR-0009 §2). Never merges anything.
+ * - Groups: businesses that share a name, website domain or contact point form one group per shared
+ *   value (one row per member), so a chain is one review item instead of every pair of branches.
+ * - Pairs only for strong signals: the same place with a near-identical name (possible duplicate),
+ *   or one identifier on businesses with different names (conflicting identity; for a contact
+ *   point only while few businesses share it). At most MAX_PAIRS_PER_RECORD per new record.
+ */
+async function writeCandidates(deps: NormalizeDeps, plans: Plan[], conflicts: { a: string; b: string; signals: string[] }[], at: string): Promise<{ pairs: number; groupMembers: number }> {
+  const mine = new Set(plans.map((p) => `local:${p.locId}`));
+  const groups = new Map<string, { signal: GroupSignal; value: string; refs: Set<string> }>();
+  const join = (signal: GroupSignal, value: string, refs: Iterable<string>) => {
+    const k = `${signal}|${value}`;
+    if (!groups.has(k)) groups.set(k, { signal, value, refs: new Set() });
+    for (const r of refs) groups.get(k)!.refs.add(r);
   };
-  // Shared contact points (across every product that links them).
+  const locs = new Map<string, Loc>();
+  // Shared contact points (across every product that links them): the value itself is never used,
+  // only the contact point id.
   const cpIds = [...new Set(plans.flatMap((p) => p.contacts.map((c) => c.cpId)))];
+  const cpOwners = new Map<string, { kind: string; refs: string[] }>();
   if (cpIds.length) {
     const { results } = await deps.identity
       .prepare("SELECT l.contact_point_id, l.owner_ref, c.kind FROM contact_links l JOIN contact_points c ON c.id = l.contact_point_id WHERE l.contact_point_id IN (SELECT value FROM json_each(?)) AND l.owner_type = 'location'")
       .bind(j(cpIds))
       .all<{ contact_point_id: string; owner_ref: string; kind: string }>();
-    const owners = new Map<string, { refs: string[]; kind: string }>();
     for (const r of results) {
-      if (!owners.has(r.contact_point_id)) owners.set(r.contact_point_id, { refs: [], kind: r.kind });
-      owners.get(r.contact_point_id)!.refs.push(r.owner_ref);
+      if (!cpOwners.has(r.contact_point_id)) cpOwners.set(r.contact_point_id, { kind: r.kind, refs: [] });
+      cpOwners.get(r.contact_point_id)!.refs.push(r.owner_ref);
     }
-    for (const { refs, kind } of owners.values()) for (const x of refs) if (mine.has(x)) for (const y of refs) add(x, y, `shared_${kind}`);
+    for (const [cp, o] of cpOwners) if (o.refs.some((r) => mine.has(r))) join(`shared_${o.kind}` as GroupSignal, cp, o.refs);
   }
-  // Same domain or same normalised name (capped, so big chains don't create thousands of pairs).
+  // Same domain or same normalised name: every existing business with that value (bounded read).
   const own = plans.filter((p) => p.mode === "own");
-  for (const [col, values, signal] of [
-    ["domain", own.map((p) => p.d.domain).filter((v): v is string => !!v), "shared_domain"],
-    ["name_normalized", own.map((p) => p.d.nameNormalized).filter(Boolean), "same_name"],
+  for (const [col, signal] of [
+    ["domain", "shared_domain"],
+    ["name_normalized", "same_name"],
   ] as const) {
+    const values = [...new Set(own.map((p) => (col === "domain" ? p.d.domain : p.d.nameNormalized)).filter((v): v is string => !!v))];
     if (!values.length) continue;
-    const { results } = await deps.local.prepare(`SELECT id, ${col} AS v FROM locations WHERE ${col} IN (SELECT value FROM json_each(?)) AND publish_status <> 'withdrawn' LIMIT 5000`).bind(j([...new Set(values)])).all<{ id: string; v: string }>();
+    const { results } = await deps.local
+      .prepare(`SELECT id, organization_id, name_normalized, publish_status, place_id, lat, lng, domain, ${col} AS v FROM locations WHERE ${col} IN (SELECT value FROM json_each(?)) AND publish_status <> 'withdrawn' LIMIT 5000`)
+      .bind(j(values))
+      .all<Existing & { v: string }>();
     const by = new Map<string, string[]>();
-    for (const r of results) by.set(r.v, [...(by.get(r.v) ?? []), `local:${r.id}`]);
-    for (const p of own) {
-      const v = col === "domain" ? p.d.domain : p.d.nameNormalized;
-      for (const y of (v && by.get(v)?.slice(0, 11)) || []) add(`local:${p.locId}`, y, signal);
+    for (const r of results) {
+      locs.set(`local:${r.id}`, { ...r, ref: `local:${r.id}` });
+      by.set(r.v, [...(by.get(r.v) ?? []), `local:${r.id}`]);
     }
+    for (const [v, refs] of by) if (refs.length >= 2) join(signal, v, refs);
   }
-  for (const c of conflicts) for (const s of c.signals) add(c.a, c.b, s);
-  if (!pairs.size) return 0;
 
-  // Describe each pair with place and distance (never with the shared value itself).
-  const refs = [...new Set([...pairs.values()].flatMap((p) => [p.a, p.b]))].map((r) => r.slice(6));
-  const locs = await selectLocations(deps.local, "id", refs);
+  // Groups: one statement per group, members as a JSON list. A group already reviewed reopens when
+  // a new member joins (earlier decisions for existing members stay in place).
   const stmts: DbStatement[] = [];
-  for (const { a, b, signals } of pairs.values()) {
-    const la = locs.get(a.slice(6));
-    const lb = locs.get(b.slice(6));
-    if (!la || !lb) continue;
-    const nameSim = similarity(la.name_normalized, lb.name_normalized);
-    const metres = la.lat !== null && lb.lat !== null && la.lng !== null && lb.lng !== null ? distance(la.lat, la.lng, lb.lat, lb.lng) : null;
-    const samePlace = (la.place_id && la.place_id === lb.place_id) || (metres !== null && metres <= 150);
-    const sig = [...signals, `name_similarity:${nameSim.toFixed(2)}`, ...(metres !== null ? [`distance_m:${Math.round(metres)}`] : []), ...(samePlace ? ["same_place"] : [])];
-    const conflict = signals.has("different_name") || ([...signals].some((s) => s.startsWith("shared_")) && nameSim < 0.5);
-    const kind = conflict ? "conflicting_identity" : nameSim >= 0.85 && samePlace ? "possible_duplicate" : "possible_branch";
-    const confidence = Math.min(0.95, (signals.has("same_name") ? 0.35 : 0) + (signals.has("shared_phone") || signals.has("shared_whatsapp") ? 0.25 : 0) + (signals.has("shared_email") ? 0.25 : 0) + (signals.has("shared_domain") ? 0.2 : 0) + (samePlace ? 0.2 : 0) + nameSim * 0.2);
+  let groupMembers = 0;
+  const real = [...groups.values()].filter((g) => g.refs.size >= 2);
+  const ids = await Promise.all(real.map((g) => deterministicId("mg", "location", g.signal, g.value)));
+  const { results: known } = real.length ? await deps.identity.prepare("SELECT id FROM match_groups WHERE id IN (SELECT value FROM json_each(?))").bind(j(ids)).all<{ id: string }>() : { results: [] };
+  const exists = new Set(known.map((r) => r.id));
+  for (const [i, g] of real.entries()) {
+    const id = ids[i];
+    // An existing group only needs this chunk's members; a new one gets everyone sharing the value.
+    const refs = exists.has(id) ? [...g.refs].filter((r) => mine.has(r)) : [...g.refs];
+    if (!refs.length) continue;
+    groupMembers += refs.length;
     stmts.push(
+      deps.identity.prepare("INSERT INTO match_groups (id, entity_type, signal, members, created_at, updated_at) VALUES (?, 'location', ?, 0, ?, ?) ON CONFLICT (id) DO NOTHING").bind(id, g.signal, at, at),
+      deps.identity.prepare("INSERT INTO match_group_members (group_id, ref, added_at) SELECT ?, value, ? FROM json_each(?) WHERE true ON CONFLICT DO NOTHING").bind(id, at, j(refs)),
       deps.identity
-        .prepare("INSERT INTO match_candidates (id, kind, entity_type, a_ref, b_ref, signals, confidence, created_at) VALUES (?, ?, 'location', ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING")
-        .bind(await deterministicId("mc", kind, a, b), kind, a, b, j(sig), Number(confidence.toFixed(2)), at),
+        .prepare(
+          `UPDATE match_groups SET status = CASE WHEN (SELECT COUNT(*) FROM match_group_members WHERE group_id = ?1) > members THEN 'open' ELSE status END,
+             members = (SELECT COUNT(*) FROM match_group_members WHERE group_id = ?1), updated_at = ?2
+           WHERE id = ?1 AND members <> (SELECT COUNT(*) FROM match_group_members WHERE group_id = ?1)`, // no write when nobody joined
+        )
+        .bind(id, at),
     );
   }
+
+  // Pairs for strong signals only, each new record keeping its strongest few.
+  const partners = new Map<string, Map<string, Set<string>>>(); // mine ref → other ref → signals
+  const link = (x: string, y: string, signal: string) => {
+    if (x === y) return;
+    if (!partners.has(x)) partners.set(x, new Map());
+    const m = partners.get(x)!;
+    if (!m.has(y)) m.set(y, new Set());
+    m.get(y)!.add(signal);
+  };
+  for (const g of groups.values()) {
+    if (g.signal.startsWith("shared_") && g.signal !== "shared_domain" && g.refs.size > CONTACT_PAIR_LIMIT) continue; // widely shared contact: group only
+    for (const x of g.refs) if (mine.has(x)) for (const y of g.refs) link(x, y, g.signal);
+  }
+  for (const c of conflicts) for (const s of c.signals) link(c.a, c.b, s);
+  const missing = [...new Set([...partners.keys(), ...[...partners.values()].flatMap((m) => [...m.keys()])])].filter((r) => !locs.has(r));
+  if (missing.length) for (const [id, l] of await selectLocations(deps.local, "id", missing.map((r) => r.slice(6)))) locs.set(`local:${id}`, { ...l, ref: `local:${id}` });
+  let pairs = 0;
+  for (const [x, others] of partners) {
+    const la = locs.get(x);
+    if (!la) continue;
+    const found: { a: string; b: string; kind: string; confidence: number; sig: string[] }[] = [];
+    for (const [y, signals] of others) {
+      const lb = locs.get(y);
+      if (!lb) continue;
+      const nameSim = similarity(la.name_normalized, lb.name_normalized);
+      const metres = la.lat !== null && lb.lat !== null && la.lng !== null && lb.lng !== null ? distance(la.lat, la.lng, lb.lat, lb.lng) : null;
+      const samePlace = !!(la.place_id && la.place_id === lb.place_id) || (metres !== null && metres <= 150);
+      const conflict = signals.has("different_name") || ([...signals].some((s) => s.startsWith("shared_") && s !== "shared_domain") && nameSim < 0.5);
+      const duplicate = samePlace && nameSim >= 0.85;
+      if (!conflict && !duplicate) continue; // branches and look-alikes are reviewed as groups
+      const sig = [...signals, `name_similarity:${nameSim.toFixed(2)}`, ...(metres !== null ? [`distance_m:${Math.round(metres)}`] : []), ...(samePlace ? ["same_place"] : [])];
+      const confidence = Math.min(0.95, (signals.has("same_name") ? 0.35 : 0) + (signals.has("shared_phone") || signals.has("shared_whatsapp") ? 0.25 : 0) + (signals.has("shared_email") ? 0.25 : 0) + (signals.has("shared_domain") ? 0.2 : 0) + (samePlace ? 0.2 : 0) + nameSim * 0.2);
+      const [a, b] = x < y ? [x, y] : [y, x];
+      found.push({ a, b, kind: conflict ? "conflicting_identity" : "possible_duplicate", confidence: Number(confidence.toFixed(2)), sig });
+    }
+    for (const f of found.sort((p, q) => q.confidence - p.confidence).slice(0, MAX_PAIRS_PER_RECORD)) {
+      pairs++;
+      stmts.push(
+        deps.identity
+          .prepare("INSERT INTO match_candidates (id, kind, entity_type, a_ref, b_ref, signals, confidence, created_at) VALUES (?, ?, 'location', ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING")
+          .bind(await deterministicId("mc", f.kind, f.a, f.b), f.kind, f.a, f.b, j(f.sig), f.confidence, at),
+      );
+    }
+  }
   if (stmts.length) await deps.identity.batch(stmts);
-  return stmts.length;
+  return { pairs, groupMembers };
 }
 
 function distance(lat1: number, lng1: number, lat2: number, lng2: number): number {

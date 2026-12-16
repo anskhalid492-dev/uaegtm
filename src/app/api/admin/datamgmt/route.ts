@@ -6,7 +6,7 @@ import { clientIp, json, readJson } from "@/lib/http";
 import { importEnv } from "@/lib/imports/env";
 import { resolveItem, runChecks, type ResolveInput } from "@/lib/datamgmt/review";
 import type { Product } from "@/lib/data-sources/model";
-import { decideCandidate, undoDecision, type Decision } from "@/lib/identity/review";
+import { decideCandidate, decideGroup, markGroupDuplicate, undoDecision, undoGroup, type Decision, type GroupDecision } from "@/lib/identity/review";
 import { cancelNormalize, startNormalize } from "@/lib/normalize/batch";
 import { correctField, type CorrectableField } from "@/lib/normalize/records";
 import { publicationReadiness, publishBatch } from "@/lib/normalize/publish";
@@ -50,6 +50,17 @@ export async function POST(request: Request) {
     if (!env.identity) return json({ error: "The identity database exists on staging only for now." }, 503);
     const d = { identity: env.identity, local: env.intakeFor("local"), core: env.core };
     const r = b.action === "match.decide" ? await decideCandidate(d, str(b.id), str(b.decision) as Decision, str(b.reason), actor) : await undoDecision(d, str(b.id), str(b.reason), actor);
+    return r.ok ? json(r) : json({ error: r.error }, r.status);
+  }
+  if (b.action === "group.decide" || b.action === "group.undo" || b.action === "group.duplicate") {
+    if (!env.identity) return json({ error: "The identity database exists on staging only for now." }, 503);
+    const d = { identity: env.identity, local: env.intakeFor("local"), core: env.core };
+    const r =
+      b.action === "group.decide"
+        ? await decideGroup(d, str(b.id), str(b.decision) as GroupDecision, str(b.reason), actor, str(b.head) || undefined)
+        : b.action === "group.undo"
+          ? await undoGroup(d, str(b.id), str(b.reason), actor)
+          : await markGroupDuplicate(d, str(b.id), str(b.keep), str(b.duplicate), str(b.reason), actor);
     return r.ok ? json(r) : json({ error: r.error }, r.status);
   }
   if (b.action === "record.correct") {

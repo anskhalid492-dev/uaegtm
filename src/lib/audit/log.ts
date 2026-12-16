@@ -77,6 +77,8 @@ export type AuditAction =
   | "datamgmt.normalize_completed"
   | "identity.match_decided"
   | "identity.match_undone"
+  | "identity.group_decided"
+  | "identity.group_undone"
   | "local.record_corrected"
   | "datamgmt.batch_published"
   | "identity.operation_run";

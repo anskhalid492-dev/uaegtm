@@ -8,6 +8,7 @@ import type { Db } from "@/lib/db/types";
 import { testContactKeys } from "@/lib/identity/crypto";
 import { importCsvForTest } from "@/lib/imports/testkit.testutil";
 import { normalizeChunk, startNormalize, type BatchCounts } from "./batch";
+import { decodeHours } from "./compact";
 import { memoryHistory } from "./history.testutil";
 
 const ROOT = resolve(__dirname, "../../..");
@@ -45,7 +46,12 @@ describe("synthetic Fitness-structure dataset", () => {
     expect(emirates).toHaveLength(7);
     const kinds = Object.fromEntries((await rows<{ kind: string; n: number }>(identity, "SELECT kind, COUNT(*) AS n FROM match_candidates GROUP BY kind")).map((r) => [r.kind, r.n]));
     expect(kinds.possible_duplicate).toBeGreaterThanOrEqual(manifest.duplicatePairs);
-    expect(kinds.possible_branch).toBeGreaterThan(0);
+    expect(kinds.possible_branch).toBeUndefined(); // chains are groups now
+    const [{ n: groups }] = await rows<{ n: number }>(identity, "SELECT COUNT(*) AS n FROM match_groups WHERE members >= 2");
+    expect(groups).toBeGreaterThanOrEqual(manifest.chains.length);
+    // Bounded: pairs grow with the records, not with the square of a chain's size.
+    const [{ n: pairs }] = await rows<{ n: number }>(identity, "SELECT COUNT(*) AS n FROM match_candidates");
+    expect(pairs).toBeLessThanOrEqual(3 * manifest.rows);
     expect(kinds.conflicting_identity).toBeGreaterThanOrEqual(manifest.sharedUnrelatedPhones);
     // Damaged values are reported, never stored.
     expect(c.problems["business.cid: scientific_notation"]).toBe(manifest.rows);
@@ -54,8 +60,8 @@ describe("synthetic Fitness-structure dataset", () => {
     // WhatsApp group links and links without a number don't become contact points.
     expect((c.problems["business.whatsapp: whatsapp_group_link"] ?? 0) + (c.problems["business.whatsapp: whatsapp_no_number"] ?? 0)).toBeGreaterThan(0);
     // Opening hours: past-midnight and split days are stored, the unreadable day is reported.
-    const [{ n: late }] = await rows<{ n: number }>(imp.intake, "SELECT COUNT(*) AS n FROM locations, json_each(locations.hours) h WHERE json_extract(h.value, '$.c') < json_extract(h.value, '$.o')");
-    expect(late).toBeGreaterThan(0);
+    const stored = await rows<{ hours: string | null }>(imp.intake, "SELECT hours FROM locations WHERE hours IS NOT NULL");
+    expect(stored.flatMap((r) => decodeHours(r.hours)).filter((h) => h.opens && h.closes && h.closes < h.opens).length).toBeGreaterThan(0);
     // Shared central numbers: one contact point linked to every branch.
     const shared = await rows<{ n: number }>(identity, "SELECT COUNT(*) AS n FROM contact_links GROUP BY contact_point_id HAVING COUNT(*) >= 3");
     expect(shared.length).toBeGreaterThanOrEqual(manifest.chains.filter((x: { sharedCentralNumber: boolean }) => x.sharedCentralNumber).length);

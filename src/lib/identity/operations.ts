@@ -9,13 +9,14 @@
 //                 values (decrypted in memory to compare, never stored) and withdraws suppressed
 //                 source records. Fails closed if the suppression list can't be read.
 //   retention     deletes drafts of failed/cancelled normalisations after RETENTION_DAYS, removes staged
-//                 copies of published and verified batches after RETENTION_DAYS, and erases contact
+//                 copies of published batches once a clean reconciliation ran after publishing, and erases contact
 //                 values no longer linked to anything.
 
 import type { Db } from "@/lib/db/types";
 import { checkSubjects, type PrivacyCtx, type Subject } from "@/lib/privacy/suppression";
 import { decryptValue, type ContactKeys, type ContactKind } from "./crypto";
 import { hideStatement, removeStatements, versionBump } from "@/lib/search/local-index";
+import { deterministicId } from "./ids";
 
 export const RETENTION_DAYS = 30;
 const PAGE = 200;
@@ -44,7 +45,8 @@ export async function lastRuns(local: Db): Promise<{ kind: Kind; started_at: str
   return results.map((r) => ({ ...r, summary: JSON.parse(r.summary) as RunSummary }));
 }
 
-type Deps = { local: Db; identity: Db; now?: () => Date };
+/** archive: private R2 (FILES) for decided review items that no longer need to be in D1. */
+type Deps = { local: Db; identity: Db; now?: () => Date; archive?: { put(key: string, value: string): Promise<unknown> } };
 
 export async function reconcile(deps: Deps, actor: string) {
   const now = deps.now ?? (() => new Date());
@@ -158,7 +160,7 @@ export async function privacySweep(deps: Deps & { contactKeys: ContactKeys; priv
 export async function retention(deps: Deps, actor: string) {
   const now = deps.now ?? (() => new Date());
   return recordRun(deps.local, "retention", actor, now, async () => {
-    const s = { draftsDeleted: 0, unlinkedContactValuesErased: 0, stagedCopiesRemoved: 0 };
+    const s = { draftsDeleted: 0, unlinkedContactValuesErased: 0, stagedCopiesRemoved: 0, closedPairsArchived: 0 };
     const cutoff = new Date(now().getTime() - RETENTION_DAYS * 86400_000).toISOString();
     // Drafts left by failed or cancelled normalisations: never published, safe to remove.
     for (;;) {
@@ -169,9 +171,30 @@ export async function retention(deps: Deps, actor: string) {
       if (!results.length) break;
       const ids = j(results.map((r) => r.id));
       const at = now().toISOString();
+      // Review groups the drafts belong to: group ids are derived from the shared value (name,
+      // domain, contact point), so membership rows are found by primary key, without an index.
+      const { results: keys } = await deps.local.prepare("SELECT id, name_normalized, domain FROM locations WHERE id IN (SELECT value FROM json_each(?))").bind(ids).all<{ id: string; name_normalized: string; domain: string | null }>();
+      const { results: cps } = await deps.identity
+        .prepare("SELECT l.owner_ref, l.contact_point_id, c.kind FROM contact_links l JOIN contact_points c ON c.id = l.contact_point_id WHERE l.owner_ref IN (SELECT 'local:' || value FROM json_each(?))")
+        .bind(ids)
+        .all<{ owner_ref: string; contact_point_id: string; kind: string }>();
+      const memberships = await Promise.all([
+        ...keys.flatMap((k) => [
+          deterministicId("mg", "location", "same_name", k.name_normalized).then((g) => [g, `local:${k.id}`]),
+          ...(k.domain ? [deterministicId("mg", "location", "shared_domain", k.domain).then((g) => [g, `local:${k.id}`])] : []),
+        ]),
+        ...cps.map((c) => deterministicId("mg", "location", `shared_${c.kind}`, c.contact_point_id).then((g) => [g, c.owner_ref])),
+      ]);
       await deps.identity.batch([
         deps.identity.prepare("DELETE FROM contact_links WHERE owner_ref IN (SELECT 'local:' || value FROM json_each(?))").bind(ids),
         deps.identity.prepare("UPDATE entity_links SET unlinked_at = ?, unlinked_by = 'retention', unlink_reason = 'Draft from a failed or cancelled normalisation' WHERE entity_ref IN (SELECT 'local:' || value FROM json_each(?)) AND unlinked_at IS NULL").bind(at, ids),
+        // The drafts leave their review groups (counts follow).
+        deps.identity
+          .prepare("DELETE FROM match_group_members WHERE (group_id, ref) IN (SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?))")
+          .bind(j(memberships)),
+        deps.identity
+          .prepare("UPDATE match_groups SET members = (SELECT COUNT(*) FROM match_group_members m WHERE m.group_id = match_groups.id), updated_at = ? WHERE id IN (SELECT DISTINCT json_extract(value, '$[0]') FROM json_each(?))")
+          .bind(at, j(memberships)),
       ]);
       await deps.local.batch([
         ...removeStatements(deps.local, ids),
@@ -181,22 +204,37 @@ export async function retention(deps: Deps, actor: string) {
       ]);
       s.draftsDeleted += results.length;
     }
-    // Staged copies of published records: removed once the batch was published more than
-    // RETENTION_DAYS ago and a clean reconciliation ran after publishing. The original file stays in
-    // private R2 and field history keeps file and row, so the source row can always be traced and re-imported.
+    // Staged copies of published records: removed as soon as a clean reconciliation ran after the
+    // batch was published (storage plan A, C-51: no 30-day wait; they were 4.1 KB per business). The
+    // original file stays unchanged in private R2 and field history keeps file and row, so the source
+    // row can always be traced and re-imported. A re-import of the same file stages them again.
     const verified = await deps.local.prepare("SELECT MAX(started_at) AS at FROM operation_runs WHERE kind = 'reconcile' AND status = 'ok'").first<{ at: string | null }>();
     if (verified?.at)
       for (;;) {
         const { results } = await deps.local
           .prepare(
             `SELECT s.id FROM staged_records s JOIN normalize_batches b ON b.job_id = s.job_id
-             WHERE b.status = 'published' AND b.updated_at < ? AND b.updated_at < ? LIMIT ?`,
+             WHERE b.status = 'published' AND b.updated_at < ? LIMIT ?`,
           )
-          .bind(cutoff, verified.at, PAGE)
+          .bind(verified.at, PAGE)
           .all<{ id: number }>();
         if (!results.length) break;
         const r = await deps.local.prepare("DELETE FROM staged_records WHERE id IN (SELECT value FROM json_each(?))").bind(j(results.map((x) => x.id))).run();
         s.stagedCopiesRemoved += r.meta?.changes ?? 0;
+      }
+    // Pairs decided "not related" more than RETENTION_DAYS ago change nothing any more: they move to
+    // private R2 (one NDJSON object per page) and leave D1. Branch and duplicate decisions stay, so
+    // they can be undone. Nothing is deleted before the archive copy is written.
+    if (deps.archive)
+      for (;;) {
+        const { results } = await deps.identity
+          .prepare("SELECT * FROM match_candidates WHERE status = 'rejected' AND decided_at < ? ORDER BY decided_at, id LIMIT ?")
+          .bind(cutoff, PAGE)
+          .all<Record<string, unknown> & { id: string }>();
+        if (!results.length) break;
+        await deps.archive.put(`history/identity/match-candidates/${now().toISOString().replace(/[:.]/g, "")}-${results[0].id}.ndjson`, results.map((r) => j(r)).join("\n") + "\n");
+        const r = await deps.identity.prepare("DELETE FROM match_candidates WHERE id IN (SELECT value FROM json_each(?)) AND status = 'rejected'").bind(j(results.map((x) => x.id))).run();
+        s.closedPairsArchived += r.meta?.changes ?? 0;
       }
     // Contact values that nothing links to any more are erased (the row and its history stay).
     for (;;) {

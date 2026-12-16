@@ -74,7 +74,8 @@ async function describe(identity: Db, local: Db, refs: string[]): Promise<Map<st
   );
 }
 
-export async function decideCandidate(deps: { identity: Db; local: Db; core: Db }, id: string, decision: Decision, reason: string, actor: Actor, now = new Date()): Promise<{ ok: true } | Fail> {
+/** `keep` (duplicate only): the ref of the business to keep; default A, the other becomes its duplicate. */
+export async function decideCandidate(deps: { identity: Db; local: Db; core: Db }, id: string, decision: Decision, reason: string, actor: Actor, now = new Date(), keep?: string): Promise<{ ok: true } | Fail> {
   if (!(decision in DECISION_LABEL)) return { ok: false, status: 400, error: "Unknown decision." };
   const why = reason.trim();
   if (why.length < 3 || why.length > 500) return { ok: false, status: 400, error: "Give a reason (3 to 500 characters)." };
@@ -82,7 +83,7 @@ export async function decideCandidate(deps: { identity: Db; local: Db; core: Db 
   if (!c) return { ok: false, status: 404, error: "This candidate no longer exists." };
   if (c.status !== "open") return { ok: false, status: 409, error: "Someone already decided this pair. Reload to see the decision." };
   const at = now.toISOString();
-  const [a, b] = [c.a_ref.slice(6), c.b_ref.slice(6)];
+  const [a, b] = keep && keep === c.b_ref ? [c.b_ref.slice(6), c.a_ref.slice(6)] : [c.a_ref.slice(6), c.b_ref.slice(6)];
 
   let relationshipId: string | null = null;
   let parentOrg: string | null = null;
@@ -130,12 +131,147 @@ export async function undoDecision(deps: { identity: Db; local: Db; core: Db }, 
   if (!c) return { ok: false, status: 404, error: "This candidate no longer exists." };
   if (c.status === "open") return { ok: false, status: 409, error: "There's no decision to undo." };
   const at = now.toISOString();
-  if (c.decision === "duplicate") await deps.local.prepare("UPDATE locations SET duplicate_of = NULL, version = version + 1, updated_at = ? WHERE id = ? AND duplicate_of = ?").bind(at, c.b_ref.slice(6), c.a_ref.slice(6)).run();
+  if (c.decision === "duplicate")
+    await deps.local
+      .prepare("UPDATE locations SET duplicate_of = NULL, version = version + 1, updated_at = ? WHERE (id = ? AND duplicate_of = ?) OR (id = ? AND duplicate_of = ?)")
+      .bind(at, c.b_ref.slice(6), c.a_ref.slice(6), c.a_ref.slice(6), c.b_ref.slice(6))
+      .run();
   const stmts = [deps.identity.prepare("UPDATE match_candidates SET status = 'open', decision = NULL, relationship_id = NULL, decided_by = NULL, decided_at = NULL, reason = NULL WHERE id = ? AND status <> 'open'").bind(id)];
   if (c.relationship_id) stmts.push(deps.identity.prepare("UPDATE org_relationships SET valid_to = ? WHERE id = ? AND valid_to IS NULL").bind(at, c.relationship_id));
   await deps.identity.batch(stmts);
   await auditStatement(deps.core, { actor: actor.email, action: "identity.match_undone", targetType: "match_candidate", targetId: id, ip: actor.ip, detail: { decision: c.decision, reason: why } }, at).run();
   return { ok: true };
+}
+
+// ── Groups (storage plan C, C-51): businesses sharing a name, website domain or contact point ──────
+
+export type GroupDecision = "not_related" | "branch";
+export const GROUP_DECISION_LABEL: Record<GroupDecision, string> = { branch: "Branches of one business", not_related: "Not related" };
+export const GROUP_SIGNAL_LABEL: Record<string, string> = { same_name: "Same name", shared_domain: "Same website domain", shared_phone: "Same phone", shared_email: "Same email", shared_whatsapp: "Same WhatsApp number" };
+export type GroupMember = Side & { relationshipId: string | null; addedAt: string };
+export type Group = { id: string; signal: string; members: number; status: string; decision: GroupDecision | null; headRef: string | null; reason: string | null; decidedBy: string | null; decidedAt: string | null; shown: GroupMember[]; pendingSinceDecision: number };
+/** Members shown per group on the review page (the count is always exact). */
+export const GROUP_MEMBERS_SHOWN = 50;
+
+export async function listGroups(identity: Db, local: Db, opts: { status?: "open" | "decided"; limit?: number } = {}): Promise<Group[]> {
+  const { results } = await identity
+    .prepare(`SELECT * FROM match_groups WHERE status = ? AND members >= 2 ORDER BY members DESC, created_at LIMIT ?`)
+    .bind(opts.status === "decided" ? "decided" : "open", Math.min(opts.limit ?? 50, 200))
+    .all<{ id: string; signal: string; members: number; status: string; decision: GroupDecision | null; head_ref: string | null; reason: string | null; decided_by: string | null; decided_at: string | null }>();
+  if (!results.length) return [];
+  const { results: mem } = await identity
+    .prepare(
+      `SELECT group_id, ref, added_at, relationship_id FROM (
+         SELECT m.*, ROW_NUMBER() OVER (PARTITION BY m.group_id ORDER BY m.added_at, m.ref) AS k FROM match_group_members m WHERE m.group_id IN (SELECT value FROM json_each(?))
+       ) WHERE k <= ?`,
+    )
+    .bind(j(results.map((r) => r.id)), GROUP_MEMBERS_SHOWN)
+    .all<{ group_id: string; ref: string; added_at: string; relationship_id: string | null }>();
+  const sides = await describe(identity, local, [...new Set(mem.map((m) => m.ref))]);
+  return results.map((g) => {
+    const shown = mem.filter((m) => m.group_id === g.id).flatMap((m) => {
+      const side = sides.get(m.ref);
+      return side ? [{ ...side, relationshipId: m.relationship_id, addedAt: m.added_at }] : [];
+    });
+    return {
+      id: g.id,
+      signal: g.signal,
+      members: g.members,
+      status: g.status,
+      decision: g.decision,
+      headRef: g.head_ref,
+      reason: g.reason,
+      decidedBy: g.decided_by,
+      decidedAt: g.decided_at,
+      shown,
+      pendingSinceDecision: g.decided_at ? shown.filter((m) => m.addedAt > g.decided_at! && m.ref !== g.head_ref && !(g.decision === "branch" && m.relationshipId)).length : 0,
+    };
+  });
+}
+
+/**
+ * Decides a whole group. "branch": every member without one gets a dated branch_of relationship to
+ * the head member's organisation (the head is chosen by the reviewer, default the earliest member);
+ * members added after an earlier decision are covered too. "not_related": closes the group; nothing
+ * changes. Atomic in the identity database; nothing is merged.
+ */
+export async function decideGroup(deps: { identity: Db; local: Db; core: Db }, id: string, decision: GroupDecision, reason: string, actor: Actor, head?: string, now = new Date()): Promise<{ ok: true } | Fail> {
+  if (!(decision in GROUP_DECISION_LABEL)) return { ok: false, status: 400, error: "Unknown decision." };
+  const why = reason.trim();
+  if (why.length < 3 || why.length > 500) return { ok: false, status: 400, error: "Give a reason (3 to 500 characters)." };
+  const g = await deps.identity.prepare("SELECT * FROM match_groups WHERE id = ?").bind(id).first<{ id: string; status: string; updated_at: string; head_ref: string | null; decision: string | null }>();
+  if (!g) return { ok: false, status: 404, error: "This group no longer exists." };
+  if (g.status !== "open") return { ok: false, status: 409, error: "Someone already decided this group. Reload to see the decision." };
+  const at = now.toISOString();
+  let headRef: string | null = null;
+  let parentOrg: string | null = null;
+  if (decision === "branch") {
+    headRef = head ?? g.head_ref ?? (await deps.identity.prepare("SELECT ref FROM match_group_members WHERE group_id = ? ORDER BY added_at, ref LIMIT 1").bind(id).first<{ ref: string }>())?.ref ?? null;
+    if (!headRef || !(await deps.identity.prepare("SELECT 1 AS ok FROM match_group_members WHERE group_id = ? AND ref = ?").bind(id, headRef).first())) return { ok: false, status: 400, error: "Choose a member of this group as the main business." };
+    const org = await deps.local.prepare("SELECT organization_id FROM locations WHERE id = ?").bind(headRef.slice(6)).first<{ organization_id: string | null }>();
+    if (!org?.organization_id) return { ok: false, status: 409, error: "The main business has no organisation yet. Run Normalise again." };
+    parentOrg = org.organization_id;
+  }
+  // Every later statement only acts if this one decided the group (it fails as a whole otherwise).
+  const decided = "EXISTS (SELECT 1 FROM match_groups WHERE id = ?1 AND status = 'decided' AND decided_at = ?2 AND decided_by = ?3)";
+  const stmts = [
+    deps.identity
+      .prepare("UPDATE match_groups SET status = 'decided', decision = ?, head_ref = ?, decided_by = ?, decided_at = ?, reason = ?, updated_at = ? WHERE id = ? AND status = 'open' AND updated_at = ?")
+      .bind(decision, headRef, actor.email, at, why, at, id, g.updated_at),
+  ];
+  if (decision === "branch" && parentOrg && headRef) {
+    // One relationship per member that has none from this group yet; ids derived from group, member and time.
+    stmts.push(
+      deps.identity
+        .prepare(
+          `INSERT INTO org_relationships (id, parent_id, child_ref, kind, valid_from, evidence, decided_by, created_at)
+           SELECT 'rel_' || substr(hex(randomblob(12)), 1, 24), ?4, m.ref, 'branch_of', ?2, json_object('group', ?1), ?3, ?2
+           FROM match_group_members m WHERE m.group_id = ?1 AND m.ref <> ?5 AND m.relationship_id IS NULL AND ${decided}`,
+        )
+        .bind(id, at, actor.email, parentOrg, headRef),
+      deps.identity
+        .prepare(
+          `UPDATE match_group_members SET relationship_id = (SELECT r.id FROM org_relationships r WHERE r.child_ref = match_group_members.ref AND r.created_at = ?2 AND json_extract(r.evidence, '$.group') = ?1 AND r.valid_to IS NULL)
+           WHERE group_id = ?1 AND ref <> ?4 AND relationship_id IS NULL AND ${decided}`,
+        )
+        .bind(id, at, actor.email, headRef),
+    );
+  }
+  const res = await deps.identity.batch(stmts);
+  if (!(res[0].meta?.changes ?? 0)) return { ok: false, status: 409, error: "Someone already decided this group, or members changed. Reload and try again." };
+  await auditStatement(deps.core, { actor: actor.email, action: "identity.group_decided", targetType: "match_group", targetId: id, ip: actor.ip, detail: { decision, head: headRef } }, at).run();
+  return { ok: true };
+}
+
+/** Undoes a group decision: its branch relationships get valid_to, and the group is open again. */
+export async function undoGroup(deps: { identity: Db; local: Db; core: Db }, id: string, reason: string, actor: Actor, now = new Date()): Promise<{ ok: true } | Fail> {
+  const why = reason.trim();
+  if (why.length < 3 || why.length > 500) return { ok: false, status: 400, error: "Give a reason (3 to 500 characters)." };
+  const g = await deps.identity.prepare("SELECT status, decision FROM match_groups WHERE id = ?").bind(id).first<{ status: string; decision: GroupDecision | null }>();
+  if (!g) return { ok: false, status: 404, error: "This group no longer exists." };
+  if (!g.decision) return { ok: false, status: 409, error: "There's no decision to undo." };
+  const at = now.toISOString();
+  await deps.identity.batch([
+    deps.identity.prepare("UPDATE org_relationships SET valid_to = ? WHERE id IN (SELECT relationship_id FROM match_group_members WHERE group_id = ? AND relationship_id IS NOT NULL) AND valid_to IS NULL").bind(at, id),
+    deps.identity.prepare("UPDATE match_group_members SET relationship_id = NULL WHERE group_id = ?").bind(id),
+    deps.identity.prepare("UPDATE match_groups SET status = 'open', decision = NULL, head_ref = NULL, decided_by = NULL, decided_at = NULL, reason = NULL, updated_at = ? WHERE id = ?").bind(at, id),
+  ]);
+  await auditStatement(deps.core, { actor: actor.email, action: "identity.group_undone", targetType: "match_group", targetId: id, ip: actor.ip, detail: { decision: g.decision, reason: why } }, at).run();
+  return { ok: true };
+}
+
+/** Marks two members of a group as the same business (a reviewed pair, decided at once). */
+export async function markGroupDuplicate(deps: { identity: Db; local: Db; core: Db }, groupId: string, keepRef: string, duplicateRef: string, reason: string, actor: Actor, now = new Date()): Promise<{ ok: true } | Fail> {
+  if (keepRef === duplicateRef) return { ok: false, status: 400, error: "Choose two different businesses." };
+  const { results } = await deps.identity.prepare("SELECT ref FROM match_group_members WHERE group_id = ? AND ref IN (?, ?)").bind(groupId, keepRef, duplicateRef).all<{ ref: string }>();
+  if (results.length !== 2) return { ok: false, status: 400, error: "Both businesses must be members of this group." };
+  const [a, b] = keepRef < duplicateRef ? [keepRef, duplicateRef] : [duplicateRef, keepRef];
+  const id = await deterministicId("mc", "possible_duplicate", a, b);
+  await deps.identity
+    .prepare("INSERT INTO match_candidates (id, kind, entity_type, a_ref, b_ref, signals, confidence, created_at) VALUES (?, 'possible_duplicate', 'location', ?, ?, ?, 0.5, ?) ON CONFLICT DO NOTHING")
+    .bind(id, a, b, j(["reviewer_from_group"]), now.toISOString())
+    .run();
+  return decideCandidate(deps, id, "duplicate", reason, actor, now, keepRef);
 }
 
 /** Plain-language signal labels (signals never contain the shared value itself). */

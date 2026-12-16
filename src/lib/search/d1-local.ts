@@ -26,6 +26,7 @@ import { normalizeName } from "@/lib/reference/normalize";
 import { noCategoryWords, type CategoryMatcher } from "./category-words";
 import { readCounts, type CountFacet } from "./local-counts";
 import { FLAG_BITS, FLAGS, type Flag } from "./local-index";
+import { decodeHours } from "@/lib/normalize/compact";
 import { InvalidQuery, type CountKind, type FacetCounts, type LocalCounts, type LocalFacet, type LocalHit, type LocalProfile, type LocalQuery, type LocalResult, type LocalSearchService } from "./types";
 
 /** Returns the ids that must not be shown. Production passes the privacy service (checkSubjects). */
@@ -503,6 +504,6 @@ export class D1LocalSearch implements LocalSearchService {
       .bind(id)
       .first<Row & { address: string | null; lat: number | null; lng: number | null; website: string | null; description: string | null; hours: string | null; sr: string }>();
     if (!r || (await this.withhold([{ id, sourceRecord: r.sr }])).size) return null;
-    return { ...hit(r), address: r.address, lat: r.lat, lng: r.lng, website: r.website, description: r.description, hours: r.hours ? JSON.parse(r.hours) : null, categories: JSON.parse(r.nodes) };
+    return { ...hit(r), address: r.address, lat: r.lat, lng: r.lng, website: r.website, description: r.description, hours: r.hours ? decodeHours(r.hours) : null, categories: JSON.parse(r.nodes) };
   }
 }

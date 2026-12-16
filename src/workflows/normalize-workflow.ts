@@ -36,7 +36,7 @@ export class NormalizeWorkflow extends WorkflowEntrypoint<Env, Params> {
       // Each check records its own result (operation_runs); a failing check doesn't stop the others.
       const ops = { local: env.LOCAL_DB, identity: env.IDENTITY_DB };
       await step.do("privacy sweep", CHUNK_STEP, () => privacySweep({ ...ops, contactKeys: deps.contactKeys, privacy: deps.privacy }, actor).then(() => true, () => false));
-      await step.do("retention", CHUNK_STEP, () => retention(ops, actor).then(() => true, () => false));
+      await step.do("retention", CHUNK_STEP, () => retention({ ...ops, archive: deps.history }, actor).then(() => true, () => false));
       await step.do("reconcile", CHUNK_STEP, () => reconcile(ops, actor).then(() => true, () => false));
       return;
     }
