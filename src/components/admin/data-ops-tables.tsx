@@ -245,6 +245,7 @@ const ACTION_LABELS: Record<AuditAction, string> = {
   "local.record_corrected": "Business record corrected",
   "datamgmt.batch_published": "Normalised batch published",
   "datamgmt.batch_withdrawn": "Published batch withdrawn",
+  "settings.data_access_changed": "Reveal and export settings changed",
   "identity.operation_run": "Identity check run",
 };
 

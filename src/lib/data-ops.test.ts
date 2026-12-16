@@ -57,6 +57,8 @@ describe("migrations", () => {
       "data_sources",
       "dataset_checks", // 0013
       "emirates",
+      "export_downloads", // 0019
+      "exports", // 0019
       "geo_aliases", // 0013
       "geo_places", // 0013
       "import_file_parts",

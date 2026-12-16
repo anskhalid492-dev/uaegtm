@@ -11,12 +11,14 @@ import { creditFail, type CreditActor, type CreditFail } from "./model";
 import { currentPrice } from "./prices";
 import { getPolicies } from "./settings";
 
-export type UnlockProduct = "b2b" | "local" | "creator";
+export type UnlockProduct = "b2b" | "local" | "creator" | "identity";
 /** Which billable action unlocks which field. Adding a field is a code change reviewed with pricing. */
 export const FIELD_ACTIONS: Record<UnlockProduct, Record<string, string>> = {
   b2b: { email: "b2b.email_reveal", phone: "b2b.phone_reveal" },
   local: { contact: "local.contact_reveal" },
   creator: { contact: "creator.contact_reveal" },
+  // A contact point (one email or phone value), whichever record shows it (Phase 3.4, C-56).
+  identity: { email: "b2b.email_reveal", phone: "b2b.phone_reveal" },
 };
 
 export type RecordRef = { product: UnlockProduct; recordType: string; recordId: string };

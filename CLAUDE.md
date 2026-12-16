@@ -191,7 +191,7 @@ Detail: [`docs/billing/payments.md`](docs/billing/payments.md)
 Detail: [`docs/security/security-privacy.md`](docs/security/security-privacy.md)
 
 - Least privilege; role-based access (workspace owner/admin/member; platform admin separate).
-- Rate limiting, export limits, audit logs of every reveal/export. **Never insert fake or altered records into customer exports** (founder, 2026-12-14); detect redistribution with export IDs, server-side manifests, file fingerprints, per-export row order, download history and activity monitoring instead.
+- Rate limiting, export limits, audit logs of every reveal/export. **Never insert fake or altered records into customer exports** (founder, 2026-12-14); detect redistribution with export IDs, server-side metadata (record identifiers, never values), per-export tie order, download history and activity monitoring instead. No stored export files and no content fingerprints (C-56).
 - Turnstile on every public form.
 - Personal contact data is masked until unlocked; unlocks cost credits and are logged.
 - Privacy/removal request flow, end-to-end, with a suppression list.

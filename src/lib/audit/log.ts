@@ -82,6 +82,7 @@ export type AuditAction =
   | "local.record_corrected"
   | "datamgmt.batch_published"
   | "datamgmt.batch_withdrawn"
+  | "settings.data_access_changed"
   | "identity.operation_run";
 
 export type AuditEntry = {
