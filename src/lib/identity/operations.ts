@@ -25,7 +25,7 @@ const j = (v: unknown) => JSON.stringify(v);
 type Kind = "reconcile" | "privacy_sweep" | "retention";
 export type RunSummary = Record<string, number | string[]>;
 
-async function recordRun<T extends RunSummary>(local: Db, kind: Kind, actor: string, now: () => Date, work: () => Promise<{ summary: T; issues: boolean }>): Promise<T & { status: string }> {
+export async function recordRun<T extends RunSummary>(local: Db, kind: Kind, actor: string, now: () => Date, work: () => Promise<{ summary: T; issues: boolean }>): Promise<T & { status: string }> {
   const id = crypto.randomUUID();
   await local.prepare("INSERT INTO operation_runs (id, kind, started_at, status, actor) VALUES (?, ?, ?, 'running', ?)").bind(id, kind, now().toISOString(), actor).run();
   try {

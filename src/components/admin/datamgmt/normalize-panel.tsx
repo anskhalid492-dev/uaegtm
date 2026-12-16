@@ -5,7 +5,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Button, Notice, Panel, StatusBadge } from "@/components/ui";
+import { Button, ConfirmDialog, Notice, Panel, StatusBadge } from "@/components/ui";
 import type { Check } from "@/lib/normalize/publish";
 import type { B2BNormalizeStatus, NormalizeStatus } from "@/lib/normalize/status";
 import { adminPost } from "./api";
@@ -122,6 +122,9 @@ export function NormalizePanel({ status, available, readiness }: { status: Norma
                 </div>
               ))}
             </dl>
+            {status.product === "b2b" && (
+              <B2BChecks checks={status.checks} busy={busy} onRun={() => act({ action: "identity.checks" })} canWithdraw={b.status === "published" || b.status === "normalized"} onWithdraw={(reason) => act({ action: "b2b.withdraw", batchId: b.batch_id, reason })} />
+            )}
             {status.product === "b2b" ? (
               <p className="text-muted">Open review groups (shared work email, LinkedIn profile, domain or switchboard): {n(status.groups)}. Nothing is ever merged automatically.</p>
             ) : (
@@ -180,5 +183,69 @@ export function NormalizePanel({ status, available, readiness }: { status: Norma
         )}
       </div>
     </Panel>
+  );
+}
+
+const CHECK_LABEL: Record<string, string> = { reconcile: "Reconciliation", privacy_sweep: "Privacy sweep", retention: "Retention" };
+const DATE = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Dubai" });
+
+/** B2B consistency checks (nightly, or on demand) and batch withdrawal. Counts only. */
+function B2BChecks({ checks, busy, onRun, canWithdraw, onWithdraw }: { checks: { kind: string; status: string; startedAt: string; summary: Record<string, unknown> }[]; busy: boolean; onRun: () => void; canWithdraw: boolean; onWithdraw: (reason: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-medium">Consistency checks</h3>
+        <span className="flex gap-2">
+          <Button size="sm" variant="secondary" disabled={busy} onClick={onRun}>
+            Run checks now
+          </Button>
+          {canWithdraw && (
+            <Button size="sm" variant="danger" disabled={busy} onClick={() => setOpen(true)}>
+              Withdraw batch
+            </Button>
+          )}
+        </span>
+      </div>
+      {checks.length === 0 ? (
+        <p className="text-muted">Not run yet. They run every night; required before real data is published.</p>
+      ) : (
+        <ul className="divide-y divide-line">
+          {checks.map((c) => (
+            <li key={c.kind} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
+              <span>
+                {CHECK_LABEL[c.kind] ?? c.kind}
+                <span className="block text-xs text-muted">
+                  {DATE.format(new Date(c.startedAt))} ·{" "}
+                  {Object.entries(c.summary)
+                    .filter(([k, v]) => typeof v === "number" && k !== "people" && k !== "peopleChecked")
+                    .map(([k, v]) => `${k.replace(/([A-Z])/g, " $1").toLowerCase()}: ${n(v as number)}`)
+                    .join(" · ")}
+                </span>
+              </span>
+              <StatusBadge tone={c.status === "ok" ? "ok" : c.status === "issues" ? "warn" : c.status === "failed" ? "error" : "neutral"}>{c.status}</StatusBadge>
+            </li>
+          ))}
+        </ul>
+      )}
+      <ConfirmDialog
+        open={open}
+        title="Withdraw this batch?"
+        confirmLabel="Withdraw batch"
+        confirmDisabled={reason.trim().length < 3}
+        onCancel={() => setOpen(false)}
+        onConfirm={() => {
+          setOpen(false);
+          onWithdraw(reason);
+        }}
+      >
+        <p>Its people, and companies only this batch created, become unavailable everywhere at once: search, profiles, lists, reveals and exports. Provenance and history are kept.</p>
+        <label className="mt-3 flex flex-col gap-1 text-sm">
+          Reason (kept in the audit log)
+          <textarea className="rounded border border-line px-3 py-2" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+        </label>
+      </ConfirmDialog>
+    </div>
   );
 }

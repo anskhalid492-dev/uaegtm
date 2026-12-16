@@ -2,6 +2,7 @@
 import type { Db } from "@/lib/db/types";
 import { deterministicId } from "@/lib/identity/ids";
 import type { B2BCounts } from "./b2b-batch";
+import { lastRuns } from "@/lib/identity/operations";
 import type { BatchCounts, BatchRow } from "./batch";
 import { sourceKey } from "@/lib/sources/key";
 import { RULESET_VERSION } from "./rules";
@@ -58,11 +59,13 @@ export type B2BNormalizeStatus = {
   companies: number;
   groups: number;
   ruleVersion: number;
+  /** Latest B2B consistency checks (counts only). */
+  checks: { kind: string; status: string; startedAt: string; summary: Record<string, unknown> }[];
 };
 
 /** The same, for a B2B dataset: draft contacts and companies, and review groups. Counts only. */
 export async function b2bNormalizeStatus(core: Db, b2b: Db, identity: Db | null, sourceId: string): Promise<B2BNormalizeStatus> {
-  const empty = { product: "b2b" as const, jobId: null, staged: 0, batch: null, contacts: 0, published: 0, companies: 0, groups: 0, ruleVersion: RULESET_VERSION };
+  const empty = { product: "b2b" as const, jobId: null, staged: 0, batch: null, contacts: 0, published: 0, companies: 0, groups: 0, ruleVersion: RULESET_VERSION, checks: [] as B2BNormalizeStatus["checks"] };
   const job = await core.prepare("SELECT id FROM import_jobs WHERE source_id = ? AND status = 'completed' ORDER BY created_at DESC LIMIT 1").bind(sourceId).first<{ id: string }>();
   if (!job) return empty;
   const batchId = await deterministicId("nb", job.id, String(RULESET_VERSION));
@@ -75,5 +78,6 @@ export async function b2bNormalizeStatus(core: Db, b2b: Db, identity: Db | null,
     b2b.prepare("SELECT COUNT(DISTINCT entity_id) AS n FROM b2b_provenance WHERE entity_type = 'company' AND source_id = ?").bind(sk).first<{ n: number }>(),
   ]);
   const groups = identity ? await identity.prepare("SELECT COUNT(*) AS n FROM match_groups WHERE entity_type IN ('contact','company') AND status = 'open'").first<{ n: number }>() : null;
-  return { ...empty, jobId: job.id, staged: staged?.n ?? 0, batch: row ? { ...row, counts: JSON.parse(row.counts) as B2BCounts } : null, contacts: contacts?.n ?? 0, published: published?.n ?? 0, companies: companies?.n ?? 0, groups: groups?.n ?? 0 };
+  const runs = await lastRuns(b2b).catch(() => []);
+  return { ...empty, checks: runs.map((r) => ({ kind: r.kind, status: r.status, startedAt: r.started_at, summary: r.summary })), jobId: job.id, staged: staged?.n ?? 0, batch: row ? { ...row, counts: JSON.parse(row.counts) as B2BCounts } : null, contacts: contacts?.n ?? 0, published: published?.n ?? 0, companies: companies?.n ?? 0, groups: groups?.n ?? 0 };
 }

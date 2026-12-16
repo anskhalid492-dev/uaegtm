@@ -12,6 +12,7 @@ import { cancelNormalize, startNormalize } from "@/lib/normalize/batch";
 import { correctField, type CorrectableField } from "@/lib/normalize/records";
 import { publicationReadiness, publishBatch } from "@/lib/normalize/publish";
 import { b2bPublicationReadiness, publishB2BBatch } from "@/lib/normalize/b2b-publish";
+import { withdrawB2BBatch } from "@/lib/b2b/operations";
 import { auditStatement } from "@/lib/audit/log";
 
 export const dynamic = "force-dynamic";
@@ -77,8 +78,13 @@ export async function POST(request: Request) {
   if (b.action === "identity.checks") {
     if (!env.identity || !env.normalizeWorkflow) return json({ error: "The identity database exists on staging only for now." }, 503);
     await env.normalizeWorkflow.create({ id: `maintenance-${Date.now()}`, params: { kind: "maintenance", actor: auth.email } });
-    await auditStatement(env.core, { actor: auth.email, action: "identity.operation_run", ip: actor.ip, detail: { kinds: ["privacy_sweep", "retention", "reconcile"] } }).run();
+    await auditStatement(env.core, { actor: auth.email, action: "identity.operation_run", ip: actor.ip, detail: { kinds: ["privacy_sweep", "retention", "reconcile", "b2b_privacy_sweep", "b2b_reconcile", "b2b_retention"] } }).run();
     return json({ ok: true });
+  }
+  if (b.action === "b2b.withdraw") {
+    if (!env.identity) return json({ error: "The identity database exists on staging only for now." }, 503);
+    const r = await withdrawB2BBatch({ b2b: env.intakeFor("b2b"), identity: env.identity, core: env.core }, str(b.batchId), auth.email, b.reason);
+    return r.ok ? json(r) : json({ error: r.error }, 400);
   }
   if (b.action === "normalize.publish" && b.product === "b2b") {
     // Readiness is computed here on the server from the raw APP_ENV: a synthetic batch can be

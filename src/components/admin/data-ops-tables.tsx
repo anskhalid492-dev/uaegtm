@@ -244,6 +244,7 @@ const ACTION_LABELS: Record<AuditAction, string> = {
   "identity.group_undone": "Group decision undone",
   "local.record_corrected": "Business record corrected",
   "datamgmt.batch_published": "Normalised batch published",
+  "datamgmt.batch_withdrawn": "Published batch withdrawn",
   "identity.operation_run": "Identity check run",
 };
 

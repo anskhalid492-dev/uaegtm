@@ -7,6 +7,7 @@ import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloud
 import type { Db } from "../lib/db/types";
 import { loadContactKeys } from "../lib/identity/crypto";
 import { privacySweep, reconcile, retention } from "../lib/identity/operations";
+import { b2bPrivacySweep, b2bReconcile, b2bRetention } from "../lib/b2b/operations";
 import { normalizeB2BChunk } from "../lib/normalize/b2b-batch";
 import { failNormalize, normalizeChunk, type HistoryStore } from "../lib/normalize/batch";
 import type { JournalStore } from "../lib/privacy/journal";
@@ -45,6 +46,11 @@ export class NormalizeWorkflow extends WorkflowEntrypoint<Env, Params> {
       await step.do("privacy sweep", CHUNK_STEP, () => privacySweep({ ...ops, contactKeys: deps.contactKeys, privacy: deps.privacy }, actor).then(() => true, () => false));
       await step.do("retention", CHUNK_STEP, () => retention({ ...ops, archive: deps.history }, actor).then(() => true, () => false));
       await step.do("reconcile", CHUNK_STEP, () => reconcile(ops, actor).then(() => true, () => false));
+      // B2B (Phase 3.4, C-56): mandatory before any real B2B data is published.
+      const b2bOps = { b2b: env.B2B_DB, identity: env.IDENTITY_DB };
+      await step.do("b2b privacy sweep", CHUNK_STEP, () => b2bPrivacySweep({ ...b2bOps, privacy: deps.privacy }, actor).then(() => true, () => false));
+      await step.do("b2b reconcile", CHUNK_STEP, () => b2bReconcile(b2bOps, actor).then(() => true, () => false));
+      await step.do("b2b retention", CHUNK_STEP, () => b2bRetention(b2bOps, actor).then(() => true, () => false));
       return;
     }
     const batchId = p.batchId;

@@ -81,6 +81,7 @@ export type AuditAction =
   | "identity.group_undone"
   | "local.record_corrected"
   | "datamgmt.batch_published"
+  | "datamgmt.batch_withdrawn"
   | "identity.operation_run";
 
 export type AuditEntry = {

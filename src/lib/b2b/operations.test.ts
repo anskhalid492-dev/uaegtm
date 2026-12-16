@@ -1,0 +1,100 @@
+// B2B consistency checks and withdrawal on a published synthetic batch (C-56 §5).
+import { beforeEach, describe, expect, it } from "vitest";
+import { createTestDb } from "@/lib/db/sqlite-d1.testutil";
+import type { Db } from "@/lib/db/types";
+import { testContactKeys } from "@/lib/identity/crypto";
+import { importCsvForTest } from "@/lib/imports/testkit.testutil";
+import { existsIn } from "@/lib/lists/exists";
+import { resolveRefs } from "@/lib/lists/resolve";
+import { normalizeB2BChunk, startB2BNormalize } from "@/lib/normalize/b2b-batch";
+import { b2bPublicationReadiness, publishB2BBatch } from "@/lib/normalize/b2b-publish";
+import { memoryHistory } from "@/lib/normalize/history.testutil";
+import { applySuppression, checkSubjects } from "@/lib/privacy/suppression";
+import { D1PeopleSearch } from "@/lib/search/d1-b2b";
+import type { PrivacyGuard } from "@/lib/search/d1-local";
+import { generateB2B } from "@/lib/synthetic/b2b";
+import { personProfile } from "./profiles";
+import { b2bPrivacySweep, b2bReconcile, b2bRetention, withdrawB2BBatch } from "./operations";
+
+const one = async (db: Db, sql: string, ...args: unknown[]) => (await db.prepare(sql).bind(...args).first<{ n: number }>())!.n;
+let ctx: Awaited<ReturnType<typeof setup>>;
+
+async function setup() {
+  const { csv, manifest } = generateB2B({ people: 150, seed: 21 });
+  const imp = await importCsvForTest(csv, { name: `Synthetic B2B ops ${crypto.randomUUID().slice(0, 6)}`, product: "b2b" });
+  const identity = createTestDb("identity");
+  const deps = { core: imp.core, b2b: imp.intake, identity, contactKeys: await testContactKeys(), privacy: imp.privacy, history: memoryHistory(), actor: "test" };
+  const s = await startB2BNormalize(deps, imp.jobId, "test");
+  if (!s.ok) throw new Error(s.error);
+  for (let i = 0; i < 50; i++) if ((await normalizeB2BChunk(deps, s.batchId)).done) break;
+  const ready = await b2bPublicationReadiness({ core: imp.core, b2b: imp.intake, identity, appEnv: "staging" }, s.batchId);
+  const p = await publishB2BBatch({ core: imp.core, b2b: imp.intake, identity, privacy: imp.privacy }, s.batchId, "test", ready);
+  if (!p.ok) throw new Error(p.error);
+  const guard: PrivacyGuard = async (rows) => {
+    const b = await checkSubjects(imp.privacy, new Map(rows.map((r) => [r.id, { sourceRecords: [r.sourceRecord], contactIds: r.contactId ? [r.contactId] : [] }])));
+    return new Set([...b].filter(([, v]) => v === "all").map(([k]) => k));
+  };
+  return { ...imp, identity, batchId: s.batchId, manifest, guard };
+}
+
+beforeEach(async () => {
+  ctx = await setup();
+}, 120_000);
+
+describe("B2B consistency checks", () => {
+  it("a clean published batch reconciles without issues", async () => {
+    const r = await b2bReconcile({ b2b: ctx.intake, identity: ctx.identity }, "test");
+    expect(r).toMatchObject({ status: "ok", people: ctx.manifest.people, staleSearchPeople: 0, misclassifiedLinks: 0, danglingContactLinks: 0, batchMismatches: 0 });
+  });
+
+  it("finds drift and repairs what it safely can", async () => {
+    const id = (await ctx.intake.prepare("SELECT contact_id FROM search_people LIMIT 1").first<{ contact_id: string }>())!.contact_id;
+    await ctx.intake.prepare("UPDATE contacts SET publish_status = 'withdrawn' WHERE id = ?").bind(id).run(); // e.g. a lost search update
+    await ctx.identity.prepare("UPDATE contact_links SET owner_type = 'company' WHERE owner_ref = ? AND role = 'work_email'").bind(`b2b:${id}`).run(); // wrong kind
+    const r = await b2bReconcile({ b2b: ctx.intake, identity: ctx.identity }, "test");
+    expect(r.status).toBe("issues");
+    expect(r.staleSearchPeople).toBe(1);
+    expect(r.misclassifiedLinks).toBeGreaterThan(0);
+    expect(await one(ctx.intake, "SELECT COUNT(*) AS n FROM search_people WHERE contact_id = ?", id)).toBe(0);
+    expect(JSON.stringify(r)).not.toMatch(/@|\+971|555 01/);
+  });
+
+  it("the sweep withdraws a suppressed person everywhere: search, profile, lists, reveals and exports", async () => {
+    const id = (await ctx.intake.prepare("SELECT contact_id FROM search_people ORDER BY sort_key LIMIT 1").first<{ contact_id: string }>())!.contact_id;
+    const c = (await ctx.intake.prepare("SELECT origin_source_id, origin_record_key FROM contacts WHERE id = ?").bind(id).first<{ origin_source_id: string; origin_record_key: string }>())!;
+    const full = (await ctx.core.prepare("SELECT id FROM data_sources WHERE substr(id, 1, 8) = ?").bind(c.origin_source_id).first<{ id: string }>())!.id;
+    await applySuppression(ctx.privacy, { target: { kind: "source_record", ref: `${full}:${c.origin_record_key}` }, effect: "suppress", basis: "removal_request", reason: "Synthetic removal" }, "admin");
+    const r = await b2bPrivacySweep({ b2b: ctx.intake, identity: ctx.identity, privacy: ctx.privacy }, "test");
+    expect(r).toMatchObject({ peopleWithdrawn: 1, status: "ok" });
+    expect(await one(ctx.intake, "SELECT COUNT(*) AS n FROM search_people WHERE contact_id = ?", id)).toBe(0);
+    expect(await one(ctx.identity, "SELECT COUNT(*) AS n FROM contact_links WHERE owner_ref = ?", `b2b:${id}`)).toBe(0);
+    const deps = { b2b: ctx.intake, identity: ctx.identity, guard: ctx.guard };
+    expect(await personProfile(deps, id)).toBeNull();
+    const exists = existsIn({ b2b: ctx.intake, local: createTestDb("local"), guard: ctx.guard });
+    expect((await exists([`b2b:${id}`])).size).toBe(0);
+    expect(await resolveRefs({ b2b: ctx.intake, local: createTestDb("local"), guard: ctx.guard }, [`b2b:${id}`])).toEqual([{ ref: `b2b:${id}`, unavailable: true }]);
+    expect((await new D1PeopleSearch(ctx.intake, ctx.guard).search({ limit: 100 })).items.map((x) => x.id)).not.toContain(id);
+  });
+
+  it("withdrawing a batch makes its people and its own companies unavailable; history stays; real-data readiness needs fresh checks", async () => {
+    const before = await one(ctx.intake, "SELECT COUNT(*) AS n FROM b2b_provenance");
+    expect(await withdrawB2BBatch({ b2b: ctx.intake, identity: ctx.identity, core: ctx.core }, ctx.batchId, "admin@example.com", "")).toMatchObject({ ok: false });
+    const w = await withdrawB2BBatch({ b2b: ctx.intake, identity: ctx.identity, core: ctx.core }, ctx.batchId, "admin@example.com", "Source licence withdrawn (synthetic test)");
+    expect(w).toEqual({ ok: true, people: ctx.manifest.people, companies: ctx.manifest.companies });
+    expect(await one(ctx.intake, "SELECT COUNT(*) AS n FROM search_people")).toBe(0);
+    expect(await one(ctx.intake, "SELECT COUNT(*) AS n FROM search_companies")).toBe(0);
+    expect(await one(ctx.intake, "SELECT COUNT(*) AS n FROM b2b_provenance")).toBe(before);
+    expect(await ctx.intake.prepare("SELECT status, withdrawn_by, withdraw_reason FROM normalize_batches").first()).toEqual({ status: "withdrawn", withdrawn_by: "admin@example.com", withdraw_reason: "Source licence withdrawn (synthetic test)" });
+    expect(await one(ctx.core, "SELECT COUNT(*) AS n FROM admin_audit_log WHERE action = 'datamgmt.batch_withdrawn'")).toBe(1);
+    // Repeating it is harmless.
+    expect(await withdrawB2BBatch({ b2b: ctx.intake, identity: ctx.identity, core: ctx.core }, ctx.batchId, "admin@example.com", "Again")).toEqual({ ok: true, people: 0, companies: 0 });
+  });
+
+  it("retention removes staged copies only after a clean reconciliation that follows publishing", async () => {
+    const staged = await one(ctx.intake, "SELECT COUNT(*) AS n FROM staged_records");
+    expect(await b2bRetention({ b2b: ctx.intake, identity: ctx.identity }, "test")).toMatchObject({ stagedCopiesRemoved: 0 });
+    await new Promise((r) => setTimeout(r, 5));
+    await b2bReconcile({ b2b: ctx.intake, identity: ctx.identity }, "test");
+    expect(await b2bRetention({ b2b: ctx.intake, identity: ctx.identity }, "test")).toMatchObject({ stagedCopiesRemoved: staged });
+  });
+});

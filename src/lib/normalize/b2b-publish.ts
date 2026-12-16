@@ -41,11 +41,20 @@ export async function b2bPublicationReadiness(deps: { core: Db; b2b: Db; identit
     const checks = [...common, { key: "preview", label: "Staging preview (synthetic data)", ok: allowed, detail: allowed ? "Allowed here: visible only to admins who can sign in to staging" : "Synthetic data is never published in production" }];
     return { ok: checks.every((c) => c.ok), preview: true, checks };
   }
+  const { results: runs } = await deps.b2b
+    .prepare("SELECT kind, status, started_at FROM operation_runs r WHERE kind IN ('reconcile','privacy_sweep') AND started_at = (SELECT MAX(started_at) FROM operation_runs x WHERE x.kind = r.kind)")
+    .all<{ kind: string; status: string; started_at: string }>();
+  const run = new Map(runs.map((r) => [r.kind, r]));
+  const fresh = (k: string) => {
+    const r = run.get(k);
+    return !!r && r.started_at >= b.updated_at && r.status !== "failed" && r.status !== "running";
+  };
   const checks: Check[] = [
     ...common,
     { key: "permission", label: "Usage permission approved and publishing allowed", ok: src?.usage_permission === "approved" && src.publish_allowed === 1, detail: `Permission: ${src?.usage_permission ?? "unknown"}, publishing ${src?.publish_allowed ? "allowed" : "not allowed"}` },
     { key: "l3", label: "Legal basis for personal data (L3)", ok: REAL_DATA_PROCESSING_APPROVED, detail: REAL_DATA_PROCESSING_APPROVED ? "Reviewed" : "Not reviewed: launch blocker" },
-    { key: "reconcile", label: "B2B reconciliation", ok: false, detail: "Not built yet for B2B: required before real data is published" },
+    { key: "reconcile", label: "B2B databases reconciled since normalising", ok: fresh("reconcile") && run.get("reconcile")!.status === "ok", detail: run.get("reconcile") ? `Last run: ${run.get("reconcile")!.status}` : "Never run" },
+    { key: "privacy", label: "B2B privacy sweep since normalising", ok: fresh("privacy_sweep"), detail: run.get("privacy_sweep") ? `Last run: ${run.get("privacy_sweep")!.status}` : "Never run" },
   ];
   return { ok: checks.every((c) => c.ok), preview: false, checks };
 }
