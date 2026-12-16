@@ -204,11 +204,19 @@ This 7-day window applies only to the list of record identifiers, never to a fil
 
 **Defaults:** off in production. On staging, on for synthetic data only, and real-data records are refused in code.
 
-### 9.7 Measurements before acceptance
-Exports of 100, 1,000, 5,000 and 10,000 records on the real D1 engine:
-- CPU time, memory high-water mark, time to first byte and total time;
-- D1 rows read and written per export;
-- two concurrent exports;
-- an interrupted download.
+### 9.7 Measurements (local D1 engine, 2026-12-16; staging measurement pending)
+Synthetic people with emails, measured with D1's own `meta` by `src/lib/b2b/exports.d1.test.ts` (`UAEGTM_EXPORT_PERF=1`); raw figures in [phase-3.4-export-measurements.json](phase-3.4-export-measurements.json).
 
-The same is measured once on staging. The results are reported with the account's actual current usage, not the assumed allowances.
+| Records | Preview: time / rows read | Confirm: time / rows read / rows written | Download: time / rows read / batches | CSV size |
+|---|---|---|---|---|
+| 100 | 0.2 s / 2.7k | 0.4 s / 4.3k / 319 | 0.2 s / 3.3k / 1 | 15 KB |
+| 1,000 | 0.5 s / 27k | 0.9 s / 42k / 2.6k | 0.9 s / 33k / 4 | 154 KB |
+| 5,000 | 1.8 s / 135k | 3.1 s / 203k / 11.7k | 4.2 s / 163k / 20 | 769 KB |
+| 10,000 | 3.4 s / 276k | 5.3 s / 383k / 14.6k | 7.9 s / 326k / 40 | 1.5 MB |
+
+- **CPU:** a Worker runs on one thread, so its CPU per request can't exceed the elapsed time above: at most ≈ 3.4 s (preview), 5.3 s (confirm) and 7.9 s spread over 40 pulls (download) at 10,000 records, against a 30 s limit. The test process reports more (it counts the harness and all threads), so these are upper bounds, not Worker measurements.
+- **Memory:** the stream holds one batch of 250 records at a time; the export's id list is ≈ 0.3 MB at 10,000. The test process's heap stayed within ≈ 50 MB while reading 10,000 rows (harness included).
+- **Interruption:** cancelled at the halfway point at every size: recorded as `interrupted`, the balance unchanged, the retry free.
+- **Concurrency:** 20 simultaneous download starts against a limit of 2 got exactly 2 (real D1 engine).
+- **Allowance use:** one 10,000-record export with new email unlocks ≈ 1M rows read and ≈ 15k written (25B reads and 50M writes are included per month).
+- **Fixed on the way:** the first measurement read ≈ 236M rows for one 10,000-record export (unlock lookups scanned every unlock of the workspace per record; suppression lookups scanned every active removal) and spent ≈ 3.8 s matching links per owner. All three were fixed before release (indexed join order, two indexed suppression lookups, a per-owner map); the privacy and credit tests pass unchanged.

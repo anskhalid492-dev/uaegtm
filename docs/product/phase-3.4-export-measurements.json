@@ -1,0 +1,114 @@
+[
+  {
+    "records": 100,
+    "preview": {
+      "ms": 174,
+      "cpuMs": 476,
+      "rowsRead": 2710,
+      "rowsWritten": 0,
+      "queries": 15
+    },
+    "confirm": {
+      "ms": 418,
+      "cpuMs": 377,
+      "rowsRead": 4334,
+      "rowsWritten": 319,
+      "queries": 42
+    },
+    "download": {
+      "ms": 205,
+      "cpuMs": 143,
+      "rowsRead": 3319,
+      "rowsWritten": 11,
+      "queries": 19,
+      "bytes": 15544,
+      "chunks": 2,
+      "heapPeakMB": 6.5
+    },
+    "interruptedAtRow": 0
+  },
+  {
+    "records": 1000,
+    "preview": {
+      "ms": 506,
+      "cpuMs": 1739,
+      "rowsRead": 26859,
+      "rowsWritten": 0,
+      "queries": 25
+    },
+    "confirm": {
+      "ms": 925,
+      "cpuMs": 1373,
+      "rowsRead": 41570,
+      "rowsWritten": 2646,
+      "queries": 52
+    },
+    "download": {
+      "ms": 852,
+      "cpuMs": 773,
+      "rowsRead": 32669,
+      "rowsWritten": 20,
+      "queries": 63,
+      "bytes": 154374,
+      "chunks": 5,
+      "heapPeakMB": 4.3
+    },
+    "interruptedAtRow": 500
+  },
+  {
+    "records": 5000,
+    "preview": {
+      "ms": 1805,
+      "cpuMs": 7287,
+      "rowsRead": 134982,
+      "rowsWritten": 0,
+      "queries": 77
+    },
+    "confirm": {
+      "ms": 3100,
+      "cpuMs": 5954,
+      "rowsRead": 203423,
+      "rowsWritten": 11670,
+      "queries": 111
+    },
+    "download": {
+      "ms": 4188,
+      "cpuMs": 3654,
+      "rowsRead": 163048,
+      "rowsWritten": 68,
+      "queries": 287,
+      "bytes": 768694,
+      "chunks": 21,
+      "heapPeakMB": 19.3
+    },
+    "interruptedAtRow": 2500
+  },
+  {
+    "records": 10000,
+    "preview": {
+      "ms": 3351,
+      "cpuMs": 13230,
+      "rowsRead": 275670,
+      "rowsWritten": 0,
+      "queries": 141
+    },
+    "confirm": {
+      "ms": 5308,
+      "cpuMs": 10753,
+      "rowsRead": 383345,
+      "rowsWritten": 14574,
+      "queries": 181
+    },
+    "download": {
+      "ms": 7925,
+      "cpuMs": 6742,
+      "rowsRead": 325974,
+      "rowsWritten": 128,
+      "queries": 567,
+      "bytes": 1536620,
+      "chunks": 41,
+      "heapPeakMB": 45.1
+    },
+    "interruptedAtRow": 5000
+  }
+]

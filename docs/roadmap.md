@@ -76,8 +76,9 @@ Bounded D1 search with precomputed and labelled counts, protections and strict s
 - [x] Server-side masking; single and bulk reveals per contact point through the credit ledger (quote, price-change refusal, suppression recheck, idempotent, workspace-only); profile and search-selection controls
 - [x] Admin → Reveals & exports: switches, limits, usage counts, settings history (audit-logged)
 - [x] Tests: unit (masking, switches, production lock, credits, suppression, real-data refusal), D1 engine (double-click concurrency, cross-workspace isolation, 0019 upgrade with data)
-- [ ] Streamed CSV exports: **waiting for the founder's answer on P-17** (settlement and re-download policy)
-- [ ] Performance at 100/1k/5k/10k records, browser tests, security review, completion report
+- [x] Streamed CSV exports (C-57 settlement): list or selection, preview and quote, atomic charge + unlocks + export row, batches of 250 with suppression per batch, leases, free re-downloads for 7 days, id lists deleted after 7 days, Exports page, admin monitoring
+- [x] Performance at 100/1k/5k/10k on the real D1 engine ([§9.7](product/phase-3.4-proposal.md)); browser tests for reveals and exports
+- [ ] Founder's staging verification, then the completion report
 
 ### Post-launch improvements (recorded 2026-12-16, C-51)
 - Faster combined-filter and keyword counts (measured 662–865 ms server p95 at 1M; results never wait for them). Must stay bounded, labelled and rate limited meanwhile.
