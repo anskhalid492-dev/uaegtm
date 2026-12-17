@@ -1,6 +1,6 @@
 "use client";
 
-import { Menu as MenuIcon } from "lucide-react";
+import { Bell, Menu as MenuIcon } from "lucide-react";
 import { Breadcrumbs, Icon, Logo, LogoSymbol } from "@/components/ui";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -208,7 +208,7 @@ function TopBar({
 
       <NotificationsMenu notifications={notifications} />
 
-      <span className="hidden max-w-48 truncate text-sm text-muted md:inline" title={email}>
+      <span className="hidden max-w-48 truncate text-sm text-muted xl:inline" title={email}>
         {email}
       </span>
 
@@ -233,9 +233,13 @@ function NotificationsMenu({ notifications }: { notifications: AdminNotification
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="dialog"
-        className="relative rounded px-2 py-1 text-sm text-muted hover:text-ink"
+        className="relative flex items-center rounded px-2 py-1 text-sm text-muted hover:text-ink"
       >
-        Notifications
+        {/* On phones the word becomes a bell so the page name keeps room; the button keeps its name. */}
+        <span className="inline-flex sm:hidden">
+          <Icon icon={Bell} size={18} />
+        </span>
+        <span className="sr-only sm:not-sr-only">Notifications</span>
         {unread > 0 && (
           <span className="ml-1 rounded bg-danger px-1 text-xs font-medium text-white">{unread}</span>
         )}

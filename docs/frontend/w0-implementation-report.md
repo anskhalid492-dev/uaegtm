@@ -27,7 +27,7 @@ All in `src/components/ui/` (import from `@/components/ui`) unless marked *patte
 | `Tooltip` | Short help on hover/focus | `aria-describedby`; Esc hides |
 | `Skeleton`, `SkeletonBlock` | Loading placeholders | Hidden from screen readers |
 | `Steps` | Short sequences (e.g. a future purchase flow) | `aria-current="step"` |
-| `Breadcrumbs` | Location in deep pages | `nav` + `aria-current="page"` |
+| `Breadcrumbs` | Location in deep pages; below 1024px only the current page | `nav` + `aria-current="page"` |
 | `CopyValue` | Copy an identifier | Announces "Copied" |
 | `SearchInput` | Search box with clear and pending states | `role="search"`, labelled |
 | `FilterBar`, `FilterChip` | Active filters; include/exclude said in words, removable | Group "Active filters"; remove buttons named |
@@ -46,7 +46,7 @@ Changed: `Badge` (`StatusBadge` tones) gained `pending` and `info`; `LoadingRows
 
 - **Customer app shell** (`src/app/app/layout.tsx`) now uses `AppShell` + `NavItem`. Same links, same permission checks (each link still only shows when `can(role, …)` allows it). On phones and tablets the navigation moved into a drawer behind a menu button; the top bar shows the credit balance.
 - **Customer credits page** figures use `StatCard` + `Credits` (two per row on phones).
-- **Admin shell**: breadcrumbs use `Breadcrumbs`; the mobile menu button is a labelled Lucide icon.
+- **Admin shell**: breadcrumbs use `Breadcrumbs` (below 1024px only the current page shows, so it never gets squeezed out); the mobile menu button is a labelled Lucide icon; on phones Notifications is a bell icon (same accessible name); the admin email shows from 1280px.
 - **Root layout** wraps the app in `ToastProvider`.
 
 ## 4. Tokens
@@ -81,7 +81,7 @@ No other dependency was added. Dialogs, drawers, menus and tooltips use the brow
 | `npm run build:cf` | Pass |
 | `npm run e2e` (full Playwright suite, incl. new `e2e/w0.spec.ts`) | Pass: 32 tests |
 
-`e2e/w0.spec.ts` covers keyboard use of tabs, menu, tooltip, dialog, drawer, confirm dialog, toast, filters, search clear, steps and breadcrumbs; no sideways scrolling and axe (WCAG 2.1 A/AA) with zero violations at 390, 768 and 1280px on the reference page, the admin shell and the customer app shell; drawer focus return and close-on-navigate.
+`e2e/w0.spec.ts` covers keyboard use of tabs, menu, tooltip, dialog, drawer, confirm dialog, toast, filters, search clear, steps and breadcrumbs; no sideways scrolling and axe (WCAG 2.1 A/AA) with zero violations at 390, 768 and 1280px on the reference page, the admin shell and the customer app shell; drawer focus return and close-on-navigate; the admin top bar keeps the current page name readable at every width (a check added after review found it squeezed to a few pixels on phone and tablet in the first W0 build; fixed).
 
 **One existing test changed because of W0 (intended behaviour change, not a regression in function):** `customer-auth.spec.ts` "works on a phone" clicked an always-visible Account link. On phones the navigation is now in the drawer, so the test opens the menu first, then checks Account and that Sign out is in the drawer. The guarantee it tests (Account and Sign out reachable on a phone) is unchanged.
 

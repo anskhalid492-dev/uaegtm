@@ -133,6 +133,10 @@ for (const [name, size] of Object.entries(SIZES)) {
     await page.goto("/admin/design-system");
     await expect(page.getByRole("heading", { name: "Design system", level: 1 })).toBeVisible();
     await noSideScroll(page);
+    // The top bar always shows the current page readably (it must never shrink to nothing).
+    const current = page.getByRole("banner").getByRole("navigation", { name: "Breadcrumb" }).locator('[aria-current="page"]');
+    await expect(current).toBeVisible();
+    expect((await current.boundingBox())!.width).toBeGreaterThan(60);
     await axeClean(page);
     const menuButton = page.getByRole("button", { name: "Open navigation" });
     if (size.width < 1024) {
