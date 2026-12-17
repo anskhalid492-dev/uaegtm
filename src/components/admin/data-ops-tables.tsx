@@ -12,7 +12,7 @@ import type { SourceWithCounts } from "@/lib/data-sources/repo";
 import { formatBytes, formatCount, formatUaeTime } from "@/lib/format";
 import type { ImportFile, ImportJob, ImportJobEvent } from "@/lib/imports/repo";
 import { STATUS_LABELS, statusTone } from "@/lib/imports/state";
-import { DataTable, StatusBadge } from "@/components/ui";
+import { DataTable, StatusBadge, type Column } from "@/components/ui";
 
 const linkClass = "font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink";
 
@@ -284,14 +284,8 @@ function describeDetail(r: AuditRow): string {
   return formatAuditDetail(r.detail);
 }
 
-export function AuditTable({ rows }: { rows: AuditRow[] }) {
-  return (
-    <DataTable
-      caption="Admin audit log, newest first"
-      rows={rows}
-      rowKey={(r) => String(r.id)}
-      empty={{ title: "Nothing recorded yet", body: "Sign-ins and every change made in the admin panel are recorded here." }}
-      columns={[
+export function AuditTable({ rows, compact = false, caption = "Admin audit log, newest first" }: { rows: AuditRow[]; compact?: boolean; caption?: string }) {
+  const all: Column<AuditRow>[] = [
         { key: "at", header: "When", render: (r) => formatUaeTime(r.at), width: "11rem" },
         {
           key: "action",
@@ -306,7 +300,14 @@ export function AuditTable({ rows }: { rows: AuditRow[] }) {
         { key: "target", header: "Target", render: targetLink },
         { key: "detail", header: "Detail", render: describeDetail },
         { key: "ip", header: "IP address", mono: true, render: (r) => r.ip ?? "—" },
-      ]}
+  ];
+  return (
+    <DataTable
+      caption={caption}
+      rows={rows}
+      rowKey={(r) => String(r.id)}
+      empty={{ title: "Nothing recorded yet", body: "Sign-ins and every change made in the admin panel are recorded here." }}
+      columns={compact ? all.filter((c) => c.key !== "ip" && c.key !== "detail") : all}
     />
   );
 }

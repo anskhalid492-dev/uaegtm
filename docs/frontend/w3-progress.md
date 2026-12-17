@@ -15,3 +15,15 @@ Status: **In progress on staging** (approved plan: [w3-admin-plan.md](w3-admin-p
 **No backend changes.**
 
 **Tests:** `npm run check` 490 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 47 passed (new `e2e/w3.spec.ts`: all admin routes at three widths with axe; deferred labels and pages).
+
+## W3.1 Dashboard (2026-12-17)
+
+**Built**
+- `src/lib/admin/overview.ts`: read-only `COUNT`/`SUM` queries on the core database, all run in parallel: customer accounts, workspace members, active and suspended workspaces; data sources by usage permission and publishing allowed; credits in workspaces, reserved, granted and used this month (UTC month; "used" is the same `charged` measure as the credit pages); billing open reviews, failed payment events, unpaid orders, open disputes; imports running and failed; last successful backup and failed backups in 7 days.
+- **Needs attention**: warnings only from real conditions (open billing reviews, failed payment events, open disputes, failed imports, failed or stale backups, spending-paused or review-flagged workspaces, missing suppression key; failed pre-launch safeguards in production only). Unpaid orders and running imports are not warnings. Each warning links to the page that handles it (billing warnings point at `/admin/billing` until W3.6 builds its sub-pages).
+- **Recent admin activity**: the last 10 audit entries (`AuditTable` gained a `compact` mode without IP and detail).
+- Record counts in the B2B and local databases are deliberately **not** counted (large tables, billable reads); the dashboard links to Data overview.
+
+**Server changes:** read-only queries only (no writes, no schema change).
+
+**Tests:** `overview.test.ts` (empty database = zeros and no warnings; figures equal direct queries on synthetic rows; one warning per real condition; pending orders and running imports aren't warnings). `e2e/w3.spec.ts` W3.1: every area present, every warning link opens a real page, recent activity table. `npm run check` 495 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 48 passed.

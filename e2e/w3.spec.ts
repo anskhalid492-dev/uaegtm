@@ -71,3 +71,28 @@ test("W3.0 navigation: icons, honest deferred labels, and deferred pages that sa
   await page.goto("/admin/pricing-plans");
   await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("Pricing plans");
 });
+
+test("W3.1 dashboard: figures from the database, warnings that lead somewhere, recent admin activity", async ({ page }) => {
+  await adminSignIn(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/admin");
+  const main = page.getByRole("main");
+  for (const area of ["Customers", "Credits", "Billing", "Data sources", "Imports", "Backups"]) {
+    await expect(main.getByRole("region", { name: area })).toBeVisible();
+  }
+  await expect(main.getByRole("heading", { name: "Needs attention" })).toBeVisible();
+  // Every warning link opens a real admin page with a heading.
+  const hrefs = await main.locator("section[aria-labelledby='warn-h'] a").evaluateAll((as) => as.map((a) => a.getAttribute("href")!));
+  for (const href of hrefs) {
+    const res = await page.request.get(href);
+    expect(res.status(), href).toBe(200);
+  }
+  if (hrefs.length === 0) await expect(main.getByText("Nothing needs attention right now.")).toBeVisible();
+  await expect(main.getByRole("table", { name: "Last 10 admin actions, newest first" })).toBeVisible();
+  await expect(main.getByRole("link", { name: "All audit logs" })).toHaveAttribute("href", "/admin/audit-logs");
+  await shot(page, "dashboard-desktop", true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await shot(page, "dashboard-mobile", true);
+});
+
