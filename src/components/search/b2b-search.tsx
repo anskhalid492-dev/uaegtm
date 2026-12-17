@@ -264,14 +264,7 @@ export function B2BSearch({
         />
         {access.exports && can.export && <ExportButton workspaceId={workspaceId} kind={kind} refs={refs} label={`Export ${selected.size}`} />}
         {access.reveals && can.reveal && (
-          <BulkReveal
-            workspaceId={workspaceId}
-            refs={refs}
-            onDone={(m) => {
-              setSelected(new Set());
-              setNotice(m);
-            }}
-          />
+          <BulkReveal workspaceId={workspaceId} kind={kind} refs={refs} onDone={() => setSelected(new Set())} />
         )}
       </BulkBar>
       {people ? (

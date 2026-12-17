@@ -68,3 +68,17 @@ Status: **In progress on staging** (approved plan: [w2-customer-app-plan.md](w2-
 **No backend changes.**
 
 **Tests:** `npm run check` 489 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 38 passed. New: profile test on published synthetic records: header, key facts, Save toggles, company contact block never says "Direct phone", "Open in People search" filters by the company and names it (every row checked), person page, **the whole page HTML contains no unmasked mailbox** for the synthetic domains, breadcrumbs/back link and axe at 390/768/1280.
+
+## W2.4 Reveal and credit consumption (2026-12-17)
+
+**Built**
+- `CreditQuote` (`src/components/app/credit-quote.tsx`): one way to show a server quote before anything is charged: what's included, already unlocked (free), new details, cost per item, total, balance and balance after, test-price note, not-enough warning. Every number comes from the server's quote; nothing is calculated in the browser. W2.6 reuses it for exports.
+- Reveal dialog on the shared quote, for one field on a profile and for a bulk selection in search. The flow is unchanged: `reveal.preview` → quote → `reveal.confirm` with the quote token and a fresh idempotency key per opening.
+- A **changed price** between the quote and the confirmation is shown plainly ("Nothing was charged. The new cost is below"), with the new quote, and the customer confirms again. Paused spending, member limits, switched-off reveals and real-data refusals show the server's own message in the dialog.
+- After a reveal: a toast ("Revealed 1 detail for 3 credits."), the value appears from the server with a **Copy** button, and the balance in the sidebar / top bar refreshes.
+- **Fixed (pre-existing):** bulk reveal on Companies labelled the company's main line "Direct phones". It now says "General emails" / "Main phones" for companies, so a company number is never presented as a person's direct phone.
+- `act()` now passes the server's error `code` (and a returned quote) to the page. No server change.
+
+**No backend changes.** Ledger, prices, unlock rules, suppression and switches untouched.
+
+**Tests:** `npm run check` 489 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 39 passed. New reveal test: quote shown (2 credits); paused spending → confirmation refused with the server's message and the balance unchanged (10); the price changes to 3 while the dialog is open → confirm shows the changed cost and the new quote, nothing charged; confirm with a **double click** → one charge, balance 10 → 7, value shown with Copy; switches and price restored afterwards.

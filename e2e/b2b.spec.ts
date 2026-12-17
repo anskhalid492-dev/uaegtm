@@ -230,7 +230,8 @@ test("synthetic B2B: publish as preview, search, open profiles, save and build a
   for (const i of [0, 1, 2, 3, 4])
     await page.locator("tbody tr").nth(i).getByRole("checkbox").check();
   await page.getByLabel("Emails").uncheck();
-  await page.getByLabel("Direct phones").check();
+  // A company's phone is its main line, never a "direct phone" (W2.4 labels).
+  await page.getByLabel("Main phones").check();
   await page.getByRole("button", { name: "Reveal 5" }).click();
   const bulk = page.getByRole("dialog", { name: "Reveal contact details" });
   await expect(bulk.getByText("Not enough credits for this.")).toBeVisible();
@@ -562,4 +563,97 @@ test("W2.3 profiles: record header, save, people at a company, masked contact va
     await axe(page);
     if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: `test-results/w2-person-${name}.png`, fullPage: true });
   }
+});
+
+// W2.4: the reveal flow. Preview → quote → confirm, on the server only: a price change between the
+// quote and the confirmation is shown and asked again, a confirmed reveal charges once and updates the
+// balance, and paused spending stops it.
+test("W2.4 reveal: quote first, a changed price is asked again, one charge, paused spending refused", async ({ page, browser }) => {
+  test.setTimeout(240_000);
+  await newCustomer(page, "reveal@b2b.example", "Rana Reveal", "B2B Reveal Test");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const admin = await (await browser.newContext()).newPage();
+  await adminSignIn(admin);
+  const setPrice = async (credits: string) => {
+    await admin.goto("/admin/credits/pricing");
+    const row = admin.getByRole("row", { name: /Professional phone number reveal/ });
+    await row.getByRole("button", { name: "Change" }).click();
+    const d = admin.getByRole("dialog");
+    await d.getByLabel(/Credits per field/).fill(credits);
+    await d.getByLabel("Reason").fill(`E2E W2.4 price ${credits} (test value)`);
+    await d.getByRole("button", { name: "Save new version" }).click();
+    await expect(d).toHaveCount(0);
+  };
+  const reasonDialog = async (button: string, reason: string) => {
+    await admin.getByRole("button", { name: button }).click();
+    const d = admin.getByRole("dialog");
+    await d.getByLabel("Reason").fill(reason);
+    await d.getByRole("button", { name: button }).click();
+    await expect(d).toHaveCount(0);
+  };
+  await admin.goto("/admin/credits?q=B2B%20Reveal%20Test");
+  await admin.getByRole("link", { name: "B2B Reveal Test", exact: true }).click();
+  await admin.getByLabel("Credits", { exact: true }).fill("10");
+  await reasonDialog("Grant credits", "E2E W2.4 reveal test");
+  await admin.goto("/admin/data-access");
+  await admin.getByLabel("Reveals on").check();
+  await admin.getByRole("button", { name: "Save settings" }).click();
+  await expect(admin.getByText("Saved. Changes apply to the next request.")).toBeVisible();
+  await setPrice("2");
+
+  // A company with a main phone on file.
+  const balance = page.getByRole("complementary", { name: "Product navigation" }).getByRole("link", { name: /^Credits [0-9,]+ available/ });
+  let opened = false;
+  for (let i = 0; i < 10 && !opened; i++) {
+    await page.goto("/app/companies");
+    await settled(page);
+    await page.locator("tbody tr").nth(i).getByRole("link").first().click();
+    await expect(page.getByRole("heading", { name: "Contact details" })).toBeVisible();
+    const row = page.getByRole("listitem").filter({ hasText: "Main phone" });
+    if ((await row.count()) === 0 || (await row.getByRole("button", { name: "Reveal" }).count()) === 0) continue;
+    opened = true;
+  }
+  expect(opened).toBe(true);
+  await expect(balance).toContainText("10");
+  const phoneRow = page.getByRole("listitem").filter({ hasText: "Main phone" });
+
+  // Paused spending: the quote shows, the confirmation is refused on the server and the dialog says why.
+  await admin.goto("/admin/credits?q=B2B%20Reveal%20Test");
+  await admin.getByRole("link", { name: "B2B Reveal Test", exact: true }).click();
+  await reasonDialog("Block spending", "E2E W2.4 paused spending check");
+  await page.reload();
+  await expect(page.getByRole("status").filter({ hasText: "Credit spending is paused" })).toBeVisible();
+  await phoneRow.getByRole("button", { name: "Reveal" }).click();
+  const paused = page.getByRole("dialog", { name: "Reveal contact details" });
+  await expect(paused.getByText("2 credits", { exact: true })).toBeVisible();
+  await paused.getByRole("button", { name: "Confirm and use credits" }).click();
+  await expect(paused.getByText("Credit spending is paused for this workspace")).toBeVisible();
+  await paused.getByRole("button", { name: "Cancel" }).click();
+  await expect(balance).toContainText("10");
+  await reasonDialog("Allow spending", "E2E W2.4 spending allowed again");
+  await page.reload();
+
+  // The quote, then the price changes before confirming: nothing is charged, the new cost is shown.
+  await phoneRow.getByRole("button", { name: "Reveal" }).click();
+  const dlg = page.getByRole("dialog", { name: "Reveal contact details" });
+  await expect(dlg.getByText("2 credits", { exact: true })).toBeVisible();
+  await setPrice("3");
+  await dlg.getByRole("button", { name: "Confirm and use credits" }).click();
+  await expect(dlg.getByText("Nothing was charged. The new cost is below", { exact: false })).toBeVisible();
+  await expect(dlg.getByText("3 credits", { exact: true })).toBeVisible();
+  await axe(page);
+  if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/w2-reveal-quote-changed.png" });
+  // Confirm the new cost; a fast second click doesn't charge twice (one idempotency key per opening).
+  await dlg.getByRole("button", { name: "Confirm and use credits" }).dblclick();
+  await expect(page.getByText("Revealed 1 detail for 3 credits.")).toBeVisible();
+  await expect(phoneRow).toContainText("+971");
+  await expect(phoneRow.getByRole("button", { name: /^Copy/ })).toBeVisible();
+  await expect(balance).toContainText("7");
+
+  // Back to the state the other tests expect.
+  await setPrice("2");
+  await admin.goto("/admin/data-access");
+  await admin.getByLabel("Reveals on").uncheck();
+  await admin.getByRole("button", { name: "Save settings" }).click();
+  await expect(admin.getByText("Saved. Changes apply to the next request.")).toBeVisible();
 });

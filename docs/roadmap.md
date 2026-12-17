@@ -103,7 +103,7 @@ Bounded D1 search with precomputed and labelled counts, protections and strict s
 | | Frontend | Status |
 |---|---|---|
 | W0 | Shared design foundation (extends design system v1) | ✅ approved by the founder 2026-12-17 (C-65), staging `52b5d69` ([report](frontend/w0-implementation-report.md)) |
-| W2 | Customer application frontend on W0 | 🟡 in progress on staging (C-66): W2.0 ✅ W2.1 ✅ W2.2 ✅ W2.3 ✅ ([progress](frontend/w2-progress.md), [plan](frontend/w2-customer-app-plan.md)) |
+| W2 | Customer application frontend on W0 | 🟡 in progress on staging (C-66): W2.0 ✅ W2.1 ✅ W2.2 ✅ W2.3 ✅ W2.4 ✅ ([progress](frontend/w2-progress.md), [plan](frontend/w2-customer-app-plan.md)) |
 | 4.1d | Customer billing (credits page, packs, payment states, purchase history); admin Billing section | ⏸ kept out of W2 (C-65); timing after the W2 plan is approved ([requirements](product/billing-frontend-requirements.md)) |
 
 **Blocked on founder decisions** ([launch readiness](security/phase-4-launch-readiness.md) §5):
