@@ -30,7 +30,14 @@ export async function GET(request: Request) {
     count("SELECT COUNT(*) AS n FROM billing_events WHERE status = 'failed'"),
     count("SELECT COUNT(*) AS n FROM billing_orders WHERE status IN ('created', 'pending', 'needs_review')"),
   ]);
-  return json({ settings: await getBilling(core), environment: e.APP_ENV ?? null, secrets: billingSecretStatus(e), openReviews, failedEvents, pendingOrders });
+  // Open reviews for the admin to decide: ids, amounts and statuses only (no personal data).
+  const { results: reviews } = await core
+    .prepare(
+      `SELECT r.id, r.kind, r.workspace_id AS workspaceId, w.name AS workspaceName, r.payment_id AS paymentId, r.proposed_credits AS proposedCredits, r.basis, r.created_at AS createdAt
+       FROM billing_reviews r LEFT JOIN workspaces w ON w.id = r.workspace_id WHERE r.status = 'open' ORDER BY r.created_at LIMIT 50`,
+    )
+    .all<Record<string, unknown>>();
+  return json({ settings: await getBilling(core), environment: e.APP_ENV ?? null, secrets: billingSecretStatus(e), openReviews, failedEvents, pendingOrders, reviews });
 }
 
 export async function PUT(request: Request) {

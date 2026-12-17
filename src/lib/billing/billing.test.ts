@@ -173,6 +173,9 @@ describe("gates, test mode and data minimisation", () => {
     expect(assertTestKey("rk_live_123", "staging")).toEqual({ ok: false, code: "live_key_refused" });
     expect(assertTestKey("dodo_live_x", "staging")).toEqual({ ok: false, code: "live_key_refused" });
     expect(assertTestKey("sk_test_123", "staging")).toEqual({ ok: true, key: "sk_test_123" });
+    expect(assertTestKey("rk_test_abc", "staging")).toEqual({ ok: true, key: "rk_test_abc" });
+    expect(assertTestKey(" rk_test_abc\n", "staging")).toEqual({ ok: true, key: "rk_test_abc" }); // pasted with spaces
+    for (const k of ["pk_test_abc", "whsec_abc", "sk_test_", "random", "pk_live_x"]) expect(assertTestKey(k, "staging").ok).toBe(false);
     expect(await startCheckout({ ...deps, appEnv: "production" }, { actor: owner }, ws, { packId: "pack_100", idempotencyKey: key() }, "https://x")).toMatchObject({ ok: false, code: "production_locked" });
   });
 

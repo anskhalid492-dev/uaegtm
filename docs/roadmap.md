@@ -132,6 +132,7 @@ Data source decision (O-06), schema, discovery UI.
 Search engine migration if benchmarks require it; Opportunity Finder advanced signals; CRM integrations; Arabic UI.
 
 ## Change log
+- 2026-12-17: Phase 4.1b on staging (C-63): Stripe sandbox connected; first AED test purchase credited after verification; webhook Access bypass applied and checked; refund/review test in progress. Frontend: no billing UI (waits for W0).
 - 2026-12-16: Phase 4 pre-start review approved with conditions (C-62); 4.1a billing backend built from the retained draft and tested locally (unit, real D1, end to end). Not committed, not deployed; Access unchanged. Frontend: no billing UI (waits for W0).
 - 2026-12-16: Phase 4.1 scope confirmed (C-61): backend on staging; Access rule not applied; W0 proposal in preparation; roadmap tracked as backend + marketing + customer app + admin frontend.
 - 2026-12-16: Phase 4.1 proposal v3 (C-60): billing UI built only inside the shared frontend design system (4.1d after W0); exact staging Access rule documented, not applied; awaiting final confirmation.

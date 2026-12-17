@@ -37,7 +37,7 @@ export function billingSecretStatus(env: BillingEnv) {
   const key = assertTestKey(env.STRIPE_SECRET_KEY, env.APP_ENV);
   return {
     stripe: {
-      apiKey: key.ok ? "set" : key.code === "live_key_refused" ? "refused_live_key" : "not_set",
+      apiKey: key.ok ? "set" : key.code === "live_key_refused" ? "refused_live_key" : key.code === "not_a_test_key" ? "not_a_test_key" : "not_set",
       webhookSecret: env.STRIPE_WEBHOOK_SECRET ? "set" : "not_set",
       previousWebhookSecret: env.STRIPE_WEBHOOK_SECRET_PREVIOUS ? "set" : "not_set",
     },

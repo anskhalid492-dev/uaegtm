@@ -81,13 +81,23 @@ export function billingGate(s: BillingSettings, appEnv: string | undefined, prov
 }
 
 const LIVE_PREFIX = /^(sk_live_|rk_live_|pk_live_|dodo_live_)/;
+/** Stripe server keys usable in test mode: secret or restricted test keys. Publishable keys never. */
+const STRIPE_TEST_KEY = /^(sk_test_|rk_test_)[A-Za-z0-9]+$/;
 
 /**
  * Refuses live provider credentials (C-61 §5). Even an accidentally pasted live key can't be used:
  * live keys need BILLING_LIVE_APPROVED and production, and production billing isn't approved.
+ * For Stripe, anything that isn't a secret or restricted *test* key is refused too (a publishable
+ * key, a webhook secret or a typo in the wrong box).
  */
-export function assertTestKey(secret: string | undefined, appEnv: string | undefined): { ok: true; key: string } | { ok: false; code: "missing_key" | "live_key_refused" } {
+export function assertTestKey(
+  secret: string | undefined,
+  appEnv: string | undefined,
+  provider: Provider = "stripe",
+): { ok: true; key: string } | { ok: false; code: "missing_key" | "live_key_refused" | "not_a_test_key" } {
   if (!secret) return { ok: false, code: "missing_key" };
-  if (LIVE_PREFIX.test(secret) && !(BILLING_LIVE_APPROVED && appEnv === "production")) return { ok: false, code: "live_key_refused" };
-  return { ok: true, key: secret };
+  const key = secret.trim();
+  if (LIVE_PREFIX.test(key) && !(BILLING_LIVE_APPROVED && appEnv === "production")) return { ok: false, code: "live_key_refused" };
+  if (provider === "stripe" && !STRIPE_TEST_KEY.test(key)) return { ok: false, code: "not_a_test_key" };
+  return { ok: true, key };
 }

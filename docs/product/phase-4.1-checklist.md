@@ -24,12 +24,18 @@ Standing rules:
 - [x] Admin-only test purchase endpoint, staging only (C-62 §5); no UI
 - [x] Tests: unit (31 billing), real D1 (6 billing + upgrade), route guard, end to end (3 billing on the local Worker)
 
-## 4.1b Stripe adapter
+## 4.1b Stripe adapter (C-63)
+- [x] Sandbox restricted key + webhook secret in staging Worker secrets; old MunchReach webhook disabled
+- [x] First test purchase: AED 10.00 → +100 credits via reconciliation after Stripe re-check (AED confirmed)
+- [x] Webhook resends accepted (200) and processed once; balance unchanged
+- [ ] Partial refund → take-back review → admin decision (in progress: AED 5.00 refund issued, review opened)
+- [ ] Dispute test (Stripe dispute test card)
+- [x] Staging accepts only `sk_test_`/`rk_test_` keys
 - [ ] Hosted Checkout, AED, test packs; payment re-fetch; refunds via API; refund and dispute events
 - [ ] Signature verification with the official method; sandbox tests
 - [ ] Deploy to staging (Access unchanged)
 
-## Staging Access rule (C-61 §4), in this order, nothing applied until step 6
+## Staging Access rule (C-61 §4) — APPLIED 2026-12-17 after founder approval (C-63); checks 1–4, 6–11 passed, 5 covered by unit tests
 1. [ ] Payment code deployed on staging
 2. [ ] Verify the existing Access application on `uaegtm-staging` and the exact hostname
 3. [ ] Confirm path-specific precedence (Cloudflare docs + dashboard)

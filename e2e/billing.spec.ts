@@ -35,6 +35,7 @@ test("admin billing API: test purchases are refused outside staging, secrets nev
   expect(get.status()).toBe(200);
   const state = await get.json();
   expect(state).toMatchObject({ settings: { enabled: false }, environment: "development", secrets: { stripe: { apiKey: "not_set", webhookSecret: "not_set" } } });
+  expect(state.reviews).toEqual([]); // open reviews list: ids and amounts only
   expect(JSON.stringify(state)).not.toMatch(/sk_|whsec_/); // only whether secrets are set, never values
   // Even switched on, admin test purchases run on staging only.
   const put = await page.request.put("/api/admin/billing", { headers: { origin: ORIGIN }, data: { enabled: true, providers: { stripe: { enabled: true }, dodo: { enabled: false } }, defaultProvider: "stripe" } });

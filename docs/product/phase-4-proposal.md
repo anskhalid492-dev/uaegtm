@@ -255,7 +255,7 @@ Only `POST /api/billing/webhooks/stripe` and `POST /api/billing/webhooks/dodo`. 
 - **Browser tests for the billing UI** arrive with 4.1d.
 - **Security review** of the webhook endpoints, plus a check that no payload, personal value or secret is stored or logged.
 
-## 9. Staging Access change: the exact rule (P4-6, not applied)
+## 9. Staging Access change: the exact rule (P4-6, **applied 2026-12-17**, C-63)
 **Nothing will be changed until you confirm this section.** Production Access is never touched.
 
 | Item | Value |
