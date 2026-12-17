@@ -48,7 +48,10 @@ describe("B2B consistency checks", () => {
   });
 
   it("finds drift and repairs what it safely can", async () => {
-    const id = (await ctx.intake.prepare("SELECT contact_id FROM search_people LIMIT 1").first<{ contact_id: string }>())!.contact_id;
+    // A searchable contact that has a work email (the synthetic data is random; not every contact has one).
+    const { results: links } = await ctx.identity.prepare("SELECT DISTINCT owner_ref FROM contact_links WHERE role = 'work_email' AND owner_ref LIKE 'b2b:%' LIMIT 200").all<{ owner_ref: string }>();
+    const withEmail = links.map((l) => l.owner_ref.slice(4));
+    const id = (await ctx.intake.prepare("SELECT contact_id FROM search_people WHERE contact_id IN (SELECT value FROM json_each(?)) LIMIT 1").bind(JSON.stringify(withEmail)).first<{ contact_id: string }>())!.contact_id;
     await ctx.intake.prepare("UPDATE contacts SET publish_status = 'withdrawn' WHERE id = ?").bind(id).run(); // e.g. a lost search update
     await ctx.identity.prepare("UPDATE contact_links SET owner_type = 'company' WHERE owner_ref = ? AND role = 'work_email'").bind(`b2b:${id}`).run(); // wrong kind
     const r = await b2bReconcile({ b2b: ctx.intake, identity: ctx.identity }, "test");
