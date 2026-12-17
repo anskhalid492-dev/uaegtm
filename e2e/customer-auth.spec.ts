@@ -168,6 +168,6 @@ test("launch controls: invitation-only registration sends links only to addresse
     await p.getByRole("radio", { name: "Public", exact: true }).click(); // re-applies the preset
   });
   await page.goto("/admin/audit-logs");
-  await expect(page.getByText("Launch controls changed").first()).toBeVisible();
-  await expect(page.getByText("Customer access granted")).toBeVisible();
+  await expect(page.getByRole("table").getByText("Launch controls changed").first()).toBeVisible();
+  await expect(page.getByRole("table").getByText("Customer access granted")).toBeVisible();
 });

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { listAudit, writeAudit } from "./audit/log";
+import { auditActors, listAudit, writeAudit } from "./audit/log";
 import { createTestDb } from "./db/sqlite-d1.testutil";
 import type { Db } from "./db/types";
 import { validateSourceInput, type SourceInput } from "./data-sources/model";
@@ -311,5 +311,29 @@ describe("audit log", () => {
     const p2 = await listAudit(db, { limit: 3, before: p1.nextBefore! });
     expect(p2.rows.map((r) => r.id)).toEqual([2, 1]);
     expect(p2.nextBefore).toBeNull();
+  });
+
+  it("filters by admin, action or action group, target and date (W3.7)", async () => {
+    const w = (actor: string, action: Parameters<typeof writeAudit>[1]["action"], targetId: string | undefined, at: string) =>
+      db.prepare("INSERT INTO admin_audit_log (at, actor, action, target_type, target_id) VALUES (?, ?, ?, ?, ?)").bind(at, actor, action, targetId ? "workspace" : null, targetId ?? null).run();
+    await w("a@example.com", "credits.granted", "ws1", "2026-12-01T10:00:00.000Z");
+    await w("b@example.com", "billing.review_decided", "ws1", "2026-12-05T10:00:00.000Z");
+    await w("b@example.com", "billing.refund_requested", "ws2", "2026-12-10T10:00:00.000Z");
+    const ids = async (f: Parameters<typeof listAudit>[1]) => (await listAudit(db, f)).rows.map((r) => r.action);
+    expect(await ids({ actor: "b@example.com" })).toEqual(["billing.refund_requested", "billing.review_decided"]);
+    expect(await ids({ action: "credits.granted" })).toEqual(["credits.granted"]);
+    expect(await ids({ action: "billing." })).toEqual(["billing.refund_requested", "billing.review_decided"]);
+    expect(await ids({ targetId: "ws1" })).toEqual(["billing.review_decided", "credits.granted"]);
+    expect(await ids({ from: "2026-12-02T00:00:00.000Z", to: "2026-12-10T00:00:00.000Z" })).toEqual(["billing.review_decided"]);
+    expect(await ids({ actor: "b@example.com", targetId: "ws2" })).toEqual(["billing.refund_requested"]);
+    expect(await auditActors(db)).toEqual(["b@example.com", "a@example.com"]);
+  });
+
+  it("is append-only in the database (W3.7, C-67 decision 3)", async () => {
+    await writeAudit(db, { actor: "a@example.com", action: "credits.granted", targetType: "workspace", targetId: "ws1" });
+    await expect(db.prepare("UPDATE admin_audit_log SET actor = 'x'").run()).rejects.toThrow(/admin_audit_log_append_only/);
+    await expect(db.prepare("DELETE FROM admin_audit_log").run()).rejects.toThrow(/admin_audit_log_append_only/);
+    await writeAudit(db, { actor: "a@example.com", action: "credits.deducted" });
+    expect((await listAudit(db)).rows).toHaveLength(2);
   });
 });

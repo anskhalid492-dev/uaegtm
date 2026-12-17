@@ -93,8 +93,8 @@ test("empty states, then an admin grant shows up for the customer", async ({ bro
   await shot(owner, "customer-credits");
 
   await page.goto("/admin/audit-logs");
-  await expect(page.getByText("Credits granted").first()).toBeVisible();
-  await expect(page.getByText("Credits deducted").first()).toBeVisible();
+  await expect(page.getByRole("table").getByText("Credits granted").first()).toBeVisible();
+  await expect(page.getByRole("table").getByText("Credits deducted").first()).toBeVisible();
 });
 
 test("members see the shared balance and only their own usage", async ({ browser }) => {

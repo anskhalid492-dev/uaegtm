@@ -17,7 +17,7 @@ export function AdminFilters({ fields, values, clearHref, label = "Filters", hid
         <label key={f.name} className="flex min-w-0 flex-col gap-1 text-xs text-muted">
           {f.label}
           {f.kind === "select" ? (
-            <Select name={f.name} defaultValue={values[f.name] ?? ""} className="w-48 max-w-full">
+            <Select aria-label={f.label} name={f.name} defaultValue={values[f.name] ?? ""} className="w-48 max-w-full">
               <option value="">{f.all}</option>
               {f.options.map(([v, l]) => (
                 <option key={v} value={v}>
@@ -26,9 +26,9 @@ export function AdminFilters({ fields, values, clearHref, label = "Filters", hid
               ))}
             </Select>
           ) : f.kind === "date" ? (
-            <Input type="date" name={f.name} defaultValue={values[f.name] ?? ""} />
+            <Input aria-label={f.label} type="date" name={f.name} defaultValue={values[f.name] ?? ""} />
           ) : (
-            <Input name={f.name} defaultValue={values[f.name] ?? ""} placeholder={f.placeholder} className="w-64 max-w-full" />
+            <Input aria-label={f.label} name={f.name} defaultValue={values[f.name] ?? ""} placeholder={f.placeholder} className="w-64 max-w-full" />
           )}
         </label>
       ))}

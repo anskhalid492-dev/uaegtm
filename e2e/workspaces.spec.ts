@@ -216,9 +216,9 @@ test("admin: customers and workspaces, notes, suspension enforced everywhere, au
   await expect(customer.getByText("You're working in Suspend Test Co.")).toBeVisible();
 
   await page.goto("/admin/audit-logs");
-  await expect(page.getByText("Workspace suspended").first()).toBeVisible();
-  await expect(page.getByText("Workspace reactivated").first()).toBeVisible();
-  await expect(page.getByText("Internal note added").first()).toBeVisible();
+  await expect(page.getByRole("table").getByText("Workspace suspended").first()).toBeVisible();
+  await expect(page.getByRole("table").getByText("Workspace reactivated").first()).toBeVisible();
+  await expect(page.getByRole("table").getByText("Internal note added").first()).toBeVisible();
   await expect(page.getByText("Pilot customer from the Dubai roadshow")).toHaveCount(0);
 });
 

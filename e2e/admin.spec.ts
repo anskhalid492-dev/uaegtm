@@ -106,8 +106,8 @@ test("B2B Excel workbook is converted in the browser and imported", async ({ pag
 test("audit log records the imports and the export; backups page explains its setup", async ({ page }) => {
   await signIn(page);
   await page.goto("/admin/audit-logs");
-  await expect(page.getByText("Imported records downloaded")).toBeVisible();
-  await expect(page.getByText("Import completed").first()).toBeVisible();
+  await expect(page.getByRole("table").getByText("Imported records downloaded")).toBeVisible();
+  await expect(page.getByRole("table").getByText("Import completed").first()).toBeVisible();
   await page.goto("/admin/backups");
   await expect(page.getByText("Backups aren't set up in this environment yet.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Back up now" })).toBeDisabled();

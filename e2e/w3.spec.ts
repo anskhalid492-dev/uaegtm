@@ -348,3 +348,30 @@ test("W3.6 billing records: payment page with refunds, take-back basis and revie
   await owner.context().close();
 });
 
+test("W3.7 audit log: filters by admin, action group, target and date in the URL; health check runs are recorded; failures surfaced", async ({ page }) => {
+  await adminSignIn(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/admin/system-health");
+  await expect(page.getByRole("heading", { name: "Failures elsewhere" })).toBeVisible();
+  await page.getByRole("button", { name: "Run checks" }).click();
+  await expect(page.getByRole("button", { name: "Run checks again" })).toBeVisible({ timeout: 60_000 });
+
+  await page.goto("/admin/audit-logs");
+  await expect(page.getByText("Entries can't be edited or deleted.", { exact: false })).toBeVisible();
+  const f = page.getByRole("search", { name: "Filter audit logs" });
+  await f.getByLabel("Action").selectOption("system.");
+  await f.getByRole("button", { name: "Apply" }).click();
+  await expect(page).toHaveURL(/action=system\./);
+  await expect(page.getByRole("table").getByText("System health checks run").first()).toBeVisible();
+  await expect(page.getByRole("table").getByText("Member spending limit changed")).toHaveCount(0);
+  // A date range in the future shows nothing.
+  await f.getByLabel("From (UAE)").fill("2099-01-01");
+  await f.getByRole("button", { name: "Apply" }).click();
+  await expect(page.getByText("Nothing recorded yet")).toBeVisible();
+  // Unknown filter values are ignored rather than trusted.
+  await page.goto("/admin/audit-logs?actor=nobody%40example.com&action=drop+table");
+  await expect(page.getByRole("search", { name: "Filter audit logs" }).getByLabel("Admin", { exact: true })).toHaveValue("");
+  await expect(page.getByRole("search", { name: "Filter audit logs" }).getByLabel("Action", { exact: true })).toHaveValue("");
+  await axeClean(page);
+});
+

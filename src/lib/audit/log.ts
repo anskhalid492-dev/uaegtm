@@ -91,7 +91,8 @@ export type AuditAction =
   | "datamgmt.batch_published"
   | "datamgmt.batch_withdrawn"
   | "settings.data_access_changed"
-  | "identity.operation_run";
+  | "identity.operation_run"
+  | "system.health_checked";
 
 export type AuditEntry = {
   actor: string;
@@ -128,17 +129,49 @@ export async function writeAudit(db: Db, e: AuditEntry): Promise<void> {
 
 export const AUDIT_PAGE_SIZE = 50;
 
-/** Newest first. `before` is the id of the last row on the previous page. */
+export type AuditFilter = {
+  /** Exact admin email (or "system", "anonymous"). */
+  actor?: string;
+  /** Exact action key, or a prefix ending in "." (e.g. "billing.") for a whole group. */
+  action?: string;
+  /** Exact target id (workspace, source, import…), optionally with its type. */
+  targetId?: string;
+  targetType?: string;
+  /** ISO-8601 instants, from inclusive, to exclusive. */
+  from?: string;
+  to?: string;
+};
+
+/** Newest first. `before` is the id of the last row on the previous page. Filters are optional (C-67 decision 4). */
 export async function listAudit(
   db: Db,
-  opts: { before?: number; limit?: number } = {},
+  opts: { before?: number; limit?: number } & AuditFilter = {},
 ): Promise<{ rows: AuditRow[]; nextBefore: number | null }> {
   const limit = Math.min(Math.max(opts.limit ?? AUDIT_PAGE_SIZE, 1), 200);
-  const stmt =
-    opts.before !== undefined
-      ? db.prepare("SELECT * FROM admin_audit_log WHERE id < ? ORDER BY id DESC LIMIT ?").bind(opts.before, limit + 1)
-      : db.prepare("SELECT * FROM admin_audit_log ORDER BY id DESC LIMIT ?").bind(limit + 1);
-  const { results } = await stmt.all<AuditRow>();
+  const where: string[] = [];
+  const args: unknown[] = [];
+  const add = (sql: string, ...v: unknown[]) => {
+    where.push(sql);
+    args.push(...v);
+  };
+  if (opts.actor) add("actor = ?", opts.actor);
+  if (opts.action?.endsWith(".")) add("substr(action, 1, ?) = ?", opts.action.length, opts.action);
+  else if (opts.action) add("action = ?", opts.action);
+  if (opts.targetId) add("target_id = ?", opts.targetId);
+  if (opts.targetType) add("target_type = ?", opts.targetType);
+  if (opts.from) add("at >= ?", opts.from);
+  if (opts.to) add("at < ?", opts.to);
+  if (opts.before !== undefined) add("id < ?", opts.before);
+  const { results } = await db
+    .prepare(`SELECT * FROM admin_audit_log${where.length ? ` WHERE ${where.join(" AND ")}` : ""} ORDER BY id DESC LIMIT ?`)
+    .bind(...args, limit + 1)
+    .all<AuditRow>();
   const rows = results.slice(0, limit);
   return { rows, nextBefore: results.length > limit ? rows[rows.length - 1].id : null };
+}
+
+/** Distinct admins seen in the log (for the filter list), newest activity first. */
+export async function auditActors(db: Db): Promise<string[]> {
+  const { results } = await db.prepare("SELECT actor FROM admin_audit_log GROUP BY actor ORDER BY MAX(id) DESC LIMIT 100").all<{ actor: string }>();
+  return results.map((r) => r.actor);
 }

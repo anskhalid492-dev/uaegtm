@@ -87,3 +87,16 @@ Status: **In progress on staging** (approved plan: [w3-admin-plan.md](w3-admin-p
 **Not touched:** review `rev_e873…` and the LeadsMunch dispute flag (staging data); prices, ledger, Stripe processing, subscriptions, Dodo.
 
 **Tests:** `admin-read.test.ts` (empty database; purchase → refund → reduced decision matches the records with no personal data; stale orders and unprocessed events inferred). `e2e/w3.spec.ts` W3.6: overview labels, every tab's empty state, filters, breadcrumbs, admin-only; with synthetic records seeded into the local database: payment page (basis, refunds, review), refund dialog validation (not sent), a review dismissed through the existing action and shown in the decided list and the audit log, retry confirmation (not sent), phone width and axe on every billing page. `npm run check` 506 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 54 passed.
+
+## W3.7 Settings and operations (2026-12-17)
+
+**Built**
+- **Audit log append-only in the database** (decision 3): migration `0022_audit_append_only.sql` adds triggers that refuse any `UPDATE` or `DELETE` on `admin_audit_log`; existing rows untouched; every legitimate audit write (inserts) still works. Page says entries can't be edited or deleted.
+- **Audit log filters** (decision 4): admin (from those seen in the log), action or whole action group ("All: Billing", "All: Credits"…), target id, from/to dates in UAE time; URL state; unknown values ignored. `listAudit` gained the filters (index on action). Action labels moved to `src/lib/audit/labels.ts` (shared by the table and the filter).
+- **Health check runs are audited** (S3): each "Run checks" writes `system.health_checked` with the admin, time, overall result and the names of failed checks.
+- System health shows **Failures elsewhere**: failed payment events, failed imports, failed backups (7 days), each linking to its list.
+- Filter controls get an explicit accessible name (`aria-label`), so their names don't include the selected option.
+
+**Server changes (approved, decisions 3 and 4):** one migration (two triggers, one index), audit query filters, one audit write on the health route. No other behaviour changed. Settings, launch controls, reveals & exports, limits and backups keep their existing pages and controls.
+
+**Tests:** `data-ops.test.ts` (filters by admin, action, action group, target and dates; UPDATE and DELETE refused, inserts still work). `e2e/w3.spec.ts` W3.7: health run appears under "All: System", group filter excludes other actions, future dates show nothing, unknown values ignored, axe clean. Four older browser tests now read audit entries from the table (the filter's option list repeats the action names). `npm run check` 510 passed; `npm run test:d1` 34 passed (includes the upgrade with data); `npm run build:cf` passed; full `npm run e2e` 58 passed (run together with the W3.8 checks).
