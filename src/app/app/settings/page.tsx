@@ -13,7 +13,7 @@ export default async function SettingsPage() {
   const ws = context.workspace;
   const owners = await core.prepare("SELECT COUNT(*) AS n FROM workspace_members WHERE workspace_id = ? AND role = 'owner'").bind(ws.id).first<{ n: number }>();
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-5xl">
       <PageHeader title="Workspace settings" description={`Your role in ${ws.name}: ${ROLE_LABELS[context.role]}.`} />
       <WorkspaceSettings
         workspace={{ id: ws.id, name: ws.name, website: ws.website ?? "", industry: ws.industry ?? "", companySize: ws.company_size ?? "", primaryUse: ws.primary_use ?? "" }}

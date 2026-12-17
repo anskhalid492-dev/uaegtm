@@ -127,3 +127,16 @@ Status: **In progress on staging** (approved plan: [w2-customer-app-plan.md](w2-
 **No backend changes.**
 
 **Tests:** `npm run check` 489 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 42 passed.
+
+## W2.8 Workspace settings, members, invitations, roles, account (2026-12-17)
+
+**Built**
+- Workspace settings on the W0 settings sections ("Workspace details", "Leave or delete"), read-only details as a description list for members, a toast for "Workspace details saved.", and the only owner told why they can't leave.
+- Team page: success messages are toasts (errors stay on the page), tidier spacing, and a **"What each role can do"** panel written from the permission rules in `src/lib/workspaces/authz.ts` (owner, admin, member).
+- Account page: profile as a description list and a **"Sign out of this device"** button on the page itself, so signing out on a phone no longer needs the menu (the W0 limitation is resolved).
+
+**Kept as they are (already on W0 components and covered by tests):** invitations (send, resend, revoke; roles limited to what you may give), role changes, removal, ownership transfer and workspace deletion with the recent-sign-in rule, onboarding, new workspace and invitation acceptance. Member spending limits stay with UAEGTM admins (C-66).
+
+**No backend changes.**
+
+**Tests:** `npm run check` 489 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 43 passed. New: settings sections, the only-owner message, save toast, role explainer, settings/team/account at 390/768/1280 with axe, sign out from the account page on a phone. The existing workspace tests (invitations, roles, removal, isolation, suspension, team on a phone) pass unchanged.

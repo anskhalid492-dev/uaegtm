@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { act } from "@/components/app/act";
-import { Button, ConfirmDialog, DataTable, Field, Input, Notice, Panel, Select, StatusBadge, type Column } from "@/components/ui";
+import { Button, ConfirmDialog, DataTable, Field, Input, Notice, Panel, Select, StatusBadge, useToast, type Column } from "@/components/ui";
 import { ROLE_LABELS, type Role } from "@/lib/workspaces/model";
 
 export type TeamMember = { userId: string; name: string; email: string; role: Role; joinedAt: string; isMe: boolean; roleOptions: Role[]; canRemove: boolean };
@@ -31,7 +31,8 @@ export function TeamManager(p: {
   canLeave: boolean;
 }) {
   const router = useRouter();
-  const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const { toast } = useToast();
+  const [notice, setNotice] = useState<{ tone: "error"; text: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [pending, setPending] = useState<Pending>(null);
   const [email, setEmail] = useState("");
@@ -46,7 +47,7 @@ export function TeamManager(p: {
     setBusy(null);
     setPending(null);
     if (!r.ok) return setNotice({ tone: "error", text: r.error });
-    setNotice({ tone: "success", text: success });
+    toast({ title: success });
     after?.();
     router.refresh();
   }
@@ -154,14 +155,14 @@ export function TeamManager(p: {
   return (
     <div className="space-y-6">
       {notice && (
-        <Notice tone={notice.tone === "success" ? "success" : "error"} className="max-w-3xl">
+        <Notice tone="error" className="max-w-3xl">
           {notice.text}
         </Notice>
       )}
 
       {p.canInvite && (
         <Panel title="Invite people" description="They get an email with a link that works once, for 7 days, and only for that address.">
-          <form onSubmit={invite} noValidate className="flex flex-wrap items-start gap-3 p-4">
+          <form onSubmit={invite} noValidate className="flex flex-wrap items-start gap-3">
             <Field label="Email" error={emailError} className="min-w-64 flex-1">
               <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.ae" autoComplete="off" maxLength={254} />
             </Field>
@@ -193,6 +194,23 @@ export function TeamManager(p: {
           rowKey={(i) => i.id}
           empty={{ title: "No pending invitations", body: p.canInvite ? "Invite colleagues above. Invitations you send appear here until they're accepted." : undefined }}
         />
+      </Panel>
+
+      <Panel title="What each role can do">
+        <ul className="grid gap-3 text-sm sm:grid-cols-3">
+          <li>
+            <p className="font-medium">Owner</p>
+            <p className="text-muted">Everything an admin can do, plus deleting the workspace and handing ownership to someone else.</p>
+          </li>
+          <li>
+            <p className="font-medium">Admin</p>
+            <p className="text-muted">Invites and removes people, changes roles below owner, edits workspace details, manages shared lists and sees everyone&apos;s credit use.</p>
+          </li>
+          <li>
+            <p className="font-medium">Member</p>
+            <p className="text-muted">Searches, builds lists, unlocks contact details and exports, and sees the shared balance and their own credit use.</p>
+          </li>
+        </ul>
       </Panel>
 
       <ConfirmDialog

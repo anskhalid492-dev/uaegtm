@@ -4,16 +4,18 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { act } from "@/components/app/act";
 import { draftBody, draftErrors, WorkspaceFields, type WorkspaceDraft } from "@/components/app/workspace-fields";
-import { Button, ConfirmDialog, Field, Input, Notice, Panel } from "@/components/ui";
+import { SettingsSection } from "@/components/patterns";
+import { Button, ConfirmDialog, DescriptionList, Field, Input, Notice, useToast } from "@/components/ui";
 import { PRIMARY_USES } from "@/lib/workspaces/model";
 
 type Ws = WorkspaceDraft & { id: string };
 
 export function WorkspaceSettings({ workspace, canEdit, canDelete, canLeave }: { workspace: Ws; canEdit: boolean; canDelete: boolean; canLeave: boolean }) {
   const router = useRouter();
+  const { toast } = useToast();
   const [draft, setDraft] = useState<WorkspaceDraft>(workspace);
   const [errors, setErrors] = useState<ReturnType<typeof draftErrors>>({});
-  const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [dialog, setDialog] = useState<"leave" | "delete" | null>(null);
   const [typed, setTyped] = useState("");
@@ -25,11 +27,12 @@ export function WorkspaceSettings({ workspace, canEdit, canDelete, canLeave }: {
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setBusy("save");
-    setNotice(null);
+    setError(null);
     const r = await act({ action: "update_workspace", workspaceId: workspace.id, workspace: draftBody(draft) });
     setBusy(null);
-    setNotice(r.ok ? { tone: "success", text: "Workspace details saved." } : { tone: "error", text: r.error });
-    if (r.ok) router.refresh();
+    if (!r.ok) return setError(r.error);
+    toast({ title: "Workspace details saved." });
+    router.refresh();
   }
 
   async function finish(action: "leave_workspace" | "delete_workspace") {
@@ -45,55 +48,52 @@ export function WorkspaceSettings({ workspace, canEdit, canDelete, canLeave }: {
   }
 
   return (
-    <div className="space-y-6">
-      <Panel title="Details">
+    <div className="space-y-8">
+      <SettingsSection title="Workspace details" description={canEdit ? "Shown to your team. The name also appears on invitations." : "Only owners and admins can change these."}>
         {canEdit ? (
-          <form onSubmit={save} noValidate className="space-y-5 p-4">
+          <form onSubmit={save} noValidate className="space-y-5">
             <WorkspaceFields value={draft} onChange={(v) => (setDraft(v), Object.keys(errors).length && setErrors(draftErrors(v, false)))} errors={errors} askPrimaryUse={false} />
-            {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
+            {error && <Notice tone="error">{error}</Notice>}
             <Button type="submit" variant="primary" busy={busy === "save"}>
               Save changes
             </Button>
           </form>
         ) : (
-          <dl className="grid grid-cols-[10rem_1fr] gap-y-2 p-4 text-sm">
-            <dt className="text-muted">Name</dt>
-            <dd>{workspace.name}</dd>
-            <dt className="text-muted">Website</dt>
-            <dd>{workspace.website || "Not specified"}</dd>
-            <dt className="text-muted">Industry</dt>
-            <dd>{workspace.industry || "Not specified"}</dd>
-            <dt className="text-muted">Company size</dt>
-            <dd>{workspace.companySize ? `${workspace.companySize} people` : "Not specified"}</dd>
-            <dt className="text-muted">Main use</dt>
-            <dd>{workspace.primaryUse ? PRIMARY_USES[workspace.primaryUse] : "Not specified"}</dd>
-          </dl>
+          <DescriptionList
+            columns={2}
+            items={[
+              { term: "Name", value: workspace.name },
+              { term: "Website", value: workspace.website || "Not specified" },
+              { term: "Industry", value: workspace.industry || "Not specified" },
+              { term: "Company size", value: workspace.companySize ? `${workspace.companySize} people` : "Not specified" },
+              { term: "Main use", value: workspace.primaryUse ? PRIMARY_USES[workspace.primaryUse] : "Not specified" },
+            ]}
+          />
         )}
-      </Panel>
+      </SettingsSection>
 
-      {(canLeave || canDelete) && (
-        <Panel title="Leave or delete">
-          <div className="space-y-4 p-4 text-sm">
-            {canLeave && (
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="max-w-prose text-muted">Leave this workspace. You lose access straight away; someone must invite you to return.</p>
-                <Button variant="secondary" onClick={() => (setDialogError(null), setDialog("leave"))}>
-                  Leave workspace
-                </Button>
-              </div>
-            )}
-            {canDelete && (
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4 first:border-0 first:pt-0">
-                <p className="max-w-prose text-muted">Delete this workspace for everyone. Members lose access and pending invitations stop working. This can&apos;t be undone from the app.</p>
-                <Button variant="danger" onClick={() => (setTyped(""), setDialogError(null), setDialog("delete"))}>
-                  Delete workspace
-                </Button>
-              </div>
-            )}
-            {!canLeave && <p className="text-xs text-muted">You&apos;re the only owner, so you can&apos;t leave. Make someone else owner on the Team page first.</p>}
-          </div>
-        </Panel>
-      )}
+      <SettingsSection title="Leave or delete" description="These can't be undone from the app.">
+        <div className="space-y-4 text-sm">
+          {canLeave ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="max-w-prose text-muted">Leave this workspace. You lose access straight away; someone must invite you to return.</p>
+              <Button variant="secondary" onClick={() => (setDialogError(null), setDialog("leave"))}>
+                Leave workspace
+              </Button>
+            </div>
+          ) : (
+            <p className="text-muted">You&apos;re the only owner, so you can&apos;t leave. Make someone else owner on the Team page first.</p>
+          )}
+          {canDelete && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+              <p className="max-w-prose text-muted">Delete this workspace for everyone. Members lose access and pending invitations stop working.</p>
+              <Button variant="danger" onClick={() => (setTyped(""), setDialogError(null), setDialog("delete"))}>
+                Delete workspace
+              </Button>
+            </div>
+          )}
+        </div>
+      </SettingsSection>
 
       <ConfirmDialog open={dialog === "leave"} title={`Leave ${workspace.name}?`} confirmLabel="Leave workspace" busy={busy === "leave_workspace"} onCancel={() => setDialog(null)} onConfirm={() => finish("leave_workspace")}>
         <span className="block space-y-2">

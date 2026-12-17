@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { PageHeader, Panel } from "@/components/ui";
+import { DescriptionList, PageHeader, Panel } from "@/components/ui";
+import { SignOutButton } from "../sign-out-button";
 import { getCustomerSession } from "@/lib/auth/session";
 import { formatUaeTime } from "@/lib/format";
 import { Sessions, type SessionRow } from "./sessions";
@@ -31,18 +32,15 @@ export default async function AccountPage() {
 
   return (
     <div className="max-w-3xl space-y-6">
-      <PageHeader title="Account" description="Your sign-in details and the devices signed in to your account." />
+      <PageHeader title="Account" description="Your sign-in details and the devices signed in to your account." actions={<SignOutButton button />} />
       <Panel title="Profile">
-        <dl className="grid gap-4 text-sm sm:grid-cols-2">
-          <div>
-            <dt className="text-xs text-muted">Email</dt>
-            <dd className="mt-0.5 font-medium">{session.user.email}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-muted">Name</dt>
-            <dd className="mt-0.5">{session.user.name || "Not set"}</dd>
-          </div>
-        </dl>
+        <DescriptionList
+          columns={2}
+          items={[
+            { term: "Email", value: <span className="font-medium">{session.user.email}</span> },
+            { term: "Name", value: session.user.name || "Not set" },
+          ]}
+        />
       </Panel>
       <Panel title="Signed-in devices" description="Sign out anywhere you don't recognise. Sessions end automatically after 30 days without use.">
         <Sessions rows={rows} />

@@ -218,3 +218,37 @@ test("W2.7 local businesses: shared search frame, URL filters, no reveal or expo
     await shot(page, `local-${size}`, false);
   }
 });
+
+test("W2.8 settings, team and account: sections, saved message, roles explained, sign out from the account page", async ({ page }) => {
+  await newCustomer(page, "w2.settings@example.com", "Sara Settings", "W2 Settings Co");
+  await page.setViewportSize(SIZES.desktop);
+  await page.goto("/app/settings");
+  await expect(page.getByRole("heading", { name: "Workspace details" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Leave or delete" })).toBeVisible();
+  // The only owner can't leave, and is told why.
+  await expect(page.getByText("You're the only owner, so you can't leave.")).toBeVisible();
+  await page.getByLabel("Website").fill("https://w2settings.example");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Workspace details saved.")).toBeVisible();
+  await axeClean(page);
+  await shot(page, "settings-desktop");
+
+  await page.goto("/app/settings/team");
+  await expect(page.getByRole("heading", { name: "What each role can do" })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Sara Settings/ })).toContainText("Owner");
+  await axeClean(page);
+  await shot(page, "team-desktop");
+
+  for (const size of ["tablet", "mobile"] as const) {
+    await page.setViewportSize(SIZES[size]);
+    for (const path of ["/app/settings", "/app/settings/team", "/app/account"]) {
+      await page.goto(path);
+      await noSideScroll(page);
+      await axeClean(page);
+    }
+    await shot(page, `account-${size}`, false);
+  }
+  // On a phone, signing out is on the account page itself, not only in the menu.
+  await page.getByRole("button", { name: "Sign out of this device" }).click();
+  await expect(page).toHaveURL(/\/sign-in/);
+});
