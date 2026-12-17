@@ -1,4 +1,4 @@
-export type StatusTone = "ok" | "warn" | "error" | "neutral" | "planned";
+export type StatusTone = "ok" | "warn" | "error" | "neutral" | "planned" | "pending" | "info";
 
 const tones: Record<StatusTone, { dot: string; text: string; bg: string }> = {
   ok: { dot: "bg-brand-green", text: "text-brand-green-hover", bg: "bg-brand-green-tint" },
@@ -6,6 +6,9 @@ const tones: Record<StatusTone, { dot: string; text: string; bg: string }> = {
   error: { dot: "bg-danger", text: "text-danger", bg: "bg-danger-tint" },
   neutral: { dot: "bg-subtle", text: "text-muted", bg: "bg-surface" },
   planned: { dot: "border border-subtle bg-transparent", text: "text-muted", bg: "bg-transparent" },
+  // W0: something is being confirmed (e.g. a payment). Never a success colour until confirmed.
+  pending: { dot: "border border-muted bg-transparent", text: "text-ink", bg: "bg-surface" },
+  info: { dot: "bg-ink", text: "text-ink", bg: "bg-surface" },
 };
 
 /** Status is always shown as text + dot, never colour alone. */

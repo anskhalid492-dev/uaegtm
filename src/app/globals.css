@@ -24,6 +24,10 @@
 
   --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+
+  /* W0: one shadow, for floating layers only (dialogs, drawers, menus, toasts). Nothing on the page
+     itself is raised. Radius stays Tailwind's default `rounded` (4px); see src/lib/design/tokens.ts. */
+  --shadow-overlay: 0 8px 24px rgb(23 23 23 / 0.16), 0 1px 3px rgb(23 23 23 / 0.08);
 }
 
 :root {

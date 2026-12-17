@@ -1,4 +1,5 @@
 // Shared empty / error / loading states. Copy rule: say what happened and what to do next.
+import { Skeleton } from "./skeleton";
 
 export function EmptyState({ title, body, action }: { title: string; body?: string; action?: React.ReactNode }) {
   return (
@@ -34,7 +35,7 @@ export function LoadingRows({ rows = 4, cols = 3 }: { rows?: number; cols?: numb
       {Array.from({ length: rows }).map((_, r) => (
         <div key={r} className="flex gap-6 px-4 py-3">
           {Array.from({ length: cols }).map((__, c) => (
-            <span key={c} className="h-3 flex-1 animate-pulse rounded bg-surface" />
+            <Skeleton key={c} className="h-3 flex-1" />
           ))}
         </div>
       ))}

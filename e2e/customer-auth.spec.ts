@@ -89,10 +89,15 @@ test("works on a phone: sign-in, home and account fit the screen and stay access
   await onboard(page, "Mobile User", "Mobile Co");
   expect(await noSideScroll()).toBe(true);
   // Account and sign-out are reachable on a phone, not only on desktop.
-  await page.getByRole("link", { name: "Account" }).first().click();
+  // Below 1024px the navigation lives in a drawer behind the menu button (W0 app shell).
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await page.getByRole("dialog", { name: "Navigation" }).getByRole("link", { name: "Account" }).click();
   await expect(page).toHaveURL(/\/app\/account$/);
-  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Navigation" })).toBeHidden();
   expect(await noSideScroll()).toBe(true);
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await expect(page.getByRole("dialog", { name: "Navigation" }).getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
   const axe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   expect(axe.violations.map((v) => v.id)).toEqual([]);
   if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/mobile-account.png", fullPage: true });

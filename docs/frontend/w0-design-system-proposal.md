@@ -91,7 +91,7 @@ Tokens stay in `globals.css` (`@theme`) and `src/lib/design/tokens.ts`. The exis
 | `Tooltip` | Short explanation of an icon or term | Never the only place for required information |
 | `Amount` / `Credits` | Formatting money (AED 45.00, minor units in) and credits (1,000 credits) | One place for currency and plural rules |
 | `CopyValue` | IDs with copy button (order, export) | Mono font |
-| `Icon` | One icon set used everywhere | Proposed: Lucide (MIT, tree-shaken, no runtime cost). **Founder decision** |
+| `Icon` | One icon set used everywhere | Lucide (ISC licence, tree-shaken, no runtime cost); approved by the founder and built, see [implementation report](w0-implementation-report.md) |
 
 ### 3.3 Shared patterns (built from components)
 

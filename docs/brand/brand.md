@@ -1,6 +1,6 @@
 # Brand & design
 
-Status: colours **Confirmed** (C-11, C-35) · design system v1 **built, awaiting founder review** (Phase 2.1, 2026-12-13).
+Status: colours **Confirmed** (C-11, C-35) · design system v1 **built, awaiting founder review** (Phase 2.1, 2026-12-13) · W0 **built on staging, awaiting founder review** (2026-12-17).
 
 ## Colours
 | Token | Value | Use | Contrast on white (WCAG, computed 2026-12-12) |
@@ -46,3 +46,12 @@ Live reference: **Admin → System → Design system** (`/admin/design-system`):
 - **Tables:** `DataTable`: sortable, sticky header, numbers end-aligned, with empty, loading and error states.
 - **Type:** IBM Plex Sans; Plex Mono for identifiers only; tabular figures. Page title 24/32 600 · section 16/24 600 · body 14/20 · small 12/16. Nothing smaller than 12px.
 - **Accessibility gate:** the e2e suite runs axe-core (WCAG 2.1 A/AA) on the design system and sign-in pages on every push.
+
+## W0 shared design system (Phase 4, built on staging, awaiting founder review)
+Extends v1; one system for the customer app and admin. Detail: [W0 implementation report](../frontend/w0-implementation-report.md).
+- **Icons:** Lucide only, through `Icon` (16px, stroke 1.75). Icon-only buttons always have a label.
+- **Corners and depth:** 4px `rounded` everywhere; one shadow (`shadow-overlay`) for menus, dialogs, drawers and toasts only.
+- **Overlays:** `Dialog`, `Drawer`, `ConfirmDialog` (native `<dialog>`), `Menu`, `Tooltip`. Layers in `LAYERS` (`src/lib/design/tokens.ts`).
+- **Feedback:** `Banner` for page-wide state, `Toast` for short confirmations (never for errors), `Notice` for page messages.
+- **Figures:** `StatCard`, `Amount` (AED from minor units), `Credits`; format with `formatMoney`/`formatCredits`.
+- **Navigation:** `AppShell` + `NavItem` (sidebar from 1024px, drawer below), `Breadcrumbs`, `Tabs`, `Steps`, `Pagination`; page templates `ListLayout`, `DetailLayout`, `SettingsSection`, `FlowLayout`.

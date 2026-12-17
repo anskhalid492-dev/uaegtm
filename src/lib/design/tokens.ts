@@ -34,3 +34,24 @@ export function contrast(a: string, b: string): number {
 
 /** WCAG AA minimums: 4.5 for body text, 3 for large text (≥24px, or ≥18.66px bold). */
 export const AA = { body: 4.5, large: 3 } as const;
+
+// ---------- W0: layout tokens (docs/frontend/w0-design-system-proposal.md §2.3) ----------
+// These map onto Tailwind's defaults on purpose, so there is one system, not two:
+// spacing = Tailwind's 4px scale; radius = `rounded` (4px); breakpoints = Tailwind's sm/md/lg/xl.
+
+/** Allowed spacing steps in px (Tailwind 1, 2, 3, 4, 5, 6, 8, 10, 12, 16). */
+export const SPACING = [4, 8, 12, 16, 20, 24, 32, 40, 48, 64] as const;
+
+export const RADII = {
+  control: "rounded (4px): buttons, inputs, panels, cards, dialogs",
+  pill: "rounded-full: badges' dots, filter chips, avatars, toggles",
+  none: "0: table cells",
+} as const;
+
+export const BREAKPOINTS = { sm: 640, md: 768, lg: 1024, xl: 1280 } as const;
+
+/** Stacking order: always use these z-index classes for these layers. */
+export const LAYERS = { sticky: "z-20", menu: "z-30", drawer: "z-40", dialog: "z-50", toast: "z-60" } as const;
+
+/** Content widths. */
+export const WIDTHS = { app: 1200, reading: 1120, prose: "65ch" } as const;

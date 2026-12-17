@@ -1,28 +1,52 @@
 "use client";
 
+import { Download, Info, MoreHorizontal, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { DetailLayout, FlowLayout, ListLayout, SettingsSection } from "@/components/patterns";
 import {
+  Amount,
+  Banner,
+  Breadcrumbs,
   Button,
   buttonClass,
+  Card,
   Choice,
   ConfirmDialog,
+  CopyValue,
+  Credits,
   DataTable,
+  DescriptionList,
+  Dialog,
+  Drawer,
   EmptyState,
   ErrorState,
   Field,
+  FilterBar,
+  FilterChip,
+  Icon,
   Input,
   LoadingRows,
   Logo,
   LogoSymbol,
+  Menu,
   Notice,
+  PageHeader,
+  Pagination,
   Panel,
+  SearchInput,
   Select,
+  SkeletonBlock,
+  StatCard,
   StatusBadge,
+  Steps,
+  Tabs,
   Textarea,
+  Tooltip,
+  useToast,
   type ButtonVariant,
   type Column,
 } from "@/components/ui";
-import { AA, COLOUR_TOKENS, contrast } from "@/lib/design/tokens";
+import { AA, BREAKPOINTS, COLOUR_TOKENS, contrast, LAYERS, SPACING } from "@/lib/design/tokens";
 
 
 const TYPE: { name: string; className: string; spec: string; use: string }[] = [
@@ -36,16 +60,37 @@ const TYPE: { name: string; className: string; spec: string; use: string }[] = [
 type ComponentRow = { name: string; file: string; use: string };
 const COMPONENTS: ComponentRow[] = [
   { name: "Button / buttonClass", file: "ui/button.tsx", use: "Every action. buttonClass styles links that look like buttons" },
+  { name: "Icon", file: "ui/icon.tsx", use: "Lucide icons, one set everywhere; decorative unless labelled (W0)" },
   { name: "Field", file: "ui/field.tsx", use: "Label, hint and error around one control, wired for screen readers" },
   { name: "Input, Select, Textarea", file: "ui/controls.tsx", use: "Text, choice and long-text entry; inherit errors from Field" },
   { name: "Choice", file: "ui/controls.tsx", use: "Checkbox or radio with its own label and description" },
+  { name: "SearchInput", file: "ui/search-input.tsx", use: "Search box with clear and pending states (W0)" },
   { name: "Notice", file: "ui/notice.tsx", use: "Inline message about the page: info, success, warning, error" },
-  { name: "StatusBadge", file: "ui/badge.tsx", use: "Status in tables, always dot + text" },
+  { name: "Banner", file: "ui/banner.tsx", use: "Page-wide state: test mode, maintenance, spending paused (W0)" },
+  { name: "Toast (useToast)", file: "ui/toast.tsx", use: "Short confirmation after an action; never for errors (W0)" },
+  { name: "StatusBadge", file: "ui/badge.tsx", use: "Status in tables, always dot + text; W0 adds pending and info" },
   { name: "Panel", file: "ui/panel.tsx", use: "Titled page section" },
+  { name: "Card", file: "ui/card.tsx", use: "Choices and summaries side by side; one action (W0)" },
+  { name: "StatCard", file: "ui/stat-card.tsx", use: "A headline figure with label and hint (W0)" },
+  { name: "DescriptionList", file: "ui/description-list.tsx", use: "Label → value pairs (W0)" },
+  { name: "Amount, Credits", file: "ui/amount.tsx", use: "Money from minor units and credit counts, one format (W0)" },
+  { name: "CopyValue", file: "ui/copy-value.tsx", use: "Identifiers with a copy button (W0)" },
   { name: "DataTable", file: "ui/data-table.tsx", use: "Sortable table with sticky header and empty, loading and error states" },
+  { name: "FilterBar, FilterChip", file: "ui/filter.tsx", use: "Filters above a list; include/exclude in words (W0)" },
+  { name: "Pagination", file: "ui/pagination.tsx", use: "Cursor-based Previous / Next (W0)" },
   { name: "EmptyState, ErrorState, LoadingRows", file: "ui/states.tsx", use: "What to show when there is nothing, a failure, or a wait" },
-  { name: "ConfirmDialog", file: "ui/confirm-dialog.tsx", use: "Asks before destructive or irreversible actions" },
+  { name: "Skeleton, SkeletonBlock", file: "ui/skeleton.tsx", use: "First-load placeholders shaped like the content (W0)" },
   { name: "PageHeader", file: "ui/page-header.tsx", use: "Page title, description and main actions" },
+  { name: "Breadcrumbs", file: "ui/breadcrumbs.tsx", use: "Location in deep pages (W0; used by the admin top bar)" },
+  { name: "Tabs", file: "ui/tabs.tsx", use: "Sections within one page; arrow keys (W0)" },
+  { name: "Steps", file: "ui/steps.tsx", use: "A short sequence such as checkout or import (W0)" },
+  { name: "Dialog", file: "ui/dialog.tsx", use: "Modal for forms and details (W0)" },
+  { name: "ConfirmDialog", file: "ui/confirm-dialog.tsx", use: "Asks before destructive or irreversible actions (now built on Dialog)" },
+  { name: "Drawer", file: "ui/drawer.tsx", use: "Side sheet: previews, filters on phones, mobile navigation (W0)" },
+  { name: "Menu", file: "ui/menu.tsx", use: "Row and overflow actions; arrow keys (W0)" },
+  { name: "Tooltip", file: "ui/tooltip.tsx", use: "Short explanation on hover and focus (W0)" },
+  { name: "AppShell, NavItem", file: "patterns/app-shell.tsx", use: "Customer app shell: sidebar on desktop, drawer below 1024px (W0)" },
+  { name: "ListLayout, DetailLayout, SettingsSection, FlowLayout", file: "patterns/page-layouts.tsx", use: "Page templates (W0)" },
 ];
 
 const componentColumns: Column<ComponentRow>[] = [
@@ -282,6 +327,259 @@ export function DesignSystemReference() {
           This is a specimen: nothing is deleted. A real dialog says exactly what will be removed and whether it can be undone.
         </ConfirmDialog>
       </Section>
+
+      <Section id="ds-tokens" title="Spacing, radius, layers and breakpoints" rule="One 4px spacing scale, 4px corners on controls, panels, cards and dialogs (squared and precise), one shadow for floating layers only. These are Tailwind's defaults on purpose, so there is one system.">
+        <div className="grid gap-3 lg:grid-cols-2">
+          <div className="rounded border border-line p-4">
+            <p className="mb-3 text-sm font-medium">Spacing (px)</p>
+            <ul className="space-y-1.5">
+              {SPACING.map((n) => (
+                <li key={n} className="flex items-center gap-3 text-xs text-muted">
+                  <span className="w-8 font-mono">{n}</span>
+                  <span aria-hidden className="h-2 rounded-sm bg-brand-green" style={{ width: n * 2 }} />
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="space-y-3">
+            <div className="flex flex-wrap gap-3">
+              <div className="flex h-16 w-28 items-center justify-center rounded border border-line-strong text-xs text-muted">4px controls</div>
+              <div className="flex h-16 w-28 items-center justify-center rounded-full border border-line-strong text-xs text-muted">full: pills</div>
+              <div className="flex h-16 w-28 items-center justify-center rounded bg-white text-xs text-muted shadow-overlay">overlay shadow</div>
+            </div>
+            <DescriptionList
+              columns={2}
+              items={[
+                { term: "Breakpoints", value: Object.entries(BREAKPOINTS).map(([k, v]) => `${k} ${v}`).join(" · ") },
+                { term: "Layers", value: Object.entries(LAYERS).map(([k, v]) => `${k} ${v}`).join(" · ") },
+                { term: "App content width", value: "1200px max" },
+                { term: "Touch targets", value: "40px or more on phones" },
+              ]}
+            />
+          </div>
+        </div>
+      </Section>
+
+      <Section id="ds-icons" title="Icons" rule="Lucide, one set everywhere, 16px with a 1.75 stroke beside text. Icons are decorative unless they stand alone: an icon-only button always has a label.">
+        <div className="flex flex-wrap items-center gap-3">
+          <Button>
+            <Icon icon={Plus} /> Add source
+          </Button>
+          <Button variant="secondary">
+            <Icon icon={Download} /> Download CSV
+          </Button>
+          <Tooltip content="Credits are shared by everyone in the workspace">
+            <button type="button" aria-label="About credits" className="rounded p-1.5 text-muted hover:bg-surface hover:text-ink">
+              <Icon icon={Info} />
+            </button>
+          </Tooltip>
+          <Menu
+            label="Actions for Example Trading LLC"
+            trigger={<Icon icon={MoreHorizontal} size={18} />}
+            items={[{ label: "Open profile", onSelect: () => undefined }, { label: "Add to list", onSelect: () => undefined }, { label: "Copy record ID", onSelect: () => undefined }, { label: "Remove from list", danger: true, onSelect: () => undefined }]}
+          />
+        </div>
+      </Section>
+
+      <Section id="ds-search" title="Search and filters" rule="Filters sit above the list. Active filters show as chips that say what they do, including exclusions, and each can be removed.">
+        <SearchFilterDemo />
+      </Section>
+
+      <Section id="ds-cards" title="Cards and figures" rule="StatCard for a headline number; Card for choices side by side with one action each (the recommended one marked, not shouted); DescriptionList for details. Money comes from minor units and credits are always grouped.">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard label="Available" value={<Credits value={1240} unit={false} />} hint="Shared by everyone in the workspace" />
+          <StatCard label="Reserved" value={<Credits value={0} unit={false} />} hint="Held for running jobs" />
+          <StatCard label="Used" value={<Credits value={260} unit={false} />} hint="By the whole workspace" />
+          <StatCard label="Exports this month" value="3" />
+        </div>
+        <ul className="grid gap-3 md:grid-cols-3">
+          <Card as="li" title="CSV" description="Opens in any spreadsheet" footer={<Button variant="secondary" className="w-full">Choose CSV</Button>}>
+            <p className="text-sm text-muted">One row per record, UTF-8.</p>
+          </Card>
+          <Card as="li" selected title="Excel" description="Recommended for most teams" footer={<Button className="w-full">Choose Excel</Button>}>
+            <p className="text-sm text-muted">Formatted columns, frozen header.</p>
+          </Card>
+          <Card as="li" title="CRM import" description="Matches common CRM fields" footer={<Button variant="secondary" className="w-full">Choose CRM import</Button>}>
+            <p className="text-sm text-muted">Column names ready to map.</p>
+          </Card>
+        </ul>
+        <p className="text-xs text-muted">Specimens only: the formats, figures and reference below are examples.</p>
+        <Panel title="Details">
+          <DescriptionList
+            columns={2}
+            items={[
+              { term: "Reference", value: <CopyValue value="ord_example_000001" /> },
+              { term: "Created", value: "17 Dec 2026, 15:54 UAE" },
+              { term: "Status", value: <StatusBadge tone="pending">Being confirmed</StatusBadge> },
+              { term: "Amount", value: <Amount minor={4500} /> },
+            ]}
+          />
+        </Panel>
+      </Section>
+
+      <Section id="ds-status" title="States" rule="Every view has loading, empty, error and no-permission states. 'Pending' is calm and neutral: nothing turns green until the server confirms it.">
+        <div className="flex flex-wrap gap-2">
+          <StatusBadge tone="pending">Confirming</StatusBadge>
+          <StatusBadge tone="info">Information</StatusBadge>
+          <StatusBadge tone="ok">Done</StatusBadge>
+          <StatusBadge tone="warn">Needs review</StatusBadge>
+          <StatusBadge tone="error">Failed</StatusBadge>
+        </div>
+        <div className="grid gap-3 lg:grid-cols-3">
+          <div className="rounded border border-line p-4">
+            <SkeletonBlock lines={4} label="Loading example" />
+          </div>
+          <div className="rounded border border-line">
+            <EmptyState title="No results for these filters" body="Remove a filter or widen the search." action={<Button size="sm" variant="secondary">Clear filters</Button>} />
+          </div>
+          <div className="rounded border border-line">
+            <EmptyState title="Only owners can do this" body="Ask a workspace owner to make this change." />
+          </div>
+        </div>
+      </Section>
+
+      <Section id="ds-banners" title="Banners and toasts" rule="A banner is a page-wide state that stays until it changes (test mode, spending paused). A toast confirms an action and disappears by itself; errors are never toasts.">
+        <div className="space-y-2">
+          <Banner tone="warn" title="Test mode">No real money is taken. Purchases use Stripe test cards.</Banner>
+          <Banner tone="info" title="Scheduled maintenance">Search may be slow on Friday from 02:00 to 03:00 UAE.</Banner>
+          <Banner tone="error" title="Credit spending is paused">Contact support to resolve it.</Banner>
+        </div>
+        <ToastDemo />
+      </Section>
+
+      <Section id="ds-navigation" title="Navigation" rule="Breadcrumbs for deep pages, Tabs for sections of one page, Steps for a short sequence, Pagination for long lists. On phones and tablets the app's sidebar moves into a drawer behind the menu button.">
+        <Breadcrumbs items={[{ label: "Admin", href: "/admin" }, { label: "Data management", href: "/admin/data-overview" }, { label: "Duplicates & branches" }]} />
+        <Tabs
+          label="Example sections"
+          tabs={[
+            { id: "overview", label: "Overview", content: <p className="text-sm text-muted">Overview content. Use ← and → to move between tabs.</p> },
+            { id: "people", label: "People", content: <p className="text-sm text-muted">People content.</p> },
+            { id: "activity", label: "Activity", content: <p className="text-sm text-muted">Activity content.</p> },
+          ]}
+        />
+        <Steps steps={["Choose credits", "Pay with Stripe", "Credits added"]} current={1} label="Example purchase steps" />
+        <Pagination summary="Showing 51–100" previous={{ enabled: true, onClick: () => undefined }} next={{ enabled: false }} />
+      </Section>
+
+      <Section id="ds-overlays" title="Dialogs and drawers" rule="Dialogs for a focused task; drawers for previews and filters beside the page. Both trap focus, close on Esc and return focus to where you were.">
+        <OverlayDemo />
+      </Section>
+
+      <Section id="ds-templates" title="Page templates" rule="Four layouts every page starts from. They only arrange the header, content and actions; pages fill them with components.">
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="rounded border border-dashed border-line-strong p-4">
+            <ListLayout
+              header={<PageHeader title="List page" description="Header, filters, table, pagination." />}
+              filters={<FilterBar chips={<FilterChip label="Emirate" value="Dubai" />} />}
+              pagination={<Pagination summary="1–25" previous={{ enabled: false }} next={{ enabled: true, onClick: () => undefined }} />}
+            >
+              <LoadingRows rows={2} cols={3} />
+            </ListLayout>
+          </div>
+          <div className="rounded border border-dashed border-line-strong p-4">
+            <DetailLayout header={<PageHeader title="Detail page" description="Header, figures, tabs." />} summary={<><StatCard label="People" value="12" /><StatCard label="Lists" value="3" /></>}>
+              <SkeletonBlock lines={2} label="Loading detail example" />
+            </DetailLayout>
+          </div>
+          <div className="rounded border border-dashed border-line-strong p-4">
+            <SettingsSection title="Settings section" description="Title and help on the left, one save per section." footer={<Button size="sm">Save changes</Button>}>
+              <Field label="Workspace name">
+                <Input defaultValue="LeadsMunch" />
+              </Field>
+            </SettingsSection>
+          </div>
+          <div className="rounded border border-dashed border-line-strong p-4">
+            <FlowLayout steps={<Steps steps={["Details", "Review"]} current={0} label="Example flow steps" />} header={<PageHeader title="Flow page" description="One narrow column." />} actions={<Button size="sm">Continue</Button>}>
+              <SkeletonBlock lines={2} label="Loading flow example" />
+            </FlowLayout>
+          </div>
+        </div>
+      </Section>
+    </div>
+  );
+}
+
+function SearchFilterDemo() {
+  const [q, setQ] = useState("");
+  const [chips, setChips] = useState([
+    { id: "e", label: "Emirate", value: "Dubai, Abu Dhabi", mode: "include" as const },
+    { id: "z", label: "Jurisdiction", value: "Free zone", mode: "exclude" as const },
+  ]);
+  return (
+    <FilterBar
+      chips={chips.length ? chips.map((c) => <FilterChip key={c.id} label={c.label} value={c.value} mode={c.mode} onRemove={() => setChips((x) => x.filter((y) => y.id !== c.id))} />) : undefined}
+      onClearAll={() => setChips([])}
+    >
+      <SearchInput label="Search companies" placeholder="Company or person" value={q} onChange={setQ} className="w-72 max-w-full" />
+      <Button variant="secondary" size="sm" onClick={() => setChips((x) => (x.length ? x : [{ id: "e", label: "Emirate", value: "Dubai, Abu Dhabi", mode: "include" }]))}>
+        Add example filter
+      </Button>
+    </FilterBar>
+  );
+}
+
+function ToastDemo() {
+  const { toast } = useToast();
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button variant="secondary" onClick={() => toast({ title: "Saved 24 companies to Dubai logistics" })}>
+        Show a success toast
+      </Button>
+      <Button variant="secondary" onClick={() => toast({ title: "Export ready", body: "The download starts in your browser.", tone: "info" })}>
+        Show an info toast
+      </Button>
+    </div>
+  );
+}
+
+function OverlayDemo() {
+  const [dialog, setDialog] = useState(false);
+  const [drawer, setDrawer] = useState(false);
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button variant="secondary" onClick={() => setDialog(true)}>
+        Rename list
+      </Button>
+      <Button variant="secondary" onClick={() => setDrawer(true)}>
+        Preview company
+      </Button>
+      <Dialog
+        open={dialog}
+        title="Rename list"
+        description="Everyone in the workspace sees the new name."
+        onClose={() => setDialog(false)}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setDialog(false)}>
+              Cancel
+            </Button>
+            <Button onClick={() => setDialog(false)}>Save name</Button>
+          </>
+        }
+      >
+        <Field label="List name">
+          <Input defaultValue="Dubai logistics" />
+        </Field>
+      </Dialog>
+      <Drawer
+        open={drawer}
+        title="Example Trading LLC"
+        onClose={() => setDrawer(false)}
+        footer={
+          <Button variant="secondary" onClick={() => setDrawer(false)}>
+            <Icon icon={Trash2} /> Remove from list
+          </Button>
+        }
+      >
+        <DescriptionList
+          items={[
+            { term: "Emirate", value: "Dubai" },
+            { term: "Jurisdiction", value: "Free zone" },
+            { term: "Industry", value: "Logistics" },
+          ]}
+        />
+        <p className="mt-4 text-xs text-muted">Specimen record.</p>
+      </Drawer>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Notice, PageHeader, Panel } from "@/components/ui";
+import { Credits, Notice, PageHeader, Panel, StatCard } from "@/components/ui";
 import { can } from "@/lib/workspaces/authz";
 import { PRODUCT_LABELS } from "@/lib/credits/model";
 import { creditSummary, listEntries, listLots, upcomingExpirations, usageByMember, usageByProduct } from "@/lib/credits/reports";
@@ -22,13 +22,7 @@ export default async function CreditsPage() {
     team ? listLots(core, ws) : Promise.resolve([]),
     team ? Promise.resolve(null) : core.prepare("SELECT COALESCE(SUM(charged), 0) AS n FROM credit_ledger WHERE workspace_id = ? AND actor_id = ?").bind(ws, actor.userId).first<{ n: number }>(),
   ]);
-  const stat = (label: string, value: number, hint?: string) => (
-    <div className="rounded border border-line px-4 py-3">
-      <p className="text-xs text-muted">{label}</p>
-      <p className="mt-1 text-2xl font-semibold tabular-nums">{value.toLocaleString("en-US")}</p>
-      {hint && <p className="mt-0.5 text-xs text-muted">{hint}</p>}
-    </div>
-  );
+  const stat = (label: string, value: number, hint?: string) => <StatCard label={label} value={<Credits value={value} unit={false} />} hint={hint} />;
   const usageList = (rows: { key: string; label: string; credits: number }[], empty: string) =>
     rows.length ? (
       <ul className="divide-y divide-line text-sm">
@@ -50,7 +44,7 @@ export default async function CreditsPage() {
         description={`Credits belong to ${context.workspace.name} and everyone in it uses the same balance. Searching and browsing are free; credits are used to unlock contact details and run enrichment.`}
       />
       {summary.spendingBlocked && <Notice tone="warn" title="Credit spending is paused">UAEGTM has paused credit spending for this workspace. Contact support to resolve it.</Notice>}
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {stat("Available", summary.available)}
         {stat("Reserved", summary.reserved, "Held for jobs that are running")}
         {team ? stat("Used", summary.consumed, "By the whole workspace") : stat("Used by you", mine?.n ?? 0)}

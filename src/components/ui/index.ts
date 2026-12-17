@@ -1,14 +1,34 @@
-// UAEGTM design system v1. Reference: /admin/design-system · docs/brand/brand.md
+// UAEGTM design system (v1 + W0). Reference: /admin/design-system · docs/brand/brand.md ·
+// docs/frontend/w0-design-system-proposal.md. Feature code imports components from here only.
 export { cx } from "./cx";
 export { Button, buttonClass, type ButtonSize, type ButtonVariant } from "./button";
 export { Spinner } from "./spinner";
+export { Icon } from "./icon";
 export { Field } from "./field";
 export { Choice, Input, Select, Textarea } from "./controls";
+export { SearchInput } from "./search-input";
 export { Notice, type NoticeTone } from "./notice";
+export { Banner, type BannerTone } from "./banner";
+export { ToastProvider, useToast, type ToastTone } from "./toast";
 export { Panel } from "./panel";
+export { Card } from "./card";
+export { StatCard } from "./stat-card";
+export { DescriptionList, type DescriptionItem } from "./description-list";
 export { PageHeader } from "./page-header";
+export { Breadcrumbs, type Crumb } from "./breadcrumbs";
+export { Tabs, type TabItem } from "./tabs";
+export { Steps } from "./steps";
 export { StatusBadge, type StatusTone } from "./badge";
+export { Amount, Credits } from "./amount";
+export { CopyValue } from "./copy-value";
 export { EmptyState, ErrorState, LoadingRows } from "./states";
+export { Skeleton, SkeletonBlock } from "./skeleton";
 export { DataTable, type Column } from "./data-table";
+export { FilterBar, FilterChip } from "./filter";
+export { Pagination } from "./pagination";
+export { Dialog } from "./dialog";
 export { ConfirmDialog } from "./confirm-dialog";
+export { Drawer } from "./drawer";
+export { Menu, type MenuItem } from "./menu";
+export { Tooltip } from "./tooltip";
 export { Logo, LogoSymbol } from "./logo";

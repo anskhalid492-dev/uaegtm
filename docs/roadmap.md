@@ -102,7 +102,7 @@ Bounded D1 search with precomputed and labelled counts, protections and strict s
 
 | | Frontend | Status |
 |---|---|---|
-| W0 | Shared design foundation (extends design system v1) | 🟡 proposal ready for review ([proposal](frontend/w0-design-system-proposal.md)); not built |
+| W0 | Shared design foundation (extends design system v1) | 🟡 built on staging, awaiting founder review ([report](frontend/w0-implementation-report.md), [proposal](frontend/w0-design-system-proposal.md)) |
 | 4.1d | Customer billing (credits page, packs, payment states, purchase history); admin Billing section | ⏸ waits for W0 approval ([requirements](product/billing-frontend-requirements.md)) |
 
 **Blocked on founder decisions** ([launch readiness](security/phase-4-launch-readiness.md) §5):
@@ -138,6 +138,7 @@ Data source decision (O-06), schema, discovery UI.
 Search engine migration if benchmarks require it; Opportunity Finder advanced signals; CRM integrations; Arabic UI.
 
 ## Change log
+- 2026-12-17: W0 shared design system built on staging (Lucide icons, overlays, toasts, figures, navigation, app shell, page templates); customer app shell, credits figures and admin breadcrumbs moved onto it; full test suite green; [report](frontend/w0-implementation-report.md). Awaiting founder review; billing screens (4.1d) still wait.
 - 2026-12-17: Stripe backend verified on staging (10 points); defect D-1 fixed (switching off new purchases no longer stops handling existing payments); Dodo deferred, architecture-ready spec, Dodo locked as not connected (C-64); W0 proposal and component preview; billing frontend requirements; launch-readiness review. Frontend still not built.
 - 2026-12-17: 4.1b Stripe complete on staging: purchase, refund review, dispute block and review verified; hardening (audit display, 10-character reasons, return links); [report](product/phase-4.1b-report.md). Backend only; billing screens wait for W0.
 - 2026-12-17: Phase 4.1b on staging (C-63): Stripe sandbox connected; first AED test purchase credited after verification; webhook Access bypass applied and checked; refund/review test in progress. Frontend: no billing UI (waits for W0).

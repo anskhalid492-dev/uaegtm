@@ -1,6 +1,7 @@
 "use client";
 
-import { Logo, LogoSymbol } from "@/components/ui";
+import { Menu as MenuIcon } from "lucide-react";
+import { Breadcrumbs, Icon, Logo, LogoSymbol } from "@/components/ui";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -185,27 +186,12 @@ function TopBar({
   const crumbs = breadcrumbsFor(pathname);
   return (
     <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line bg-white/95 px-4 backdrop-blur lg:px-8">
-      <button type="button" onClick={onMenu} className="rounded px-2 py-1 text-sm lg:hidden" aria-label="Open navigation">
-        Menu
+      <button type="button" onClick={onMenu} className="flex h-10 w-10 items-center justify-center rounded text-ink hover:bg-surface lg:hidden" aria-label="Open navigation">
+        <Icon icon={MenuIcon} size={20} />
       </button>
-      <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
-        <ol className="flex items-center gap-1.5 truncate text-sm text-muted">
-          {crumbs.map((c, i) => (
-            <li key={i} className="flex items-center gap-1.5">
-              {i > 0 && <span aria-hidden className="text-line-strong">/</span>}
-              {c.href ? (
-                <Link href={c.href} className="hover:text-ink">
-                  {c.label}
-                </Link>
-              ) : (
-                <span className={i === crumbs.length - 1 ? "text-ink" : ""} aria-current={i === crumbs.length - 1 ? "page" : undefined}>
-                  {c.label}
-                </span>
-              )}
-            </li>
-          ))}
-        </ol>
-      </nav>
+      <div className="min-w-0 flex-1">
+        <Breadcrumbs items={crumbs} />
+      </div>
 
       <button
         type="button"
