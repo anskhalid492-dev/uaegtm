@@ -4,7 +4,9 @@ import { Breadcrumbs, PageHeader, Panel } from "@/components/ui";
 import { Facts, OnFileList } from "@/components/b2b/profile-parts";
 import { loadBusiness } from "@/lib/b2b/business-load";
 import type { StoredHours } from "@/lib/normalize/compact";
+import { SaveButton } from "@/components/lists/list-controls";
 import { ProfileLists } from "@/components/lists/profile-lists";
+import { listContext } from "@/lib/lists/service";
 import { requireActiveWorkspacePage } from "@/lib/workspaces/server";
 
 export const dynamic = "force-dynamic";
@@ -50,6 +52,7 @@ export default async function BusinessPage({
       : null,
   ]);
   const name = new Map(names.results.map((n) => [n.id, n.name_en]));
+  const lists = await listContext(core, actor, context.workspace.id, `local:${b.id}`);
   const hours = (b.hours as StoredHours[] | null) ?? [];
   const on = (f: string) => b.flags.includes(f as never);
   return (
@@ -67,6 +70,7 @@ export default async function BusinessPage({
             .filter(Boolean)
             .join(" · ") || undefined
         }
+        actions={<SaveButton workspaceId={context.workspace.id} refId={`local:${b.id}`} saved={lists.saved} />}
       />
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
@@ -124,13 +128,7 @@ export default async function BusinessPage({
           )}
         </div>
         <div className="space-y-6">
-          <ProfileLists
-            core={core}
-            actor={actor}
-            workspaceId={context.workspace.id}
-            refId={`local:${b.id}`}
-            kind="businesses"
-          />
+          <ProfileLists workspaceId={context.workspace.id} refId={`local:${b.id}`} kind="businesses" inLists={lists.inLists} options={lists.options} />
           <Panel
             title="Contact details"
             description="Locked. Revealing them isn't available yet."

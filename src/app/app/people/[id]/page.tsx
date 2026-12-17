@@ -1,82 +1,62 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { FeatureState } from "@/components/app/feature-state";
-import { Breadcrumbs, Notice, PageHeader, Panel } from "@/components/ui";
-import { capital, DerivedValue, Facts, functionLabel, OnFileList, PeopleList, seenDate, seniorityLabel } from "@/components/b2b/profile-parts";
-import { loadProfile } from "@/lib/b2b/profile-load";
+import { RecordHeader } from "@/components/app/record-header";
 import { ContactPanelFields } from "@/components/b2b/contact-panel";
+import { capital, DerivedValue, Facts, functionLabel, OnFileList, PeopleList, placeLabel, seenDate, seniorityLabel } from "@/components/b2b/profile-parts";
+import { SaveButton } from "@/components/lists/list-controls";
 import { ProfileLists } from "@/components/lists/profile-lists";
+import { DetailLayout } from "@/components/patterns";
+import { Panel } from "@/components/ui";
+import { loadProfile } from "@/lib/b2b/profile-load";
+import { listContext } from "@/lib/lists/service";
 import { requireActiveWorkspacePage } from "@/lib/workspaces/server";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Contact · UAEGTM" };
 
+// A published contact. Everything comes from the profile loader (published, not withdrawn, privacy
+// checked); contact values come masked from the server unless this workspace unlocked them.
 export default async function PersonPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { core, context, actor } = await requireActiveWorkspacePage();
-  const r = await loadProfile("person", id, { userId: actor.userId, workspaceId: context.workspace.id });
+  const ws = context.workspace.id;
+  const r = await loadProfile("person", id, { userId: actor.userId, workspaceId: ws });
   if (r.state !== "ok") return <FeatureState kind={r.state} what="person" back={{ href: "/app/people", label: "Back to People" }} />;
   const p = r.value;
-  const emirates = new Map((await core.prepare("SELECT code, name_en FROM emirates").all<{ code: string; name_en: string }>()).results.map((e) => [e.code, e.name_en]));
-  const place = [p.city, p.emirate ? emirates.get(p.emirate) : null, p.country].filter(Boolean).join(", ");
+  const ref = `b2b:${p.id}`;
+  const [emirateRows, lists] = await Promise.all([core.prepare("SELECT code, name_en FROM emirates").all<{ code: string; name_en: string }>(), listContext(core, actor, ws, ref)]);
+  const emirates = new Map(emirateRows.results.map((e) => [e.code, e.name_en]));
+  const place = placeLabel([p.city, p.emirate ? emirates.get(p.emirate) : null, p.country]);
+
   return (
-    <div className="space-y-6">
-      <Breadcrumbs collapse="parent" items={[{ label: "People", href: "/app/people" }, { label: p.name }]} />
-      <PageHeader title={p.name} description={[p.title, p.company?.name].filter(Boolean).join(" at ") || undefined} />
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
-          <Panel title="Profile">
-            <Facts
-              rows={[
-                ["Job title", p.title],
-                ["Seniority", <DerivedValue key="s" d={p.seniority} label={seniorityLabel(p.seniority.value)} />],
-                ["Job function", <DerivedValue key="f" d={p.function} label={functionLabel(p.function.value)} />],
-                ["Department", p.department ? capital(p.department) : null],
-                ["Location", place || null],
-                ["In this role since", `${seenDate(p.roleSeenFrom)} (first seen in our data)`],
-                ["Last seen in our data", seenDate(p.lastSeenAt)],
-              ]}
-            />
-          </Panel>
-          {p.history.length > 0 && (
-            <Panel title="Earlier roles" description="Dates are when our data showed each role, not when the person joined or left.">
-              <ul className="divide-y divide-line text-sm">
-                {p.history.map((h) => (
-                  <li key={h.seenFrom} className="flex flex-wrap justify-between gap-2 py-2">
-                    <span>
-                      {h.title ?? "Role"}
-                      {h.companyName && (
-                        <>
-                          {" at "}
-                          <Link href={`/app/companies/${h.companyId}`} className="text-brand-green hover:underline">
-                            {h.companyName}
-                          </Link>
-                        </>
-                      )}
-                    </span>
-                    <span className="text-muted">
-                      {seenDate(h.seenFrom)} – {seenDate(h.seenUntil)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </Panel>
-          )}
-          {p.company && (
-            <Panel title={`Other people at ${p.company.name}`}>
-              <PeopleList people={p.colleagues} total={p.colleaguesTotal} empty="No other published people at this company." />
-            </Panel>
-          )}
-        </div>
-        <div className="space-y-6">
-          <ProfileLists core={core} actor={actor} workspaceId={context.workspace.id} refId={`b2b:${p.id}`} kind="people" />
+    <DetailLayout
+      header={
+        <RecordHeader
+          crumbs={[{ label: "People", href: "/app/people" }, { label: p.name }]}
+          title={p.name}
+          subtitle={[p.title, p.company?.name].filter(Boolean).join(" at ") || null}
+          facts={[seniorityLabel(p.seniority.value), functionLabel(p.function.value), place || null]}
+          actions={<SaveButton workspaceId={ws} refId={ref} saved={lists.saved} />}
+        />
+      }
+      aside={
+        <>
           <Panel title="Contact details" description="Shown partly hidden until your workspace unlocks them.">
             <ContactPanelFields
               core={core}
-              workspaceId={context.workspace.id}
-              refId={`b2b:${p.id}`}
+              workspaceId={ws}
+              refId={ref}
               labels={{ email: p.onFile.personalEmail && !p.onFile.workEmail ? "Personal email" : "Work email", phone: "Direct phone" }}
-              fallback={<OnFileList items={[["Work email", p.onFile.workEmail], ["Personal email", p.onFile.personalEmail], ["Direct phone", p.onFile.directPhone]]} />}
+              fallback={
+                <OnFileList
+                  items={[
+                    ["Work email", p.onFile.workEmail],
+                    ["Personal email", p.onFile.personalEmail],
+                    ["Direct phone", p.onFile.directPhone],
+                  ]}
+                />
+              }
             />
             <OnFileList
               items={[
@@ -86,9 +66,10 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
             />
             {p.emailStatusSource && <p className="mt-3 text-xs text-muted">The source reported this email as &ldquo;{p.emailStatusSource}&rdquo;. That is the source&rsquo;s claim; we haven&rsquo;t verified it.</p>}
           </Panel>
+          <ProfileLists workspaceId={ws} refId={ref} kind="people" inLists={lists.inLists} options={lists.options} />
           {p.company && (
             <Panel title="Company">
-              <p className="text-sm">
+              <p className="mb-3 text-sm">
                 <Link href={`/app/companies/${p.company.id}`} className="font-medium text-brand-green hover:underline">
                   {p.company.name}
                 </Link>
@@ -98,14 +79,57 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                   ["Domain", p.company.domain],
                   ["Industry", p.company.industry ? capital(p.company.industry) : null],
                   ["Size", p.company.sizeBand ? `${p.company.sizeBand} employees` : null],
-                  ["Headquarters", p.company.hqEmirate ? (emirates.get(p.company.hqEmirate) ?? p.company.hqEmirate) : p.company.hqCountry],
+                  ["Headquarters", p.company.hqEmirate ? (emirates.get(p.company.hqEmirate) ?? p.company.hqEmirate) : p.company.hqCountry ? placeLabel([p.company.hqCountry]) : null],
                 ]}
               />
             </Panel>
           )}
-          <Notice tone="info">Seniority and job function marked &ldquo;from job title&rdquo; are read from the title by our rules, not stated by the source.</Notice>
-        </div>
-      </div>
-    </div>
+        </>
+      }
+    >
+      <Panel title="Profile">
+        <Facts
+          rows={[
+            ["Job title", p.title],
+            ["Seniority", <DerivedValue key="s" d={p.seniority} label={seniorityLabel(p.seniority.value)} />],
+            ["Job function", <DerivedValue key="f" d={p.function} label={functionLabel(p.function.value)} />],
+            ["Department", p.department ? capital(p.department) : null],
+            ["Location", place || null],
+            ["Seen in this role since", `${seenDate(p.roleSeenFrom)} (first seen in our data)`],
+            ["Last seen in our data", seenDate(p.lastSeenAt)],
+          ]}
+        />
+        <p className="mt-4 text-xs text-muted">Seniority and job function marked &ldquo;from job title&rdquo; are read from the title by our rules, not stated by the source.</p>
+      </Panel>
+      {p.history.length > 0 && (
+        <Panel title="Earlier roles" description="Dates are when our data showed each role, not when the person joined or left.">
+          <ul className="divide-y divide-line text-sm">
+            {p.history.map((h) => (
+              <li key={h.seenFrom} className="flex flex-wrap justify-between gap-2 py-2">
+                <span>
+                  {h.title ?? "Role"}
+                  {h.companyName && (
+                    <>
+                      {" at "}
+                      <Link href={`/app/companies/${h.companyId}`} className="text-brand-green hover:underline">
+                        {h.companyName}
+                      </Link>
+                    </>
+                  )}
+                </span>
+                <span className="text-muted">
+                  {seenDate(h.seenFrom)} – {seenDate(h.seenUntil)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
+      {p.company && (
+        <Panel title={`Other people at ${p.company.name}`}>
+          <PeopleList people={p.colleagues} total={p.colleaguesTotal} empty="No other published people at this company." searchHref={p.colleaguesTotal > 0 ? `/app/people?company=${p.company.id}` : undefined} />
+        </Panel>
+      )}
+    </DetailLayout>
   );
 }

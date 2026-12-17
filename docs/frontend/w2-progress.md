@@ -50,3 +50,21 @@ Status: **In progress on staging** (approved plan: [w2-customer-app-plan.md](w2-
 **Tests:** `npm run check` 488 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 37 passed. New B2B browser test on the published synthetic records: domain (pasted URL normalised, exact match, survives reload), employees "at least" (every row checked), invalid range explained, founded range (no data in the file → "No companies match"), revenue with its label, industry exclude then include (every row checked), people pages 1 → 2 → 1, selection cleared by paging, select-all, seniority include (every row checked), phone drawer and tablet layout, axe.
 
 **Known limitation:** on phones the results table scrolls sideways inside its own box (the page itself doesn't). A card layout for phones can come with W2.10's responsive pass if you want it.
+
+## W2.3 Company and contact profiles (2026-12-17)
+
+**Built**
+- Both profiles on the W0 `DetailLayout` with a new `RecordHeader` (`src/components/app/record-header.tsx`): breadcrumbs (back link on phones), name, one line of context (job title at company / domain), key facts (seniority, function, place / industry, HQ, employees) and **Save** in the header.
+- Side column (from 1280px; below that it follows the main content): Contact details, Lists, and the person's company.
+- "Open in People search" from a company's people and from a person's colleagues: opens People search filtered to that company (`?company=`), with the company **named** in the filter chip (looked up through the same profile loader and checks).
+- Facts use W0 `DescriptionList`; places read "Dubai, United Arab Emirates" instead of "Dubai, Dubai, AE" (`placeLabel`, unit-tested).
+- Wording kept honest: "Seen in this role since … (first seen in our data)", "from job title" for rule-derived values, revenue "as reported; currency not stated", the source's email status shown as the source's claim.
+- `ProfileLists` now gets the list state from the page (loaded once, shared with the header Save button); the business page uses the same.
+
+**Decided while building:** sections stay stacked rather than in tabs. The profiles are short, and tabs would hide the contact details and history that people scan for. Easy to change if you prefer tabs.
+
+**Unchanged and re-checked:** contact values are masked on the server (`contactFieldViews`); a company's numbers are labelled switchboard / general mailbox and never shown as a person's direct phone; not-found, withdrawn and suppressed records show the "isn't available" state (the loader returns not found for them).
+
+**No backend changes.**
+
+**Tests:** `npm run check` 489 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 38 passed. New: profile test on published synthetic records: header, key facts, Save toggles, company contact block never says "Direct phone", "Open in People search" filters by the company and names it (every row checked), person page, **the whole page HTML contains no unmasked mailbox** for the synthetic domains, breadcrumbs/back link and axe at 390/768/1280.

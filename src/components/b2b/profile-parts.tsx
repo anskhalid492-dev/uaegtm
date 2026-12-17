@@ -1,6 +1,6 @@
 // Small presentational pieces shared by the contact and company profiles.
 import Link from "next/link";
-import { EmptyState, StatusBadge } from "@/components/ui";
+import { DescriptionList, EmptyState, StatusBadge } from "@/components/ui";
 import { FUNCTIONS, SENIORITY } from "@/lib/b2b/labels";
 import type { Derived, PersonRef } from "@/lib/b2b/profiles";
 
@@ -8,20 +8,18 @@ const DATE = new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric",
 export const seenDate = (iso: string) => DATE.format(new Date(iso));
 export const capital = (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase());
 export const seniorityLabel = (v: string | null) => (v ? (SENIORITY.find((o) => o.id === v)?.label ?? v) : null);
+const REGIONS = new Intl.DisplayNames(["en"], { type: "region" });
+/** "Dubai, Dubai, AE" → "Dubai, United Arab Emirates": country codes named, repeated parts dropped. */
+export function placeLabel(parts: (string | null | undefined)[]): string {
+  const named = parts.filter((x): x is string => !!x).map((x) => (/^[A-Z]{2}$/.test(x) ? (REGIONS.of(x) ?? x) : x));
+  return named.filter((x, i) => named.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i).join(", ");
+}
 export const functionLabel = (v: string | null) => (v ? (FUNCTIONS.find((o) => o.id === v)?.label ?? v) : null);
 
+/** Label/value facts of a record (W0 DescriptionList, two columns from 640px). Empty values are left out. */
 export function Facts({ rows }: { rows: [string, React.ReactNode][] }) {
   const shown = rows.filter(([, v]) => v !== null && v !== undefined && v !== "");
-  return (
-    <dl className="grid grid-cols-1 gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
-      {shown.map(([k, v]) => (
-        <div key={k} className="flex justify-between gap-4 border-b border-line py-1.5">
-          <dt className="text-muted">{k}</dt>
-          <dd className="text-right">{v}</dd>
-        </div>
-      ))}
-    </dl>
-  );
+  return <DescriptionList columns={2} items={shown.map(([term, value]) => ({ term, value }))} />;
 }
 
 /** A derived value says whether the source gave it or a rule read it from the job title. */
@@ -48,7 +46,8 @@ export function OnFileList({ items }: { items: [string, boolean][] }) {
   );
 }
 
-export function PeopleList({ people, total, empty }: { people: PersonRef[]; total: number; empty: string }) {
+/** People at a company. `searchHref` opens People search filtered to the company when there are more than shown. */
+export function PeopleList({ people, total, empty, searchHref }: { people: PersonRef[]; total: number; empty: string; searchHref?: string }) {
   if (!people.length) return <EmptyState title={empty} />;
   return (
     <>
@@ -62,7 +61,16 @@ export function PeopleList({ people, total, empty }: { people: PersonRef[]; tota
           </li>
         ))}
       </ul>
-      {total > people.length && <p className="mt-2 text-sm text-muted">Showing {people.length.toLocaleString("en-US")} of {total.toLocaleString("en-US")}.</p>}
+      {(total > people.length || searchHref) && (
+      <p className="mt-2 flex flex-wrap gap-x-3 text-sm text-muted">
+        {total > people.length && <span>Showing {people.length.toLocaleString("en-US")} of {total.toLocaleString("en-US")}.</span>}
+        {searchHref && (
+          <Link href={searchHref} className="font-medium text-brand-green hover:underline">
+            Open in People search
+          </Link>
+        )}
+      </p>
+      )}
     </>
   );
 }

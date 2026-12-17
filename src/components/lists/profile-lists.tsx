@@ -1,43 +1,20 @@
-// Server part of a profile's list controls: loads the person's list state, renders the client controls.
+// A profile's lists panel: which of your lists hold this record, and adding it to another.
+// Saving (the per-person "Saved" list) sits in the record header.
 import Link from "next/link";
 import { Panel } from "@/components/ui";
-import type { Db } from "@/lib/db/types";
-import { listContext } from "@/lib/lists/service";
-import type { Actor } from "@/lib/workspaces/model";
-import { AddToList, SaveButton } from "./list-controls";
+import { AddToList, type ListOption } from "./list-controls";
 
-export async function ProfileLists({
-  core,
-  actor,
-  workspaceId,
-  refId,
-  kind,
-}: {
-  core: Db;
-  actor: Actor;
-  workspaceId: string;
-  refId: string;
-  kind: "people" | "companies" | "businesses";
-}) {
-  const c = await listContext(core, actor, workspaceId, refId);
+export function ProfileLists({ workspaceId, refId, kind, inLists, options }: { workspaceId: string; refId: string; kind: "people" | "companies" | "businesses"; inLists: ListOption[]; options: ListOption[] }) {
   return (
-    <Panel
-      title="Lists"
-      actions={
-        <SaveButton workspaceId={workspaceId} refId={refId} saved={c.saved} />
-      }
-    >
+    <Panel title="Lists">
       <div className="space-y-3 text-sm">
-        {c.inLists.length > 0 ? (
+        {inLists.length > 0 ? (
           <p>
             In{" "}
-            {c.inLists.map((l, i) => (
+            {inLists.map((l, i) => (
               <span key={l.id}>
                 {i > 0 && ", "}
-                <Link
-                  href={`/app/lists/${l.id}`}
-                  className="text-brand-green hover:underline"
-                >
+                <Link href={`/app/lists/${l.id}`} className="text-brand-green hover:underline">
                   {l.name}
                 </Link>
               </span>
@@ -46,12 +23,7 @@ export async function ProfileLists({
         ) : (
           <p className="text-muted">Not in any of your lists yet.</p>
         )}
-        <AddToList
-          workspaceId={workspaceId}
-          kind={kind}
-          refs={[refId]}
-          lists={c.options}
-        />
+        <AddToList workspaceId={workspaceId} kind={kind} refs={[refId]} lists={options} />
       </div>
     </Panel>
   );

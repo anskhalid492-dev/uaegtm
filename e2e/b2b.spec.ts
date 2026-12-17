@@ -500,3 +500,66 @@ test("W2.2 B2B search: every company filter, include and exclude, URL state, pag
   await page.goto("/app/companies?industry_not=x&employees=10-");
   if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/w2-search-companies-desktop.png", fullPage: false });
 });
+
+// W2.3: company and contact profiles on the detail layout, using the published synthetic records.
+test("W2.3 profiles: record header, save, people at a company, masked contact values, at every size", async ({ page }) => {
+  test.setTimeout(180_000);
+  await newCustomer(page, "profiles@b2b.example", "Paula Profiles", "B2B Profiles Test");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const rows = page.locator("tbody tr");
+  const noFullMailbox = async () => expect(await page.content()).not.toMatch(/[A-Za-z0-9._%+-]@(?:mail\.)?co\d+\.example/);
+
+  // A company with published people (sort the table client-side? No: pick the first row with people).
+  await page.goto("/app/companies");
+  await settled(page);
+  const peopleCells = await rows.locator("td:nth-child(7)").allTextContents();
+  const i = peopleCells.findIndex((t) => Number(t.replace(/,/g, "")) > 0);
+  expect(i).toBeGreaterThanOrEqual(0);
+  const companyName = (await rows.nth(i).getByRole("link").first().textContent())!.trim();
+  await rows.nth(i).getByRole("link").first().click();
+  await expect(page.getByRole("heading", { name: companyName, level: 1 })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Key facts" })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Companies" })).toBeVisible();
+  // Company numbers are switchboards and general mailboxes, never a person's direct line.
+  const companyContact = page.locator("section", { has: page.getByRole("heading", { name: "Contact details" }) });
+  await expect(companyContact).not.toContainText("Direct phone");
+  await noFullMailbox();
+  // Save sits in the header and toggles.
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+  await expect(page.getByText("Not in any of your lists yet.")).toBeVisible();
+  await axe(page);
+  if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/w2-company-desktop.png", fullPage: true });
+
+  // People at this company: opens People search filtered by the company, named in the chip.
+  await page.getByRole("link", { name: "Open in People search" }).click();
+  await expect(page).toHaveURL(/\/app\/people\?company=co_[a-f0-9]{24}/);
+  await expect(page.getByRole("group", { name: "Active filters" }).getByText(`Company: ${companyName}`)).toBeVisible();
+  await settled(page);
+  const companies = await rows.locator("td:nth-child(4)").allTextContents();
+  expect(companies.length).toBeGreaterThan(0);
+  for (const c of companies) expect(c).toBe(companyName);
+
+  // A person at that company.
+  const personName = (await rows.first().getByRole("link").first().textContent())!.trim();
+  await rows.first().getByRole("link").first().click();
+  await expect(page.getByRole("heading", { name: personName, level: 1 })).toBeVisible();
+  const contact = page.locator("section", { has: page.getByRole("heading", { name: "Contact details" }) });
+  await expect(contact).toContainText("Company phone (switchboard)");
+  await noFullMailbox();
+  await expect(page.locator("section", { has: page.getByRole("heading", { name: "Company", exact: true }) }).getByRole("link", { name: companyName })).toBeVisible();
+  await axe(page);
+  if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/w2-person-desktop.png", fullPage: true });
+
+  for (const [name, size] of [
+    ["tablet", { width: 768, height: 1024 }],
+    ["mobile", { width: 390, height: 844 }],
+  ] as const) {
+    await page.setViewportSize(size);
+    await page.reload();
+    await expect(page.getByRole("main").getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "People" })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await axe(page);
+    if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: `test-results/w2-person-${name}.png`, fullPage: true });
+  }
+});

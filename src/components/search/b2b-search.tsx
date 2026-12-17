@@ -56,6 +56,7 @@ export function B2BSearch({
   lists,
   access,
   can,
+  companyName = null,
 }: {
   product: "people" | "companies";
   workspaceId: string;
@@ -65,6 +66,8 @@ export function B2BSearch({
   access: { reveals: boolean; exports: boolean };
   /** What this member's role allows (display only; the server re-checks). */
   can: { reveal: boolean; export: boolean };
+  /** Name of the company in the `company` filter, for its chip (People only). */
+  companyName?: string | null;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -171,7 +174,7 @@ export function B2BSearch({
   const has = list(current.get("has")).filter((h) => flagIds.includes(h));
   for (const h of has) chips.push(<FilterChip key={`has-${h}`} label="Has" value={hasOptions.find((o) => o.id === h)!.label} onRemove={() => set("has", has.filter((x) => x !== h).join(","))} />);
   const companyFilter = people ? current.get("company") : null;
-  if (companyFilter) chips.push(<FilterChip key="company" label="Company" value="this company" onRemove={() => set("company", "")} />);
+  if (companyFilter) chips.push(<FilterChip key="company" label="Company" value={companyName ?? "selected company"} onRemove={() => set("company", "")} />);
 
   const panel = (
     <>
