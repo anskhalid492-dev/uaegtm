@@ -1,6 +1,6 @@
 // Small presentational pieces shared by the contact and company profiles.
 import Link from "next/link";
-import { EmptyState, Notice, StatusBadge } from "@/components/ui";
+import { EmptyState, StatusBadge } from "@/components/ui";
 import { FUNCTIONS, SENIORITY } from "@/lib/b2b/labels";
 import type { Derived, PersonRef } from "@/lib/b2b/profiles";
 
@@ -64,14 +64,5 @@ export function PeopleList({ people, total, empty }: { people: PersonRef[]; tota
       </ul>
       {total > people.length && <p className="mt-2 text-sm text-muted">Showing {people.length.toLocaleString("en-US")} of {total.toLocaleString("en-US")}.</p>}
     </>
-  );
-}
-
-export function LoadProblem({ state, what }: { state: "not_found" | "rate_limited" | "unavailable"; what: string }) {
-  if (state === "not_found") return <EmptyState title={`This ${what} isn't available`} body="It may have been removed, or it isn't published." action={<Link href={what === "person" ? "/app/people" : "/app/companies"} className="text-primary hover:underline">Back to search</Link>} />;
-  return (
-    <Notice tone="warn" title={state === "rate_limited" ? "Slow down a little" : "Temporarily unavailable"}>
-      {state === "rate_limited" ? "You've opened many profiles in a short time. Wait a few seconds and reload." : "We couldn't load this profile right now. Reload in a moment."}
-    </Notice>
   );
 }

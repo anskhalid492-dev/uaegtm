@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Notice, PageHeader, Panel } from "@/components/ui";
-import { capital, DerivedValue, Facts, functionLabel, LoadProblem, OnFileList, PeopleList, seenDate, seniorityLabel } from "@/components/b2b/profile-parts";
+import { FeatureState } from "@/components/app/feature-state";
+import { Breadcrumbs, Notice, PageHeader, Panel } from "@/components/ui";
+import { capital, DerivedValue, Facts, functionLabel, OnFileList, PeopleList, seenDate, seniorityLabel } from "@/components/b2b/profile-parts";
 import { loadProfile } from "@/lib/b2b/profile-load";
 import { ContactPanelFields } from "@/components/b2b/contact-panel";
 import { ProfileLists } from "@/components/lists/profile-lists";
@@ -14,17 +15,13 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const { id } = await params;
   const { core, context, actor } = await requireActiveWorkspacePage();
   const r = await loadProfile("person", id, { userId: actor.userId, workspaceId: context.workspace.id });
-  if (r.state !== "ok") return <LoadProblem state={r.state} what="person" />;
+  if (r.state !== "ok") return <FeatureState kind={r.state} what="person" back={{ href: "/app/people", label: "Back to People" }} />;
   const p = r.value;
   const emirates = new Map((await core.prepare("SELECT code, name_en FROM emirates").all<{ code: string; name_en: string }>()).results.map((e) => [e.code, e.name_en]));
   const place = [p.city, p.emirate ? emirates.get(p.emirate) : null, p.country].filter(Boolean).join(", ");
   return (
     <div className="space-y-6">
-      <p className="text-sm">
-        <Link href="/app/people" className="text-primary hover:underline">
-          ← People
-        </Link>
-      </p>
+      <Breadcrumbs collapse="parent" items={[{ label: "People", href: "/app/people" }, { label: p.name }]} />
       <PageHeader title={p.name} description={[p.title, p.company?.name].filter(Boolean).join(" at ") || undefined} />
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">

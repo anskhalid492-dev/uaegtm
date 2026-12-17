@@ -1,0 +1,130 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { adminSignIn, newCustomer, WCAG } from "./helpers";
+
+// W2 customer application frontend, phase by phase. Everything here uses real server responses
+// from fresh local databases: no sample records. Sizes: phone 390, tablet 768, desktop 1280.
+
+test.describe.configure({ mode: "serial" });
+
+const SIZES = {
+  mobile: { width: 390, height: 844 },
+  tablet: { width: 768, height: 1024 },
+  desktop: { width: 1280, height: 800 },
+} as const;
+
+const axeClean = async (page: Page) => {
+  const r = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+  expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+};
+const noSideScroll = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+const shot = async (page: Page, name: string, fullPage = true) => {
+  if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: `test-results/w2-${name}.png`, fullPage });
+};
+
+async function setSpending(admin: Page, workspace: string, block: boolean) {
+  await adminSignIn(admin);
+  await admin.goto(`/admin/credits?q=${encodeURIComponent(workspace)}`);
+  await admin.getByRole("link", { name: workspace, exact: true }).click();
+  const label = block ? "Block spending" : "Allow spending";
+  await admin.getByRole("button", { name: label }).click();
+  const d = admin.getByRole("dialog");
+  await d.getByLabel("Reason").fill(block ? "W2 e2e: spending paused check" : "W2 e2e: spending allowed again");
+  await d.getByRole("button", { name: label }).click();
+  await expect(d).toHaveCount(0);
+}
+
+test("W2.0 navigation: grouped sections with icons, current page marked, at every size", async ({ page }) => {
+  await newCustomer(page, "w2.nav@example.com", "Nadia Nav", "W2 Nav Co");
+  await page.setViewportSize(SIZES.desktop);
+  await page.goto("/app/people");
+  const sidebar = page.getByRole("complementary", { name: "Product navigation" });
+  const nav = sidebar.getByRole("navigation", { name: "Workspace" });
+  for (const [group, links] of [
+    ["Search", ["People", "Companies", "Local businesses"]],
+    ["Your work", ["Lists", "Exports"]],
+    ["Workspace", ["Credits & usage", "Team", "Settings"]],
+  ] as const) {
+    const g = nav.getByRole("group", { name: group });
+    await expect(g).toBeVisible();
+    for (const l of links) await expect(g.getByRole("link", { name: l, exact: true })).toBeVisible();
+  }
+  await expect(nav.getByRole("link", { name: "People", exact: true })).toHaveAttribute("aria-current", "page");
+  // Icons are decorative: the link names stay plain words.
+  await expect(nav.getByRole("link", { name: "People", exact: true }).locator("svg")).toHaveAttribute("aria-hidden", "true");
+  await noSideScroll(page);
+  await axeClean(page);
+  await shot(page, "nav-desktop", false);
+
+  for (const size of ["tablet", "mobile"] as const) {
+    await page.setViewportSize(SIZES[size]);
+    await page.goto("/app/companies");
+    await page.getByRole("button", { name: "Open navigation" }).click();
+    const drawer = page.getByRole("dialog", { name: "Navigation" });
+    await expect(drawer.getByRole("group", { name: "Search" }).getByRole("link", { name: "Companies" })).toHaveAttribute("aria-current", "page");
+    await axeClean(page);
+    await shot(page, `nav-${size}`, false);
+    await page.keyboard.press("Escape");
+    await noSideScroll(page);
+  }
+});
+
+test("W2.0 detail pages: breadcrumbs on desktop, a back link on phones, and a clear not-found state", async ({ page }) => {
+  await newCustomer(page, "w2.crumbs@example.com", "Bilal Crumbs", "W2 Crumbs Co");
+  await page.setViewportSize(SIZES.desktop);
+  await page.goto("/app/lists");
+  await page.getByLabel("Name", { exact: true }).fill("Abu Dhabi prospects");
+  await page.getByRole("button", { name: "Create list" }).click();
+  await page.getByRole("link", { name: "Abu Dhabi prospects" }).click();
+  await expect(page.getByRole("heading", { name: "Abu Dhabi prospects", level: 1 })).toBeVisible();
+  const crumbs = page.getByRole("main").getByRole("navigation", { name: "Breadcrumb" });
+  await expect(crumbs.getByRole("link", { name: "Lists" })).toBeVisible();
+  await expect(crumbs.locator('[aria-current="page"]')).toHaveText("Abu Dhabi prospects");
+  await axeClean(page);
+  const listUrl = page.url();
+
+  for (const size of ["tablet", "mobile"] as const) {
+    await page.setViewportSize(SIZES[size]);
+    await page.goto(listUrl);
+    // Below desktop only the way back shows; the page title names the page.
+    await expect(crumbs.getByRole("link", { name: "Lists" })).toBeVisible();
+    await expect(crumbs.locator('[aria-current="page"]')).toBeHidden();
+    await noSideScroll(page);
+    await axeClean(page);
+    await shot(page, `list-detail-${size}`, false);
+  }
+  await page.getByRole("main").getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Lists" }).click();
+  await expect(page).toHaveURL(/\/app\/lists$/);
+
+  // Records that don't exist (or belong to someone else) say so and offer a way back.
+  await page.setViewportSize(SIZES.desktop);
+  await page.goto("/app/lists/does-not-exist");
+  await expect(page.getByText("This list isn't available")).toBeVisible();
+  await expect(page.getByRole("link", { name: "All lists" })).toBeVisible();
+  await page.goto("/app/people/ct_000000000000000000000000");
+  await expect(page.getByText("This person isn't available")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Back to People" })).toBeVisible();
+  await axeClean(page);
+});
+
+test("W2.0 paused spending: every customer page says so, and it clears when UAEGTM allows spending again", async ({ browser, page }) => {
+  const owner = await (await browser.newContext()).newPage();
+  await newCustomer(owner, "w2.paused@example.com", "Pari Paused", "W2 Paused Co");
+  await expect(owner.getByText("Credit spending is paused")).toHaveCount(0);
+
+  await setSpending(page, "W2 Paused Co", true);
+  for (const path of ["/app", "/app/people", "/app/lists", "/app/credits"]) {
+    await owner.goto(path);
+    await expect(owner.getByRole("status").filter({ hasText: "Credit spending is paused" })).toBeVisible();
+  }
+  // The banner names the support address from settings, not a hardcoded one.
+  await expect(owner.getByText(/Contact \S+@\S+ to resolve it/)).toBeVisible();
+  await axeClean(owner);
+  await owner.setViewportSize(SIZES.mobile);
+  await noSideScroll(owner);
+  await shot(owner, "spending-paused-mobile", false);
+
+  await setSpending(page, "W2 Paused Co", false);
+  await owner.reload();
+  await expect(owner.getByText("Credit spending is paused")).toHaveCount(0);
+});

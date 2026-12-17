@@ -43,7 +43,6 @@ export default async function CreditsPage() {
         title="Credits & usage"
         description={`Credits belong to ${context.workspace.name} and everyone in it uses the same balance. Searching and browsing are free; credits are used to unlock contact details and run enrichment.`}
       />
-      {summary.spendingBlocked && <Notice tone="warn" title="Credit spending is paused">UAEGTM has paused credit spending for this workspace. Contact support to resolve it.</Notice>}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {stat("Available", summary.available)}
         {stat("Reserved", summary.reserved, "Held for jobs that are running")}

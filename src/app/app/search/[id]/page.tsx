@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { EmptyState, Notice, PageHeader, Panel } from "@/components/ui";
+import { FeatureState } from "@/components/app/feature-state";
+import { Breadcrumbs, PageHeader, Panel } from "@/components/ui";
 import { Facts, OnFileList } from "@/components/b2b/profile-parts";
 import { loadBusiness } from "@/lib/b2b/business-load";
 import type { StoredHours } from "@/lib/normalize/compact";
@@ -31,33 +31,7 @@ export default async function BusinessPage({
     userId: actor.userId,
     workspaceId: context.workspace.id,
   });
-  if (r.state === "not_found")
-    return (
-      <EmptyState
-        title="This business isn't available"
-        body="It may have been removed, or it isn't published."
-        action={
-          <Link href="/app/search" className="text-primary hover:underline">
-            Back to search
-          </Link>
-        }
-      />
-    );
-  if (r.state !== "ok")
-    return (
-      <Notice
-        tone="warn"
-        title={
-          r.state === "rate_limited"
-            ? "Slow down a little"
-            : "Temporarily unavailable"
-        }
-      >
-        {r.state === "rate_limited"
-          ? "You've opened many profiles in a short time. Wait a few seconds and reload."
-          : "We couldn't load this business right now. Reload in a moment."}
-      </Notice>
-    );
+  if (r.state !== "ok") return <FeatureState kind={r.state} what="business" back={{ href: "/app/search", label: "Back to Local businesses" }} />;
   const b = r.value;
   // Names of places and categories come from the core database (never hardcoded).
   const ids = JSON.stringify([...b.categories, b.placeId].filter(Boolean));
@@ -80,11 +54,7 @@ export default async function BusinessPage({
   const on = (f: string) => b.flags.includes(f as never);
   return (
     <div className="space-y-6">
-      <p className="text-sm">
-        <Link href="/app/search" className="text-primary hover:underline">
-          ← Local businesses
-        </Link>
-      </p>
+      <Breadcrumbs collapse="parent" items={[{ label: "Local businesses", href: "/app/search" }, { label: b.name }]} />
       <PageHeader
         title={b.name}
         description={

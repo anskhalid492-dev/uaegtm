@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Building2, Coins, Download, House, List, Settings, Store, Users, UsersRound } from "lucide-react";
+import { FeatureState } from "@/components/app/feature-state";
 import { WorkspaceSwitcher, type SwitcherWorkspace } from "@/components/app/workspace-switcher";
 import { AppShell, NavItem } from "@/components/patterns";
-import { Credits, Logo, Notice } from "@/components/ui";
+import { Credits, Icon, Logo } from "@/components/ui";
 import { creditSummary } from "@/lib/credits/reports";
+import { getContactEmail } from "@/lib/settings/contact";
 import { canCreateWorkspace } from "@/lib/workspaces/access";
 import { can } from "@/lib/workspaces/authz";
 import { initials, ROLE_LABELS, type Workspace, type Role } from "@/lib/workspaces/model";
@@ -23,6 +26,8 @@ export default async function CustomerLayout({ children }: { children: React.Rea
   const canCreate = await canCreateWorkspace(core, controls, actor.email);
   const role = resolved.kind === "ok" ? resolved.context.role : null;
   const credits = resolved.kind === "ok" && can(role, "credits.view") ? await creditSummary(core, resolved.context.workspace.id) : null;
+  // The support address is only needed when there is something to contact support about.
+  const contact = resolved.kind === "suspended" || credits?.spendingBlocked ? await getContactEmail(core) : undefined;
 
   const sidebar = (
     <>
@@ -40,25 +45,49 @@ export default async function CustomerLayout({ children }: { children: React.Rea
           </span>
         </Link>
       )}
-      <nav className="flex flex-col gap-0.5" aria-label="Workspace">
-        {resolved.kind === "ok" && (
-          <>
-            <NavItem href="/app" exact>
-              Home
+      {resolved.kind === "ok" && (
+        <nav className="flex flex-col gap-4" aria-label="Workspace">
+          <NavItem href="/app" exact icon={<Icon icon={House} />}>
+            Home
+          </NavItem>
+          <NavGroup label="Search">
+            <NavItem href="/app/people" icon={<Icon icon={Users} />}>
+              People
             </NavItem>
-            <NavItem href="/app/people">People</NavItem>
-            <NavItem href="/app/companies">Companies</NavItem>
-            <NavItem href="/app/search">Local businesses</NavItem>
-            <NavItem href="/app/lists">Lists</NavItem>
-            {role && can(role, "exports.create") && <NavItem href="/app/exports">Exports</NavItem>}
-            {role && can(role, "credits.view") && <NavItem href="/app/credits">Credits &amp; usage</NavItem>}
-            {role && can(role, "members.view") && <NavItem href="/app/settings/team">Team</NavItem>}
-            <NavItem href="/app/settings" exact>
+            <NavItem href="/app/companies" icon={<Icon icon={Building2} />}>
+              Companies
+            </NavItem>
+            <NavItem href="/app/search" icon={<Icon icon={Store} />}>
+              Local businesses
+            </NavItem>
+          </NavGroup>
+          <NavGroup label="Your work">
+            <NavItem href="/app/lists" icon={<Icon icon={List} />}>
+              Lists
+            </NavItem>
+            {role && can(role, "exports.create") && (
+              <NavItem href="/app/exports" icon={<Icon icon={Download} />}>
+                Exports
+              </NavItem>
+            )}
+          </NavGroup>
+          <NavGroup label="Workspace">
+            {role && can(role, "credits.view") && (
+              <NavItem href="/app/credits" icon={<Icon icon={Coins} />}>
+                Credits &amp; usage
+              </NavItem>
+            )}
+            {role && can(role, "members.view") && (
+              <NavItem href="/app/settings/team" icon={<Icon icon={UsersRound} />}>
+                Team
+              </NavItem>
+            )}
+            <NavItem href="/app/settings" exact icon={<Icon icon={Settings} />}>
               Settings
             </NavItem>
-          </>
-        )}
-      </nav>
+          </NavGroup>
+        </nav>
+      )}
       <div className="mt-auto space-y-2 border-t border-line pt-4">
         <p className="truncate text-sm font-medium" title={session.user.email}>
           {session.user.name}
@@ -92,15 +121,31 @@ export default async function CustomerLayout({ children }: { children: React.Rea
       }
     >
       {resolved.kind === "suspended" ? (
-        <div className="max-w-2xl">
-          <Notice tone="warn" title={`${resolved.workspace.name} is suspended`}>
-            Nobody can use this workspace until UAEGTM reactivates it. If you think this is a mistake, contact the UAEGTM team.
-            {all.some((w) => !w.suspended) ? " You can switch to another workspace from the menu." : ""}
-          </Notice>
-        </div>
+        <FeatureState kind="suspended" workspace={resolved.workspace.name} contact={contact}>
+          {all.some((w) => !w.suspended) ? "You can switch to another workspace from the menu." : null}
+        </FeatureState>
       ) : (
-        children
+        <>
+          {credits?.spendingBlocked && (
+            <div className="mb-6">
+              <FeatureState kind="spending_blocked" contact={contact} />
+            </div>
+          )}
+          {children}
+        </>
       )}
     </AppShell>
+  );
+}
+
+function NavGroup({ label, children }: { label: string; children: React.ReactNode }) {
+  const id = `nav-${label.toLowerCase().replace(/\W+/g, "-")}`;
+  return (
+    <div role="group" aria-labelledby={id} className="flex flex-col gap-0.5">
+      <p id={id} className="px-2.5 pb-1 text-xs font-medium text-muted">
+        {label}
+      </p>
+      {children}
+    </div>
   );
 }

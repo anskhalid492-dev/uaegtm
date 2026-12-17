@@ -1,6 +1,6 @@
 # W2 Customer application frontend: implementation plan
 
-Status: **Proposed, awaiting founder approval** (2026-12-17). Nothing in this plan is built yet.
+Status: **Confirmed** (C-66, 2026-12-17) with decisions: member limits stay admin-only; per-page selection; phase order as below. Progress: [w2-progress.md](w2-progress.md).
 
 Foundation: the approved W0 design system (C-65, staging `52b5d69`): Lucide icons, existing UAEGTM colours, 4px corners, existing components and tokens. W2 uses W0 as it is and does not redesign it. Where W2 needs something new, it is added as a reusable W0-style component, not as page-specific styling.
 

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { EmptyState, Notice, PageHeader, Panel } from "@/components/ui";
+import { FeatureState } from "@/components/app/feature-state";
+import { Breadcrumbs, EmptyState, PageHeader, Panel } from "@/components/ui";
 import { ExportButton } from "@/components/b2b/export";
 import { ListActions, RemoveItem } from "@/components/lists/list-manage";
 import { dataAccessFor } from "@/lib/access/server";
@@ -17,7 +18,7 @@ export default async function ListPage({ params, searchParams }: { params: Promi
   const { core, context, actor } = await requireActiveWorkspacePage();
   const ws = context.workspace.id;
   const r = await listItems(core, actor, ws, id, typeof after === "string" ? after : undefined);
-  if (!r.ok) return <EmptyState title="List not found" body="It may have been deleted, or it's private to someone else." action={<Link href="/app/lists" className="text-primary hover:underline">All lists</Link>} />;
+  if (!r.ok) return <FeatureState kind="not_found" what="list" back={{ href: "/app/lists", label: "All lists" }} />;
   let items: Resolved[] | null = null;
   try {
     const env = await searchEnv();
@@ -30,11 +31,7 @@ export default async function ListPage({ params, searchParams }: { params: Promi
   const exportable = access.exports && l.itemCount > 0 && (l.kind === "people" || l.kind === "companies");
   return (
     <div className="space-y-6">
-      <p className="text-sm">
-        <Link href="/app/lists" className="text-primary hover:underline">
-          ← Lists
-        </Link>
-      </p>
+      <Breadcrumbs collapse="parent" items={[{ label: "Lists", href: "/app/lists" }, { label: l.name }]} />
       <PageHeader title={l.name} description={`${l.itemCount.toLocaleString("en-US")} records · ${l.visibility === "workspace" ? "Shared with your workspace" : "Only you can see this list"}`} actions={
           exportable || l.canManage ? (
             <div className="flex flex-wrap items-center gap-2">
@@ -46,7 +43,7 @@ export default async function ListPage({ params, searchParams }: { params: Promi
       />
       <Panel>
         {items === null ? (
-          <Notice tone="warn" title="Temporarily unavailable">We couldn&rsquo;t load this list right now. Reload in a moment.</Notice>
+          <FeatureState kind="unavailable" what="list" />
         ) : items.length === 0 ? (
           <EmptyState title="This list is empty" body="Add records from search results or from a profile." />
         ) : (

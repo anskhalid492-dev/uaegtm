@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { PageHeader, Panel } from "@/components/ui";
-import { capital, Facts, LoadProblem, OnFileList, PeopleList } from "@/components/b2b/profile-parts";
+import { FeatureState } from "@/components/app/feature-state";
+import { Breadcrumbs, PageHeader, Panel } from "@/components/ui";
+import { capital, Facts, OnFileList, PeopleList } from "@/components/b2b/profile-parts";
 import { loadProfile } from "@/lib/b2b/profile-load";
 import { ContactPanelFields } from "@/components/b2b/contact-panel";
 import { ProfileLists } from "@/components/lists/profile-lists";
@@ -20,17 +20,13 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   const { core, context, actor } = await requireActiveWorkspacePage();
   const r = await loadProfile("company", id, { userId: actor.userId, workspaceId: context.workspace.id });
-  if (r.state !== "ok") return <LoadProblem state={r.state} what="company" />;
+  if (r.state !== "ok") return <FeatureState kind={r.state} what="company" back={{ href: "/app/companies", label: "Back to Companies" }} />;
   const c = r.value;
   const emirates = new Map((await core.prepare("SELECT code, name_en FROM emirates").all<{ code: string; name_en: string }>()).results.map((e) => [e.code, e.name_en]));
   const hq = [c.hq.city, c.hq.emirate ? emirates.get(c.hq.emirate) : null, c.hq.country].filter(Boolean).join(", ");
   return (
     <div className="space-y-6">
-      <p className="text-sm">
-        <Link href="/app/companies" className="text-primary hover:underline">
-          ← Companies
-        </Link>
-      </p>
+      <Breadcrumbs collapse="parent" items={[{ label: "Companies", href: "/app/companies" }, { label: c.name }]} />
       <PageHeader title={c.name} description={[c.industry ? capital(c.industry) : null, hq || null].filter(Boolean).join(" · ") || undefined} />
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
