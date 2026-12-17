@@ -102,8 +102,9 @@ Bounded D1 search with precomputed and labelled counts, protections and strict s
 
 | | Frontend | Status |
 |---|---|---|
-| W0 | Shared design foundation (extends design system v1) | 🟡 built on staging, awaiting founder review ([report](frontend/w0-implementation-report.md), [proposal](frontend/w0-design-system-proposal.md)) |
-| 4.1d | Customer billing (credits page, packs, payment states, purchase history); admin Billing section | ⏸ waits for W0 approval ([requirements](product/billing-frontend-requirements.md)) |
+| W0 | Shared design foundation (extends design system v1) | ✅ approved by the founder 2026-12-17 (C-65), staging `52b5d69` ([report](frontend/w0-implementation-report.md)) |
+| W2 | Customer application frontend on W0 | 🟡 plan ready for review ([plan](frontend/w2-customer-app-plan.md)); not built |
+| 4.1d | Customer billing (credits page, packs, payment states, purchase history); admin Billing section | ⏸ kept out of W2 (C-65); timing after the W2 plan is approved ([requirements](product/billing-frontend-requirements.md)) |
 
 **Blocked on founder decisions** ([launch readiness](security/phase-4-launch-readiness.md) §5):
 - prices O-03, AED-only vs Adaptive Pricing, the live Stripe account, VAT, terms and refund policy, who can buy;
@@ -138,6 +139,7 @@ Data source decision (O-06), schema, discovery UI.
 Search engine migration if benchmarks require it; Opportunity Finder advanced signals; CRM integrations; Arabic UI.
 
 ## Change log
+- 2026-12-17: W0 approved (C-65). W2 customer application plan prepared for review; no implementation yet.
 - 2026-12-17: W0 shared design system built on staging (Lucide icons, overlays, toasts, figures, navigation, app shell, page templates); customer app shell, credits figures and admin breadcrumbs moved onto it; full test suite green; [report](frontend/w0-implementation-report.md). Awaiting founder review; billing screens (4.1d) still wait.
 - 2026-12-17: Stripe backend verified on staging (10 points); defect D-1 fixed (switching off new purchases no longer stops handling existing payments); Dodo deferred, architecture-ready spec, Dodo locked as not connected (C-64); W0 proposal and component preview; billing frontend requirements; launch-readiness review. Frontend still not built.
 - 2026-12-17: 4.1b Stripe complete on staging: purchase, refund review, dispute block and review verified; hardening (audit display, 10-character reasons, return links); [report](product/phase-4.1b-report.md). Backend only; billing screens wait for W0.

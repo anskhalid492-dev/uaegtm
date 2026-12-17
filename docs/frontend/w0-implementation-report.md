@@ -1,6 +1,6 @@
 # W0 shared design system: implementation report
 
-Status: **Built on staging, awaiting founder review** (2026-12-17). Not in production. Billing screens (4.1d) do not start until the founder approves W0.
+Status: **Confirmed**: approved by the founder on 2026-12-17 (C-65) at staging `52b5d69`. Not in production.
 
 Scope: the approved W0 proposal ([proposal](w0-design-system-proposal.md)) with the founder's design directions: Lucide icons, 4px squared corners, UAEGTM brand and colours unchanged, one system for the customer app and admin. No billing, checkout, payment-history or subscription screens were built. No Dodo work. No backend, ledger, billing, Access, secret or production changes.
 
