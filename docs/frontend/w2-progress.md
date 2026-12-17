@@ -140,3 +140,16 @@ Status: **In progress on staging** (approved plan: [w2-customer-app-plan.md](w2-
 **No backend changes.**
 
 **Tests:** `npm run check` 489 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 43 passed. New: settings sections, the only-owner message, save toast, role explainer, settings/team/account at 390/768/1280 with axe, sign out from the account page on a phone. The existing workspace tests (invitations, roles, removal, isolation, suspension, team on a phone) pass unchanged.
+
+## W2.9 Credits and usage (2026-12-17)
+
+**Security fix (approved by the founder before it was made, 2026-12-17):** the customer Credits page passed whole ledger rows to the browser, so the **page source** contained internal admin reasons (e.g. "Launch partner offer", billing review decisions), **admin email addresses** and campaign notes, although the screen didn't show them. Pre-existing since Phase 2.4; production unaffected in practice (customer sign-in is closed there). The page now maps every row **on the server** to the fields it shows (date, type, product, credits, balance; "UAEGTM" for staff and systems; workspace members by name). Ledger, reports and the admin panel unchanged. The credits browser test now checks that the page source contains no admin reason, admin email or campaign note.
+
+**Built**
+- Credits page on W0: figures as stat cards, upcoming expirations, usage by product, usage by team member (owners and admins), credits received (owners and admins), transactions.
+- Transactions: filter by type and product (in the URL, works without JavaScript) and Newest / Older paging (50 per page).
+- Copy: "No credits yet. Credits added to this workspace will appear here, with every credit received and used." (the old text implied plans); the description no longer mentions enrichment, which isn't available. No purchase buttons (billing is 4.1d); the unreleased Creator product isn't offered in the filter.
+
+**No backend changes.**
+
+**Tests:** `npm run check` 489 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 43 passed. Credits test additions: page source free of the admin's reasons, the admin email and the campaign; "UAEGTM" shown for staff entries; type filter in the URL and Clear. Existing: members see the shared balance and only their own usage; phone layout.

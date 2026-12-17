@@ -75,6 +75,20 @@ test("empty states, then an admin grant shows up for the customer", async ({ bro
   await expect(owner.getByRole("cell", { name: "Promotional" })).toBeVisible();
   await expect(owner.getByRole("heading", { name: "Upcoming expirations" })).toBeVisible();
   await expect(owner.getByText("Launch partner offer")).toHaveCount(0); // internal reasons stay internal
+  // ...not even in the page source: no admin reason, admin email or campaign note reaches the browser (W2.9).
+  const source = await owner.content();
+  expect(source).not.toContain("Launch partner offer");
+  expect(source).not.toContain("support@munchreach.com");
+  expect(source).not.toContain("GITEX 2026");
+  expect(source).not.toContain("Duplicate grant correction");
+  await expect(owner.getByRole("cell", { name: "UAEGTM" }).first()).toBeVisible();
+  // Transactions can be narrowed by type (in the URL) and cleared.
+  await owner.getByLabel("Type").selectOption("grant");
+  await owner.getByRole("button", { name: "Show" }).click();
+  await expect(owner).toHaveURL(/type=grant/);
+  await expect(owner.getByRole("cell", { name: "Credits received" }).first()).toBeVisible();
+  await owner.getByRole("link", { name: "Clear" }).click();
+  await expect(owner).not.toHaveURL(/type=/);
   await axeClean(owner);
   await shot(owner, "customer-credits");
 
