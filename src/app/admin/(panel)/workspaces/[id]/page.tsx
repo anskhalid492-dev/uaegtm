@@ -52,6 +52,7 @@ export default async function WorkspaceAdminPage({ params }: { params: Promise<{
       </Panel>
       <nav aria-label="Related pages" className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
         <Link href={`/admin/credits/workspaces/${w.id}`} className={link}>Credits and transactions</Link>
+        <Link href={`/admin/credits/transactions?workspace=${w.id}`} className={link}>Credit history</Link>
         <a href="#activity" className={link}>Activity</a>
       </nav>
       <Panel title="Credits" description="Read from the credit ledger when the page loaded. Grants, deductions, spending pauses and the review flag are changed on the credits page.">

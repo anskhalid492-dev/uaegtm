@@ -60,3 +60,14 @@ Status: **In progress on staging** (approved plan: [w3-admin-plan.md](w3-admin-p
 **Server changes:** none beyond W3.3's read-only `listJobs` filters.
 
 **Tests:** `data-ops.test.ts` (filters by status, source and product; paging within a filter). `e2e/w3.spec.ts` W3.4: both pages filter through the URL, show the empty state, clear, and pass axe; an unknown source id is ignored. `npm run check` 503 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 51 passed.
+
+## W3.5 Credits and transactions (2026-12-17)
+
+**Built**
+- Credit balances and Transactions on the shared `AdminFilters` (URL state; invalid values ignored). Transactions gained a **workspace filter** (by id, kept only if the workspace exists, carried through the other filters and paging) with "Show all workspaces"; the workspace page links to it as "Credit history".
+- Corrected outdated notices on the balances page: test prices wait for approval (O-03); credits come from admin grants and one-time purchases (test mode on staging); subscriptions are deferred (C-61). The old text promised "purchases and subscriptions with billing (Phase 2.5)".
+- Behaviour unchanged: every credit change still goes through `runAdminCreditAction` with a reason and an audit entry; no direct table edits.
+
+**Server changes:** none (reads use the existing `listEntries` workspace filter).
+
+**Tests:** `e2e/w3.spec.ts` W3.5: balances filters in the URL; workspace page → Credit history keeps the workspace when another filter is applied; "Show all workspaces"; old notice gone; axe clean. `npm run check` 503 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 52 passed.

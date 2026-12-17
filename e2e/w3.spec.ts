@@ -204,3 +204,35 @@ test("W3.4 imports: status, product and source filters in the URL on Import cent
   await expect(page.getByRole("main").getByText("Refreshing a source isn't built yet", { exact: false })).toBeVisible();
 });
 
+test("W3.5 credits: shared filters, workspace history from the workspace page, accurate notices", async ({ browser, page }) => {
+  const owner = await (await browser.newContext()).newPage();
+  await newCustomer(owner, "w3.history@example.com", "Hal History", "History Co");
+  await adminSignIn(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/admin/credits");
+  await expect(page.getByText("Purchases and subscriptions arrive", { exact: false })).toHaveCount(0);
+  const form = page.getByRole("search", { name: "Filter workspaces" });
+  await form.getByLabel("Workspace name").fill("History Co");
+  await form.getByLabel("Show").selectOption("blocked");
+  await form.getByRole("button", { name: "Apply" }).click();
+  await expect(page).toHaveURL(/q=History\+Co&flag=blocked/);
+  await expect(page.getByRole("link", { name: "History Co", exact: true })).toHaveCount(0);
+  await page.getByRole("link", { name: "Clear filters" }).click();
+
+  await page.goto(`/admin/workspaces?q=${encodeURIComponent("History Co")}`);
+  await page.getByRole("link", { name: "History Co", exact: true }).click();
+  await page.getByRole("link", { name: "Credit history" }).click();
+  await expect(page).toHaveURL(/\/admin\/credits\/transactions\?workspace=/);
+  await expect(page.getByRole("main").getByText("Workspace:")).toBeVisible();
+  const tx = page.getByRole("search", { name: "Filter transactions" });
+  await tx.getByLabel("Type").selectOption("grant");
+  await tx.getByRole("button", { name: "Apply" }).click();
+  // The workspace filter is kept when other filters change.
+  await expect(page).toHaveURL(/workspace=[^&]+.*type=grant|type=grant.*workspace=/);
+  await expect(page.getByRole("main").getByText("Workspace:")).toBeVisible();
+  await axeClean(page);
+  await page.getByRole("link", { name: "Show all workspaces" }).click();
+  await expect(page).not.toHaveURL(/workspace=/);
+  await owner.context().close();
+});
+
