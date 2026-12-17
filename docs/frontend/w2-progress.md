@@ -97,3 +97,18 @@ Status: **In progress on staging** (approved plan: [w2-customer-app-plan.md](w2-
 **Tests:** `npm run check` 489 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 40 passed. New list test: empty state and "0 of 200", private list via the dialog ("Only you"), add 3 from search, save from a profile, Saved list first with its badge, select 2 → Remove 2 → 1 left, row Remove → empty state, rename via dialog, 390/768/1280 with axe.
 
 **Note:** the admin data-management browser test failed once in one full run (a 1-second timing check) and passed alone and in the next full run. No admin code changed in this phase; I'm treating it as a pre-existing timing flake to tighten in W2.10.
+
+## W2.6 CSV exports and export history (2026-12-17)
+
+**Built**
+- Export dialog on the shared `CreditQuote` (same as reveals): choose the contact details to include ("General emails / Main phones" for companies, "Emails / Direct phones" for people), records included and left out, already-unlocked (free) and new details, cost, balance before and after. Changed-cost, paused-spending and switched-off answers show plainly, as in W2.4. Flow unchanged: `export.preview` → quote → `export.confirm` (token + idempotency key) → the browser streams the download.
+- After confirming: a toast ("Export of 2 records confirmed. Your download has started.") with the 7-day free re-download note, and the balance refreshes. Replaces the status line that appeared inside the selection bar.
+- Exports page: your own exports (as the server returns them) in a `DataTable` with a **Details** drawer per export: contents, left out, credits charged, created, free re-download until / ended, downloads started, last download outcome, and **Download again (free)** while the window is open. Switched-off exports use the shared state with "Earlier exports are listed for your records."
+
+**Not added:** a per-attempt download history list. The server returns the number of downloads and the last outcome, which the drawer shows; listing every attempt would need a new server query, so it's left out under the "no new APIs" rule.
+
+**Unchanged (server):** files are never stored; suppression re-checked per batch; only the creator in the owning workspace can re-download; limits and switches.
+
+**No backend changes.**
+
+**Tests:** `npm run check` 489 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 41 passed. New export test: empty history; export 2 companies with no contact fields (quote: 2 records, 0 credits); CSV has header + 2 rows; toast; history row; Details drawer (contents, 0 credits, 1 download, Download again link); Esc closes; 390/768/1280 with axe. The existing export tests (list export with phones, free re-export of an unlocked field, other workspace refused, cross-site refused) still pass on the new dialog.

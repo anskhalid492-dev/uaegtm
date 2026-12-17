@@ -296,7 +296,7 @@ test("synthetic B2B: publish as preview, search, open profiles, save and build a
   await exp2.getByLabel("Main phones").check();
   await expect(
     exp2
-      .getByText("Details already unlocked (free)")
+      .getByText("Already unlocked (free)")
       .locator("xpath=following-sibling::dd[1]"),
   ).toHaveText("1");
   await expect(exp2.getByText("0 credits", { exact: true })).toBeVisible();
@@ -729,5 +729,60 @@ test("W2.5 lists: create a private list, add from search, select and remove, sav
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await axe(page);
     if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: `test-results/w2-lists-${name}.png` });
+  }
+});
+
+// W2.6: export from a selection with the shared quote, the confirmation, the download, and the export's
+// details on the Exports page. No contact fields chosen here, so nothing is charged.
+test("W2.6 exports: quote, confirm, download, history and details", async ({ page, browser }) => {
+  test.setTimeout(180_000);
+  const admin = await (await browser.newContext()).newPage();
+  await adminSignIn(admin);
+  await admin.goto("/admin/data-access");
+  await admin.getByLabel("Exports on").check();
+  await admin.getByRole("button", { name: "Save settings" }).click();
+  await expect(admin.getByText("Saved. Changes apply to the next request.")).toBeVisible();
+
+  await newCustomer(page, "exports@b2b.example", "Eman Exports", "B2B Exports Test");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/app/exports");
+  await expect(page.getByText("No exports yet")).toBeVisible();
+
+  await page.goto("/app/companies");
+  await settled(page);
+  await page.locator("tbody tr").nth(0).getByRole("checkbox").check();
+  await page.locator("tbody tr").nth(1).getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Export 2" }).click();
+  const dlg = page.getByRole("dialog", { name: "Export to CSV" });
+  await dlg.getByLabel("General emails").uncheck();
+  await expect(dlg.getByText("Records", { exact: true }).locator("xpath=following-sibling::dd[1]")).toHaveText("2");
+  await expect(dlg.getByText("0 credits", { exact: true })).toBeVisible();
+  await axe(page);
+  if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/w2-export-quote.png" });
+  const [file] = await Promise.all([page.waitForEvent("download"), dlg.getByRole("button", { name: "Export", exact: true }).click()]);
+  const csv = (await readFile((await file.path())!, "utf8")).replace(/^\uFEFF/, "").trim().split("\r\n");
+  expect(csv).toHaveLength(3); // header + 2 companies
+  await expect(page.getByText("Export of 2 records confirmed. Your download has started.")).toBeVisible();
+
+  // History and details.
+  await page.goto("/app/exports");
+  const row = page.locator("tbody tr").first();
+  await expect(row).toContainText("2 companies");
+  await row.getByRole("button", { name: /^Details of the export/ }).click();
+  const drawer = page.getByRole("dialog", { name: "Export details" });
+  await expect(drawer.getByText("2 companies", { exact: true })).toBeVisible();
+  await expect(drawer.getByText("Credits charged").locator("xpath=following-sibling::dd[1]")).toHaveText("0");
+  await expect(drawer.getByText("Downloads started").locator("xpath=following-sibling::dd[1]")).toHaveText("1");
+  await expect(drawer.getByRole("link", { name: "Download again (free)" })).toBeVisible();
+  await axe(page);
+  if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/w2-export-details.png" });
+  await page.keyboard.press("Escape");
+  await expect(drawer).toBeHidden();
+
+  for (const size of [{ width: 768, height: 1024 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(size);
+    await page.goto("/app/exports");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await axe(page);
   }
 });

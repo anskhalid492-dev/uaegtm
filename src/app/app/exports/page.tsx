@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { EmptyState, Notice, PageHeader, Panel } from "@/components/ui";
+import { FeatureState } from "@/components/app/feature-state";
+import { EmptyState, Notice, PageHeader } from "@/components/ui";
 import { ExportsTable } from "@/components/b2b/exports-table";
 import { dataAccessFor } from "@/lib/access/server";
 import { listExports } from "@/lib/b2b/exports";
@@ -21,15 +22,10 @@ export default async function ExportsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Exports"
-        description="Your CSV exports in this workspace. Files are created when you download them and never kept on our servers. Download the same export again for free for 7 days."
+        description="Your own CSV exports in this workspace. Files are created when you download them and never kept on our servers. Download the same export again for free for 7 days."
       />
-      {!access.exports && (
-        <Notice tone="info">
-          Exports are switched off right now. Earlier exports are listed for
-          your records.
-        </Notice>
-      )}
-      <Panel>
+      {!access.exports && <FeatureState kind="access_off" access={{ reveals: true, exports: false }}>Earlier exports are listed for your records.</FeatureState>}
+      <div>
         {!r.ok ? (
           <Notice tone="error">{r.message}</Notice>
         ) : r.exports.length === 0 ? (
@@ -60,7 +56,7 @@ export default async function ExportsPage() {
             }))}
           />
         )}
-      </Panel>
+      </div>
     </div>
   );
 }

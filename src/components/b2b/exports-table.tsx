@@ -1,6 +1,7 @@
 "use client";
 
-import { DataTable, StatusBadge, type Column } from "@/components/ui";
+import { useState } from "react";
+import { Button, DataTable, DescriptionList, Drawer, StatusBadge, type Column } from "@/components/ui";
 import { OUTCOME } from "./export-outcome";
 import { downloadUrl } from "./export";
 
@@ -31,6 +32,8 @@ export function ExportsTable({
   rows: ExportRowView[];
   canDownload: boolean;
 }) {
+  const [open, setOpen] = useState<ExportRowView | null>(null);
+  const contents = (r: ExportRowView) => `${n(r.records)} ${r.kind}${r.fields.length ? ` with ${r.fields.map((f) => FIELDS[r.kind][f]).join(" and ")}` : ""}`;
   const columns: Column<ExportRowView>[] = [
     { key: "created", header: "Created (UAE)", render: (r) => r.created },
     {
@@ -67,6 +70,15 @@ export function ExportsTable({
         ),
     },
     {
+      key: "details",
+      header: "",
+      render: (r) => (
+        <Button size="sm" variant="quiet" onClick={() => setOpen(r)} aria-label={`Details of the export created ${r.created}`}>
+          Details
+        </Button>
+      ),
+    },
+    {
       key: "download",
       header: "",
       render: (r) =>
@@ -90,12 +102,39 @@ export function ExportsTable({
     },
   ];
   return (
-    <DataTable
-      caption="Your exports"
-      columns={columns}
-      rows={rows}
-      rowKey={(r) => r.id}
-      empty={{ title: "No exports yet" }}
-    />
+    <>
+      <DataTable caption="Your exports" columns={columns} rows={rows} rowKey={(r) => r.id} empty={{ title: "No exports yet" }} />
+      <Drawer
+        open={!!open}
+        title="Export details"
+        onClose={() => setOpen(null)}
+        footer={
+          open && !open.expired && canDownload ? (
+            <a href={downloadUrl(open.id)} className="inline-flex h-9 items-center rounded bg-brand-green px-3.5 text-sm font-medium text-white hover:bg-brand-green-hover">
+              {open.downloads ? "Download again (free)" : "Download"}
+            </a>
+          ) : undefined
+        }
+      >
+        {open && (
+          <div className="space-y-4 text-sm">
+            <DescriptionList
+              items={[
+                { term: "Contents", value: contents(open) },
+                { term: "Left out (no longer available)", value: n(open.excluded) },
+                { term: "Credits charged", value: n(open.credits) },
+                { term: "Created (UAE)", value: open.created },
+                { term: open.expired ? "Free re-download ended (UAE)" : "Free re-download until (UAE)", value: open.validUntil },
+                { term: "Downloads started", value: n(open.downloads) },
+                { term: "Last download", value: open.lastOutcome ? (OUTCOME[open.lastOutcome]?.label ?? open.lastOutcome) : "Not yet" },
+              ]}
+            />
+            <p className="text-xs text-muted">
+              The file is made while you download it and never kept on our servers. Re-downloads use the same records; anyone removed since is left out. After the free period, export again: details your workspace already unlocked cost nothing.
+            </p>
+          </div>
+        )}
+      </Drawer>
+    </>
   );
 }
