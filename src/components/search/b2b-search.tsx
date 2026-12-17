@@ -6,8 +6,7 @@
 // and are checked again on the server.
 
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { BulkBar } from "@/components/app/bulk-bar";
 import { ExportButton } from "@/components/b2b/export";
 import { BulkReveal } from "@/components/b2b/reveal";
@@ -15,11 +14,12 @@ import { AddToList, type ListOption } from "@/components/lists/list-controls";
 import { DataTable, FilterChip, Notice, type Column } from "@/components/ui";
 import { FUNCTIONS, SENIORITY, SIZE_BANDS } from "@/lib/b2b/labels";
 import type { CompanyHit, PersonHit } from "@/lib/search/b2b-types";
-import { companyQueryFromParams, formatRange, list, normalizeDomain, parseRange, peopleQueryFromParams, toggleFacet, withParam } from "@/lib/search/url-state";
+import { companyQueryFromParams, formatRange, list, normalizeDomain, parseRange, peopleQueryFromParams, toggleFacet } from "@/lib/search/url-state";
 import { countLabel } from "./count-label";
-import { FacetFilter, FlagFilter, RangeFilter, TextFilter, type FacetOption } from "./filters";
+import { FacetFilter, FlagFilter, RangeFilter, rankOptions, TextFilter, type FacetOption } from "./filters";
 import { SearchFrame } from "./search-frame";
 import { PAGE_SIZE, useSearch } from "./use-search";
+import { useUrlFilters } from "./use-url-filters";
 
 type Option = { id: string; label: string };
 type Facet = { key: string; facet: string; title: string; fixed: Option[] | null; label?: (v: string) => string };
@@ -69,45 +69,9 @@ export function B2BSearch({
   /** Name of the company in the `company` filter, for its chip (People only). */
   companyName?: string | null;
 }) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const params = useSearchParams();
+  const { search, current, go, set, q, text, setText, clearFilters } = useUrlFilters();
   const people = product === "people";
   const noun = people ? "people" : "companies";
-  // The filters as shown: updated at once on a change (so controls never lag), then confirmed by the
-  // URL. A URL change from outside (back button, a link) replaces them.
-  const fromUrl = params.toString();
-  const [search, setSearch] = useState(fromUrl);
-  const [seenUrl, setSeenUrl] = useState(fromUrl);
-  if (fromUrl !== seenUrl) {
-    setSeenUrl(fromUrl);
-    setSearch(fromUrl);
-  }
-  const current = useMemo(() => new URLSearchParams(search), [search]);
-
-  const go = useCallback(
-    (next: string) => {
-      setSearch(next);
-      router.replace(next ? `${pathname}?${next}` : pathname, { scroll: false });
-    },
-    [router, pathname],
-  );
-  const set = (key: string, value: string) => go(withParam(search, key, value));
-
-  // Keywords follow the URL 350 ms after the last keystroke.
-  const q = current.get("q") ?? "";
-  const [text, setText] = useState(q);
-  // Follow the URL when it changes from outside (back button, "Clear filters", a dashboard link).
-  const [urlQ, setUrlQ] = useState(q);
-  if (q !== urlQ) {
-    setUrlQ(q);
-    setText(q);
-  }
-  useEffect(() => {
-    if (text.trim() === q) return;
-    const t = setTimeout(() => go(withParam(search, "q", text.trim())), 350);
-    return () => clearTimeout(t);
-  }, [text, q, search, go]);
 
   const facets: Facet[] = people
     ? [
@@ -149,14 +113,7 @@ export function B2BSearch({
     setSelected(new Set());
   }
 
-  const optionsFor = (f: Facet): FacetOption[] => {
-    const c = s.counts?.facets[f.facet];
-    const n = new Map((c?.values ?? []).map((v) => [v.value ?? "", v.count]));
-    const base = f.fixed ?? (c?.values ?? []).filter((v) => v.value).map((v) => ({ id: v.value!, label: (f.label ?? ((x: string) => x))(v.value!) }));
-    // Values that match this search come first, most results first; the rest keep their order.
-    const ranked = base.map((o, i) => ({ o, i, k: n.get(o.id) ?? -1 })).sort((x, y) => y.k - x.k || x.i - y.i);
-    return ranked.map(({ o }) => ({ id: o.id, label: o.label, count: n.has(o.id) ? countLabel({ value: n.get(o.id)!, kind: c!.kind }) : undefined }));
-  };
+  const optionsFor = (f: Facet): FacetOption[] => rankOptions(f.fixed, s.counts?.facets[f.facet], f.label);
   const labelFor = (f: Facet, v: string) => f.fixed?.find((o) => o.id === v)?.label ?? (f.label ?? ((x: string) => x))(v);
 
   // Active filters, as chips that can each be removed.
@@ -226,7 +183,7 @@ export function B2BSearch({
       panel={panel}
       chips={chips}
       activeFilters={chips.length}
-      onClearAll={() => go(q ? `q=${encodeURIComponent(q)}` : "")}
+      onClearAll={clearFilters}
       summary={s.loading && !s.page ? "Searching…" : s.counts ? `${countLabel(s.counts.total)} ${s.counts.total.kind === "exact" && s.counts.total.value === 1 ? (people ? "person" : "company") : noun}` : s.countsProblem ? "Counts are busy right now; the results below are complete." : s.page ? "Counting…" : ""}
       problem={s.problem}
       countdown={s.countdown}

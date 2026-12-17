@@ -1,243 +1,158 @@
 "use client";
 
-// Customer Local Business search (founder, 2026-12-15, customer experience):
-// - Results load first; counts load separately and never hold the results back.
-// - Keywords are debounced (350 ms) and every new search cancels the one before it.
-// - Filters live in the address bar, so they survive a reload, a retry and the back button.
-// - When search is busy or rate-limited the page stays usable: a friendly retry state with a
-//   countdown, the filters kept, and no internal error text.
+// Local business search (W2.7), on the same frame, URL state and search hook as People and Companies.
+// Local businesses have no reveal or export on the server, so none is offered: only lists. Contact
+// details are never shown here, only whether something is on file.
 
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Button, Notice } from "@/components/ui";
+import { useMemo, useState } from "react";
+import { BulkBar } from "@/components/app/bulk-bar";
+import { AddToList, type ListOption } from "@/components/lists/list-controls";
+import { DataTable, FilterChip, Notice, type Column } from "@/components/ui";
+import { list, toggleFacet } from "@/lib/search/url-state";
+import type { LocalHit } from "@/lib/search/types";
 import { countLabel } from "./count-label";
+import { FacetFilter, FlagFilter, rankOptions } from "./filters";
+import { SearchFrame } from "./search-frame";
+import { PAGE_SIZE, useSearch } from "./use-search";
+import { useUrlFilters } from "./use-url-filters";
 
 type Option = { id: string; label: string };
-type Hit = { id: string; name: string; emirateCode: string | null; placeId: string | null; primaryNodeId: string | null; flags: string[]; businessStatus: string };
-type Results = { items: Hit[]; nextCursor: string | null; partial: boolean; exhaustive: boolean };
-type Count = { value: number; kind: "exact" | "estimate" | "at_least" };
-type Counts = { total: Count; facets: Record<string, { kind: Count["kind"]; values: { value: string | null; count: number }[] }> };
-type Problem = { kind: "busy" | "rate_limited" | "unavailable" | "invalid"; message: string; retryAfter: number };
 
-const FLAG_LABELS: Record<string, string> = { website: "Website", email: "Email", phone: "Phone", whatsapp: "WhatsApp", instagram: "Instagram" };
+// Every "on file" fact the index keeps (local-index.ts FLAG_BITS), in plain words.
+const HAS: Option[] = [
+  { id: "website", label: "Website" },
+  { id: "email", label: "Email" },
+  { id: "phone", label: "Phone" },
+  { id: "whatsapp", label: "WhatsApp" },
+  { id: "instagram", label: "Instagram" },
+  { id: "facebook", label: "Facebook" },
+  { id: "linkedin", label: "LinkedIn" },
+  { id: "x", label: "X" },
+  { id: "youtube", label: "YouTube" },
+  { id: "tiktok", label: "TikTok" },
+  { id: "pinterest", label: "Pinterest" },
+  { id: "snapchat", label: "Snapchat" },
+  { id: "telegram", label: "Telegram" },
+];
+const MAIN_HAS = ["website", "email", "phone", "whatsapp", "instagram"];
 
-/** "about 12,000" (2 significant figures) for estimates; "12,000+" for lower bounds. */
+export function LocalSearch({ workspaceId, emirates, categories, lists }: { workspaceId: string; emirates: Option[]; categories: Option[]; lists: ListOption[] }) {
+  const { search, current, go, set, q, text, setText, clearFilters } = useUrlFilters();
+  const facets = [
+    { key: "category", facet: "category", title: "Category", fixed: categories },
+    { key: "emirate", facet: "emirate", title: "Emirate", fixed: emirates },
+  ];
+  const has = list(current.get("has")).filter((h) => HAS.some((o) => o.id === h));
 
-export function LocalSearch({ workspaceId, emirates, categories }: { workspaceId: string; emirates: Option[]; categories: Option[] }) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const params = useSearchParams();
-  const q = params.get("q") ?? "";
-  const emirate = params.get("emirate") ?? "";
-  const category = params.get("category") ?? "";
-  const has = params.get("has") ?? "";
-  const flags = has.split(",").filter(Boolean);
-  const [text, setText] = useState(q);
-  const [results, setResults] = useState<Results | null>(null);
-  const [more, setMore] = useState<Hit[]>([]);
-  const [counts, setCounts] = useState<Counts | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [problem, setProblem] = useState<Problem | null>(null);
-  const [countsProblem, setCountsProblem] = useState(false);
-  const [countdown, setCountdown] = useState(0);
-  const [attempt, setAttempt] = useState(0);
-  const abort = useRef<AbortController | null>(null);
+  const query = useMemo(() => {
+    const io = (k: string) => {
+      const inc = list(current.get(k));
+      const exc = list(current.get(`${k}_not`));
+      return inc.length || exc.length ? { ...(inc.length ? { in: inc } : {}), ...(exc.length ? { out: exc } : {}) } : undefined;
+    };
+    return { text: q || undefined, categories: io("category"), emirates: io("emirate"), flags: has.length ? { all: has } : undefined } as Record<string, unknown>;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fully described by the URL
+  }, [search]);
+  const s = useSearch<LocalHit>({ endpoint: "/api/app/search", base: { workspaceId }, query, facets: ["emirate", "category"] });
 
-  const setParam = useCallback(
-    (key: string, value: string) => {
-      const next = new URLSearchParams(params.toString());
-      if (value) next.set(key, value);
-      else next.delete(key);
-      router.replace(`${pathname}?${next.toString()}`, { scroll: false });
-    },
-    [params, pathname, router],
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [notice, setNotice] = useState<string | null>(null);
+  const [shownPage, setShownPage] = useState(s.page);
+  if (s.page !== shownPage) {
+    setShownPage(s.page);
+    setSelected(new Set());
+  }
+
+  const name = (opts: Option[], id: string | null) => (id ? (opts.find((o) => o.id === id)?.label ?? id) : "—");
+  const chips: React.ReactNode[] = [];
+  for (const f of facets) {
+    for (const v of list(current.get(f.key))) chips.push(<FilterChip key={`${f.key}+${v}`} label={f.title} value={name(f.fixed, v)} onRemove={() => go(toggleFacet(search, f.key, v, "off"))} />);
+    for (const v of list(current.get(`${f.key}_not`))) chips.push(<FilterChip key={`${f.key}-${v}`} label={f.title} value={name(f.fixed, v)} mode="exclude" onRemove={() => go(toggleFacet(search, f.key, v, "off"))} />);
+  }
+  for (const h of has) chips.push(<FilterChip key={`has-${h}`} label="Has" value={name(HAS, h)} onRemove={() => set("has", has.filter((x) => x !== h).join(","))} />);
+
+  // The main facts first, the rest after "Show all" (FacetFilter-style), so the panel stays short.
+  const [allHas, setAllHas] = useState(false);
+  const hasOptions = allHas ? HAS : HAS.filter((o) => MAIN_HAS.includes(o.id) || has.includes(o.id));
+  const panel = (
+    <>
+      {facets.map((f) => (
+        <FacetFilter key={f.key} title={f.title} options={rankOptions(f.fixed, s.counts?.facets[f.facet])} include={list(current.get(f.key))} exclude={list(current.get(`${f.key}_not`))} onChange={(v, mode) => go(toggleFacet(search, f.key, v, mode))} />
+      ))}
+      <FlagFilter title="Has" options={hasOptions} selected={has} onChange={(next) => set("has", next.join(","))} />
+      <button type="button" onClick={() => setAllHas((a) => !a)} className="text-xs font-medium text-brand-green hover:underline">
+        {allHas ? "Show fewer" : `Show all ${HAS.length}`}
+      </button>
+    </>
   );
 
-  // Debounce typing: the address bar (and the search) follow 350 ms after the last keystroke.
-  useEffect(() => {
-    if (text === q) return;
-    const t = setTimeout(() => setParam("q", text.trim()), 350);
-    return () => clearTimeout(t);
-  }, [text, q, setParam]);
-
-  // The search as a string: a stable dependency for the effects below.
-  const queryJson = JSON.stringify({
-    text: q || undefined,
-    emirates: emirate ? { in: [emirate] } : undefined,
-    categories: category ? { in: [category] } : undefined,
-    flags: has ? { all: flags } : undefined,
-  });
-  const query = () => JSON.parse(queryJson) as Record<string, unknown>;
-
-  const post = useCallback(
-    async (body: object, signal: AbortSignal) => {
-      const res = await fetch("/api/app/search", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ workspaceId, ...body }), signal });
-      const j = (await res.json().catch(() => ({}))) as { data?: unknown; error?: string; message?: string; retryAfter?: number };
-      if (res.ok) return { ok: true as const, data: j.data };
-      const kind = j.error === "busy" || j.error === "rate_limited" || j.error === "invalid_query" ? (j.error === "invalid_query" ? "invalid" : j.error) : "unavailable";
-      return { ok: false as const, problem: { kind, message: j.message ?? "Search is temporarily unavailable. Your filters are kept: try again in a moment.", retryAfter: j.retryAfter ?? 5 } as Problem };
-    },
-    [workspaceId],
-  );
-
-  // Results first; counts after, separately. A new search cancels the previous one.
-  useEffect(() => {
-    abort.current?.abort();
-    const ctl = new AbortController();
-    abort.current = ctl;
-    (async () => {
-      setLoading(true);
-      setProblem(null);
-      setMore([]);
-      try {
-        const r = await post({ op: "results", query: { ...query(), limit: 25 } }, ctl.signal);
-        if (ctl.signal.aborted) return;
-        if (!r.ok) {
-          setProblem(r.problem);
-          setCountdown(r.problem.retryAfter);
-          return;
-        }
-        setResults(r.data as Results);
-        setLoading(false);
-        setCounts(null);
-        setCountsProblem(false);
-        const c = await post({ op: "counts", query: query(), facets: ["emirate", "category", "flags"] }, ctl.signal);
-        if (ctl.signal.aborted) return;
-        if (c.ok) setCounts(c.data as Counts);
-        else setCountsProblem(true); // counts are optional: results stay on screen
-      } catch (e) {
-        if ((e as Error).name !== "AbortError") setProblem({ kind: "unavailable", message: "We couldn't reach search. Check your connection; your filters are kept.", retryAfter: 5 });
-      } finally {
-        if (!ctl.signal.aborted) setLoading(false);
-      }
-    })();
-    return () => ctl.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- query() is derived from queryJson
-  }, [queryJson, post, attempt]);
-
-  // Retry countdown: one automatic retry when it reaches zero, then the customer decides (no loops).
-  const autoRetried = useRef(false);
-  useEffect(() => {
-    autoRetried.current = false;
-  }, [queryJson]);
-  useEffect(() => {
-    if (!problem || problem.kind === "invalid" || countdown <= 0) return;
-    const t = setTimeout(() => {
-      if (countdown === 1 && !autoRetried.current) {
-        autoRetried.current = true;
-        setAttempt((a) => a + 1);
-      }
-      setCountdown((c) => c - 1);
-    }, 1000);
-    return () => clearTimeout(t);
-  }, [problem, countdown]);
-
-  const loadMore = async () => {
-    const from = results?.nextCursor;
-    if (!from) return;
-    const ctl = new AbortController();
-    const r = await post({ op: "results", query: { ...query(), limit: 25, cursor: from } }, ctl.signal);
-    if (r.ok) {
-      const d = r.data as Results;
-      setMore((m) => [...m, ...d.items]);
-      setResults((x) => (x ? { ...x, nextCursor: d.nextCursor, partial: d.partial } : x));
-    } else setProblem(r.problem);
-  };
-
-  const label = (opts: Option[], id: string | null) => opts.find((o) => o.id === id)?.label ?? id ?? "—";
-  const items = [...(results?.items ?? []), ...more];
+  const columns: Column<LocalHit>[] = [
+    { key: "name", header: "Business", render: (h) => <Link href={`/app/search/${h.id}`} className="font-medium text-brand-green hover:underline">{h.name}</Link> },
+    { key: "category", header: "Category", render: (h) => name(categories, h.primaryNodeId) },
+    { key: "emirate", header: "Emirate", render: (h) => name(emirates, h.emirateCode) },
+    { key: "has", header: "On file", render: (h) => <span className="text-muted">{h.flags.map((f) => name(HAS, f)).join(", ") || "—"}</span> },
+  ];
+  const items = s.page?.items ?? [];
+  const start = (s.pageNumber - 1) * PAGE_SIZE + 1;
+  const filtered = chips.length > 0 || !!q;
+  const one = s.counts?.total.kind === "exact" && s.counts.total.value === 1;
 
   return (
-    <div className="space-y-4">
-      <form
-        role="search"
-        className="flex flex-wrap items-end gap-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          setParam("q", text.trim());
-        }}
-      >
-        <label className="flex min-w-60 flex-1 flex-col gap-1 text-sm">
-          Keywords
-          <input className="rounded border border-line px-3 py-2" value={text} onChange={(e) => setText(e.target.value)} placeholder="Business name or category" maxLength={200} />
-        </label>
-        <label className="flex flex-col gap-1 text-sm">
-          Emirate
-          <select className="rounded border border-line px-3 py-2" value={emirate} onChange={(e) => setParam("emirate", e.target.value)}>
-            <option value="">All emirates</option>
-            {emirates.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-sm">
-          Category
-          <select className="rounded border border-line px-3 py-2" value={category} onChange={(e) => setParam("category", e.target.value)}>
-            <option value="">All categories</option>
-            {categories.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <fieldset className="flex flex-wrap gap-3 text-sm">
-          <legend className="sr-only">Has</legend>
-          {Object.entries(FLAG_LABELS).map(([k, l]) => (
-            <label key={k} className="flex items-center gap-1.5">
-              <input type="checkbox" checked={flags.includes(k)} onChange={(e) => setParam("has", (e.target.checked ? [...flags, k] : flags.filter((f) => f !== k)).join(","))} />
-              Has {l.toLowerCase()}
-            </label>
-          ))}
-        </fieldset>
-      </form>
-
-      {problem && (
-        <Notice tone={problem.kind === "invalid" ? "error" : "warn"} title={problem.kind === "rate_limited" ? "Slow down a little" : problem.kind === "invalid" ? "Check the search" : "Search is busy"}>
-          <p>{problem.message}</p>
-          {problem.kind !== "invalid" && (
-            <p className="mt-2 flex items-center gap-3">
-              <Button size="sm" variant="secondary" disabled={countdown > 0} onClick={() => setAttempt((a) => a + 1)}>
-                {countdown > 0 ? `Try again in ${countdown} s` : "Try again"}
-              </Button>
-            </p>
-          )}
-        </Notice>
-      )}
-
-      <p className="text-sm text-muted" aria-live="polite">
-        {loading ? "Searching…" : counts ? `${countLabel(counts.total)} businesses` : countsProblem ? "Counts are busy right now; results are complete below." : results ? "Counting…" : ""}
-      </p>
-
-      {results && !problem && (
-        <>
-          {!results.exhaustive && <Notice tone="info">Many businesses match these keywords. These results are sorted by name from a large sample: add a word or a filter to narrow them.</Notice>}
-          {items.length === 0 ? (
-            <p className="text-sm">No businesses match. Remove a filter or try other keywords.</p>
-          ) : (
-            <ul className="divide-y divide-line rounded border border-line">
-              {items.map((h) => (
-                <li key={h.id} className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-2.5 text-sm">
-                  <Link href={`/app/search/${h.id}`} className="font-medium text-brand-green hover:underline">
-                    {h.name}
-                  </Link>
-                  <span className="text-muted">
-                    {label(categories, h.primaryNodeId)} · {label(emirates, h.emirateCode)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-          {results.nextCursor && (
-            <Button size="sm" variant="secondary" onClick={loadMore}>
-              {results.partial ? "Keep searching" : "Show more"}
-            </Button>
-          )}
-        </>
-      )}
-    </div>
+    <SearchFrame
+      label="Search local businesses"
+      placeholder="Business name or category"
+      text={text}
+      onText={setText}
+      pending={s.loading}
+      panel={panel}
+      chips={chips}
+      activeFilters={chips.length}
+      onClearAll={clearFilters}
+      summary={s.loading && !s.page ? "Searching…" : s.counts ? `${countLabel(s.counts.total)} ${one ? "business" : "businesses"}` : s.countsProblem ? "Counts are busy right now; the results below are complete." : s.page ? "Counting…" : ""}
+      problem={s.problem}
+      countdown={s.countdown}
+      onRetry={s.retry}
+      notes={
+        s.page && (
+          <>
+            {!s.page.exhaustive && <Notice tone="info">Many businesses match these keywords. These results are sorted by name from a large sample: add a word or a filter to narrow them.</Notice>}
+            {notice && selected.size === 0 && (
+              <p role="status" className="text-sm text-muted">
+                {notice}
+              </p>
+            )}
+          </>
+        )
+      }
+      pagination={{
+        summary: items.length ? `Showing ${start.toLocaleString("en-US")}–${(start + items.length - 1).toLocaleString("en-US")}${s.page?.partial && s.hasNext ? " (this page stopped early to stay fast)" : ""}` : "",
+        previous: { enabled: s.hasPrevious && !s.loading, onClick: s.previous },
+        next: { enabled: s.hasNext && !s.loading, onClick: s.next },
+      }}
+    >
+      <BulkBar count={selected.size} onClear={() => setSelected(new Set())}>
+        <AddToList
+          compact
+          workspaceId={workspaceId}
+          kind="businesses"
+          refs={[...selected].map((id) => `local:${id}`)}
+          lists={lists}
+          onDone={(m) => {
+            setSelected(new Set());
+            setNotice(m);
+          }}
+        />
+      </BulkBar>
+      <DataTable<LocalHit>
+        caption="Businesses matching the search"
+        columns={columns}
+        rows={items}
+        rowKey={(h) => h.id}
+        selection={{ selected, onChange: setSelected, label: (h) => `Select ${h.name}` }}
+        state={s.loading ? { kind: "loading" } : { kind: "ready" }}
+        empty={filtered ? { title: "No businesses match", body: "Remove a filter or try other keywords." } : { title: "No businesses published yet", body: "Local businesses appear here once UAEGTM publishes them." }}
+      />
+    </SearchFrame>
   );
 }

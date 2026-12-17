@@ -5,13 +5,30 @@
 
 import { useId, useState } from "react";
 import { cx } from "@/components/ui";
+import type { CountKind } from "@/lib/search/types";
+import { countLabel } from "./count-label";
 
 export type FacetOption = { id: string; label: string; count?: string };
+type FacetCounts = { kind: CountKind; values: { value: string | null; count: number }[] } | undefined;
+
+/**
+ * A facet's options with the counts for the current search: values that match come first, most
+ * results first; the rest keep their order. `base` is the full list (or, when null, the values the
+ * counts returned, labelled with `label`).
+ */
+export function rankOptions(base: { id: string; label: string }[] | null, counts: FacetCounts, label: (v: string) => string = (v) => v): FacetOption[] {
+  const n = new Map((counts?.values ?? []).map((v) => [v.value ?? "", v.count]));
+  const all = base ?? (counts?.values ?? []).filter((v) => v.value).map((v) => ({ id: v.value!, label: label(v.value!) }));
+  return all
+    .map((o, i) => ({ o, i, k: n.get(o.id) ?? -1 }))
+    .sort((x, y) => y.k - x.k || x.i - y.i)
+    .map(({ o }) => ({ id: o.id, label: o.label, count: n.has(o.id) ? countLabel({ value: n.get(o.id)!, kind: counts!.kind }) : undefined }));
+}
 
 /** One group of filters with a visible title. */
 export function FilterGroup({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
-    <fieldset className="space-y-2 border-t border-line pt-4 first:border-t-0 first:pt-0">
+    <fieldset className="min-w-0 space-y-2 border-t border-line pt-4 first:border-t-0 first:pt-0">
       <legend className="float-left mb-2 w-full text-sm font-semibold">{title}</legend>
       {hint && <p className="clear-both text-xs text-muted">{hint}</p>}
       <div className="clear-both space-y-1.5">{children}</div>
@@ -56,13 +73,13 @@ export function FacetFilter({
           <div key={o.id} className="group flex min-h-8 items-center gap-2 text-sm">
             <label className={cx("flex min-w-0 flex-1 cursor-pointer items-center gap-2", exc && "text-muted line-through")}>
               <input type="checkbox" className="size-4 shrink-0 accent-brand-green" checked={inc} onChange={(e) => onChange(o.id, e.target.checked ? "include" : "off")} />
-              <span className="min-w-0 truncate">{o.label}</span>
+              <span className="min-w-0 truncate" title={o.label}>{o.label}</span>
               {o.count && <span className="ms-auto shrink-0 text-xs text-muted tabular-nums no-underline">{o.count}</span>}
             </label>
             <button
               type="button"
               aria-pressed={exc}
-              aria-label={exc ? `Stop excluding ${o.label}` : `Exclude ${o.label}`}
+              aria-label={exc ? `Excluded ${o.label}` : `Exclude ${o.label}`}
               onClick={() => onChange(o.id, exc ? "off" : "exclude")}
               className={cx("shrink-0 rounded px-1.5 py-0.5 text-xs font-medium", exc ? "bg-danger-tint text-danger" : "text-muted hover:bg-surface hover:text-ink")}
             >
@@ -165,7 +182,7 @@ export function RangeFilter({
   );
   return (
     <fieldset
-      className="space-y-2 border-t border-line pt-4 first:border-t-0 first:pt-0"
+      className="min-w-0 space-y-2 border-t border-line pt-4 first:border-t-0 first:pt-0"
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) apply();
       }}
@@ -226,7 +243,7 @@ export function TextFilter({
     if (n !== value) onApply(n);
   };
   return (
-    <fieldset className="space-y-2 border-t border-line pt-4 first:border-t-0 first:pt-0">
+    <fieldset className="min-w-0 space-y-2 border-t border-line pt-4 first:border-t-0 first:pt-0">
       <legend className="float-left mb-2 w-full text-sm font-semibold">{title}</legend>
       <input
         aria-label={title}

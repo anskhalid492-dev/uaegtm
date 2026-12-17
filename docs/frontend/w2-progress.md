@@ -112,3 +112,18 @@ Status: **In progress on staging** (approved plan: [w2-customer-app-plan.md](w2-
 **No backend changes.**
 
 **Tests:** `npm run check` 489 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 41 passed. New export test: empty history; export 2 companies with no contact fields (quote: 2 records, 0 credits); CSV has header + 2 rows; toast; history row; Details drawer (contents, 0 credits, 1 download, Download again link); Esc closes; 390/768/1280 with axe. The existing export tests (list export with phones, free re-export of an unlocked field, other workspace refused, cross-site refused) still pass on the new dialog.
+
+## W2.7 Local business search and profiles (2026-12-17)
+
+**Built**
+- Local business search on the same search frame, URL filters and search hook as People and Companies (`src/components/search/use-url-filters.ts` now shared by both screens, plus `rankOptions` for facet values). Filters: keywords, **category and emirate with include/exclude** (both lists come from the core database, never hardcoded), and "Has" for every fact the index keeps (website, email, phone, WhatsApp, Instagram and 8 more, the first five shown, "Show all 13"). Results in a `DataTable` with per-page selection and **Add to list** only.
+- **No reveal or export** anywhere for local businesses (the backend has none); the page says contact details are never shown here.
+- Business profile on the detail layout with the record header (category, area and emirate, open / temporarily / permanently closed, Save), an "On file" panel that says plainly that contact details for local businesses aren't shown and can't be revealed or exported, the lists panel, business facts, and opening hours "as published by the source".
+
+**Also fixed:** filter groups couldn't shrink, so a long category name pushed its Exclude button out of view; long names now truncate (full name on hover). The pressed Exclude button's accessible name now matches its visible word ("Excluded Dubai"), which axe flagged (WCAG 2.5.3).
+
+**Test data limit:** synthetic local business data is never published to customers (by design), so the browser tests can't show local results: they check the empty state, filters and URL state, chips, reload, no Reveal/Export, the not-found profile, and the phone/tablet drawer. Results and profiles use the same components already tested with published B2B records.
+
+**No backend changes.**
+
+**Tests:** `npm run check` 489 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 42 passed.

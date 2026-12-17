@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { FeatureState } from "@/components/app/feature-state";
-import { Breadcrumbs, PageHeader, Panel } from "@/components/ui";
+import { RecordHeader } from "@/components/app/record-header";
+import { DetailLayout } from "@/components/patterns";
+import { Panel } from "@/components/ui";
 import { Facts, OnFileList } from "@/components/b2b/profile-parts";
 import { loadBusiness } from "@/lib/b2b/business-load";
 import type { StoredHours } from "@/lib/normalize/compact";
@@ -55,84 +57,23 @@ export default async function BusinessPage({
   const lists = await listContext(core, actor, context.workspace.id, `local:${b.id}`);
   const hours = (b.hours as StoredHours[] | null) ?? [];
   const on = (f: string) => b.flags.includes(f as never);
+  const status = b.businessStatus === "operational" ? "Open" : b.businessStatus === "temporarily_closed" ? "Temporarily closed" : b.businessStatus === "permanently_closed" ? "Permanently closed" : null;
+  const place = [b.placeId ? name.get(b.placeId) : null, emirate?.name_en].filter(Boolean).join(", ");
+  const ref = `local:${b.id}`;
   return (
-    <div className="space-y-6">
-      <Breadcrumbs collapse="parent" items={[{ label: "Local businesses", href: "/app/search" }, { label: b.name }]} />
-      <PageHeader
-        title={b.name}
-        description={
-          [
-            b.categories.map((c) => name.get(c) ?? c).join(", "),
-            [b.placeId ? name.get(b.placeId) : null, emirate?.name_en]
-              .filter(Boolean)
-              .join(", "),
-          ]
-            .filter(Boolean)
-            .join(" · ") || undefined
-        }
-        actions={<SaveButton workspaceId={context.workspace.id} refId={`local:${b.id}`} saved={lists.saved} />}
-      />
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
-          <Panel title="Business">
-            {b.description && (
-              <p className="mb-4 max-w-prose text-sm">{b.description}</p>
-            )}
-            <Facts
-              rows={[
-                [
-                  "Status",
-                  b.businessStatus === "operational"
-                    ? "Open"
-                    : b.businessStatus === "temporarily_closed"
-                      ? "Temporarily closed"
-                      : b.businessStatus === "permanently_closed"
-                        ? "Permanently closed"
-                        : null,
-                ],
-                ["Address", b.address],
-                [
-                  "Website",
-                  b.website ? (
-                    <a
-                      key="w"
-                      href={b.website}
-                      target="_blank"
-                      rel="noopener noreferrer nofollow"
-                      className="text-brand-green hover:underline"
-                    >
-                      {b.website.replace(/^https?:\/\/(www\.)?/, "")}
-                    </a>
-                  ) : null,
-                ],
-              ]}
-            />
-          </Panel>
-          {hours.length > 0 && (
-            <Panel title="Opening hours">
-              <ul className="divide-y divide-line text-sm">
-                {hours.map((h, i) => (
-                  <li key={i} className="flex justify-between gap-4 py-1.5">
-                    <span>{DAYS[h.weekday - 1] ?? ""}</span>
-                    <span className="tabular-nums text-muted">
-                      {h.closed
-                        ? "Closed"
-                        : h.is24h
-                          ? "Open 24 hours"
-                          : `${h.opens ?? "?"}–${h.closes ?? "?"}`}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </Panel>
-          )}
-        </div>
-        <div className="space-y-6">
-          <ProfileLists workspaceId={context.workspace.id} refId={`local:${b.id}`} kind="businesses" inLists={lists.inLists} options={lists.options} />
-          <Panel
-            title="Contact details"
-            description="Locked. Revealing them isn't available yet."
-          >
+    <DetailLayout
+      header={
+        <RecordHeader
+          crumbs={[{ label: "Local businesses", href: "/app/search" }, { label: b.name }]}
+          title={b.name}
+          subtitle={b.categories.map((c) => name.get(c) ?? c).join(", ") || null}
+          facts={[place || null, status]}
+          actions={<SaveButton workspaceId={context.workspace.id} refId={ref} saved={lists.saved} />}
+        />
+      }
+      aside={
+        <>
+          <Panel title="On file" description="Contact details for local businesses aren't shown, and they can't be revealed or exported.">
             <OnFileList
               items={[
                 ["Email", on("email")],
@@ -143,8 +84,40 @@ export default async function BusinessPage({
               ]}
             />
           </Panel>
-        </div>
-      </div>
-    </div>
+          <ProfileLists workspaceId={context.workspace.id} refId={ref} kind="businesses" inLists={lists.inLists} options={lists.options} />
+        </>
+      }
+    >
+      <Panel title="Business">
+        {b.description && <p className="mb-4 max-w-prose text-sm">{b.description}</p>}
+        <Facts
+          rows={[
+            ["Status", status],
+            ["Area", place || null],
+            ["Address", b.address],
+            [
+              "Website",
+              b.website ? (
+                <a key="w" href={b.website} target="_blank" rel="noopener noreferrer nofollow" className="text-brand-green hover:underline">
+                  {b.website.replace(/^https?:\/\/(www\.)?/, "")}
+                </a>
+              ) : null,
+            ],
+          ]}
+        />
+      </Panel>
+      {hours.length > 0 && (
+        <Panel title="Opening hours" description="As published by the source.">
+          <ul className="divide-y divide-line text-sm">
+            {hours.map((h, i) => (
+              <li key={i} className="flex justify-between gap-4 py-1.5">
+                <span>{DAYS[h.weekday - 1] ?? ""}</span>
+                <span className="tabular-nums text-muted">{h.closed ? "Closed" : h.is24h ? "Open 24 hours" : `${h.opens ?? "?"}–${h.closes ?? "?"}`}</span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
+    </DetailLayout>
   );
 }

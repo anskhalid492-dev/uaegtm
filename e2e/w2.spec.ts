@@ -174,3 +174,47 @@ test("W2.1 dashboard: a new workspace sees empty states and real figures, quick 
     await shot(page, `home-${size}`);
   }
 });
+
+test("W2.7 local businesses: shared search frame, URL filters, no reveal or export, at every size", async ({ page }) => {
+  await newCustomer(page, "w2.local@example.com", "Laith Local", "W2 Local Co");
+  await page.setViewportSize(SIZES.desktop);
+  await page.goto("/app/search");
+  await page.waitForLoadState("networkidle");
+  // Synthetic local data is never published to customers, so a fresh environment has none.
+  await expect(page.getByText("No businesses published yet")).toBeVisible();
+  const filters = page.getByRole("complementary", { name: "Filters" });
+  const chips = page.getByRole("group", { name: "Active filters" });
+
+  await filters.getByRole("group", { name: "Emirate" }).getByRole("button", { name: "Exclude Dubai" }).click();
+  await expect(page).toHaveURL(/emirate_not=/);
+  await expect(chips.getByText("Exclude Emirate: Dubai")).toBeVisible();
+  await filters.getByRole("group", { name: "Has" }).getByRole("checkbox", { name: "WhatsApp" }).check();
+  await expect(page).toHaveURL(/has=whatsapp/);
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByText("No businesses match")).toBeVisible();
+  await page.reload();
+  await expect(chips.getByText("Has: WhatsApp")).toBeVisible();
+  // Local businesses have no reveal or export on the server, so none is offered.
+  await expect(page.getByRole("button", { name: /Reveal|Export/ })).toHaveCount(0);
+  await axeClean(page);
+  await shot(page, "local-desktop", false);
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(page).not.toHaveURL(/emirate_not|has=/);
+
+  // A business that isn't published says so.
+  await page.goto("/app/search/loc_000000000000000000000000");
+  await expect(page.getByText("This business isn't available")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Back to Local businesses" })).toBeVisible();
+
+  for (const size of ["tablet", "mobile"] as const) {
+    await page.setViewportSize(SIZES[size]);
+    await page.goto("/app/search?has=website");
+    await page.getByRole("button", { name: /^Filters \(1\)/ }).click();
+    const drawer = page.getByRole("dialog", { name: "Filters" });
+    await expect(drawer.getByRole("checkbox", { name: "Website" })).toBeChecked();
+    await drawer.getByRole("button", { name: "Show results" }).click();
+    await noSideScroll(page);
+    await axeClean(page);
+    await shot(page, `local-${size}`, false);
+  }
+});
