@@ -77,6 +77,9 @@ test("data management: import, checks, profiling, review, taxonomy and geography
   await expect(page.locator("tbody").getByText("Damaged values").first()).toBeVisible();
   await page.getByLabel("Issue").selectOption("damaged_value");
   await page.getByRole("button", { name: "Apply" }).click();
+  // Wait for the filtered page (and its script) before typing: typing into the old page is lost.
+  await expect(page).toHaveURL(/damaged_value/);
+  await page.waitForLoadState("networkidle");
   const item = page.getByRole("row", { name: /International Phone/ });
   // Typing before the page's script has loaded is lost (slow CI): retype until the button is enabled.
   await expect(async () => {

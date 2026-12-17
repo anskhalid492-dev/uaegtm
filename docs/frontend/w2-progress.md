@@ -1,6 +1,6 @@
 # W2 customer application: phase reports
 
-Status: **In progress on staging** (approved plan: [w2-customer-app-plan.md](w2-customer-app-plan.md), C-65, C-66). One section per phase, newest last. Production unchanged.
+Status: **Complete on staging, awaiting founder review** (approved plan: [w2-customer-app-plan.md](w2-customer-app-plan.md), C-65, C-66). One section per phase, newest last. Production unchanged.
 
 ## W2.0 Foundations and navigation (2026-12-17)
 
@@ -153,3 +153,23 @@ Status: **In progress on staging** (approved plan: [w2-customer-app-plan.md](w2-
 **No backend changes.**
 
 **Tests:** `npm run check` 489 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 43 passed. Credits test additions: page source free of the admin's reasons, the admin email and the campaign; "UAEGTM" shown for staff entries; type filter in the URL and Clear. Existing: members see the shared balance and only their own usage; phone layout.
+
+## W2.10 States, accessibility and responsive pass (2026-12-17)
+
+**Data-exposure audit (follow-up to the W2.9 fix).** Every customer page that hands server data to a browser component was checked: workspace switcher, team (members, invitations), workspace settings, account sessions, profiles (contact values come masked from the server), search (list names only), lists and list records (name, detail, link), exports (mapped rows), credits (fixed in W2.9). No other page sends more than it shows. A new browser test makes it a standing check: after an admin action with an internal reason, **every customer page's source** is checked for the admin email and the reason, at three widths.
+
+**New `e2e/w2-states.spec.ts`**
+- Every customer route (home, people, companies, local businesses, lists, a list, exports, credits, settings, team, account, new workspace) at 390, 768 and 1280: a page title, no sideways scrolling, **axe with zero WCAG 2.1 A/AA violations**, no internal data in the source.
+- Shared states: exports switched off (Exports page and dashboard explain it; earlier exports still listed), not found with a way back for person, company, business and list, an empty workspace's empty states on home, lists, exports and credits.
+
+**Also:** the admin data-management test that failed once now waits for the filtered page before typing (the flake was typing into the page before its script had loaded). No admin code changed.
+
+**States covered elsewhere:** suspended workspace and roles/permissions (`e2e/workspaces.spec.ts`), paused spending (`w2.spec.ts`, `b2b.spec.ts`), loading skeletons and search problems with retry (shared search frame; rate limiting and busy answers are unit-tested in `src/lib/search/protect.test.ts` and the limiter tests, since a browser test can't force them reliably).
+
+**No backend changes.**
+
+**Tests:** `npm run check` 489 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 45 passed.
+
+## W2 summary
+
+All eleven phases are on staging. No backend, ledger, billing, Access, secret or production changes; no new APIs. Two pre-existing issues found and fixed on the way: links styled with an undefined colour class (W2.1) and admin reasons / emails in the credits page source (W2.9, approved). Known limitations: on phones, results tables scroll sideways inside their own box (a phone card layout is possible later); local business results can't be shown in browser tests because synthetic local data is never published; the per-attempt download history isn't shown (count and last outcome are).
