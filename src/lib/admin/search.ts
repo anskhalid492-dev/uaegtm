@@ -44,7 +44,7 @@ export const navigationSearchProvider: SearchProvider = {
       subtitle: i.section,
       href: adminHref(i.slug),
       group: "Go to",
-      badge: i.status === "planned" ? `Planned · ${i.phase}` : undefined,
+      badge: i.status === "planned" ? `Planned · ${i.phase}` : i.status === "deferred" ? "Deferred" : undefined,
     }));
   },
 };

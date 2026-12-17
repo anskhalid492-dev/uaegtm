@@ -469,7 +469,7 @@ export function DesignSystemReference() {
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="rounded border border-dashed border-line-strong p-4">
             <ListLayout
-              header={<PageHeader title="List page" description="Header, filters, table, pagination." />}
+              header={<PageHeader level={2} title="List page" description="Header, filters, table, pagination." />}
               filters={<FilterBar chips={<FilterChip label="Emirate" value="Dubai" />} />}
               pagination={<Pagination summary="1–25" previous={{ enabled: false }} next={{ enabled: true, onClick: () => undefined }} />}
             >
@@ -477,7 +477,7 @@ export function DesignSystemReference() {
             </ListLayout>
           </div>
           <div className="rounded border border-dashed border-line-strong p-4">
-            <DetailLayout header={<PageHeader title="Detail page" description="Header, figures, tabs." />} summary={<><StatCard label="People" value="12" /><StatCard label="Lists" value="3" /></>}>
+            <DetailLayout header={<PageHeader level={2} title="Detail page" description="Header, figures, tabs." />} summary={<><StatCard label="People" value="12" /><StatCard label="Lists" value="3" /></>}>
               <SkeletonBlock lines={2} label="Loading detail example" />
             </DetailLayout>
           </div>
@@ -489,7 +489,7 @@ export function DesignSystemReference() {
             </SettingsSection>
           </div>
           <div className="rounded border border-dashed border-line-strong p-4">
-            <FlowLayout steps={<Steps steps={["Details", "Review"]} current={0} label="Example flow steps" />} header={<PageHeader title="Flow page" description="One narrow column." />} actions={<Button size="sm">Continue</Button>}>
+            <FlowLayout steps={<Steps steps={["Details", "Review"]} current={0} label="Example flow steps" />} header={<PageHeader level={2} title="Flow page" description="One narrow column." />} actions={<Button size="sm">Continue</Button>}>
               <SkeletonBlock lines={2} label="Loading flow example" />
             </FlowLayout>
           </div>

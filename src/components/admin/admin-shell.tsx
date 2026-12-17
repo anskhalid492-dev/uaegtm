@@ -106,23 +106,21 @@ export function AdminShell({ email, appEnv, notifications, canSignOut, children 
                 {section.items.map((item) => {
                   const href = adminHref(item.slug);
                   const active = item.slug ? pathname === href || pathname.startsWith(`${href}/`) : pathname === "/admin";
-                  const planned = item.status === "planned";
+                  const planned = item.status !== "available";
+                  const tag = item.status === "deferred" ? "Deferred" : "Later";
                   return (
                     <li key={item.slug || "dashboard"}>
                       <Link
                         href={href}
-                        title={collapsed ? `${item.label}${planned ? ` (planned, ${item.phase})` : ""}` : undefined}
+                        title={collapsed ? `${item.label}${planned ? ` (${tag.toLowerCase()}, ${item.phase})` : ""}` : undefined}
                         aria-current={active ? "page" : undefined}
                         className={`group flex items-center gap-2 rounded px-2 py-1.5 text-sm
                           ${active ? "bg-brand-green-tint font-medium text-brand-green-hover" : planned ? "text-muted hover:bg-white hover:text-ink" : "text-ink hover:bg-white"}
                           ${collapsed ? "lg:justify-center" : ""}`}
                       >
-                        <span
-                          aria-hidden
-                          className={`h-1.5 w-1.5 shrink-0 rounded-full ${planned ? "border border-line-strong" : active ? "bg-brand-green" : "bg-ink/40"}`}
-                        />
+                        <Icon icon={item.icon} className={active ? "text-brand-green" : planned ? "text-subtle" : "text-muted"} />
                         <span className={`flex-1 truncate ${collapsed ? "lg:sr-only" : ""}`}>{item.label}</span>
-                        {planned && <span className={`text-xs text-muted ${collapsed ? "lg:hidden" : ""}`}>Later</span>}
+                        {planned && <span className={`text-xs text-muted ${collapsed ? "lg:hidden" : ""}`}>{tag}</span>}
                       </Link>
                     </li>
                   );

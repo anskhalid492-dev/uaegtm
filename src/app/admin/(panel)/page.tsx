@@ -58,7 +58,7 @@ export default async function AdminDashboard() {
                     {i.status === "available" ? (
                       <StatusBadge tone="ok">Ready</StatusBadge>
                     ) : (
-                      <span className="text-xs text-muted">{i.phase}</span>
+                      <span className="text-xs text-muted">{i.status === "deferred" ? "Deferred" : i.phase}</span>
                     )}
                   </li>
                 ))}

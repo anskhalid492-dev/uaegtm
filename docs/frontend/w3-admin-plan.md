@@ -1,6 +1,6 @@
 # W3 Admin dashboard: audit and implementation plan
 
-Status: **Proposed, awaiting founder approval** (2026-12-17). Audit only: no application code was changed.
+Status: **Confirmed** (C-67, 2026-12-17): all nine recommendations accepted as proposed. Progress: [w3-progress.md](w3-progress.md).
 
 Baseline: staging `29b1bdc` (W2 complete), production `5bd9086`, both confirmed on GitHub; CI and the Cloudflare staging build for `29b1bdc` passed.
 

@@ -12,7 +12,7 @@ describe("admin navigation registry", () => {
       "Data management",
       "Data operations",
       "Customer management",
-      "Finance",
+      "Billing",
       "System",
     ]);
   });
@@ -22,16 +22,24 @@ describe("admin navigation registry", () => {
     expect(new Set(slugs).size).toBe(slugs.length);
   });
 
-  it("every planned item names its roadmap phase and purpose", () => {
+  it("every planned item names its phase; every deferred item names its decision and what to use meanwhile", () => {
     for (const i of allNavItems()) {
       expect(i.purpose.length).toBeGreaterThan(10);
-      if (i.status === "planned") expect(i.phase).toMatch(/^Phase /);
+      if (i.status === "planned") expect(i.phase).toMatch(/^(Phase \d|W\d|Not scheduled$)/);
+      if (i.status === "deferred") {
+        expect(i.phase).toMatch(/^(C-\d+|Not built)$/);
+        expect(i.meanwhile?.length).toBeGreaterThan(20);
+      }
     }
+  });
+
+  it("subscriptions, Dodo Payments and data refresh are never shown as available (C-67 §9)", () => {
+    for (const slug of ["subscriptions", "dodo-payments", "data-refresh"]) expect(findNavItem(slug)?.status).toBe("deferred");
   });
 
   it("only implemented pages are marked available", () => {
     const available = allNavItems().filter((i) => i.status === "available").map((i) => i.slug);
-    expect(available).toEqual(["", "system-health", "data-overview", "data-profiling", "review-queue", "taxonomy", "geography", "local-businesses", "imports", "data-sources", "column-mapping", "duplicates", "jobs", "customers", "workspaces", "data-access", "credits", "settings", "audit-logs", "backups", "launch-controls", "design-system"]);
+    expect(available).toEqual(["", "system-health", "data-overview", "data-profiling", "review-queue", "taxonomy", "geography", "local-businesses", "imports", "data-sources", "column-mapping", "duplicates", "jobs", "customers", "workspaces", "data-access", "credits", "settings", "launch-controls", "audit-logs", "backups", "design-system"]);
     // "Available" must mean a real page exists, not the planned-section fallback.
     for (const slug of available) {
       expect(existsSync(join(__dirname, "../../app/admin/(panel)", slug, "page.tsx")), slug).toBe(true);
@@ -59,7 +67,7 @@ describe("admin navigation registry", () => {
 describe("admin search", () => {
   it("finds sections and labels planned ones", async () => {
     const res = await runSearch([navigationSearchProvider], "security");
-    expect(res[0]).toMatchObject({ title: "Security", href: "/admin/security", badge: "Planned · Phase 2" });
+    expect(res[0]).toMatchObject({ title: "Security", href: "/admin/security", badge: "Planned · Not scheduled" });
   });
 
   it("does not badge available sections", async () => {
