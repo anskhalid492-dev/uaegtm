@@ -82,3 +82,18 @@ Status: **In progress on staging** (approved plan: [w2-customer-app-plan.md](w2-
 **No backend changes.** Ledger, prices, unlock rules, suppression and switches untouched.
 
 **Tests:** `npm run check` 489 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 39 passed. New reveal test: quote shown (2 credits); paused spending → confirmation refused with the server's message and the balance unchanged (10); the price changes to 3 while the dialog is open → confirm shows the changed cost and the new quote, nothing charged; confirm with a **double click** → one charge, balance 10 → 7, value shown with Copy; switches and price restored afterwards.
+
+## W2.5 Saved items and lists (2026-12-17)
+
+**Built**
+- Lists page on the W0 list layout: **New list** button opens a dialog (name, what it holds, share with workspace or keep private); sortable `DataTable` (name, holds, who can see it, records, updated in UAE time); the person's "Saved" lists come first with a Saved badge; "N of 200 lists used" and a clear message at the limit.
+- List page with the record header (breadcrumbs, "N of 10,000 records", visibility, Export list / Rename / Delete for those allowed) and the records in a `DataTable` with **per-page selection**: Remove selected, Export selected and Reveal selected (B2B lists, when switched on and the role allows), plus Remove on each row. Records no longer available say so, are counted, and are left out of reveals and exports by the server.
+- Rename in a dialog, delete behind a confirmation; toasts confirm create, rename and remove. Older / newest-records paging kept (50 per page, newest first).
+
+**Unchanged rules (server):** private lists are the creator's only; rename/delete by the creator or a workspace admin; anyone who can see a list can add and remove records (existing rule, not changed); 200 lists and 10,000 records per list; only published records can be added. These are covered by the existing unit tests in `src/lib/lists/service.test.ts`.
+
+**No backend changes.**
+
+**Tests:** `npm run check` 489 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 40 passed. New list test: empty state and "0 of 200", private list via the dialog ("Only you"), add 3 from search, save from a profile, Saved list first with its badge, select 2 → Remove 2 → 1 left, row Remove → empty state, rename via dialog, 390/768/1280 with axe.
+
+**Note:** the admin data-management browser test failed once in one full run (a 1-second timing check) and passed alone and in the next full run. No admin code changed in this phase; I'm treating it as a pre-existing timing flake to tighten in W2.10.

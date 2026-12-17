@@ -1,60 +1,43 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { EmptyState, PageHeader, Panel } from "@/components/ui";
-import { CreateList } from "@/components/lists/list-manage";
-import { listLists } from "@/lib/lists/service";
+import { NewListButton } from "@/components/lists/list-manage";
+import { ListsTable } from "@/components/lists/lists-table";
+import { ListLayout } from "@/components/patterns";
+import { FeatureState } from "@/components/app/feature-state";
+import { Notice, PageHeader } from "@/components/ui";
+import { listLists, MAX_LISTS_PER_WORKSPACE } from "@/lib/lists/service";
 import { requireActiveWorkspacePage } from "@/lib/workspaces/server";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Lists · UAEGTM" };
 
-const KIND: Record<string, string> = { people: "People", companies: "Companies", businesses: "Local businesses" };
-const DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Dubai" });
-
+// Lists this person can see in the workspace: their own private lists, every shared list, and their
+// "Saved" lists (one per kind, made the first time they save something).
 export default async function ListsPage() {
   const { core, context, actor } = await requireActiveWorkspacePage();
   const r = await listLists(core, actor, context.workspace.id);
   const lists = r.ok ? r.lists : [];
+  const own = lists.filter((l) => !l.system).length;
+  const full = own >= MAX_LISTS_PER_WORKSPACE;
   return (
-    <div className="space-y-6">
-      <PageHeader title="Lists" description="Your saved records and the lists you keep with your workspace. Lists hold references only: if a record is removed, it shows as no longer available." />
-      <Panel title="New list">
-        <CreateList workspaceId={context.workspace.id} />
-      </Panel>
-      <Panel title={`Lists (${lists.length})`}>
-        {lists.length === 0 ? (
-          <EmptyState title="No lists yet" body="Save a record from its profile, or select results in People or Companies and add them to a list." />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="text-muted">
-                <tr>
-                  <th className="py-2 pr-4 font-medium">Name</th>
-                  <th className="py-2 pr-4 font-medium">Holds</th>
-                  <th className="py-2 pr-4 font-medium">Who can see it</th>
-                  <th className="py-2 pr-4 text-right font-medium">Records</th>
-                  <th className="py-2 font-medium">Updated</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {lists.map((l) => (
-                  <tr key={l.id}>
-                    <td className="py-2 pr-4">
-                      <Link href={`/app/lists/${l.id}`} className="font-medium text-brand-green hover:underline">
-                        {l.name}
-                      </Link>
-                    </td>
-                    <td className="py-2 pr-4">{KIND[l.kind]}</td>
-                    <td className="py-2 pr-4">{l.visibility === "workspace" ? "Workspace" : "Only me"}</td>
-                    <td className="py-2 pr-4 text-right tabular-nums">{l.itemCount.toLocaleString("en-US")}</td>
-                    <td className="py-2 text-muted">{DATE.format(new Date(l.updatedAt))}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Panel>
-    </div>
+    <ListLayout
+      header={
+        <PageHeader
+          title="Lists"
+          description={`Your saved records and the lists you keep with your workspace. Lists hold references only: if a record is removed, it shows as no longer available. ${own.toLocaleString("en-US")} of ${MAX_LISTS_PER_WORKSPACE} lists used.`}
+          actions={<NewListButton workspaceId={context.workspace.id} disabled={full} />}
+        />
+      }
+    >
+      {full && (
+        <Notice tone="info" title="List limit reached">
+          This workspace has {MAX_LISTS_PER_WORKSPACE} lists. Delete one you no longer need to make a new one.
+        </Notice>
+      )}
+      {!r.ok ? (
+        <FeatureState kind="unavailable" what="lists" />
+      ) : (
+        <ListsTable lists={lists.map((l) => ({ id: l.id, name: l.name, kind: l.kind, shared: l.visibility === "workspace", saved: l.system === "saved", mine: l.mine, items: l.itemCount, updatedAt: l.updatedAt }))} />
+      )}
+    </ListLayout>
   );
 }

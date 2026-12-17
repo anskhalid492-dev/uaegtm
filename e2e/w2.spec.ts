@@ -73,8 +73,9 @@ test("W2.0 detail pages: breadcrumbs on desktop, a back link on phones, and a cl
   await newCustomer(page, "w2.crumbs@example.com", "Bilal Crumbs", "W2 Crumbs Co");
   await page.setViewportSize(SIZES.desktop);
   await page.goto("/app/lists");
-  await page.getByLabel("Name", { exact: true }).fill("Abu Dhabi prospects");
-  await page.getByRole("button", { name: "Create list" }).click();
+  await page.getByRole("button", { name: "New list" }).click();
+  await page.getByRole("dialog", { name: "New list" }).getByLabel("Name", { exact: true }).fill("Abu Dhabi prospects");
+  await page.getByRole("dialog", { name: "New list" }).getByRole("button", { name: "Create list" }).click();
   await page.getByRole("link", { name: "Abu Dhabi prospects" }).click();
   await expect(page.getByRole("heading", { name: "Abu Dhabi prospects", level: 1 })).toBeVisible();
   const crumbs = page.getByRole("main").getByRole("navigation", { name: "Breadcrumb" });
@@ -146,8 +147,9 @@ test("W2.1 dashboard: a new workspace sees empty states and real figures, quick 
 
   // A list made here shows up on the dashboard.
   await page.goto("/app/lists");
-  await page.getByLabel("Name", { exact: true }).fill("Sharjah logistics");
-  await page.getByRole("button", { name: "Create list" }).click();
+  await page.getByRole("button", { name: "New list" }).click();
+  await page.getByRole("dialog", { name: "New list" }).getByLabel("Name", { exact: true }).fill("Sharjah logistics");
+  await page.getByRole("dialog", { name: "New list" }).getByRole("button", { name: "Create list" }).click();
   await expect(page.getByRole("link", { name: "Sharjah logistics" })).toBeVisible();
   await page.goto("/app");
   await expect(page.getByRole("link", { name: "Sharjah logistics" })).toBeVisible();

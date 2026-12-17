@@ -1,18 +1,23 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { FeatureState } from "@/components/app/feature-state";
-import { Breadcrumbs, EmptyState, PageHeader, Panel } from "@/components/ui";
+import { RecordHeader } from "@/components/app/record-header";
 import { ExportButton } from "@/components/b2b/export";
-import { ListActions, RemoveItem } from "@/components/lists/list-manage";
+import { ListActions, ListItems } from "@/components/lists/list-manage";
 import { dataAccessFor } from "@/lib/access/server";
 import { resolveRefs, type Resolved } from "@/lib/lists/resolve";
-import { listItems } from "@/lib/lists/service";
+import { listItems, MAX_ITEMS_PER_LIST } from "@/lib/lists/service";
 import { privacyGuard, searchEnv } from "@/lib/search/env";
+import { can } from "@/lib/workspaces/authz";
 import { requireActiveWorkspacePage } from "@/lib/workspaces/server";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "List · UAEGTM" };
 
+const KIND = { people: "People", companies: "Companies", businesses: "Local businesses" } as const;
+
+// One list, 50 records per page (newest first). Each reference is resolved against what is published
+// now: removed, unpublished or suppressed records show as "no longer available", never their details.
 export default async function ListPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ after?: string }> }) {
   const [{ id }, { after }] = await Promise.all([params, searchParams]);
   const { core, context, actor } = await requireActiveWorkspacePage();
@@ -28,51 +33,54 @@ export default async function ListPage({ params, searchParams }: { params: Promi
   }
   const l = r.list;
   const access = await dataAccessFor(core);
-  const exportable = access.exports && l.itemCount > 0 && (l.kind === "people" || l.kind === "companies");
+  const b2b = l.kind === "people" || l.kind === "companies";
+  const canExport = access.exports && can(context.role, "exports.create");
+  const exportable = canExport && l.itemCount > 0 && b2b;
+  const unavailable = items?.filter((it) => "unavailable" in it).length ?? 0;
   return (
-    <div className="space-y-6">
-      <Breadcrumbs collapse="parent" items={[{ label: "Lists", href: "/app/lists" }, { label: l.name }]} />
-      <PageHeader title={l.name} description={`${l.itemCount.toLocaleString("en-US")} records · ${l.visibility === "workspace" ? "Shared with your workspace" : "Only you can see this list"}`} actions={
+    <div className="max-w-[1200px] space-y-6">
+      <RecordHeader
+        crumbs={[{ label: "Lists", href: "/app/lists" }, { label: l.name }]}
+        title={l.name}
+        subtitle={`${l.itemCount.toLocaleString("en-US")} of ${MAX_ITEMS_PER_LIST.toLocaleString("en-US")} records · ${l.visibility === "workspace" ? "Shared with your workspace" : "Only you can see this list"}`}
+        facts={[KIND[l.kind], l.system === "saved" ? "Your saved records" : null]}
+        actions={
           exportable || l.canManage ? (
-            <div className="flex flex-wrap items-center gap-2">
-              {exportable && <ExportButton workspaceId={ws} kind={l.kind as "people" | "companies"} listId={l.id} />}
+            <>
+              {exportable && <ExportButton workspaceId={ws} kind={l.kind as "people" | "companies"} listId={l.id} label="Export list as CSV" />}
               {l.canManage && <ListActions workspaceId={ws} listId={l.id} name={l.name} />}
-            </div>
+            </>
           ) : undefined
         }
       />
-      <Panel>
-        {items === null ? (
-          <FeatureState kind="unavailable" what="list" />
-        ) : items.length === 0 ? (
-          <EmptyState title="This list is empty" body="Add records from search results or from a profile." />
-        ) : (
-          <ul className="divide-y divide-line text-sm">
-            {items.map((it) => (
-              <li key={it.ref} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                {"unavailable" in it ? (
-                  <span className="text-muted">No longer available</span>
-                ) : (
-                  <span>
-                    <Link href={it.href} className="font-medium text-brand-green hover:underline">
-                      {it.name}
-                    </Link>
-                    {it.detail && <span className="text-muted"> · {it.detail}</span>}
-                  </span>
-                )}
-                <RemoveItem workspaceId={ws} listId={l.id} refId={it.ref} />
-              </li>
-            ))}
-          </ul>
-        )}
-        {r.next && (
-          <p className="mt-3 text-sm">
-            <Link href={`/app/lists/${l.id}?after=${encodeURIComponent(r.next)}`} className="text-brand-green hover:underline">
-              Older records →
+      {items === null ? (
+        <FeatureState kind="unavailable" what="list" />
+      ) : (
+        <>
+          {unavailable > 0 && (
+            <p className="text-sm text-muted">
+              {unavailable.toLocaleString("en-US")} {unavailable === 1 ? "record on this page is" : "records on this page are"} no longer available. They&rsquo;re left out of reveals and exports.
+            </p>
+          )}
+          <ListItems workspaceId={ws} listId={l.id} kind={l.kind} rows={items} can={{ reveal: access.reveals && can(context.role, "credits.use"), export: canExport }} />
+        </>
+      )}
+      {(after || r.next) && (
+        <nav aria-label="Pagination" className="flex flex-wrap justify-between gap-3 text-sm">
+          {after ? (
+            <Link href={`/app/lists/${l.id}`} className="font-medium text-brand-green hover:underline">
+              Back to the newest records
             </Link>
-          </p>
-        )}
-      </Panel>
+          ) : (
+            <span />
+          )}
+          {r.next && (
+            <Link href={`/app/lists/${l.id}?after=${encodeURIComponent(r.next)}`} className="font-medium text-brand-green hover:underline">
+              Older records
+            </Link>
+          )}
+        </nav>
+      )}
     </div>
   );
 }

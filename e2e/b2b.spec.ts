@@ -139,7 +139,7 @@ test("synthetic B2B: publish as preview, search, open profiles, save and build a
   await page.getByRole("link", { name: "Lists", exact: true }).click();
   await expect(page.getByRole("link", { name: "Saved people" })).toBeVisible();
   await page.getByRole("link", { name: "Dubai targets" }).click();
-  await expect(page.getByText("3 records")).toBeVisible();
+  await expect(page.getByText("3 of 10,000 records", { exact: false })).toBeVisible();
   await expect(page.getByRole("link", { name })).toBeVisible();
   await axe(page);
 
@@ -264,7 +264,7 @@ test("synthetic B2B: publish as preview, search, open profiles, save and build a
   // A list of people, names only (no contact fields): free.
   await page.goto("/app/lists");
   await page.getByRole("link", { name: "Dubai targets" }).click();
-  await page.getByRole("button", { name: "Export CSV" }).click();
+  await page.getByRole("button", { name: "Export list as CSV" }).click();
   const exp = page.getByRole("dialog", { name: "Export to CSV" });
   await exp.getByLabel("Emails").uncheck();
   await expect(exp.getByText("0 credits", { exact: true })).toBeVisible();
@@ -656,4 +656,78 @@ test("W2.4 reveal: quote first, a changed price is asked again, one charge, paus
   await admin.getByLabel("Reveals on").uncheck();
   await admin.getByRole("button", { name: "Save settings" }).click();
   await expect(admin.getByText("Saved. Changes apply to the next request.")).toBeVisible();
+});
+
+// W2.5: lists on W0: new list dialog, sortable lists table with "Saved" lists, a list's records with
+// per-page selection, bulk remove and single remove, record count against the limit.
+test("W2.5 lists: create a private list, add from search, select and remove, saved lists first", async ({ page }) => {
+  test.setTimeout(180_000);
+  await newCustomer(page, "lists2@b2b.example", "Layla Lists", "B2B Lists Two");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/app/lists");
+  await expect(page.getByText("No lists yet")).toBeVisible();
+  await expect(page.getByText("0 of 200 lists used", { exact: false })).toBeVisible();
+
+  // A private list.
+  await page.getByRole("button", { name: "New list" }).click();
+  const dlg = page.getByRole("dialog", { name: "New list" });
+  await dlg.getByLabel("Name", { exact: true }).fill("Private prospects");
+  await dlg.getByRole("checkbox", { name: "Share with my workspace" }).uncheck();
+  await axe(page);
+  await dlg.getByRole("button", { name: "Create list" }).click();
+  await expect(page.getByText('Created "Private prospects"')).toBeVisible();
+  await expect(page.getByRole("row", { name: /Private prospects/ })).toContainText("Only you");
+
+  // Add three people from search, and save one from its profile (makes the "Saved people" list).
+  await page.goto("/app/people");
+  await settled(page);
+  for (const i of [0, 1, 2]) await page.locator("tbody tr").nth(i).getByRole("checkbox").check();
+  await page.getByLabel("List").selectOption({ label: "Private prospects" });
+  await page.getByRole("button", { name: "Add 3" }).click();
+  await expect(page.getByText("Added 3.")).toBeVisible();
+  await page.locator("tbody tr").first().getByRole("link").first().click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+
+  // Saved lists come first and are marked.
+  await page.goto("/app/lists");
+  const first = page.locator("tbody tr").first();
+  await expect(first).toContainText("Saved people");
+  await expect(first).toContainText("Saved");
+  await axe(page);
+  if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/w2-lists-desktop.png" });
+
+  // The list: three records; select two and remove them; then remove the last one from its row.
+  await page.getByRole("link", { name: "Private prospects" }).click();
+  await expect(page.getByText("3 of 10,000 records", { exact: false })).toBeVisible();
+  const rows = page.locator("tbody tr");
+  await expect(rows).toHaveCount(3);
+  await rows.nth(0).getByRole("checkbox").check();
+  await rows.nth(1).getByRole("checkbox").check();
+  await expect(page.getByRole("region", { name: "Selected records" })).toContainText("2 selected on this page");
+  await axe(page);
+  if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/w2-list-detail-desktop.png" });
+  await page.getByRole("button", { name: "Remove 2" }).click();
+  await expect(page.getByText("Removed 2 records")).toBeVisible();
+  await expect(rows).toHaveCount(1);
+  await rows.first().getByRole("button", { name: /^Remove .* from this list$/ }).click();
+  await expect(page.getByText("This list is empty")).toBeVisible();
+
+  // Rename (the creator may) through the dialog.
+  await page.getByRole("button", { name: "Rename" }).click();
+  const rename = page.getByRole("dialog", { name: "Rename list" });
+  await rename.getByLabel("List name").fill("Private prospects (old)");
+  await rename.getByRole("button", { name: "Save name" }).click();
+  await expect(page.getByRole("heading", { name: "Private prospects (old)", level: 1 })).toBeVisible();
+
+  for (const [name, size] of [
+    ["tablet", { width: 768, height: 1024 }],
+    ["mobile", { width: 390, height: 844 }],
+  ] as const) {
+    await page.setViewportSize(size);
+    await page.goto("/app/lists");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await axe(page);
+    if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: `test-results/w2-lists-${name}.png` });
+  }
 });
