@@ -40,6 +40,15 @@ describe("migrations", () => {
       "admin_notes", // workspaces (0008)
       "app_settings",
       "backup_runs",
+      "billing_disputes", // 0021
+      "billing_events", // 0021
+      "billing_orders", // 0021
+      "billing_packs", // 0021
+      "billing_payments", // 0021
+      "billing_prices", // 0021
+      "billing_refunds", // 0021
+      "billing_review_decisions", // 0021
+      "billing_reviews", // 0021
       "category_mappings", // 0013
       "credit_accounts", // credits (0009)
       "credit_actions",

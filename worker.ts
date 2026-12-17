@@ -6,6 +6,8 @@
 import { default as handler } from "./.open-next/worker.js";
 import { cleanupAuth } from "./src/lib/auth/cleanup";
 import { expireExports } from "./src/lib/b2b/export-expiry";
+import { reconcileBilling } from "./src/lib/billing/core";
+import { billingDeps, type BillingEnv } from "./src/lib/billing/env";
 import { sweepCredits } from "./src/lib/credits/ledger";
 import { journalPending, replayJournal, type JournalStore } from "./src/lib/privacy/journal";
 import { getPolicies } from "./src/lib/credits/settings";
@@ -52,6 +54,13 @@ export default {
           expireExports(db)
             .then((r) => (r.expired || r.interrupted) && console.log("export expiry", r))
             .catch((e) => console.error("export expiry failed", { error: String(e) })),
+        );
+      // Billing (Phase 4.1): stuck events and open orders re-checked with the provider (test mode only).
+      if (db)
+        ctx.waitUntil(
+          reconcileBilling(billingDeps(env as unknown as BillingEnv))
+            .then((r) => (r.events || r.orders) && console.log("billing reconciliation", r))
+            .catch((e) => console.error("billing reconciliation failed", { error: String(e) })),
         );
       // Privacy (ADR-0008): re-apply any suppression the database is missing (e.g. after a restore).
       const files = (env as unknown as { FILES?: JournalStore }).FILES;

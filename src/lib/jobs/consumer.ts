@@ -1,3 +1,5 @@
+import { processEvent } from "@/lib/billing/core";
+import { billingDeps, type BillingEnv } from "@/lib/billing/env";
 import type { JobMessage } from "./types";
 
 // Runs in the Worker's `queue` handler (see worker.ts at the repo root).
@@ -15,6 +17,12 @@ export async function handleJobBatch(
         case "health.ping":
           if (!latestPing || msg.body.sentAt > latestPing) latestPing = msg.body.sentAt;
           break;
+        case "billing.event": {
+          const r = await processEvent(billingDeps(env as unknown as BillingEnv), msg.body.eventRowId);
+          // A failed event stays stored; the reconciliation cron retries it (up to 5 attempts).
+          if (r.status === "failed") console.warn("billing event failed", { eventRowId: msg.body.eventRowId, detail: r.detail });
+          break;
+        }
         case "enrich.company":
         case "verify.email":
           // Not implemented yet: leave on the queue's retry path so nothing is lost.

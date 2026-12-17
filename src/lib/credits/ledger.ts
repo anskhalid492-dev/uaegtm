@@ -250,6 +250,8 @@ export type GrantInput = {
   reason: string;
   idempotencyKey: string;
   audit?: { email: string; ip?: string | null };
+  /** Statements committed in the same transaction as the grant (billing: the payment row). Not run on a replay. */
+  extra?: (ids: { entryId: string; lotId: string; at: string }) => DbStatement[];
 };
 
 /** Adds an allocation (lot). Used by admins now, by trials and billing later. */
@@ -288,7 +290,10 @@ export async function grant(core: Db, g: GrantInput): Promise<Ok<{ entryId: stri
           moves: [{ lotId, amount: g.credits }],
         },
       ],
-      after: g.audit ? auditAfter(core, g.audit, "credits.granted", g.workspaceId, { credits: g.credits, source: g.source, expiresAt: g.expiresAt, campaign, reason: g.reason.trim(), entryId }, s.at) : undefined,
+      after: () => [
+        ...(g.audit ? auditAfter(core, g.audit, "credits.granted", g.workspaceId, { credits: g.credits, source: g.source, expiresAt: g.expiresAt, campaign, reason: g.reason.trim(), entryId }, s.at)() : []),
+        ...(g.extra ? g.extra({ entryId, lotId, at: s.at }) : []),
+      ],
       result: { entryId, lotId, balanceAfter: s.account.balance + g.credits - s.lots.filter((l) => due(l, s.at)).reduce((n, l) => n + l.remaining, 0) },
     }),
     (e) => ({ entryId: e.id, lotId: "", balanceAfter: e.balance_after }),
@@ -781,6 +786,79 @@ export async function changeExpiry(core: Db, a: { email: string; ip?: string | n
     },
     (e) => ({ entryId: e.id }),
   );
+}
+
+// ---------- partial take-back (billing review decisions, B4 / C-60) ----------
+
+/**
+ * Takes up to `credits` back from ONE allocation, after an admin approved a billing review
+ * (refund or lost dispute). Same guarantees as revokeLot: never more than what is left in the
+ * allocation, the rest recorded as a shortfall, never negative, one atomic batch. The allocation
+ * stays open (a partial refund leaves the rest of the purchase spendable). `extra` statements
+ * (the decision row, review closure) commit in the same transaction.
+ */
+export async function takeBackCredits(
+  core: Db,
+  a: { email: string; ip?: string | null },
+  /** The workspace the caller expects; refused if the allocation belongs to another (isolation). */
+  workspaceId: string,
+  lotId: string,
+  credits: number,
+  reason: unknown,
+  idempotencyKey: string,
+  extra: (ids: { entryId: string; taken: number; shortfall: number; at: string }) => DbStatement[] = () => [],
+) {
+  if (!reasonOk(reason)) return creditFail("invalid", "Give a reason (3 to 500 characters).");
+  if (!isInt(credits, 1, 10_000_000)) return creditFail("invalid", "Credits must be a whole number from 1 to 10,000,000.");
+  const lot = await core.prepare("SELECT id, workspace_id, granted, status FROM credit_lots WHERE id = ?").bind(lotId).first<{ id: string; workspace_id: string; granted: number; status: string }>();
+  if (!lot || lot.workspace_id !== workspaceId) return creditFail("not_found", "Allocation not found.", 404);
+  const ws = lot.workspace_id;
+  const hash = await requestHash({ op: "take_back", ws, lotId, credits });
+  const entryId = newId();
+  const r = await run(
+    core,
+    ws,
+    idempotencyKey,
+    hash,
+    async (s) => {
+      // An expired or closed allocation has nothing left: the whole amount is a shortfall.
+      const l = s.lots.find((x) => x.id === lotId && !due(x, s.at));
+      const taken = Math.min(credits, l?.remaining ?? 0);
+      const shortfall = credits - taken;
+      const at = s.at;
+      return {
+        entries: [
+          {
+            id: entryId,
+            type: "reversal",
+            amount: -taken,
+            actor: admin(a.email),
+            key: idempotencyKey,
+            hash,
+            lotId,
+            reason: reason.trim(),
+            detail: { requested: credits, taken, unrecovered: shortfall },
+            moves: taken > 0 ? [{ lotId, amount: -taken }] : [],
+          },
+        ],
+        after: () => [
+          ...(shortfall > 0
+            ? [core.prepare("INSERT INTO credit_shortfalls (id, workspace_id, lot_id, entry_id, amount, reason, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(newId(), ws, lotId, entryId, shortfall, reason.trim(), at)]
+            : []),
+          auditStatement(core, { actor: a.email, action: "credits.taken_back", targetType: "workspace", targetId: ws, ip: a.ip, detail: { lotId, requested: credits, taken, shortfall, reason: reason.trim() } }, at),
+          ...extra({ entryId, taken, shortfall, at }),
+        ],
+        result: { entryId, taken, shortfall },
+      };
+    },
+    (e) => ({ entryId: e.id, taken: -e.amount, shortfall: 0 }),
+  );
+  // Replay: report the shortfall recorded the first time (read only).
+  if (r.ok && "replayed" in r && r.replayed) {
+    const sf = await core.prepare("SELECT COALESCE(SUM(amount), 0) AS n FROM credit_shortfalls WHERE entry_id = ?").bind(r.entryId).first<{ n: number }>();
+    return { ...r, shortfall: sf?.n ?? 0 };
+  }
+  return r;
 }
 
 // ---------- account flags (not ledger entries; audit-logged) ----------

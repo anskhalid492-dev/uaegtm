@@ -5,6 +5,8 @@
 import type { Db } from "@/lib/db/types";
 import type { LaunchControls } from "@/lib/launch/controls";
 import { maybeGrantTrial } from "@/lib/credits/trials";
+import type { BillingDeps } from "@/lib/billing/core";
+import { startCheckout, type Limiter } from "@/lib/billing/orders";
 import { canCreateWorkspace } from "./access";
 import { confirmExport, previewExport } from "@/lib/b2b/exports";
 import { confirmReveal, previewReveal, type RevealDeps } from "@/lib/b2b/reveals";
@@ -35,6 +37,8 @@ export type ActionDeps = {
   listsExists?: () => Promise<Exists>;
   /** Reveals: product databases, contact keys and the privacy service. Built lazily by the route; fails closed. */
   revealDeps?: () => Promise<RevealDeps>;
+  /** Billing (Phase 4.1, test mode only): providers from Worker secrets and the request origin. */
+  billing?: () => Promise<{ deps: BillingDeps & { checkoutLimiter?: Limiter }; origin: string }>;
 };
 
 export type ActionResult = { ok: true; [k: string]: unknown } | Fail;
@@ -154,6 +158,15 @@ export async function runAction(core: Db, actor: Actor, raw: unknown, deps: Acti
       const r = b.action === "export.preview" ? await previewExport(rd, actor, ws, sel) : await confirmExport(rd, actor, ws, sel, b.token, b.idempotencyKey);
       if (!r.ok) return { ok: false, status: (r.status === 402 ? 409 : r.status === 410 ? 409 : r.status) as Fail["status"], error: r.message, code: r.code, ...("quote" in r && r.quote ? { quote: r.quote } : {}) } as Fail;
       return r as ActionResult;
+    }
+    case "billing.checkout": {
+      // Owner-only (billing.manage), gated, rate limited and test mode only: all inside startCheckout.
+      if (!deps.billing) return fail(400, "Payments aren't available here.");
+      const bd = await deps.billing();
+      const r = await startCheckout(bd.deps, { actor }, ws, { packId: b.packId, idempotencyKey: b.idempotencyKey }, bd.origin);
+      if (!r.ok) return { ok: false, status: r.status as Fail["status"], error: r.error, code: r.code } as Fail;
+      // The customer sees only "redirecting to payment"; credits appear after verification (P4-1).
+      return { ok: true, orderId: r.orderId, url: r.url };
     }
     default:
       return fail(400, "Unknown action.");

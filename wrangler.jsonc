@@ -112,7 +112,11 @@
       "migrations": [{ "tag": "v1-search-limiter", "new_sqlite_classes": ["SearchLimiter"] }],
       "ratelimits": [
         { "name": "SEARCH_USER_LIMIT", "namespace_id": "3201", "simple": { "limit": 40, "period": 10 } },
-        { "name": "SEARCH_WORKSPACE_LIMIT", "namespace_id": "3202", "simple": { "limit": 150, "period": 10 } }
+        { "name": "SEARCH_WORKSPACE_LIMIT", "namespace_id": "3202", "simple": { "limit": 150, "period": 10 } },
+        // Billing (Phase 4.1, staging only): webhook requests per IP, checkout starts per workspace.
+        // Approximate, per location (Cloudflare docs); the database's idempotency is the real guard.
+        { "name": "BILLING_WEBHOOK_LIMIT", "namespace_id": "3203", "simple": { "limit": 120, "period": 60 } },
+        { "name": "BILLING_CHECKOUT_LIMIT", "namespace_id": "3204", "simple": { "limit": 10, "period": 60 } }
       ],
       "d1_databases": [
         {

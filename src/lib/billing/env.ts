@@ -1,0 +1,46 @@
+// Builds billing dependencies from the Worker environment. Secrets come only from Worker secrets
+// (B9); live keys are refused (assertTestKey). A missing secret means that provider is unavailable.
+import type { Db } from "@/lib/db/types";
+import type { BillingDeps } from "./core";
+import type { Limiter } from "./orders";
+import type { BillingProvider } from "./provider";
+import { assertTestKey, type Provider } from "./settings";
+import { stripeProvider } from "./stripe";
+
+export type BillingEnv = {
+  DB: Db;
+  APP_ENV?: string;
+  STRIPE_SECRET_KEY?: string;
+  STRIPE_WEBHOOK_SECRET?: string;
+  /** Previous webhook secret, kept during a rotation only. */
+  STRIPE_WEBHOOK_SECRET_PREVIOUS?: string;
+  BILLING_WEBHOOK_LIMIT?: Limiter;
+  BILLING_CHECKOUT_LIMIT?: Limiter;
+  JOBS?: { send(m: unknown): Promise<void> };
+};
+
+export function billingDeps(env: BillingEnv): BillingDeps & { checkoutLimiter?: Limiter } {
+  const providers: Partial<Record<Provider, BillingProvider>> = {};
+  const stripe = assertTestKey(env.STRIPE_SECRET_KEY, env.APP_ENV);
+  if (stripe.ok) providers.stripe = stripeProvider(stripe.key);
+  return { core: env.DB, appEnv: env.APP_ENV, providers, checkoutLimiter: env.BILLING_CHECKOUT_LIMIT };
+}
+
+/** Webhook signing secrets for a provider: current first, then the previous one during rotation. */
+export function webhookSecrets(env: BillingEnv, provider: Provider): string[] {
+  if (provider === "stripe") return [env.STRIPE_WEBHOOK_SECRET, env.STRIPE_WEBHOOK_SECRET_PREVIOUS].filter((s): s is string => typeof s === "string" && s.startsWith("whsec_"));
+  return [];
+}
+
+/** Which secrets are set (never their values), for Admin → System health and the billing admin. */
+export function billingSecretStatus(env: BillingEnv) {
+  const key = assertTestKey(env.STRIPE_SECRET_KEY, env.APP_ENV);
+  return {
+    stripe: {
+      apiKey: key.ok ? "set" : key.code === "live_key_refused" ? "refused_live_key" : "not_set",
+      webhookSecret: env.STRIPE_WEBHOOK_SECRET ? "set" : "not_set",
+      previousWebhookSecret: env.STRIPE_WEBHOOK_SECRET_PREVIOUS ? "set" : "not_set",
+    },
+    dodo: { apiKey: "not_set", webhookSecret: "not_set" },
+  };
+}

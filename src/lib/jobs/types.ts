@@ -3,4 +3,6 @@
 export type JobMessage =
   | { type: "health.ping"; sentAt: string }
   | { type: "enrich.company"; companyId: string }
-  | { type: "verify.email"; personId: string };
+  | { type: "verify.email"; personId: string }
+  // Billing (Phase 4.1): our stored webhook event id only, never provider payloads.
+  | { type: "billing.event"; eventRowId: string };

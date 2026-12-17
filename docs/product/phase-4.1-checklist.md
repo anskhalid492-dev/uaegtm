@@ -10,19 +10,19 @@ Standing rules:
 - no subscriptions;
 - **no Cloudflare Access change without the founder's confirmation immediately before**.
 
-## 4.1a Billing core
-- [ ] Migration: packs and test prices (versioned, `kind`), orders, payments, refunds, disputes, webhook events (metadata only), reviews, append-only review decisions (triggers), upgrade test with data
-- [ ] Settings: billing switch per environment (off), providers enabled and default, live lock `BILLING_LIVE_APPROVED = false`, live-key refusal
-- [ ] Test packs 100 / 500 / 1,000 credits, test AED prices, always labelled test (P4-7)
-- [ ] Order creation action (`billing.manage`, launch controls, switch, rate limit, idempotency); no customer email or name sent to providers (P4-5)
-- [ ] Webhook endpoints with every check in proposal §7.1 (405, 415, 413, 400 signature, stale, malformed, mode mismatch, duplicate no-op), per-IP limit, build-time guard on the route folder
-- [ ] Queue processing: re-fetch payment; verify payment, order, workspace, amount, currency, environment; grant with key `billing:<provider>:<payment id>` (P4-1)
-- [ ] Reconciliation on the 15-minute cron
-- [ ] Refunds and disputes → review actions; dispute opened → spending block (B5)
-- [ ] Take-back calculation on cumulative totals, rounded down (P4-2)
-- [ ] Review decisions: approve / reduce / dismiss with reason, append-only trail, approved ≤ proposed (P4-3); partial take-back admin operation (B4)
-- [ ] Admin-only server endpoint to start a staging test purchase (no UI)
-- [ ] Tests: unit, real D1 engine (concurrency, shortfall, triggers, upgrade), server-level end to end with a fake signed provider
+## 4.1a Billing core (C-61, C-62) — draft complete, tested, uncommitted until founder review
+- [x] Migration 0021: packs and test prices (versioned, append-only, test-only CHECK), orders (test-only CHECK), payments, refunds, disputes, webhook events (metadata only), reviews (incl. `unmatched`), append-only review decisions (triggers); upgrade test with data on real D1
+- [x] Settings: billing switch (off), providers enabled and default, live lock `BILLING_LIVE_APPROVED = false`, live-key refusal; production/unknown environments locked
+- [x] Test packs 100 / 500 / 1,000 credits, test AED prices, labelled "(test price)" (P4-7)
+- [x] Checkout action `billing.checkout` (`billing.manage`, switch, rate limit, idempotency); no customer email or name sent to providers (P4-5, tested)
+- [x] Stripe webhook route with every check in §7.1, per-IP limit (staging binding), guard test on the route folder (only provider routes, POST only)
+- [x] Queue processing: re-fetch; verify payment, order, workspace, amount, currency, environment, mode; grant with key `billing:<provider>:<payment id>`; payment row + grant in one batch (C-62 §3)
+- [x] Reconciliation on the 15-minute cron: stuck/failed events, open orders, **listed Stripe refunds and disputes (72 h) and our open refunds/disputes** (C-62 §7); unknown records → `unmatched` review after retries / 1 h grace; inconsistent (currency, over-refund) → review; never credits
+- [x] Refunds and disputes → review actions; dispute opened → spending block (B5); out-of-order refund/dispute before payment → retried, not called unmatched
+- [x] Take-back on cumulative totals, rounded down (P4-2)
+- [x] Review decisions: approve / reduce / dismiss with reason, append-only, approved ≤ proposed; concurrent decisions → exactly one; take-back + decision in one batch (C-62 §4)
+- [x] Admin-only test purchase endpoint, staging only (C-62 §5); no UI
+- [x] Tests: unit (31 billing), real D1 (6 billing + upgrade), route guard, end to end (3 billing on the local Worker)
 
 ## 4.1b Stripe adapter
 - [ ] Hosted Checkout, AED, test packs; payment re-fetch; refunds via API; refund and dispute events
