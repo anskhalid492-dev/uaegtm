@@ -141,3 +141,44 @@ test("W3.2 workspace page: credits summary, read-only roles, member spending lim
   await axeClean(page);
   await owner.context().close();
 });
+
+test("W3.3 data sources: filters in the URL, a waiting-for-permission view, and publication readiness on the source", async ({ page }) => {
+  await adminSignIn(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const create = async (name: string) => {
+    await page.goto("/admin/data-sources/new");
+    await page.getByLabel("Name").fill(name);
+    await page.getByLabel("Product").selectOption("local");
+    await page.getByLabel("Real or synthetic").selectOption("synthetic");
+    await page.getByLabel("Owner").fill("E2E tests");
+    await page.getByLabel("How the data was collected").fill("Synthetic test data.");
+    await page.getByRole("button", { name: "Add data source" }).click();
+    await page.waitForURL(/\/admin\/data-sources\/[0-9a-f-]{36}$/);
+  };
+  await create("W3 pending source");
+  // A new source starts pending: the page says what blocks publishing.
+  await expect(page.getByRole("heading", { name: "Publication readiness" })).toBeVisible();
+  await expect(page.getByText("Usage permission is still pending review.")).toBeVisible();
+  await expect(page.getByText("Synthetic (test) data.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Imports from this source" })).toBeVisible();
+
+  await page.goto("/admin/data-sources");
+  await page.getByRole("link", { name: /^Waiting for permission \(\d+\)$/ }).click();
+  await expect(page).toHaveURL(/usage=pending/);
+  await expect(page.getByRole("link", { name: /^Waiting for permission/ })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("link", { name: "W3 pending source" })).toBeVisible();
+
+  const form = page.getByRole("search", { name: "Filter data sources" });
+  await form.getByLabel("Usage permission").selectOption("approved");
+  await form.getByRole("button", { name: "Apply" }).click();
+  await expect(page).toHaveURL(/usage=approved/);
+  await expect(page.getByRole("link", { name: "W3 pending source" })).toHaveCount(0);
+  await form.getByLabel("Name or owner").fill("W3 pending");
+  await form.getByLabel("Usage permission").selectOption("");
+  await form.getByRole("button", { name: "Apply" }).click();
+  await expect(page.getByRole("link", { name: "W3 pending source" })).toBeVisible();
+  await expect(page.getByText(/^1 (source|of \d+ sources match)$/)).toBeVisible();
+  await page.getByRole("link", { name: "Clear filters" }).click();
+  await expect(page).toHaveURL(/\/admin\/data-sources$/);
+  await axeClean(page);
+});

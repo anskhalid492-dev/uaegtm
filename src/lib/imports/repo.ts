@@ -102,20 +102,29 @@ export async function getJob(db: Db, id: string): Promise<ImportJob | null> {
 
 export const JOBS_PAGE_SIZE = 50;
 
-/** Newest first. `before` = the `createdAt|id` cursor of the last row on the previous page. */
+export type JobFilter = { status?: string; sourceId?: string; product?: string };
+
+/** Newest first. `before` = the `createdAt|id` cursor of the last row on the previous page. Filters are optional. */
 export async function listJobs(
   db: Db,
-  opts: { before?: string; limit?: number } = {},
+  opts: { before?: string; limit?: number } & JobFilter = {},
 ): Promise<{ jobs: ImportJob[]; nextBefore: string | null }> {
   const limit = Math.min(Math.max(opts.limit ?? JOBS_PAGE_SIZE, 1), 200);
   const [at, id] = opts.before?.split("|") ?? [];
-  const stmt =
-    at && id
-      ? db
-          .prepare(`${SELECT_JOB} WHERE (j.created_at, j.id) < (?, ?) ORDER BY j.created_at DESC, j.id DESC LIMIT ?`)
-          .bind(at, id, limit + 1)
-      : db.prepare(`${SELECT_JOB} ORDER BY j.created_at DESC, j.id DESC LIMIT ?`).bind(limit + 1);
-  const { results } = await stmt.all<JobRow>();
+  const where: string[] = [];
+  const args: unknown[] = [];
+  const add = (sql: string, ...v: unknown[]) => {
+    where.push(sql);
+    args.push(...v);
+  };
+  if (opts.status) add("j.status = ?", opts.status);
+  if (opts.sourceId) add("j.source_id = ?", opts.sourceId);
+  if (opts.product) add("j.product = ?", opts.product);
+  if (at && id) add("(j.created_at, j.id) < (?, ?)", at, id);
+  const { results } = await db
+    .prepare(`${SELECT_JOB}${where.length ? ` WHERE ${where.join(" AND ")}` : ""} ORDER BY j.created_at DESC, j.id DESC LIMIT ?`)
+    .bind(...args, limit + 1)
+    .all<JobRow>();
   const jobs = results.slice(0, limit).map(fromRow);
   const last = jobs[jobs.length - 1];
   return { jobs, nextBefore: results.length > limit && last ? `${last.createdAt}|${last.id}` : null };

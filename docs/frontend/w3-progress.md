@@ -38,3 +38,14 @@ Status: **In progress on staging** (approved plan: [w3-admin-plan.md](w3-admin-p
 **Server changes (approved, decision 2):** new admin credit action `set_member_limit` in `src/lib/credits/admin-actions.ts`, behind the existing `POST /api/admin/credits` (admin session + same origin). It checks the reason, the limit, and that the person is a member of a non-deleted workspace, then writes the limit **and** a `credits.member_limit_changed` audit entry (before/after values, member id, reason; no personal data) in one batch. `setMemberLimit` in `ledger.ts` was split into `memberLimitStatement` + the same function (behaviour unchanged) so the write can share the batch. Enforcement is unchanged (database triggers, 0010). Read-only `memberLimits()` added to `reports.ts`. No ledger rule, price or schema change.
 
 **Tests:** `member-limit-admin.test.ts` (no reason or a short reason → nothing written; invalid limits, non-members and missing workspaces refused; limit and audit written together with before/after; the existing credit service refuses charges over the limit and when spending is off). `e2e/w3.spec.ts` W3.2: dialog needs a 10-character reason, the saved limit shows, the API refuses a bypass with a short reason, the audit log shows the change, phone width without sideways scroll, axe clean. `npm run check` 499 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 49 passed.
+
+## W3.3 Data sources (2026-12-17)
+
+**Built**
+- Shared `AdminFilters` (`src/components/admin/admin-filters.tsx`): a plain GET form, so filters live in the URL, survive reloads and work without JavaScript; "Clear filters" when any is set. Reused by the next phases.
+- Data sources list: filters for name/owner, product, usage permission, publishing, status, refresh cadence and real/synthetic; a **Waiting for permission (n)** view; a match count.
+- Source page: **Publication readiness** (what still blocks publishing: archived, pending, restricted, or approved but publishing off; or "Ready"), real/synthetic note (real data stays refused for contact-level processing until L3), the latest 10 imports from this source, then the existing edit form (create/edit with version check and audit, unchanged; the database still refuses publishing unless usage is approved).
+
+**Server changes:** read-only. `listJobs` takes optional `status`, `sourceId` and `product` filters (used here and in W3.4). No schema or write-path change.
+
+**Tests:** `filter.test.ts` (unknown values ignored, each filter and combinations, readiness wording). `e2e/w3.spec.ts` W3.3: new source shows "pending" as its blocker; the waiting view, a permission filter and a name filter change the URL and the rows; Clear filters; axe clean. `npm run check` 502 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 50 passed.
