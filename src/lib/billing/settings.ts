@@ -14,6 +14,12 @@ export const BILLING_LIVE_APPROVED = false;
 
 export const PROVIDERS = ["stripe", "dodo"] as const;
 export type Provider = (typeof PROVIDERS)[number];
+export const PROVIDER_NAMES: Record<Provider, string> = { stripe: "Stripe", dodo: "Dodo Payments" };
+/**
+ * Which providers have a built adapter. Dodo is listed for the provider-independent model but is
+ * not integrated (founder, 2026-12-17): it shows as "not connected" and can't be switched on.
+ */
+export const PROVIDER_CONNECTED: Record<Provider, boolean> = { stripe: true, dodo: false };
 
 export type BillingSettings = {
   /** Master switch for this environment (checkout, processing, reconciliation). */
@@ -39,6 +45,9 @@ export function validateBilling(v: unknown): BillingSettings | string {
   if (!p || PROVIDERS.some((k) => typeof p[k]?.enabled !== "boolean")) return "Choose which providers are on.";
   if (!PROVIDERS.includes(o.defaultProvider as Provider)) return "Choose a default provider.";
   const providers = Object.fromEntries(PROVIDERS.map((k) => [k, { enabled: p[k].enabled as boolean }])) as BillingSettings["providers"];
+  // A provider without an adapter can't be switched on or chosen (Dodo: architecture only, C-64).
+  for (const k of PROVIDERS) if (providers[k].enabled && !PROVIDER_CONNECTED[k]) return `${PROVIDER_NAMES[k]} isn't connected yet.`;
+  if (!PROVIDER_CONNECTED[o.defaultProvider as Provider]) return `${PROVIDER_NAMES[o.defaultProvider as Provider]} isn't connected yet.`;
   if (o.enabled && !providers[o.defaultProvider as Provider].enabled) return "The default provider must be switched on.";
   return { enabled: o.enabled, providers, defaultProvider: o.defaultProvider as Provider };
 }
@@ -72,12 +81,23 @@ export async function saveBilling(core: Db, raw: unknown, admin: { email: string
 export type BillingGate = { ok: true; environment: "staging" | "development" } | { ok: false; code: "production_locked" | "disabled" | "provider_disabled"; message: string };
 
 /** Whether billing may run here, for this provider. Unknown or missing environments are treated as production. */
+/**
+ * Environment lock only: billing code runs on staging and development, never production (C-61 §5).
+ * Used for money already in motion (incoming events, reconciliation, admin refunds): those must be
+ * handled even while new purchases are switched off, so a dispute still blocks spending.
+ */
+export function environmentGate(appEnv: string | undefined): BillingGate {
+  if (appEnv === "staging" || appEnv === "development") return { ok: true, environment: appEnv };
+  return { ok: false, code: "production_locked", message: "Billing isn't available here yet." };
+}
+
+/** Full gate for NEW purchases: environment lock, the billing switch and the provider switch. */
 export function billingGate(s: BillingSettings, appEnv: string | undefined, provider?: Provider): BillingGate {
-  if (appEnv !== "staging" && appEnv !== "development")
-    return { ok: false, code: "production_locked", message: "Billing isn't available here yet." };
+  const env = environmentGate(appEnv);
+  if (!env.ok) return env;
   if (!s.enabled) return { ok: false, code: "disabled", message: "Buying credits is switched off right now." };
   if (provider && !s.providers[provider].enabled) return { ok: false, code: "provider_disabled", message: "This payment provider is switched off." };
-  return { ok: true, environment: appEnv };
+  return env;
 }
 
 const LIVE_PREFIX = /^(sk_live_|rk_live_|pk_live_|dodo_live_)/;

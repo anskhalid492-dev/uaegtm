@@ -44,13 +44,13 @@ Standing rules:
 5. [ ] Founder confirms immediately before
 6. [ ] Founder applies the rule (guided); then the nine staging checks (proposal §9) run and are reported; rollback if any check fails
 
-## 4.1c Dodo adapter
-- [ ] Verify AED support in the real test account and **report before finalising its configuration** (C-61 §3)
-- [ ] Same flows on the core; signed test events
+## 4.1c Dodo adapter: DEFERRED (C-64)
+- [x] Architecture-ready spec: [dodo-adapter-spec.md](../billing/dodo-adapter-spec.md); Dodo locked as "not connected" in settings
+- [ ] Integration only after a new founder decision (no code, calls, credentials or account access until then)
 
 ## 4.1e Hardening
 - [x] Audit detail display, 10-character reasons for controls/decisions, return links from PUBLIC_APP_URL, security review (see 4.1b report)
-- [ ] Dodo hardening after 4.1c
+- [x] Stripe verification (10 points), defect D-1 fixed: [phase-4.1-stripe-verification.md](phase-4.1-stripe-verification.md)
 
 ## In parallel
 - [ ] W0 frontend foundation proposal (prepare only; no frontend implementation before approval)

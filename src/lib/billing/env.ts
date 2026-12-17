@@ -49,10 +49,12 @@ export function billingSecretStatus(env: BillingEnv) {
   const key = assertTestKey(env.STRIPE_SECRET_KEY, env.APP_ENV);
   return {
     stripe: {
+      connected: true,
       apiKey: key.ok ? "set" : key.code === "live_key_refused" ? "refused_live_key" : key.code === "not_a_test_key" ? "not_a_test_key" : "not_set",
       webhookSecret: env.STRIPE_WEBHOOK_SECRET ? "set" : "not_set",
       previousWebhookSecret: env.STRIPE_WEBHOOK_SECRET_PREVIOUS ? "set" : "not_set",
     },
-    dodo: { apiKey: "not_set", webhookSecret: "not_set" },
+    // Dodo: architecture only (C-64). No adapter, no secrets read, never usable.
+    dodo: { connected: false, status: "not_connected", apiKey: "not_set", webhookSecret: "not_set" },
   };
 }

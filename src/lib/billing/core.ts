@@ -15,7 +15,7 @@ import { grant, setSpendingBlocked, takeBackCredits } from "@/lib/credits/ledger
 import { expiryFor, getPolicies } from "@/lib/credits/settings";
 import { nowIso, type Db, type DbStatement } from "@/lib/db/types";
 import { ProviderError, toHex, type BillingProvider, type CheckoutFacts, type DisputeFacts, type Mode, type RefundFacts, type VerifiedEvent } from "./provider";
-import { billingGate, getBilling, type Provider } from "./settings";
+import { environmentGate, type Provider } from "./settings";
 
 export type BillingDeps = {
   core: Db;
@@ -116,7 +116,8 @@ export async function processEvent(deps: BillingDeps, eventRowId: string): Promi
   const { core } = deps;
   const ev = await core.prepare("SELECT id, provider, event_id, type, mode, object_id, status, attempts FROM billing_events WHERE id = ?").bind(eventRowId).first<EventRow>();
   if (!ev || ev.status === "processed" || ev.status === "ignored") return { status: "skipped" };
-  const gate = billingGate(await getBilling(core), deps.appEnv, ev.provider);
+  // Events concern money already taken: processed even when new purchases are switched off.
+  const gate = environmentGate(deps.appEnv);
   if (!gate.ok) return finish(core, ev, "failed", gate.code);
   const p = deps.providers[ev.provider];
   if (!p) return finish(core, ev, "failed", "provider_unavailable");
@@ -454,7 +455,9 @@ export type ReconcileResult = { events: number; orders: number; refunds: number;
 export async function reconcileBilling(deps: BillingDeps): Promise<ReconcileResult> {
   const { core } = deps;
   const out: ReconcileResult = { events: 0, orders: 0, refunds: 0, disputes: 0, errors: 0 };
-  if (!billingGate(await getBilling(core), deps.appEnv).ok) return out;
+  // Runs whenever billing code may run at all: open orders, refunds and disputes still need
+  // following up after new purchases are switched off.
+  if (!environmentGate(deps.appEnv).ok) return out;
   const now = clock(deps).getTime();
   const { results: evs } = await core
     .prepare("SELECT id FROM billing_events WHERE (status = 'received' AND received_at < ?) OR (status = 'failed' AND attempts < 5) ORDER BY received_at LIMIT 25")
@@ -479,7 +482,6 @@ export async function reconcileBilling(deps: BillingDeps): Promise<ReconcileResu
     }
   }
   for (const [name, p] of Object.entries(deps.providers) as [Provider, BillingProvider][]) {
-    if (!billingGate(await getBilling(core), deps.appEnv, name).ok) continue;
     const seen = { refunds: new Set<string>(), disputes: new Set<string>() };
     try {
       const recent = (created?: number) => created !== undefined && now - created < UNMATCHED_GRACE_MS;

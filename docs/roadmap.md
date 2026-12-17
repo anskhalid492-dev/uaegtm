@@ -2,7 +2,7 @@
 
 **Tracks (C-61):** progress is reported separately for (1) **backend** (the phases below), (2) **marketing website** (W1), (3) **customer application frontend** (W2) and (4) **admin dashboard frontend** (W3), with W0 as their shared foundation. A backend phase being complete never means the product or its frontend is complete.
 
-Last updated: 2026-12-13 · Legend: ✅ done · 🟡 in progress · ⬜ not started · ⏸ blocked
+Last updated: 2026-12-17 · Legend: ✅ done · 🟡 in progress · ⬜ not started · ⏸ blocked
 
 ## Phase 0: Foundation
 | # | Item | Status | Notes |
@@ -90,20 +90,26 @@ Bounded D1 search with precomputed and labelled counts, protections and strict s
 - Precomputed counts for People and Companies (exact facet counts at 100k+ records; until then labelled "N+").
 
 ## Phase 4: Commercial launch
-**4.1 Billing and payments (test mode):** scope confirmed (C-61); backend in progress on staging ([proposal](product/phase-4-proposal.md), [checklist](product/phase-4.1-checklist.md)). Backend completion here is backend only: it is not product or frontend completion.
+**4.1 Billing and payments (test mode, staging only):** scope C-61, C-62, C-64 ([proposal](product/phase-4-proposal.md), [checklist](product/phase-4.1-checklist.md)). Backend completion here is backend only: it is not product or frontend completion. Production has no billing code.
 
 | | Backend (4.1) | Status |
 |---|---|---|
 | 4.1a | Billing core (orders, webhooks, verification, reconciliation incl. missed refunds/disputes, review queue, decisions trail, partial take-back) | ✅ staging (C-62) |
-| 4.1b | Stripe adapter (one-time AED test packs) | ✅ staging (test mode); [report](product/phase-4.1b-report.md) |
-| 4.1c | Dodo adapter (currency after AED check) | ⬜ |
-| 4.1e | Hardening, report, staging check | ⬜ |
+| 4.1b | Stripe adapter (one-time AED test packs) | ✅ staging, test mode ([report](product/phase-4.1b-report.md)) |
+| 4.1e | Hardening and verification of the 10 Stripe points; defect D-1 fixed | ✅ staging ([verification](product/phase-4.1-stripe-verification.md)) |
+| 4.1c | Dodo adapter | ⏸ deferred by founder (C-64); architecture ready ([spec](billing/dodo-adapter-spec.md)) |
+| 4.1f | Order-status and purchase-history read endpoints for the billing screens | ⬜ with 4.1d ([requirements](product/billing-frontend-requirements.md) §5) |
 
-| | Frontend (inside W2/W3) | Status |
+| | Frontend | Status |
 |---|---|---|
-| 4.1d | Reusable billing components; customer billing and order pages; admin Billing section | ⏸ waits for W0 frontend foundation |
+| W0 | Shared design foundation (extends design system v1) | 🟡 proposal ready for review ([proposal](frontend/w0-design-system-proposal.md)); not built |
+| 4.1d | Customer billing (credits page, packs, payment states, purchase history); admin Billing section | ⏸ waits for W0 approval ([requirements](product/billing-frontend-requirements.md)) |
 
-Later in Phase 4: subscriptions (after O-03); pricing page (W1); transactional emails; load and security review; explicit go-live approval for payments.
+**Blocked on founder decisions** ([launch readiness](security/phase-4-launch-readiness.md) §5):
+- prices O-03, AED-only vs Adaptive Pricing, the live Stripe account, VAT, terms and refund policy, who can buy;
+- admin identity, secret rotation, go-live approvals.
+
+Later in Phase 4: subscriptions (after O-03, deferred); pricing page (W1); transactional emails; load and security review; explicit go-live approval for payments.
 
 ### Launch checklist: customer sign-in in production (from Phase 2.2)
 Google project `UAEGTM Production` and its sign-in screen exist (2026-12-13, separate from staging as Google requires). Still to do, in order:
@@ -132,6 +138,7 @@ Data source decision (O-06), schema, discovery UI.
 Search engine migration if benchmarks require it; Opportunity Finder advanced signals; CRM integrations; Arabic UI.
 
 ## Change log
+- 2026-12-17: Stripe backend verified on staging (10 points); defect D-1 fixed (switching off new purchases no longer stops handling existing payments); Dodo deferred, architecture-ready spec, Dodo locked as not connected (C-64); W0 proposal and component preview; billing frontend requirements; launch-readiness review. Frontend still not built.
 - 2026-12-17: 4.1b Stripe complete on staging: purchase, refund review, dispute block and review verified; hardening (audit display, 10-character reasons, return links); [report](product/phase-4.1b-report.md). Backend only; billing screens wait for W0.
 - 2026-12-17: Phase 4.1b on staging (C-63): Stripe sandbox connected; first AED test purchase credited after verification; webhook Access bypass applied and checked; refund/review test in progress. Frontend: no billing UI (waits for W0).
 - 2026-12-16: Phase 4 pre-start review approved with conditions (C-62); 4.1a billing backend built from the retained draft and tested locally (unit, real D1, end to end). Not committed, not deployed; Access unchanged. Frontend: no billing UI (waits for W0).

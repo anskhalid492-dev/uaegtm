@@ -8,7 +8,7 @@ import type { Actor } from "@/lib/workspaces/model";
 import { authorize } from "@/lib/workspaces/service";
 import { ENV_MODE, applyRefundFacts, type BillingDeps } from "./core";
 import { ProviderError } from "./provider";
-import { billingGate, getBilling } from "./settings";
+import { billingGate, environmentGate, getBilling } from "./settings";
 
 export type Limiter = { limit(o: { key: string }): Promise<{ success: boolean }> };
 
@@ -117,7 +117,8 @@ export async function requestRefund(
     .bind(input.paymentId)
     .first<{ id: string; workspace_id: string; provider: "stripe" | "dodo"; provider_payment_id: string; amount_minor: number; currency: string; committed: number }>();
   if (!pay) return fail(404, "not_found", "Payment not found.");
-  const g = billingGate(await getBilling(core), deps.appEnv, pay.provider);
+  // Refunding an existing payment stays possible when new purchases are switched off.
+  const g = environmentGate(deps.appEnv);
   if (!g.ok) return fail(403, g.code, g.message);
   const p = deps.providers[pay.provider];
   if (!p) return fail(503, "provider_unavailable", "This provider isn't available right now.");

@@ -1,12 +1,12 @@
 # Billing & payments
 
-Status: architecture principles **Confirmed** (C-12) · providers **Confirmed**: Stripe + Dodo Payments (C-17) · build order and secret storage **Proposed** (P-02, P-03).
+Status: architecture principles **Confirmed** (C-12) · providers **Confirmed**: Stripe + Dodo Payments (C-17) · **Stripe built and verified on staging, test mode** (C-61–C-63, [verification](../product/phase-4.1-stripe-verification.md)) · **Dodo deferred, architecture only** (C-64, [adapter spec](dodo-adapter-spec.md)). The sections below are the original principles; where they differ from what was built (e.g. no raw webhook payloads are stored, B7), the decision register wins.
 
 ## Provider status (checked 2026-12-12)
 | Provider | Model | Status |
 |---|---|---|
 | Stripe | Payment processor (merchant = UAEGTM: tax, invoices and refunds are ours) | Active |
-| Dodo Payments | Merchant of Record (MoR handles tax/invoicing) | Verify official API docs before implementation |
+| Dodo Payments | Merchant of Record (MoR handles tax/invoicing) | Not integrated (C-64); see [adapter spec](dodo-adapter-spec.md) |
 | Lemon Squeezy | MoR (owned by Stripe) | **Excluded.** CEO JR Farr's announcement (2026-11-16): new store sign-ups closed, payments stop 2027-03-31. Sellers are pointed to Stripe Managed Payments |
 
 **Recommendation (P-02):** build the billing core first, then one adapter at a time (Dodo Payments first: as an MoR it handles tax), then Stripe. Each adapter is verified against official docs at the time it is built.

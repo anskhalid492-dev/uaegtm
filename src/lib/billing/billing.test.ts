@@ -448,11 +448,42 @@ describe("reconciliation (C-62 point 7)", () => {
     expect(balance()).toBe(100);
   });
 
-  it("does nothing when billing is switched off", async () => {
-    await saveBilling(core, DEFAULT_BILLING, ADMIN);
-    world.refunds.set("re_off", { refundId: "re_off", providerPaymentId: "pi", amountMinor: 1, currency: "AED", status: "succeeded", ourRef: null, mode: "test", created: Date.now() - 5 * 3600_000 });
-    expect(await reconcileBilling(deps)).toEqual({ events: 0, orders: 0, refunds: 0, disputes: 0, errors: 0 });
+  it("switching new purchases off still handles existing payments; production does nothing", async () => {
+    const { session } = await buy("pack_100");
+    const pay = one<{ id: string }>("SELECT id FROM billing_payments");
+    await saveBilling(core, DEFAULT_BILLING, ADMIN); // billing switched off for new purchases
+    // New purchases are refused...
+    expect(await startCheckout(deps, { actor: owner }, ws, { packId: "pack_100", idempotencyKey: key() }, "https://x")).toMatchObject({ ok: false, code: "disabled" });
+    // ...but a dispute on an existing payment still blocks spending at once.
+    world.disputes.set("dp_off", { disputeId: "dp_off", providerPaymentId: session.providerPaymentId, amountMinor: 1000, currency: "AED", status: "open", mode: "test", created: Date.now() });
+    const e = await intakeWebhook(core, deps.providers.stripe!, signed(event("charge.dispute.created", "dp_off")), [SECRET], new Date());
+    expect(await processEvent(deps, e.eventRowId!)).toEqual({ status: "processed", detail: "dispute_opened" });
+    expect(one<{ spending_blocked: number }>("SELECT spending_blocked FROM credit_accounts WHERE workspace_id = ?", ws).spending_blocked).toBe(1);
+    // A refund made in the provider's dashboard is still found by reconciliation, and admins can still refund.
+    world.refunds.set("re_off", { refundId: "re_off", providerPaymentId: session.providerPaymentId, amountMinor: 100, currency: "AED", status: "succeeded", ourRef: null, mode: "test", created: Date.now() });
+    expect((await reconcileBilling(deps)).refunds).toBeGreaterThan(0);
+    expect(await requestRefund(deps, ADMIN, { paymentId: pay.id, amountMinor: 100, reason: "Admin refund while off", idempotencyKey: key() })).toMatchObject({ ok: true });
+    expect(one<{ refunded_minor: number }>("SELECT refunded_minor FROM billing_payments").refunded_minor).toBe(200);
+    expect(balance()).toBe(100); // nothing taken without review
+    // In production nothing runs at all.
+    world.calls.length = 0;
+    const prod = { ...deps, appEnv: "production" };
+    expect(await reconcileBilling(prod)).toEqual({ events: 0, orders: 0, refunds: 0, disputes: 0, errors: 0 });
     expect(world.calls).toEqual([]);
+    expect(await requestRefund(prod, ADMIN, { paymentId: pay.id, amountMinor: 100, reason: "Production refund attempt", idempotencyKey: key() })).toMatchObject({ ok: false, code: "production_locked" });
+  });
+});
+
+describe("Dodo is not connected (architecture only)", () => {
+  it("can't be switched on or chosen as default; Stripe settings still save", async () => {
+    const on = { enabled: true, providers: { stripe: { enabled: true }, dodo: { enabled: true } }, defaultProvider: "stripe" };
+    expect(await saveBilling(core, on, ADMIN)).toEqual({ ok: false, error: "Dodo Payments isn't connected yet." });
+    expect(await saveBilling(core, { ...on, providers: { stripe: { enabled: true }, dodo: { enabled: false } }, defaultProvider: "dodo" }, ADMIN)).toEqual({ ok: false, error: "Dodo Payments isn't connected yet." });
+    expect(await saveBilling(core, { ...on, providers: { stripe: { enabled: true }, dodo: { enabled: false } } }, ADMIN)).toEqual({ ok: true });
+    // A stored value that somehow names Dodo is treated as invalid: billing falls back to off.
+    core.raw.prepare("UPDATE app_settings SET value = ? WHERE key LIKE 'billing%'").run(JSON.stringify(on));
+    const { getBilling } = await import("./settings");
+    expect((await getBilling(core)).enabled).toBe(false);
   });
 });
 
