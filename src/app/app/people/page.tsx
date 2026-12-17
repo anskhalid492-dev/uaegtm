@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { FeatureState } from "@/components/app/feature-state";
 import { PageHeader } from "@/components/ui";
 import { B2BSearch } from "@/components/search/b2b-search";
 import { dataAccessFor } from "@/lib/access/server";
 import { listLists } from "@/lib/lists/service";
+import { can } from "@/lib/workspaces/authz";
 import { requireActiveWorkspacePage } from "@/lib/workspaces/server";
 
 export const dynamic = "force-dynamic";
@@ -20,8 +22,13 @@ export default async function PeoplePage() {
   return (
     <>
       <PageHeader title="People" description="Search published UAE professionals by name, job title, seniority, function, location and company. Contact details stay partly hidden until your workspace unlocks them." />
+      {(!access.reveals || !access.exports) && (
+        <div className="mb-4">
+          <FeatureState kind="access_off" access={access} />
+        </div>
+      )}
       <Suspense>
-        <B2BSearch product="people" workspaceId={context.workspace.id} access={access} emirates={emirates.results} lists={lists.ok ? lists.lists.filter((l) => !l.system).map((l) => ({ id: l.id, name: l.name })) : []} />
+        <B2BSearch product="people" workspaceId={context.workspace.id} access={access} can={{ reveal: can(context.role, "credits.use"), export: can(context.role, "exports.create") }} emirates={emirates.results} lists={lists.ok ? lists.lists.filter((l) => !l.system).map((l) => ({ id: l.id, name: l.name })) : []} />
       </Suspense>
     </>
   );

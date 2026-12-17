@@ -31,3 +31,22 @@ Status: **In progress on staging** (approved plan: [w2-customer-app-plan.md](w2-
 **No backend changes.**
 
 **Tests:** `npm run check` 481 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 36 passed. New: dashboard empty states and zero figures for a new workspace, a new list appears, quick search to Companies and People with the URL, 390/768/1280 with axe. `e2e/b2b.spec.ts` now also checks the dashboard shows that workspace's real list, two exports and saved person, and that another workspace's dashboard shows none of them.
+
+## W2.2 B2B search: People and Companies (2026-12-17)
+
+**Built**
+- One shared search frame (`src/components/search/search-frame.tsx`): keywords, filter panel (a column from 1024px; a "Filters (n)" drawer below), active filters as removable chips with "Clear filters", result count with exact / "N+" / "about" labels, problems with retry countdown, results, Previous / Next pages.
+- One shared search hook (`use-search.ts`): results first, counts separately, a new search cancels the old one, cursor pages kept per search, one automatic retry. Moved out of the old component, not rewritten in behaviour.
+- URL state (`src/lib/search/url-state.ts`, unit-tested, and checked against the server's own validator): `industry=a,b` / `industry_not=c`, ranges `employees=10-500`, `domain=`, `has=`, `q=`. Old links (single values) still work.
+- Filters: include **and exclude** for every facet (Exclude is a named button, never colour only); values ranked by result count; Companies adds **employees, annual revenue, founding year and domain** (all already supported by the search API). Revenue is labelled "as reported, currency not stated" (the source doesn't give one). Pasted domains are normalised (`https://www.Acme.ae/about` → `acme.ae`); invalid ranges and domains are explained and not sent.
+- Results in `DataTable` with **per-page selection** (C-66): row boxes, "Select all on this page", a sticky bar "N selected on this page" with Add to list, Export and Reveal (existing flows, unchanged: preview → quote → confirm on the server). Selection clears on a new page or search. Companies show employee counts.
+- Reveal and Export buttons appear only when the switch is on **and** the role allows it (`credits.use`, `exports.create`); a banner explains when either switch is off.
+- Empty states distinguish "No companies match" (filters on) from "No companies published yet".
+
+**Replaced:** the old 616-line `b2b-search.tsx` (hand-built table and single-value selects). `countLabel` moved to `count-label.ts` (Local search now imports it from there).
+
+**No backend changes.** Search API, counts, privacy checks and rate limits untouched.
+
+**Tests:** `npm run check` 488 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 37 passed. New B2B browser test on the published synthetic records: domain (pasted URL normalised, exact match, survives reload), employees "at least" (every row checked), invalid range explained, founded range (no data in the file → "No companies match"), revenue with its label, industry exclude then include (every row checked), people pages 1 → 2 → 1, selection cleared by paging, select-all, seniority include (every row checked), phone drawer and tablet layout, axe.
+
+**Known limitation:** on phones the results table scrolls sideways inside its own box (the page itself doesn't). A card layout for phones can come with W2.10's responsive pass if you want it.

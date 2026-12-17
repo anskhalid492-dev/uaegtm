@@ -11,6 +11,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Notice } from "@/components/ui";
+import { countLabel } from "./count-label";
 
 type Option = { id: string; label: string };
 type Hit = { id: string; name: string; emirateCode: string | null; placeId: string | null; primaryNodeId: string | null; flags: string[]; businessStatus: string };
@@ -22,12 +23,6 @@ type Problem = { kind: "busy" | "rate_limited" | "unavailable" | "invalid"; mess
 const FLAG_LABELS: Record<string, string> = { website: "Website", email: "Email", phone: "Phone", whatsapp: "WhatsApp", instagram: "Instagram" };
 
 /** "about 12,000" (2 significant figures) for estimates; "12,000+" for lower bounds. */
-export function countLabel(c: Count): string {
-  if (c.kind === "exact") return c.value.toLocaleString("en-US");
-  if (c.kind === "at_least") return `${c.value.toLocaleString("en-US")}+`;
-  const mag = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(c.value, 1))) - 1);
-  return `about ${(Math.round(c.value / mag) * mag).toLocaleString("en-US")}`;
-}
 
 export function LocalSearch({ workspaceId, emirates, categories }: { workspaceId: string; emirates: Option[]; categories: Option[] }) {
   const router = useRouter();

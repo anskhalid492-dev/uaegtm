@@ -15,6 +15,11 @@ const axe = async (page: Page) => {
     ),
   ).toEqual([]);
 };
+// Wait until the search has answered (results and counts) and the table isn't loading.
+const settled = async (page: Page) => {
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByRole("status", { name: "Loading" })).toHaveCount(0);
+};
 const csv = readFileSync(path.join(__dirname, "fixtures/synthetic-b2b.csv"));
 const manifest = JSON.parse(
   readFileSync(
@@ -367,4 +372,131 @@ test("synthetic B2B: publish as preview, search, open profiles, save and build a
       })
     ).status(),
   ).toBe(403);
+});
+
+// W2.2: People and Companies search on the shared search frame, using the synthetic records published
+// by the test above. Every filter is checked against what the rows on screen show, and against the URL.
+test("W2.2 B2B search: every company filter, include and exclude, URL state, pages and per-page selection", async ({ page }) => {
+  test.setTimeout(240_000);
+  await newCustomer(page, "filters@b2b.example", "Farah Filters", "B2B Filters Test");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const rows = page.locator("tbody tr");
+  const filters = page.getByRole("complementary", { name: "Filters" });
+  const chips = page.getByRole("group", { name: "Active filters" });
+
+  await page.goto("/app/companies");
+  await expect(page.getByText(`${manifest.companies} companies`)).toBeVisible();
+  await expect(rows).toHaveCount(25);
+
+  await settled(page);
+  // Domain: what people paste is normalised; one exact company.
+  await filters.getByLabel("Domain").fill("https://www.co1.example/about");
+  await filters.getByLabel("Domain").press("Enter");
+  await expect(page).toHaveURL(/domain=co1\.example/);
+  await expect(chips.getByText("Domain: co1.example")).toBeVisible();
+  await expect(page.getByText("1 company", { exact: true })).toBeVisible();
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first().locator("td").nth(2)).toHaveText("co1.example");
+  // The URL is the search: reloading keeps it.
+  await page.reload();
+  await expect(rows).toHaveCount(1);
+  await expect(filters.getByLabel("Domain")).toHaveValue("co1.example");
+  await chips.getByRole("button", { name: "Remove filter Domain: co1.example" }).click();
+  await expect(page).not.toHaveURL(/domain=/);
+  await expect(rows).toHaveCount(25);
+
+  // Employees: at least 100,000. Every row shown has that many.
+  await filters.getByLabel("Employees: from").fill("100000");
+  await filters.getByLabel("Employees: from").press("Enter");
+  await expect(page).toHaveURL(/employees=100000-/);
+  await expect(chips.getByText("Employees: at least 100,000")).toBeVisible();
+  await settled(page);
+  const employees = await rows.locator("td:nth-child(5)").allTextContents();
+  expect(employees.length).toBeGreaterThan(0);
+  for (const e of employees) expect(Number(e.replace(/,/g, ""))).toBeGreaterThanOrEqual(100_000);
+  // A wrong range is explained, not sent.
+  await filters.getByLabel("Employees: to").fill("5");
+  await filters.getByLabel("Employees: to").press("Enter");
+  await expect(filters.getByText("The first number must not be larger than the second.")).toBeVisible();
+  await expect(page).toHaveURL(/employees=100000-(&|$)/);
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(page).not.toHaveURL(/employees=/);
+
+  // Founded and revenue: the synthetic file has no founding years, so any founded range matches nothing.
+  await filters.getByLabel("Founded: from").fill("1990");
+  await filters.getByLabel("Founded: to").fill("2000");
+  await filters.getByLabel("Founded: to").press("Enter");
+  await expect(page).toHaveURL(/founded=1990-2000/);
+  await expect(page.getByText("No companies match")).toBeVisible();
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await filters.getByLabel("Annual revenue: to").fill("1");
+  await filters.getByLabel("Annual revenue: to").press("Enter");
+  await expect(page).toHaveURL(/revenue=-1/);
+  await expect(chips.getByText("Annual revenue: at most 1")).toBeVisible();
+  await expect(filters.getByText("The currency isn't stated", { exact: false })).toBeVisible();
+  await settled(page);
+  await expect(page.getByText(/Check the search|Search is temporarily unavailable|Search is busy/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Clear filters" }).click();
+
+  // Industry: exclude one value, then include only it.
+  const industry = filters.getByRole("group", { name: "Industry" });
+  const firstValue = industry.locator("label").first();
+  const label = (await firstValue.locator("span").first().textContent())!.trim();
+  await industry.getByRole("button", { name: `Exclude ${label}` }).click();
+  await expect(chips.getByText(`Exclude Industry: ${label}`)).toBeVisible();
+  await expect(page).toHaveURL(/industry_not=/);
+  await settled(page);
+  for (const t of await rows.locator("td:nth-child(4)").allTextContents()) expect(t).not.toBe(label);
+  await industry.getByRole("checkbox", { name: new RegExp(`^${label}`) }).check();
+  await expect(page).toHaveURL(/industry=/);
+  await expect(page).not.toHaveURL(/industry_not=/);
+  await settled(page);
+  for (const t of await rows.locator("td:nth-child(4)").allTextContents()) expect(t).toBe(label);
+  await axe(page);
+  await page.getByRole("button", { name: "Clear filters" }).click();
+
+  // People: pages of 25 with Previous / Next; selection belongs to the page.
+  await page.goto("/app/people");
+  await expect(page.getByText(`${manifest.people} people`)).toBeVisible();
+  await rows.nth(0).getByRole("checkbox").check();
+  await rows.nth(1).getByRole("checkbox").check();
+  await expect(page.getByRole("region", { name: "Selected records" })).toContainText("2 selected on this page");
+  const pager = page.getByRole("navigation", { name: "Pagination" });
+  await expect(pager.getByText("Showing 1–25")).toBeVisible();
+  await pager.getByRole("button", { name: "Next" }).click();
+  await expect(pager.getByText("Showing 26–50")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Selected records" })).toHaveCount(0);
+  await pager.getByRole("button", { name: "Previous" }).click();
+  await expect(pager.getByText("Showing 1–25")).toBeVisible();
+  // Select all on this page, then clear.
+  await page.getByRole("checkbox", { name: "Select all on this page" }).check();
+  await expect(page.getByRole("region", { name: "Selected records" })).toContainText("25 selected on this page");
+  await page.getByRole("button", { name: "Clear selection" }).click();
+
+  // Seniority include: every row shown has it.
+  await filters.getByRole("group", { name: "Seniority" }).getByRole("checkbox", { name: /^Director/ }).check();
+  await expect(page).toHaveURL(/seniority=director/);
+  await settled(page);
+  for (const t of await rows.locator("td:nth-child(5)").allTextContents()) expect(t).toBe("Director");
+  await axe(page);
+
+  // Phone: filters in a drawer; the same filter shows as a chip; nothing scrolls sideways.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: /^Filters \(1\)/ }).click();
+  const drawer = page.getByRole("dialog", { name: "Filters" });
+  await expect(drawer.getByRole("group", { name: "Seniority" }).getByRole("checkbox", { name: /^Director/ })).toBeChecked();
+  await drawer.getByRole("group", { name: "Has" }).getByRole("checkbox", { name: "LinkedIn" }).check();
+  await expect(page).toHaveURL(/has=linkedin/);
+  await drawer.getByRole("button", { name: "Show results" }).click();
+  await expect(drawer).toBeHidden();
+  await expect(chips.getByText("Has: LinkedIn")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await axe(page);
+  if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/w2-search-people-mobile.png", fullPage: true });
+  await page.setViewportSize({ width: 768, height: 1024 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/w2-search-people-tablet.png", fullPage: false });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/app/companies?industry_not=x&employees=10-");
+  if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/w2-search-companies-desktop.png", fullPage: false });
 });
