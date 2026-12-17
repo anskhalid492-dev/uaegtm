@@ -8,7 +8,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Button, Choice, ConfirmDialog, DataTable, Field, Input, Notice, Panel, Select, StatusBadge, Textarea, type Column } from "@/components/ui";
-import { ENTRY_LABELS, PRODUCT_LABELS, SOURCE_LABELS, SOURCES, type EntryType, type Product, type Source } from "@/lib/credits/model";
+import { CONTROL_REASON_MIN, ENTRY_LABELS, PRODUCT_LABELS, SOURCE_LABELS, SOURCES, type EntryType, type Product, type Source } from "@/lib/credits/model";
 import type { CreditPolicies, TrialSettings } from "@/lib/credits/settings";
 import { formatUaeTime } from "@/lib/format";
 
@@ -39,6 +39,7 @@ function ReasonDialog({
   body,
   children,
   extraValid = true,
+  minReason,
   onClose,
   onDone,
   build,
@@ -53,7 +54,10 @@ function ReasonDialog({
   onClose: () => void;
   onDone: () => void;
   build: (reason: string) => Record<string, unknown>;
+  /** Minimum reason length; account controls (spending, review flag) need a fuller reason. */
+  minReason?: number;
 }) {
+  const min = minReason ?? 3;
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -81,7 +85,7 @@ function ReasonDialog({
       confirmLabel={confirmLabel}
       tone={tone}
       busy={busy}
-      confirmDisabled={reason.trim().length < 3 || !extraValid}
+      confirmDisabled={reason.trim().length < min || !extraValid}
       onCancel={() => {
         reset();
         onClose();
@@ -91,7 +95,7 @@ function ReasonDialog({
       <span className="block space-y-3">
         {body && <span className="block">{body}</span>}
         {children}
-        <Field label="Reason" hint="Required. Saved in the audit log.">
+        <Field label="Reason" hint={min > 3 ? `Required, at least ${min} characters. Saved in the audit log.` : "Required. Saved in the audit log."}>
           <Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} maxLength={500} />
         </Field>
         {error && <span className="block font-medium text-danger">{error}</span>}
@@ -258,6 +262,7 @@ export function FlagsPanel({ workspaceId, blocked, review, reviewReason }: { wor
         onClose={() => setOpen(null)}
         onDone={() => (setOpen(null), router.refresh())}
         build={() => ({ action: "set_spending", workspaceId, blocked: !blocked })}
+        minReason={CONTROL_REASON_MIN}
       />
       <ReasonDialog
         open={open === "review"}
@@ -266,6 +271,7 @@ export function FlagsPanel({ workspaceId, blocked, review, reviewReason }: { wor
         onClose={() => setOpen(null)}
         onDone={() => (setOpen(null), router.refresh())}
         build={() => ({ action: "set_review", workspaceId, review: !review })}
+        minReason={CONTROL_REASON_MIN}
       />
     </Panel>
   );

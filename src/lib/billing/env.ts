@@ -17,7 +17,19 @@ export type BillingEnv = {
   BILLING_WEBHOOK_LIMIT?: Limiter;
   BILLING_CHECKOUT_LIMIT?: Limiter;
   JOBS?: { send(m: unknown): Promise<void> };
+  /** The app's configured public address; Stripe's return links use it, never a request header. */
+  PUBLIC_APP_URL?: string;
 };
+
+/** Where Stripe sends the buyer back: the configured app URL, else this request's own origin. */
+export function returnOrigin(env: BillingEnv, request: Request): string {
+  try {
+    if (env.PUBLIC_APP_URL) return new URL(env.PUBLIC_APP_URL).origin;
+  } catch {
+    // Misconfigured value: fall back to the request's origin (Cloudflare only routes our hostnames).
+  }
+  return new URL(request.url).origin;
+}
 
 export function billingDeps(env: BillingEnv): BillingDeps & { checkoutLimiter?: Limiter } {
   const providers: Partial<Record<Provider, BillingProvider>> = {};

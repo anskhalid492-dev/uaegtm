@@ -94,8 +94,8 @@ Bounded D1 search with precomputed and labelled counts, protections and strict s
 
 | | Backend (4.1) | Status |
 |---|---|---|
-| 4.1a | Billing core (orders, webhooks, verification, reconciliation incl. missed refunds/disputes, review queue, decisions trail, partial take-back) | 🟡 built and tested locally; awaiting founder review before commit (C-62) |
-| 4.1b | Stripe adapter (one-time AED test packs) | ⬜ |
+| 4.1a | Billing core (orders, webhooks, verification, reconciliation incl. missed refunds/disputes, review queue, decisions trail, partial take-back) | ✅ staging (C-62) |
+| 4.1b | Stripe adapter (one-time AED test packs) | ✅ staging (test mode); [report](product/phase-4.1b-report.md) |
 | 4.1c | Dodo adapter (currency after AED check) | ⬜ |
 | 4.1e | Hardening, report, staging check | ⬜ |
 
@@ -132,6 +132,7 @@ Data source decision (O-06), schema, discovery UI.
 Search engine migration if benchmarks require it; Opportunity Finder advanced signals; CRM integrations; Arabic UI.
 
 ## Change log
+- 2026-12-17: 4.1b Stripe complete on staging: purchase, refund review, dispute block and review verified; hardening (audit display, 10-character reasons, return links); [report](product/phase-4.1b-report.md). Backend only; billing screens wait for W0.
 - 2026-12-17: Phase 4.1b on staging (C-63): Stripe sandbox connected; first AED test purchase credited after verification; webhook Access bypass applied and checked; refund/review test in progress. Frontend: no billing UI (waits for W0).
 - 2026-12-16: Phase 4 pre-start review approved with conditions (C-62); 4.1a billing backend built from the retained draft and tested locally (unit, real D1, end to end). Not committed, not deployed; Access unchanged. Frontend: no billing UI (waits for W0).
 - 2026-12-16: Phase 4.1 scope confirmed (C-61): backend on staging; Access rule not applied; W0 proposal in preparation; roadmap tracked as backend + marketing + customer app + admin frontend.

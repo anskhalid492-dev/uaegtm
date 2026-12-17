@@ -12,6 +12,7 @@ import { decideReview, intakeWebhook, MAX_BODY_BYTES, processEvent, reconcileBil
 import { requestRefund, startCheckout } from "./orders";
 import { fakeProvider, newWorld, signedRequest, stripeEvent, stripeSdk, WEBHOOK_SECRET, type World } from "./billing.testutil";
 import type { CheckoutFacts } from "./provider";
+import { returnOrigin } from "./env";
 import { assertTestKey, billingGate, DEFAULT_BILLING, saveBilling } from "./settings";
 import { stripeProvider, verifyStripeSignature } from "./stripe";
 
@@ -243,11 +244,12 @@ describe("refunds and disputes go through admin review (B3–B5, P4-3)", () => {
     const rev = one<{ id: string; proposed_credits: number; kind: string }>("SELECT id, proposed_credits, kind FROM billing_reviews WHERE kind = 'refund_takeback'");
     expect(rev.proposed_credits).toBe(250); // floor(500 × 2250 / 4500)
     expect(await decideReview(core, ADMIN, { reviewId: rev.id, decision: "approve", reason: "" })).toMatchObject({ ok: false }); // reason required
-    expect(await decideReview(core, ADMIN, { reviewId: rev.id, decision: "reduce", approvedCredits: 251, reason: "Too much" })).toMatchObject({ ok: false });
+    expect(await decideReview(core, ADMIN, { reviewId: rev.id, decision: "approve", reason: "awiiiiiii" })).toMatchObject({ ok: false, status: 400 }); // under 10 characters
+    expect(await decideReview(core, ADMIN, { reviewId: rev.id, decision: "reduce", approvedCredits: 251, reason: "More than proposed" })).toMatchObject({ ok: false });
     const d = await decideReview(core, ADMIN, { reviewId: rev.id, decision: "reduce", approvedCredits: 200, reason: "Goodwill: 50 credits kept" });
     expect(d).toMatchObject({ ok: true, taken: 200, shortfall: 0 });
     expect(balance()).toBe(300);
-    expect(await decideReview(core, ADMIN, { reviewId: rev.id, decision: "dismiss", reason: "Again" })).toMatchObject({ ok: false, status: 409 });
+    expect(await decideReview(core, ADMIN, { reviewId: rev.id, decision: "dismiss", reason: "Second decision attempt" })).toMatchObject({ ok: false, status: 409 });
     expect(() => core.raw.prepare("UPDATE billing_review_decisions SET approved_credits = 0").run()).toThrow(/append_only/);
     expect(() => core.raw.prepare("DELETE FROM billing_review_decisions").run()).toThrow(/append_only/);
     const trail = one<Record<string, unknown>>("SELECT admin_email, decision, proposed_credits, approved_credits, reason FROM billing_review_decisions");
@@ -521,12 +523,12 @@ describe("take-back safeguards", () => {
     await requestRefund(deps, ADMIN, { paymentId: pay.id, amountMinor: 1000, reason: "Full", idempotencyKey: key() });
     const rev = one<{ id: string }>("SELECT id FROM billing_reviews");
     core.raw.prepare("CREATE TRIGGER test_fail BEFORE INSERT ON billing_review_decisions BEGIN SELECT RAISE(ABORT, 'test_failure'); END").run();
-    await expect(decideReview(core, ADMIN, { reviewId: rev.id, decision: "approve", reason: "Approve" })).rejects.toThrow(/test_failure/);
+    await expect(decideReview(core, ADMIN, { reviewId: rev.id, decision: "approve", reason: "Approve full refund" })).rejects.toThrow(/test_failure/);
     expect(balance()).toBe(100);
     expect(one<{ n: number }>("SELECT COUNT(*) AS n FROM credit_ledger WHERE type = 'reversal'").n).toBe(0);
     expect(one<{ status: string }>("SELECT status FROM billing_reviews").status).toBe("open");
     core.raw.prepare("DROP TRIGGER test_fail").run();
-    expect(await decideReview(core, ADMIN, { reviewId: rev.id, decision: "approve", reason: "Approve" })).toMatchObject({ ok: true, taken: 100 });
+    expect(await decideReview(core, ADMIN, { reviewId: rev.id, decision: "approve", reason: "Approve full refund" })).toMatchObject({ ok: true, taken: 100 });
   });
 });
 
@@ -569,5 +571,13 @@ describe("admin test purchases", () => {
     expect(balance()).toBe(0);
     expect(one<{ user_id: string }>("SELECT user_id FROM billing_orders").user_id).toBe("admin");
     expect(await startCheckout(deps, { admin: ADMIN.email }, "ws_missing", { packId: "pack_100", idempotencyKey: key() }, "https://x")).toMatchObject({ ok: false, status: 404 });
+  });
+});
+
+describe("return links", () => {
+  it("use the configured app URL, not the request's host", () => {
+    const req = new Request("https://evil.example/api/app/actions");
+    expect(returnOrigin({ DB: {} as never, PUBLIC_APP_URL: "https://uaegtm-staging.uaegtm.workers.dev" }, req)).toBe("https://uaegtm-staging.uaegtm.workers.dev");
+    expect(returnOrigin({ DB: {} as never, PUBLIC_APP_URL: "not a url" }, new Request("https://uaegtm-staging.uaegtm.workers.dev/x"))).toBe("https://uaegtm-staging.uaegtm.workers.dev");
   });
 });

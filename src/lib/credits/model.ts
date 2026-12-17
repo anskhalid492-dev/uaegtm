@@ -62,3 +62,9 @@ export const creditFail = (code: CreditErrorCode, message: string, status = 400,
 
 export const isInt = (n: unknown, min = 0, max = 100_000_000): n is number => typeof n === "number" && Number.isInteger(n) && n >= min && n <= max;
 export const formatCredits = (n: number) => `${n.toLocaleString("en-US")} ${Math.abs(n) === 1 ? "credit" : "credits"}`;
+
+/**
+ * Minimum reason length for account controls (blocking spending, the review flag) and billing
+ * review decisions: these change what a customer can do, so "ok" or "abc" isn't enough.
+ */
+export const CONTROL_REASON_MIN = 10;

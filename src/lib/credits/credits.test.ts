@@ -163,9 +163,10 @@ describe("integrity", () => {
     expect(await one(a.ws, a.user)).toMatchObject({ ok: false, code: "forbidden" });
     expect((await give(a.ws, 2)).ok).toBe(true); // admins can still correct a suspended workspace
     db.raw.prepare("UPDATE workspaces SET status = 'active' WHERE id = ?").run(a.ws);
-    await setSpendingBlocked(db, ADMIN, a.ws, true, "Under review");
+    expect(await setSpendingBlocked(db, ADMIN, a.ws, true, "awiiiiiii")).toMatchObject({ ok: false, code: "invalid" }); // under 10 characters
+    await setSpendingBlocked(db, ADMIN, a.ws, true, "Under review for a dispute");
     expect(await one(a.ws, a.user)).toMatchObject({ ok: false, code: "spending_blocked" });
-    await setSpendingBlocked(db, ADMIN, a.ws, false, "Resolved");
+    await setSpendingBlocked(db, ADMIN, a.ws, false, "Resolved after review");
     expect((await one(a.ws, a.user)).ok).toBe(true);
     expect(db.raw.prepare("SELECT code FROM credit_failures ORDER BY created_at").all().map((r) => (r as { code: string }).code)).toEqual(expect.arrayContaining(["insufficient_credits", "spending_blocked"]));
   });

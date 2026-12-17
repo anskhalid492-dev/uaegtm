@@ -28,8 +28,9 @@ Standing rules:
 - [x] Sandbox restricted key + webhook secret in staging Worker secrets; old MunchReach webhook disabled
 - [x] First test purchase: AED 10.00 → +100 credits via reconciliation after Stripe re-check (AED confirmed)
 - [x] Webhook resends accepted (200) and processed once; balance unchanged
-- [ ] Partial refund → take-back review → admin decision (in progress: AED 5.00 refund issued, review opened)
-- [ ] Dispute test (Stripe dispute test card)
+- [x] Partial refund AED 5.00 → review proposed 50 → approved → −50; second decision refused
+- [x] Dispute: spending blocked at once, no deduction; lost → review 100 → approved → −100
+- [x] Report: [phase-4.1b-report.md](phase-4.1b-report.md)
 - [x] Staging accepts only `sk_test_`/`rk_test_` keys
 - [ ] Hosted Checkout, AED, test packs; payment re-fetch; refunds via API; refund and dispute events
 - [ ] Signature verification with the official method; sandbox tests
@@ -48,7 +49,8 @@ Standing rules:
 - [ ] Same flows on the core; signed test events
 
 ## 4.1e Hardening
-- [ ] Security review; nothing stored or logged beyond metadata; measurements; report; founder staging check
+- [x] Audit detail display, 10-character reasons for controls/decisions, return links from PUBLIC_APP_URL, security review (see 4.1b report)
+- [ ] Dodo hardening after 4.1c
 
 ## In parallel
 - [ ] W0 frontend foundation proposal (prepare only; no frontend implementation before approval)

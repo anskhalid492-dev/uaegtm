@@ -162,7 +162,7 @@ describe("billing on real D1", () => {
     await requestRefund(deps, ADMIN, { paymentId: pay.id, amountMinor: 1350, reason: "Partial 2", idempotencyKey: key() });
     const r2 = (await first<{ id: string; proposed_credits: number }>("SELECT id, proposed_credits FROM billing_reviews WHERE payment_id = ? AND status = 'open'", pay.id))!;
     expect(r2.proposed_credits).toBe(150); // floor(500 × 2700 / 4500) = 300, minus 150 approved
-    const d = await decideReview(db, ADMIN, { reviewId: r2.id, decision: "reduce", approvedCredits: 60, reason: "Goodwill" });
+    const d = await decideReview(db, ADMIN, { reviewId: r2.id, decision: "reduce", approvedCredits: 60, reason: "Goodwill: 90 credits kept" });
     expect(d).toMatchObject({ ok: true, taken: 0, shortfall: 60 });
     expect(await balance(ws)).toBe(0);
     expect((await first<{ b: number }>("SELECT MIN(balance_after) AS b FROM credit_ledger WHERE workspace_id = ?", ws))!.b).toBeGreaterThanOrEqual(0);

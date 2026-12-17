@@ -11,7 +11,7 @@
 
 import { auditStatement, type AuditAction } from "@/lib/audit/log";
 import { newId, nowIso, type Db, type DbStatement } from "@/lib/db/types";
-import { creditFail, isInt, type CreditActor, type CreditFail, type EntryType, type Product, type Source, SOURCES } from "./model";
+import { CONTROL_REASON_MIN, creditFail, isInt, type CreditActor, type CreditFail, type EntryType, type Product, type Source, SOURCES } from "./model";
 import { currentPrice } from "./prices";
 
 // ---------- shapes ----------
@@ -233,6 +233,7 @@ export async function recordFailure(core: Db, f: { workspaceId: string | null; a
 
 const admin = (email: string): CreditActor => ({ type: "admin", id: email });
 const reasonOk = (r: unknown): r is string => typeof r === "string" && r.trim().length >= 3 && r.trim().length <= 500;
+const controlReasonOk = (r: unknown): r is string => typeof r === "string" && r.trim().length >= CONTROL_REASON_MIN && r.trim().length <= 500;
 const auditAfter = (core: Db, a: { email: string; ip?: string | null }, action: AuditAction, ws: string, detail: Record<string, unknown>, at?: string) => () => [
   auditStatement(core, { actor: a.email, action, targetType: "workspace", targetId: ws, ip: a.ip, detail }, at),
 ];
@@ -864,7 +865,7 @@ export async function takeBackCredits(
 // ---------- account flags (not ledger entries; audit-logged) ----------
 
 export async function setSpendingBlocked(core: Db, a: { email: string; ip?: string | null }, ws: string, blocked: boolean, reason: unknown) {
-  if (!reasonOk(reason)) return creditFail("invalid", "Give a reason (3 to 500 characters).");
+  if (!controlReasonOk(reason)) return creditFail("invalid", `Give a reason (${CONTROL_REASON_MIN} to 500 characters).`);
   const at = nowIso();
   await core.batch([
     core.prepare("INSERT INTO credit_accounts (workspace_id, created_at, updated_at) VALUES (?, ?, ?) ON CONFLICT (workspace_id) DO NOTHING").bind(ws, at, at),
@@ -875,7 +876,7 @@ export async function setSpendingBlocked(core: Db, a: { email: string; ip?: stri
 }
 
 export async function setReview(core: Db, a: { email: string; ip?: string | null }, ws: string, review: boolean, reason: unknown) {
-  if (!reasonOk(reason)) return creditFail("invalid", "Give a reason (3 to 500 characters).");
+  if (!controlReasonOk(reason)) return creditFail("invalid", `Give a reason (${CONTROL_REASON_MIN} to 500 characters).`);
   const at = nowIso();
   await core.batch([
     core.prepare("INSERT INTO credit_accounts (workspace_id, created_at, updated_at) VALUES (?, ?, ?) ON CONFLICT (workspace_id) DO NOTHING").bind(ws, at, at),

@@ -4,6 +4,7 @@
 // pass plain objects in; column rendering lives here because DataTable is a client component.
 
 import type { AuditAction } from "@/lib/audit/log";
+import { formatAuditDetail } from "@/lib/audit/format";
 import Link from "next/link";
 import type { AuditRow } from "@/lib/audit/log";
 import { CADENCE_LABELS, PRODUCT_LABELS, USAGE_LABELS } from "@/lib/data-sources/model";
@@ -280,17 +281,7 @@ function targetLink(r: AuditRow) {
 }
 
 function describeDetail(r: AuditRow): string {
-  if (!r.detail) return "—";
-  try {
-    const d = JSON.parse(r.detail) as Record<string, unknown>;
-    if (Array.isArray(d.changed)) return `Changed: ${d.changed.join(", ")}`;
-    if (typeof d.from === "string" && typeof d.to === "string") return `${d.from} → ${d.to}`;
-    return Object.entries(d)
-      .map(([k, v]) => `${k}: ${String(v)}`)
-      .join(", ");
-  } catch {
-    return "—";
-  }
+  return formatAuditDetail(r.detail);
 }
 
 export function AuditTable({ rows }: { rows: AuditRow[] }) {

@@ -10,6 +10,7 @@
 // each decision is append-only and commits with its ledger change in one batch.
 
 import { auditStatement } from "@/lib/audit/log";
+import { CONTROL_REASON_MIN } from "@/lib/credits/model";
 import { grant, setSpendingBlocked, takeBackCredits } from "@/lib/credits/ledger";
 import { expiryFor, getPolicies } from "@/lib/credits/settings";
 import { nowIso, type Db, type DbStatement } from "@/lib/db/types";
@@ -390,7 +391,7 @@ export async function decideReview(
   if (typeof input.reviewId !== "string") return fail(400, "Review not found.");
   if (input.decision !== "approve" && input.decision !== "reduce" && input.decision !== "dismiss") return fail(400, "Choose approve, reduce or dismiss.");
   const reason = typeof input.reason === "string" ? input.reason.trim() : "";
-  if (reason.length < 3 || reason.length > 500) return fail(400, "Give a reason (3 to 500 characters).");
+  if (reason.length < CONTROL_REASON_MIN || reason.length > 500) return fail(400, `Give a reason (${CONTROL_REASON_MIN} to 500 characters).`);
   const r = await core.prepare("SELECT id, workspace_id, payment_id, kind, status, proposed_credits FROM billing_reviews WHERE id = ?").bind(input.reviewId).first<ReviewRow>();
   if (!r) return fail(404, "Review not found.");
   if (r.status !== "open") return fail(409, "This review was already decided.");
