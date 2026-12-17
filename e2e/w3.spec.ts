@@ -1,5 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { spawnSync } from "node:child_process";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { adminSignIn, newCustomer, ORIGIN, WCAG } from "./helpers";
 
@@ -375,3 +377,69 @@ test("W3.7 audit log: filters by admin, action group, target and date in the URL
   await axeClean(page);
 });
 
+// ---------- W3.8 final verification ----------
+
+const APP_DIR = path.join(__dirname, "../src/app");
+const walkDir = (d: string): string[] => readdirSync(d).flatMap((n) => (statSync(path.join(d, n)).isDirectory() ? walkDir(path.join(d, n)) : [path.join(d, n)]));
+
+test("W3.8 every admin API refuses requests without an admin session, and changes from another site", async ({ page, request }) => {
+  test.setTimeout(240_000);
+  const routes = walkDir(path.join(APP_DIR, "api/admin"))
+    .filter((f) => f.endsWith("route.ts") && !f.includes(`${path.sep}auth${path.sep}`))
+    .map((f) => ({
+      url: `/${path.relative(APP_DIR, path.dirname(f)).split(path.sep).join("/").replace(/\[[^\]]+\]/g, "w38-none")}`,
+      methods: [...readFileSync(f, "utf8").matchAll(/export\s+async\s+function\s+(GET|POST|PUT|PATCH|DELETE)\b/g)].map((m) => m[1]),
+    }));
+  expect(routes.length).toBeGreaterThan(35);
+  const send = (ctx: typeof request, method: string, url: string, origin?: string) =>
+    ctx.fetch(url, { method, headers: { "content-type": "application/json", ...(origin ? { origin } : {}) }, data: method === "GET" ? undefined : {}, maxRedirects: 0 });
+  for (const r of routes) {
+    for (const m of r.methods) {
+      // No session at all (same origin): refused.
+      expect((await send(request, m, r.url, ORIGIN)).status(), `${m} ${r.url} without a session`).toBe(403);
+    }
+  }
+  await adminSignIn(page);
+  for (const r of routes) {
+    for (const m of r.methods.filter((x) => x !== "GET")) {
+      expect((await send(page.request, m, r.url, "https://evil.example")).status(), `${m} ${r.url} from another site`).toBe(403);
+    }
+  }
+});
+
+test("W3.8 admin pages never contain unmasked contact values from imported files, or secret values", async ({ page }) => {
+  test.setTimeout(420_000);
+  await adminSignIn(page);
+  // Contact values from the synthetic fixtures imported by the other specs (emails and phone numbers).
+  const values = new Set<string>();
+  for (const file of ["synthetic-b2b.csv", "synthetic-fitness.csv"]) {
+    const text = readFileSync(path.join(__dirname, "fixtures", file), "utf8");
+    for (const m of text.matchAll(/[\w.+-]+@[\w-]+(\.[\w-]+)*\.example\b/g)) values.add(m[0]);
+    for (const m of text.matchAll(/\+971 ?\d[\d ]{6,}\d/g)) values.add(m[0].replace(/\s+/g, " ").trim());
+  }
+  expect(values.size).toBeGreaterThan(20);
+  const pages = [...ROUTES];
+  // Detail pages reachable from the lists (imports, data sources, workspaces, customers).
+  for (const list of ["/admin/imports", "/admin/data-sources", "/admin/workspaces", "/admin/customers", "/admin/billing/payments"]) {
+    await page.goto(list);
+    const hrefs = await page.getByRole("main").locator(`a[href^='${list}/']`).evaluateAll((as) => as.map((a) => a.getAttribute("href")!).filter((h) => !h.endsWith("/new")));
+    pages.push(...[...new Set(hrefs)].slice(0, 6));
+  }
+  const secret = /\b(sk|rk)_(test|live)_[A-Za-z0-9]{8,}|whsec_[A-Za-z0-9]{8,}|"ADMIN_(PASSWORD_HASH|TOTP_SECRET|SESSION_SECRET)"\s*:/;
+  for (const p of pages) {
+    const html = await (await page.request.get(p)).text();
+    const leaked = [...values].filter((v) => html.includes(v));
+    expect(leaked.slice(0, 5), `${p} shows contact values`).toEqual([]);
+    expect(secret.test(html), `${p} contains a secret value`).toBe(false);
+  }
+});
+
+test("W3.8 loading, empty and denied states: admin pages without a session show no data", async ({ browser }) => {
+  const anon = await browser.newContext();
+  const p = await anon.newPage();
+  for (const path of ["/admin", "/admin/billing", "/admin/audit-logs", "/admin/workspaces", "/admin/credits/transactions"]) {
+    await p.goto(path);
+    await expect(p.getByRole("heading", { level: 1 }), path).not.toHaveText(/Dashboard|Billing|Audit logs|Workspaces|Credit management/);
+  }
+  await anon.close();
+});

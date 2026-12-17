@@ -1,6 +1,6 @@
 # W3 admin dashboard: phase reports
 
-Status: **In progress on staging** (approved plan: [w3-admin-plan.md](w3-admin-plan.md), C-67). One section per phase, newest last. Production unchanged.
+Status: **Complete on staging** (approved plan: [w3-admin-plan.md](w3-admin-plan.md), C-67). One section per phase, newest last. Production unchanged.
 
 ## W3.0 Admin foundation (2026-12-17)
 
@@ -99,4 +99,21 @@ Status: **In progress on staging** (approved plan: [w3-admin-plan.md](w3-admin-p
 
 **Server changes (approved, decisions 3 and 4):** one migration (two triggers, one index), audit query filters, one audit write on the health route. No other behaviour changed. Settings, launch controls, reveals & exports, limits and backups keep their existing pages and controls.
 
-**Tests:** `data-ops.test.ts` (filters by admin, action, action group, target and dates; UPDATE and DELETE refused, inserts still work). `e2e/w3.spec.ts` W3.7: health run appears under "All: System", group filter excludes other actions, future dates show nothing, unknown values ignored, axe clean. Four older browser tests now read audit entries from the table (the filter's option list repeats the action names). `npm run check` 510 passed; `npm run test:d1` 34 passed (includes the upgrade with data); `npm run build:cf` passed; full `npm run e2e` 58 passed (run together with the W3.8 checks).
+**Tests:** `data-ops.test.ts` (filters by admin, action, action group, target and dates; UPDATE and DELETE refused, inserts still work). `e2e/w3.spec.ts` W3.7: health run appears under "All: System", group filter excludes other actions, future dates show nothing, unknown values ignored, axe clean. Four older browser tests now read audit entries from the table (the filter's option list repeats the action names). `npm run check` 508 passed; `npm run test:d1` 34 passed (includes the upgrade with data); `npm run build:cf` passed; full `npm run e2e` 58 passed (run together with the W3.8 checks).
+
+## W3.8 Final verification (2026-12-17)
+
+**Checked**
+- **Every admin page** calls `getAdminAccess()` before rendering, and **every admin API handler** calls `requireAdminApi()` as its first statement (sign-in and sign-out excepted): static test over the source tree (`src/lib/admin/admin-guards.test.ts`), so a new page or route can't ship without it.
+- At runtime, **every admin API route and method** (42 route files) refuses a request with no admin session (403), and every state-changing method refuses a signed-in request from another site (403).
+- **No unmasked contact values or secrets** in admin page sources: every admin route plus detail pages reached from imports, data sources, workspaces, customers and payments, after the other specs have imported the synthetic B2B and fitness files; checked against every email and UAE phone number in those files, and against Stripe key, webhook secret and admin secret patterns. None found (S5 closed).
+- **Denied state**: admin pages opened without a session show no admin content.
+- Every admin route at 390, 768 and 1280: one title, no sideways scroll, zero axe violations (W3.0 test, now including the billing pages). W2 customer suite passes unchanged.
+
+**Server changes:** none (tests only).
+
+**Tests:** `npm run check` 510 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 58 passed.
+
+## W3 summary
+
+All phases W3.0–W3.8 are on staging. Approved server changes only: read-only dashboard and billing queries (decision 1), the audited member-limit action (decision 2), the append-only audit log migration (decision 3), audit filters (decision 4), and an audit entry for health runs (S3). No changes to prices, the credit ledger, reveal or export rules, Stripe processing, subscriptions, Dodo, Cloudflare Access, secrets or production. Review `rev_e873…` and the LeadsMunch dispute flag were not touched. Open items unchanged: customer account suspension and admin roles deferred (decisions 5 and 8); reconciliation run results not stored (decision 7).
