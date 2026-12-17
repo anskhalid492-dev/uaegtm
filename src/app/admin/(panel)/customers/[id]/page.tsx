@@ -28,7 +28,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
   );
   return (
     <div className="space-y-6">
-      <PageHeader title={c.user.name || c.user.email} description="Customer profile. Read-only apart from internal notes; there is no way to sign in as a customer." />
+      <PageHeader title={c.user.name || c.user.email} description="Customer profile. Read-only apart from internal notes; there is no way to sign in as a customer. Accounts can't be suspended here (deferred, C-67): suspend the workspace instead, from its page." />
       <Panel title="Account">
         <dl className="grid grid-cols-[11rem_1fr] gap-y-2 p-4 text-sm">
           {row("Email", c.user.email)}

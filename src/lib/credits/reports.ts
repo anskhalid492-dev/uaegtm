@@ -2,6 +2,7 @@
 // lots and holds; nothing is estimated.
 
 import type { Db } from "@/lib/db/types";
+import { dubaiMonth } from "./ledger";
 import type { EntryType, Product, Source } from "./model";
 
 export type CreditSummary = { available: number; reserved: number; consumed: number; received: number; spendingBlocked: boolean; review: boolean };
@@ -196,4 +197,22 @@ export async function reconcile(core: Db, ws?: string): Promise<ReconRow[]> {
     .bind(ws ?? "")
     .all<Omit<ReconRow, "ok">>();
   return results.map((r) => ({ ...r, ok: r.balance === r.ledger_balance && r.balance === r.lots_remaining && r.held === r.ledger_held && r.held === r.open_holds }));
+}
+
+/** Members with their spending switch, monthly limit and this month's usage (UAE month). Read-only. */
+export async function memberLimits(core: Db, ws: string, now = new Date()) {
+  const { results } = await core
+    .prepare(
+      `SELECT m.user_id AS userId, u.name, u.email, m.role,
+              COALESCE(l.spending_enabled, 1) AS enabled, l.monthly_limit AS monthlyLimit, COALESCE(g.used, 0) AS usedThisMonth,
+              l.updated_by AS updatedBy, l.updated_at AS updatedAt
+         FROM workspace_members m JOIN "user" u ON u.id = m.user_id
+         LEFT JOIN credit_member_limits l ON l.workspace_id = m.workspace_id AND l.user_id = m.user_id
+         LEFT JOIN credit_member_usage g ON g.workspace_id = m.workspace_id AND g.user_id = m.user_id AND g.month = ?
+        WHERE m.workspace_id = ?
+        ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, u.email`,
+    )
+    .bind(dubaiMonth(now), ws)
+    .all<{ userId: string; name: string; email: string; role: string; enabled: number; monthlyLimit: number | null; usedThisMonth: number; updatedBy: string | null; updatedAt: string | null }>();
+  return results.map(({ enabled, ...r }) => ({ ...r, spendingEnabled: enabled === 1 }));
 }

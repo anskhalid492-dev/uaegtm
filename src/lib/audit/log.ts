@@ -58,6 +58,7 @@ export type AuditAction =
   | "credits.review_set"
   | "credits.review_cleared"
   | "credits.shortfall_resolved"
+  | "credits.member_limit_changed"
   | "credits.price_changed"
   | "credits.policies_changed"
   | "credits.trial_settings_changed"

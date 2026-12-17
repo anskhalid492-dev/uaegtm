@@ -3,8 +3,10 @@
 // and is written to the admin audit log in the same transaction as the change.
 
 import type { Db } from "@/lib/db/types";
-import { adminDebit, adminReleaseHold, changeExpiry, grant, refund, resolveShortfall, revokeLot, setReview, setSpendingBlocked } from "./ledger";
-import { creditFail, SOURCES, type CreditFail, type Source } from "./model";
+import { auditStatement } from "@/lib/audit/log";
+import { nowIso } from "@/lib/db/types";
+import { adminDebit, adminReleaseHold, changeExpiry, grant, memberLimitStatement, memberLimitValid, refund, resolveShortfall, revokeLot, setReview, setSpendingBlocked } from "./ledger";
+import { CONTROL_REASON_MIN, creditFail, SOURCES, type CreditFail, type Source } from "./model";
 import { changePrice } from "./prices";
 import { savePolicies, saveTrialSettings, validatePolicies, validateTrial } from "./settings";
 import { overrideTrial } from "./trials";
@@ -57,6 +59,8 @@ export async function runAdminCreditAction(core: Db, a: Admin, raw: unknown): Pr
     case "set_review":
       if (typeof b.review !== "boolean") return creditFail("invalid", "Invalid request.");
       return setReview(core, a, ws, b.review, b.reason);
+    case "set_member_limit":
+      return setMemberLimitAdmin(core, a, ws, id(b.userId), b);
     case "resolve_shortfall":
       return resolveShortfall(core, a, id(b.shortfallId), b.reason);
     case "change_price": {
@@ -82,4 +86,48 @@ export async function runAdminCreditAction(core: Db, a: Admin, raw: unknown): Pr
     default:
       return creditFail("invalid", "Unknown action.");
   }
+}
+
+/**
+ * W3.2 (C-67 decision 2): an admin sets one member's spending on/off and monthly limit. The member
+ * must belong to the (not deleted) workspace; a meaningful reason is required; the limit and its audit
+ * entry are written in one batch, so neither exists without the other. Enforcement is unchanged: the
+ * database and the credit service already refuse charges over the limit (0010).
+ */
+async function setMemberLimitAdmin(core: Db, a: Admin, ws: string, userId: string, b: Record<string, unknown>) {
+  const reason = typeof b.reason === "string" ? b.reason.trim() : "";
+  if (reason.length < CONTROL_REASON_MIN || reason.length > 500) return creditFail("invalid", `Give a reason (${CONTROL_REASON_MIN} to 500 characters).`);
+  const v = { spendingEnabled: b.spendingEnabled as boolean, monthlyLimit: (b.monthlyLimit ?? null) as number | null };
+  if (!memberLimitValid(v)) return creditFail("invalid", "Enter a whole number of credits, or no limit.");
+  const member = await core
+    .prepare("SELECT 1 AS x FROM workspace_members m JOIN workspaces w ON w.id = m.workspace_id WHERE m.workspace_id = ? AND m.user_id = ? AND w.status != 'deleted'")
+    .bind(ws, userId)
+    .first();
+  if (!member) return creditFail("not_found", "That person isn't a member of this workspace.", 404);
+  const prev = await core
+    .prepare("SELECT spending_enabled, monthly_limit FROM credit_member_limits WHERE workspace_id = ? AND user_id = ?")
+    .bind(ws, userId)
+    .first<{ spending_enabled: number; monthly_limit: number | null }>();
+  const at = nowIso();
+  await core.batch([
+    memberLimitStatement(core, ws, userId, a.email, v, at),
+    auditStatement(
+      core,
+      {
+        actor: a.email,
+        action: "credits.member_limit_changed",
+        targetType: "workspace",
+        targetId: ws,
+        ip: a.ip,
+        detail: {
+          userId,
+          before: prev ? { spendingEnabled: prev.spending_enabled === 1, monthlyLimit: prev.monthly_limit } : null,
+          after: v,
+          reason,
+        },
+      },
+      at,
+    ),
+  ]);
+  return { ok: true as const };
 }

@@ -900,15 +900,23 @@ export async function resolveShortfall(core: Db, a: { email: string; ip?: string
   return { ok: true as const };
 }
 
-/** Foundation for owner spending controls (C-43): per-member on/off and monthly limit. */
-export async function setMemberLimit(core: Db, ws: string, userId: string, by: string, v: { spendingEnabled: boolean; monthlyLimit: number | null }) {
-  if (v.monthlyLimit !== null && !isInt(v.monthlyLimit, 0, 10_000_000)) return creditFail("invalid", "Enter a whole number of credits, or no limit.");
-  await core
+export type MemberLimit = { spendingEnabled: boolean; monthlyLimit: number | null };
+const MEMBER_LIMIT_MAX = 10_000_000;
+export const memberLimitValid = (v: MemberLimit) => typeof v.spendingEnabled === "boolean" && (v.monthlyLimit === null || isInt(v.monthlyLimit, 0, MEMBER_LIMIT_MAX));
+
+/** The write itself, as a statement, so a caller can batch it with its audit entry. */
+export function memberLimitStatement(core: Db, ws: string, userId: string, by: string, v: MemberLimit, at = nowIso()) {
+  return core
     .prepare(
       "INSERT INTO credit_member_limits (workspace_id, user_id, spending_enabled, monthly_limit, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (workspace_id, user_id) DO UPDATE SET spending_enabled = excluded.spending_enabled, monthly_limit = excluded.monthly_limit, updated_by = excluded.updated_by, updated_at = excluded.updated_at",
     )
-    .bind(ws, userId, v.spendingEnabled ? 1 : 0, v.monthlyLimit, by, nowIso())
-    .run();
+    .bind(ws, userId, v.spendingEnabled ? 1 : 0, v.monthlyLimit, by, at);
+}
+
+/** Foundation for owner spending controls (C-43): per-member on/off and monthly limit. */
+export async function setMemberLimit(core: Db, ws: string, userId: string, by: string, v: MemberLimit) {
+  if (!memberLimitValid(v)) return creditFail("invalid", "Enter a whole number of credits, or no limit.");
+  await memberLimitStatement(core, ws, userId, by, v).run();
   return { ok: true as const };
 }
 

@@ -222,6 +222,7 @@ const ACTION_LABELS: Record<AuditAction, string> = {
   "credits.review_set": "Workspace flagged for credit review",
   "credits.review_cleared": "Credit review cleared",
   "credits.shortfall_resolved": "Credit shortfall resolved",
+  "credits.member_limit_changed": "Member spending limit changed",
   "credits.price_changed": "Credit price changed",
   "credits.policies_changed": "Credit allocation rules changed",
   "credits.trial_settings_changed": "Trial settings changed",

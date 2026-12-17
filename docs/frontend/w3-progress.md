@@ -27,3 +27,14 @@ Status: **In progress on staging** (approved plan: [w3-admin-plan.md](w3-admin-p
 **Server changes:** read-only queries only (no writes, no schema change).
 
 **Tests:** `overview.test.ts` (empty database = zeros and no warnings; figures equal direct queries on synthetic rows; one warning per real condition; pending orders and running imports aren't warnings). `e2e/w3.spec.ts` W3.1: every area present, every warning link opens a real page, recent activity table. `npm run check` 495 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 48 passed.
+
+## W3.2 Users and workspaces (2026-12-17)
+
+**Built**
+- Workspace page: **Credits** panel (available, reserved, used and received from the ledger; spending allowed/paused and review flag), links to the workspace's credits page and its activity. Grants, deductions, pauses and the review flag stay on the credits page (linked, not duplicated).
+- **Member spending limits** (C-67 decision 2): table of members with spending on/off, monthly limit, used this month (UAE month, same counter the database enforces), last change and who made it. "Change" opens a dialog: switch, limit (empty = no limit, 0–10,000,000), reason of at least 10 characters (same rule as spending pauses).
+- Members' **roles stay read-only** (decision 6), stated on the page. Customer page says account suspension is deferred and points to workspace suspension (decision 5).
+
+**Server changes (approved, decision 2):** new admin credit action `set_member_limit` in `src/lib/credits/admin-actions.ts`, behind the existing `POST /api/admin/credits` (admin session + same origin). It checks the reason, the limit, and that the person is a member of a non-deleted workspace, then writes the limit **and** a `credits.member_limit_changed` audit entry (before/after values, member id, reason; no personal data) in one batch. `setMemberLimit` in `ledger.ts` was split into `memberLimitStatement` + the same function (behaviour unchanged) so the write can share the batch. Enforcement is unchanged (database triggers, 0010). Read-only `memberLimits()` added to `reports.ts`. No ledger rule, price or schema change.
+
+**Tests:** `member-limit-admin.test.ts` (no reason or a short reason → nothing written; invalid limits, non-members and missing workspaces refused; limit and audit written together with before/after; the existing credit service refuses charges over the limit and when spending is off). `e2e/w3.spec.ts` W3.2: dialog needs a 10-character reason, the saved limit shows, the API refuses a bypass with a short reason, the audit log shows the change, phone width without sideways scroll, axe clean. `npm run check` 499 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 49 passed.

@@ -877,3 +877,81 @@ export function FailuresTable({ rows }: { rows: FailureRowView[] }) {
     />
   );
 }
+
+// ---------- member spending limits (W3.2, C-67 decision 2) ----------
+
+export type MemberLimitView = {
+  userId: string;
+  name: string;
+  email: string;
+  role: string;
+  spendingEnabled: boolean;
+  monthlyLimit: number | null;
+  usedThisMonth: number;
+  updatedBy: string | null;
+  updatedAt: string | null;
+};
+
+const ROLE_LABELS: Record<string, string> = { owner: "Owner", admin: "Admin", member: "Member" };
+
+/** Per-member spending on/off and monthly limit. Customers' roles stay read-only (decision 6). */
+export function MemberLimitsTable({ workspaceId, rows, month }: { workspaceId: string; rows: MemberLimitView[]; month: string }) {
+  const router = useRouter();
+  const [edit, setEdit] = useState<MemberLimitView | null>(null);
+  const [enabled, setEnabled] = useState(true);
+  const [limit, setLimit] = useState("");
+  const limitValid = limit.trim() === "" || (/^\d{1,8}$/.test(limit.trim()) && Number(limit) <= 10_000_000);
+  return (
+    <>
+      <DataTable
+        caption={`Member spending limits; used this month is ${month} in UAE time`}
+        rows={rows}
+        rowKey={(r) => r.userId}
+        empty={{ title: "No members", body: "This workspace has no members." }}
+        columns={[
+          { key: "member", header: "Member", render: (r) => <span>{r.name}<span className="block text-xs text-muted">{r.email}</span></span> },
+          { key: "role", header: "Role", render: (r) => ROLE_LABELS[r.role] ?? r.role },
+          { key: "spending", header: "Spending", render: (r) => <StatusBadge tone={r.spendingEnabled ? "ok" : "warn"}>{r.spendingEnabled ? "Allowed" : "Off"}</StatusBadge> },
+          { key: "limit", header: "Monthly limit", align: "right", render: (r) => (r.monthlyLimit === null ? "No limit" : n(r.monthlyLimit)) },
+          { key: "used", header: "Used this month", align: "right", render: (r) => n(r.usedThisMonth) },
+          {
+            key: "changed",
+            header: "Last changed",
+            render: (r) => (r.updatedAt ? <span>{formatUaeTime(r.updatedAt)}<span className="block text-xs text-muted">{r.updatedBy}</span></span> : "Never"),
+          },
+          {
+            key: "actions",
+            header: "Actions",
+            align: "right",
+            render: (r) => (
+              <Button
+                size="sm"
+                variant="quiet"
+                aria-label={`Change limit for ${r.email}`}
+                onClick={() => (setEnabled(r.spendingEnabled), setLimit(r.monthlyLimit === null ? "" : String(r.monthlyLimit)), setEdit(r))}
+              >
+                Change
+              </Button>
+            ),
+          },
+        ]}
+      />
+      <ReasonDialog
+        open={edit !== null}
+        title={edit ? `Spending limit for ${edit.email}` : "Spending limit"}
+        confirmLabel="Save limit"
+        onClose={() => setEdit(null)}
+        onDone={() => (setEdit(null), router.refresh())}
+        extraValid={limitValid}
+        minReason={CONTROL_REASON_MIN}
+        body="Applies to charges this member starts from now on. Credits already charged aren't affected."
+        build={() => ({ action: "set_member_limit", workspaceId, userId: edit?.userId, spendingEnabled: enabled, monthlyLimit: limit.trim() === "" ? null : Number(limit) })}
+      >
+        <Choice label="Allow this member to spend credits" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+        <Field label="Monthly limit (credits)" hint="Leave empty for no limit. Counted per calendar month, UAE time." error={limitValid ? undefined : "Enter a whole number from 0 to 10,000,000, or leave it empty."}>
+          <Input inputMode="numeric" value={limit} onChange={(e) => setLimit(e.target.value)} disabled={!enabled} />
+        </Field>
+      </ReasonDialog>
+    </>
+  );
+}

@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { adminSignIn, WCAG } from "./helpers";
+import { adminSignIn, newCustomer, ORIGIN, WCAG } from "./helpers";
 
 // W3 admin dashboard, phase by phase. Real server responses from fresh local databases only.
 
@@ -96,3 +96,48 @@ test("W3.1 dashboard: figures from the database, warnings that lead somewhere, r
   await shot(page, "dashboard-mobile", true);
 });
 
+test("W3.2 workspace page: credits summary, read-only roles, member spending limits with a reason and an audit entry", async ({ browser, page }) => {
+  const owner = await (await browser.newContext()).newPage();
+  await newCustomer(owner, "w3.limits@example.com", "Lima Limits", "Limits Co");
+  await adminSignIn(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`/admin/workspaces?q=${encodeURIComponent("Limits Co")}`);
+  await page.getByRole("link", { name: "Limits Co", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Limits Co" })).toBeVisible();
+  const main = page.getByRole("main");
+  await expect(main.getByRole("link", { name: "Credits and transactions" })).toBeVisible();
+  await expect(main.getByText("Spending allowed")).toBeVisible();
+  await expect(main.getByText("they're read-only here", { exact: false })).toBeVisible();
+
+  const table = main.getByRole("table", { name: /^Member spending limits/ });
+  const row = table.getByRole("row", { name: /w3\.limits@example\.com/ });
+  await expect(row).toContainText("No limit");
+  await row.getByRole("button", { name: "Change limit for w3.limits@example.com" }).click();
+  const d = page.getByRole("dialog");
+  await d.getByLabel("Monthly limit (credits)").fill("25");
+  await d.getByLabel("Reason").fill("too short");
+  await expect(d.getByRole("button", { name: "Save limit" })).toBeDisabled();
+  await d.getByLabel("Reason").fill("Owner asked to cap this seat for December");
+  await axeClean(page);
+  await shot(page, "member-limit-dialog");
+  await d.getByRole("button", { name: "Save limit" }).click();
+  await expect(d).toHaveCount(0);
+  await expect(row).toContainText("25");
+  await expect(row).toContainText("Allowed");
+
+  // The server refuses a change without a meaningful reason, even if the page is bypassed.
+  const wsId = page.url().split("/").pop()!;
+  const res = await page.request.post("/api/admin/credits", {
+    headers: { origin: ORIGIN, "content-type": "application/json" },
+    data: { action: "set_member_limit", workspaceId: wsId, userId: "nobody", spendingEnabled: true, monthlyLimit: 1, reason: "x" },
+  });
+  expect(res.status()).toBe(400);
+
+  await page.goto("/admin/audit-logs");
+  await expect(page.getByRole("table").getByText("Member spending limit changed").first()).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/admin/workspaces/${wsId}`);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await axeClean(page);
+  await owner.context().close();
+});
