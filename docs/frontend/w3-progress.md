@@ -71,3 +71,19 @@ Status: **In progress on staging** (approved plan: [w3-admin-plan.md](w3-admin-p
 **Server changes:** none (reads use the existing `listEntries` workspace filter).
 
 **Tests:** `e2e/w3.spec.ts` W3.5: balances filters in the URL; workspace page → Credit history keeps the workspace when another filter is applied; "Show all workspaces"; old notice gone; axe clean. `npm run check` 503 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 52 passed.
+
+## W3.6 Billing administration (2026-12-17)
+
+**Built** (new Billing section; nav item now available)
+- **Overview**: environment, billing on/off, default provider, Stripe test-mode status and whether each secret is set (never values), Dodo "Not connected (deferred)"; counts (paid and unpaid orders, payments, refunds, open disputes, open reviews); production shows "Billing is locked". **Reconciliation (inferred)**: stale open orders, unprocessed and failed events, payments whose credits don't match an allocation, open reviews, each clearly labelled as worked out from records, **not** a stored reconciliation result (decision 7). No control on this page changes billing settings.
+- **Orders**, **Payments**, **Payment events**: read-only lists with filters in the URL and Newest/Older paging; workspace filter from the workspace page (new links: Orders, Payments).
+- **Payment** page: amounts, credits granted, what's left in that allocation, take-back basis (cap, approved, waived, open), refunds, disputes and its reviews. **Refund…** dialog (amount within what's left, reason, confirmation tick) calls the existing `refund` action.
+- **Reviews**: waiting / decided, with kind, basis, proposal and the full decision trail (admin, time, reason). **Decide** dialog (approve, approve a lower amount, dismiss; reason of 10+ characters) calls the existing `decide` action.
+- **Retry** for failed events calls the existing `retry_event` action, behind a confirmation.
+- Dashboard warnings now link to the matching billing pages; breadcrumbs name billing sub-pages.
+
+**Server changes (approved, decision 1):** `src/lib/billing/admin-read.ts`, read-only queries only (orders, payments with refunds/disputes/reviews and take-back basis, reviews with decisions, events, counts). Rows carry ids, amounts, statuses and workspace names; no buyer email. **No new billing write paths**: the three actions are the existing ones, unchanged, with their own validation and audit entries. The guard test that allowed no billing pages now allows them only under `admin/(panel)/billing` (none for customers).
+
+**Not touched:** review `rev_e873…` and the LeadsMunch dispute flag (staging data); prices, ledger, Stripe processing, subscriptions, Dodo.
+
+**Tests:** `admin-read.test.ts` (empty database; purchase → refund → reduced decision matches the records with no personal data; stale orders and unprocessed events inferred). `e2e/w3.spec.ts` W3.6: overview labels, every tab's empty state, filters, breadcrumbs, admin-only; with synthetic records seeded into the local database: payment page (basis, refunds, review), refund dialog validation (not sent), a review dismissed through the existing action and shown in the decided list and the audit log, retry confirmation (not sent), phone width and axe on every billing page. `npm run check` 506 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 54 passed.

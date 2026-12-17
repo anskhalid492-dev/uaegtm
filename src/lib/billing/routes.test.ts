@@ -23,9 +23,10 @@ describe("billing routes", () => {
     }
   });
 
-  it("nothing else under /api/billing, and no billing page before W0 (P4-4)", () => {
+  it("nothing else under /api/billing; billing pages only in the admin panel (W3.6, C-67), none for customers", () => {
     expect(readdirSync(join(APP, "api/billing"))).toEqual(["webhooks"]);
     const pages = walk(APP).filter((f) => /page\.tsx$/.test(f) && /billing/i.test(relative(APP, f)));
-    expect(pages).toEqual([]);
+    expect(pages.length).toBeGreaterThan(0);
+    for (const f of pages) expect(relative(APP, f).split(/[\\/]/).slice(0, 3)).toEqual(["admin", "(panel)", "billing"]);
   });
 });

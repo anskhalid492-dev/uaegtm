@@ -39,7 +39,7 @@ describe("admin navigation registry", () => {
 
   it("only implemented pages are marked available", () => {
     const available = allNavItems().filter((i) => i.status === "available").map((i) => i.slug);
-    expect(available).toEqual(["", "system-health", "data-overview", "data-profiling", "review-queue", "taxonomy", "geography", "local-businesses", "imports", "data-sources", "column-mapping", "duplicates", "jobs", "customers", "workspaces", "data-access", "credits", "settings", "launch-controls", "audit-logs", "backups", "design-system"]);
+    expect(available).toEqual(["", "system-health", "data-overview", "data-profiling", "review-queue", "taxonomy", "geography", "local-businesses", "imports", "data-sources", "column-mapping", "duplicates", "jobs", "customers", "workspaces", "data-access", "credits", "billing", "settings", "launch-controls", "audit-logs", "backups", "design-system"]);
     // "Available" must mean a real page exists, not the planned-section fallback.
     for (const slug of available) {
       expect(existsSync(join(__dirname, "../../app/admin/(panel)", slug, "page.tsx")), slug).toBe(true);
@@ -55,6 +55,9 @@ describe("admin navigation registry", () => {
       { label: "New" },
     ]);
     expect(breadcrumbsFor("/admin/jobs/abc").at(-1)).toEqual({ label: "Details" });
+    // Named sub-pages (W3.6 Billing).
+    expect(breadcrumbsFor("/admin/billing/orders").slice(-2)).toEqual([{ label: "Billing", href: "/admin/billing" }, { label: "Orders" }]);
+    expect(breadcrumbsFor("/admin/billing/payments/pay_1").slice(-2)).toEqual([{ label: "Payments", href: "/admin/billing/payments" }, { label: "Details" }]);
     expect(breadcrumbsFor("/admin/imports")).toEqual([
       { label: "Admin", href: "/admin" },
       { label: "Data operations" },

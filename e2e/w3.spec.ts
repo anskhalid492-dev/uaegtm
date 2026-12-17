@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import { spawnSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
 import { adminSignIn, newCustomer, ORIGIN, WCAG } from "./helpers";
 
@@ -27,7 +28,7 @@ const ROUTES = [
   "/admin/customers", "/admin/workspaces", "/admin/workspaces/limits", "/admin/data-access",
   "/admin/credits", "/admin/credits/transactions", "/admin/credits/pricing", "/admin/credits/reserved", "/admin/credits/failures", "/admin/credits/reconciliation", "/admin/credits/promotions", "/admin/credits/trials", "/admin/credits/rules",
   "/admin/settings", "/admin/launch-controls", "/admin/audit-logs", "/admin/backups", "/admin/design-system",
-  "/admin/subscriptions", "/admin/dodo-payments", "/admin/data-refresh", "/admin/billing", "/admin/security",
+  "/admin/subscriptions", "/admin/dodo-payments", "/admin/data-refresh", "/admin/billing", "/admin/billing/orders", "/admin/billing/payments", "/admin/billing/reviews", "/admin/billing/reviews?status=decided", "/admin/billing/events", "/admin/security",
 ];
 
 test("W3.0 every admin page: a title, no sideways scrolling and no accessibility violations at 390, 768 and 1280", async ({ page }) => {
@@ -66,7 +67,7 @@ test("W3.0 navigation: icons, honest deferred labels, and deferred pages that sa
   await expect(page.getByText("Not built, and not scheduled.")).toBeVisible();
   await expect(page.getByText("upload the new file as a new import", { exact: false })).toBeVisible();
   await page.goto("/admin/billing");
-  await expect(page.getByText("Planned for W3.6.")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Billing" })).toBeVisible();
   // Old Finance entries that suggested plans and providers are gone.
   await page.goto("/admin/pricing-plans");
   await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("Pricing plans");
@@ -233,6 +234,117 @@ test("W3.5 credits: shared filters, workspace history from the workspace page, a
   await axeClean(page);
   await page.getByRole("link", { name: "Show all workspaces" }).click();
   await expect(page).not.toHaveURL(/workspace=/);
+  await owner.context().close();
+});
+
+test("W3.6 billing: overview with inferred reconciliation, read-only lists with filters, honest provider status", async ({ page }) => {
+  await adminSignIn(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/admin/billing");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { name: "Reconciliation (inferred)" })).toBeVisible();
+  await expect(main.getByText("its run results aren't stored, so this is not a reconciliation result", { exact: false })).toBeVisible();
+  await expect(main.getByText("Not connected (deferred)")).toBeVisible();
+  await expect(main.getByText("Subscriptions and Dodo Payments are deferred", { exact: false })).toBeVisible();
+  // No control on this page changes billing settings.
+  await expect(main.getByRole("button")).toHaveCount(0);
+  for (const [tab, empty] of [["Orders", "No orders"], ["Payments", "No payments"], ["Reviews", "No reviews"], ["Payment events", "No payment events"]] as const) {
+    await page.getByRole("navigation", { name: "Billing" }).getByRole("link", { name: tab }).click();
+    await expect(page.getByRole("navigation", { name: "Billing" }).getByRole("link", { name: tab })).toHaveAttribute("aria-current", "page");
+    await expect(main.getByText(empty, { exact: true })).toBeVisible();
+  }
+  await page.goto("/admin/billing/events");
+  const f = page.getByRole("search", { name: "Filter payment events" });
+  await f.getByLabel("Status").selectOption("failed");
+  await f.getByRole("button", { name: "Apply" }).click();
+  await expect(page).toHaveURL(/status=failed/);
+  await page.goto("/admin/billing/orders?status=bogus");
+  await expect(page.getByRole("search", { name: "Filter orders" }).getByLabel("Status")).toHaveValue("");
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" }).getByText("Orders")).toBeVisible();
+  // Billing reads stay admin-only.
+  const anon = await page.context().browser()!.newContext();
+  const res = await (await anon.newPage()).request.get(`${ORIGIN}/admin/billing/payments`, { maxRedirects: 0 });
+  expect(await res.text()).not.toContain("Verified payments, with the credits each one granted");
+  await anon.close();
+});
+
+// Synthetic billing records written straight into the local e2e core database (no provider exists
+// here): one paid order, its payment on a real admin-granted allocation, an open take-back review and
+// a failed event. Fictional ids only.
+function seedSql(sql: string) {
+  const r = spawnSync("npx", ["wrangler", "d1", "execute", "uaegtm-db", "--local", "--persist-to", ".wrangler/e2e-state", "-c", ".wrangler-e2e.json", "--command", sql], { encoding: "utf8" });
+  if (r.status !== 0) throw new Error(r.stderr || r.stdout);
+}
+
+test("W3.6 billing records: payment page with refunds, take-back basis and reviews; decide through the existing action, audited", async ({ browser, page }) => {
+  const owner = await (await browser.newContext()).newPage();
+  await newCustomer(owner, "w3.billing@example.com", "Bea Billing", "Billing Co");
+  await adminSignIn(page);
+  await page.goto(`/admin/workspaces?q=${encodeURIComponent("Billing Co")}`);
+  await page.getByRole("link", { name: "Billing Co", exact: true }).click();
+  await page.waitForURL(/\/admin\/workspaces\/[\w-]+$/);
+  const ws = page.url().split("/").pop()!;
+  const grant = await page.request.post("/api/admin/credits", { headers: { origin: ORIGIN, "content-type": "application/json" }, data: { action: "grant", workspaceId: ws, source: "purchase", credits: 100, reason: "E2E synthetic purchase", idempotencyKey: `w36-${ws}` } });
+  expect(grant.status()).toBe(200);
+  const at = new Date().toISOString();
+  seedSql(`
+    INSERT INTO billing_orders (id, workspace_id, user_id, idempotency_key, pack_id, price_id, provider, credits, amount_minor, currency, mode, environment, status, created_at, updated_at, paid_at)
+      VALUES ('ord_e2e_w36', '${ws}', 'e2e', 'w36', 'pack_100', 'bpr_stripe_100_v1', 'stripe', 100, 1000, 'AED', 'test', 'development', 'paid', '${at}', '${at}', '${at}');
+    INSERT INTO billing_payments (id, workspace_id, order_id, provider, provider_payment_id, amount_minor, currency, credits_granted, credit_lot_id, ledger_entry_id, refunded_minor, created_at, updated_at)
+      VALUES ('pay_e2e_w36', '${ws}', 'ord_e2e_w36', 'stripe', 'pi_e2e_w36', 1000, 'AED', 100,
+        (SELECT id FROM credit_lots WHERE workspace_id = '${ws}' LIMIT 1), (SELECT id FROM credit_ledger WHERE workspace_id = '${ws}' AND type = 'grant' LIMIT 1), 500, '${at}', '${at}');
+    INSERT INTO billing_refunds (id, payment_id, workspace_id, provider, provider_refund_id, amount_minor, currency, status, initiated_by, reason, idempotency_key, created_at, updated_at)
+      VALUES ('ref_e2e_w36', 'pay_e2e_w36', '${ws}', 'stripe', 're_e2e', 500, 'AED', 'succeeded', 'admin@example.com', 'E2E refund', 'w36r', '${at}', '${at}');
+    INSERT INTO billing_reviews (id, workspace_id, payment_id, kind, source_ref, proposed_credits, basis, created_at)
+      VALUES ('rev_e2e_w36', '${ws}', 'pay_e2e_w36', 'refund_takeback', 'ref_e2e_w36', 50, '{"granted":100,"paid":1000,"refunded":500,"lostDisputes":0,"approved":0,"waived":0,"open":0,"cap":50,"proposal":50}', '${at}');
+    INSERT INTO billing_events (id, provider, event_id, type, mode, object_id, received_at, status, attempts, last_error)
+      VALUES ('bev_e2e_w36', 'stripe', 'evt_e2e_w36', 'charge.refunded', 'test', 'ch_e2e', '${at}', 'failed', 5, 'provider_unavailable');
+  `);
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/admin/billing");
+  await expect(page.getByRole("main").getByRole("listitem").filter({ hasText: "reviews waiting for a decision" }).getByRole("link", { name: /^Review/ })).toBeVisible();
+  await page.goto("/admin/billing/payments/pay_e2e_w36");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { name: "Take-back basis" })).toBeVisible();
+  await expect(main.getByRole("table", { name: "Refunds of this payment" })).toContainText("E2E refund");
+  await expect(main.getByText("Take back credits after a refund")).toBeVisible();
+  await axeClean(page);
+  // Refund dialog: needs an amount within what's left, a reason and the confirmation tick. Not sent here.
+  await main.getByRole("button", { name: "Refund…" }).click();
+  const rd = page.getByRole("dialog");
+  await rd.getByLabel("Amount (AED)").fill("6.00");
+  await expect(rd.getByText("Enter an amount from 0.01 to 5.00.")).toBeVisible();
+  await expect(rd.getByRole("button", { name: "Send refund" })).toBeDisabled();
+  await rd.getByRole("button", { name: "Cancel" }).click();
+
+  // Decide: dismiss with a reason, through the existing action.
+  await page.goto("/admin/billing/reviews");
+  await page.getByRole("button", { name: "Decide review rev_e2e_w36" }).click();
+  const d = page.getByRole("dialog");
+  await d.getByLabel("Dismiss (no credits move)").check();
+  await d.getByLabel("Reason").fill("short");
+  await expect(d.getByRole("button", { name: "Dismiss review" })).toBeDisabled();
+  await d.getByLabel("Reason").fill("E2E synthetic review dismissed");
+  await d.getByRole("button", { name: "Dismiss review" }).click();
+  await expect(d).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Decide review rev_e2e_w36" })).toHaveCount(0);
+  await page.goto("/admin/billing/reviews?status=decided");
+  await expect(page.getByRole("main").getByText("E2E synthetic review dismissed", { exact: false })).toBeVisible();
+  await page.goto("/admin/audit-logs");
+  await expect(page.getByRole("table").getByText("Billing review decided", { exact: false }).first()).toBeVisible();
+
+  // Failed event: a Retry control opens a confirmation (not sent: there is no provider here).
+  await page.goto("/admin/billing/events?status=failed");
+  await page.getByRole("button", { name: "Retry event evt_e2e_w36" }).click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Retry event" })).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const path of ["/admin/billing", "/admin/billing/payments/pay_e2e_w36", "/admin/billing/reviews?status=decided", "/admin/billing/events"]) {
+    await page.goto(path);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), path).toBe(true);
+    await axeClean(page);
+  }
   await owner.context().close();
 });
 

@@ -104,9 +104,9 @@ export function overviewWarnings({ overview: o, privacyKeyOk, failedSafeguards, 
   const w: Warning[] = [];
   if (!privacyKeyOk) w.push({ id: "privacy-key", level: "error", title: "Suppression hashing key isn't set: imports and privacy checks will refuse to run", href: "/admin/system-health" });
   if (failedSafeguards > 0) w.push({ id: "safeguards", level: "error", title: `${plural(failedSafeguards, "pre-launch safeguard isn't", "pre-launch safeguards aren't")} met`, href: "/admin/system-health" });
-  if (o.billing.openReviews > 0) w.push({ id: "billing-reviews", level: "warn", title: `${plural(o.billing.openReviews, "billing review is", "billing reviews are")} waiting for a decision`, href: "/admin/billing" });
-  if (o.billing.failedEvents > 0) w.push({ id: "billing-events", level: "error", title: `${plural(o.billing.failedEvents, "payment event", "payment events")} failed to process`, href: "/admin/billing" });
-  if (o.billing.openDisputes > 0) w.push({ id: "billing-disputes", level: "warn", title: `${plural(o.billing.openDisputes, "payment dispute is", "payment disputes are")} open`, href: "/admin/billing" });
+  if (o.billing.openReviews > 0) w.push({ id: "billing-reviews", level: "warn", title: `${plural(o.billing.openReviews, "billing review is", "billing reviews are")} waiting for a decision`, href: "/admin/billing/reviews" });
+  if (o.billing.failedEvents > 0) w.push({ id: "billing-events", level: "error", title: `${plural(o.billing.failedEvents, "payment event", "payment events")} failed to process`, href: "/admin/billing/events?status=failed" });
+  if (o.billing.openDisputes > 0) w.push({ id: "billing-disputes", level: "warn", title: `${plural(o.billing.openDisputes, "payment dispute is", "payment disputes are")} open`, href: "/admin/billing/payments?show=disputed" });
   if (o.imports.failed > 0) w.push({ id: "imports-failed", level: "warn", title: `${plural(o.imports.failed, "import has", "imports have")} failed`, href: "/admin/imports?status=failed" });
   if (o.backups.failedLast7Days > 0) w.push({ id: "backups-failed", level: "error", title: `${plural(o.backups.failedLast7Days, "backup", "backups")} failed in the last 7 days`, href: "/admin/backups" });
   // Monthly backups (C-52): warn when the newest successful one is older than ~5 weeks.

@@ -26,6 +26,8 @@ export type NavItem = {
   /** Deferred items: what to use meanwhile, in one sentence. */
   meanwhile?: string;
   icon: LucideIcon;
+  /** Named sub-pages (second path segment → label), for breadcrumbs. */
+  subpages?: Record<string, string>;
 };
 
 export type NavSection = { label: string; items: NavItem[] };
@@ -78,7 +80,7 @@ export const ADMIN_NAV: NavSection[] = [
   {
     label: "Billing",
     items: [
-      { label: "Billing overview", slug: "billing", status: "planned", phase: "W3.6", icon: CreditCard, purpose: "Billing switches, Stripe test-mode status, orders, payments, refunds, disputes, reviews and webhook events." },
+      { label: "Billing", slug: "billing", status: "available", icon: CreditCard, purpose: "Stripe test-mode status, orders, payments, refunds, disputes, reviews and payment events.", subpages: { orders: "Orders", payments: "Payments", reviews: "Reviews", events: "Payment events" } },
       { label: "Dodo Payments", slug: "dodo-payments", status: "deferred", phase: "C-64", icon: Receipt, purpose: "A second payment provider.", meanwhile: "Dodo Payments isn't integrated and can't be switched on. Stripe (test mode, staging only) is the only provider." },
     ],
   },
@@ -114,8 +116,16 @@ export function breadcrumbsFor(pathname: string): Array<{ label: string; href?: 
   if (!slug) return [{ label: "Admin" }, { label: "Dashboard" }];
   const item = findNavItem(slug);
   if (!item) return crumbs;
-  const deeper = pathname.replace(/\/$/, "").split("/").length > 3;
+  const parts = pathname.replace(/\/$/, "").split("/");
+  const deeper = parts.length > 3;
   crumbs.push({ label: item.section }, { label: item.label, href: deeper ? adminHref(item.slug) : undefined });
-  if (deeper) crumbs.push({ label: pathname.endsWith("/new") ? "New" : "Details" });
+  if (!deeper) return crumbs;
+  const sub = item.subpages?.[parts[3]];
+  if (sub) {
+    crumbs.push({ label: sub, href: parts.length > 4 ? `${adminHref(item.slug)}/${parts[3]}` : undefined });
+    if (parts.length > 4) crumbs.push({ label: "Details" });
+    return crumbs;
+  }
+  crumbs.push({ label: pathname.endsWith("/new") ? "New" : "Details" });
   return crumbs;
 }
