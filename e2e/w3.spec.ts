@@ -182,3 +182,25 @@ test("W3.3 data sources: filters in the URL, a waiting-for-permission view, and 
   await expect(page).toHaveURL(/\/admin\/data-sources$/);
   await axeClean(page);
 });
+
+test("W3.4 imports: status, product and source filters in the URL on Import center and Background jobs; no new controls", async ({ page }) => {
+  await adminSignIn(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  for (const path of ["/admin/imports", "/admin/jobs"]) {
+    await page.goto(path);
+    const form = page.getByRole("search", { name: "Filter imports" });
+    await form.getByLabel("Status").selectOption("failed");
+    await form.getByLabel("Product").selectOption("creator");
+    await form.getByRole("button", { name: "Apply" }).click();
+    await expect(page).toHaveURL(new RegExp(`${path}\\?status=failed&product=creator`));
+    await expect(page.getByText("No imports match these filters.")).toBeVisible();
+    await page.getByRole("link", { name: "Clear filters" }).click();
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+    await axeClean(page);
+  }
+  // The source page links into the filtered list only when there are more than ten imports; the filter works directly.
+  await page.goto("/admin/imports?source=not-a-source");
+  await expect(page.getByRole("search", { name: "Filter imports" }).getByLabel("Data source")).toHaveValue("");
+  await expect(page.getByRole("main").getByText("Refreshing a source isn't built yet", { exact: false })).toBeVisible();
+});
+

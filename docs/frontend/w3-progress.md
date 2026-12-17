@@ -49,3 +49,14 @@ Status: **In progress on staging** (approved plan: [w3-admin-plan.md](w3-admin-p
 **Server changes:** read-only. `listJobs` takes optional `status`, `sourceId` and `product` filters (used here and in W3.4). No schema or write-path change.
 
 **Tests:** `filter.test.ts` (unknown values ignored, each filter and combinations, readiness wording). `e2e/w3.spec.ts` W3.3: new source shows "pending" as its blocker; the waiting view, a permission filter and a name filter change the URL and the rows; Clear filters; axe clean. `npm run check` 502 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 50 passed.
+
+## W3.4 Imports and datasets (2026-12-17)
+
+**Built**
+- `ImportList` (`src/components/admin/import-list.tsx`), shared by Import center and Background jobs: filters for status, product and data source (shared `AdminFilters`, URL state, invalid values ignored), "No imports match these filters" state, paging that keeps the filters.
+- Import center says refreshing a source isn't built and to upload the new file as a new import (same wording as the deferred Data refresh page).
+- **No new controls.** Import detail (validation, error download, cancel, normalise, checks, publish preview) is unchanged and keeps its confirmations and audit entries. Dataset availability stays on Data overview.
+
+**Server changes:** none beyond W3.3's read-only `listJobs` filters.
+
+**Tests:** `data-ops.test.ts` (filters by status, source and product; paging within a filter). `e2e/w3.spec.ts` W3.4: both pages filter through the URL, show the empty state, clear, and pass axe; an unknown source id is ignored. `npm run check` 503 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 51 passed.

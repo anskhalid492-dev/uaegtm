@@ -282,6 +282,25 @@ describe("import jobs", () => {
     expect(new Set(ids).size).toBe(5);
     expect(third.nextBefore).toBeNull();
   });
+
+  it("filters by status, source and product, and pages within the filter (W3.4)", async () => {
+    const a = await source({ name: "Filter source A" });
+    const b = await source({ name: "Filter source B" });
+    const ids: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      const c = await createJob(db, a.id, admin);
+      if (c.ok) ids.push(c.job.id);
+    }
+    const other = await createJob(db, b.id, admin);
+    await transitionJob(db, { jobId: ids[0], to: "failed", actor: "system", reason: "Test" });
+    expect((await listJobs(db, { status: "failed" })).jobs.map((j) => j.id)).toEqual([ids[0]]);
+    expect((await listJobs(db, { sourceId: b.id })).jobs.map((j) => j.id)).toEqual([other.ok ? other.job.id : ""]);
+    const p1 = await listJobs(db, { sourceId: a.id, limit: 2 });
+    const p2 = await listJobs(db, { sourceId: a.id, limit: 2, before: p1.nextBefore! });
+    expect([...p1.jobs, ...p2.jobs].map((j) => j.id).sort()).toEqual([...ids].sort());
+    expect((await listJobs(db, { product: a.product })).jobs.length).toBeGreaterThanOrEqual(3);
+    expect((await listJobs(db, { product: "creator", sourceId: a.id })).jobs).toEqual([]);
+  });
 });
 
 describe("audit log", () => {
