@@ -40,7 +40,7 @@ export default async function ListsPage() {
                 {lists.map((l) => (
                   <tr key={l.id}>
                     <td className="py-2 pr-4">
-                      <Link href={`/app/lists/${l.id}`} className="font-medium text-primary hover:underline">
+                      <Link href={`/app/lists/${l.id}`} className="font-medium text-brand-green hover:underline">
                         {l.name}
                       </Link>
                     </td>

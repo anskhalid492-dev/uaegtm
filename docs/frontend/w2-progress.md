@@ -15,3 +15,19 @@ Status: **In progress on staging** (approved plan: [w2-customer-app-plan.md](w2-
 **No backend changes.** No API, ledger, reveal, export, suppression or permission logic touched.
 
 **Tests:** `npm run check` 480 passed (3 skipped, pre-existing); `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 35 passed, including new `e2e/w2.spec.ts` (navigation groups and current page at 390/768/1280 with axe; breadcrumbs and phone back link; not-found states; paused spending set and cleared by an admin and shown on four pages).
+
+## W2.1 Home dashboard (2026-12-17)
+
+**Built** (`src/app/app/page.tsx`, `src/components/app/quick-search.tsx`)
+- Quick search: choose People, Companies or Local businesses, type, and land on that search with the words in its URL (`?q=`).
+- At a glance: credits available (and reserved), and your saved people, companies and businesses, from the workspace's own data.
+- Recent lists (lists you can see in this workspace) and your recent exports with their download state; each links to the full page.
+- "Unlocking contact details / exports aren't available yet" banner when either switch is off (new `access_off` state in `FeatureState`).
+- Invite prompt only for roles that can invite. Every block has an empty state for a new workspace; no sample records.
+- Data comes from the existing services (`creditSummary`, `listLists`, `listExports`, `dataAccessFor`), each of which checks membership and permissions again.
+
+**Also fixed (pre-existing):** links styled with `text-primary` used a class that doesn't exist in the theme, so 13 customer and admin files showed links in black. They now use the brand green token (`text-brand-green`). Export download-state words moved to `src/components/b2b/export-outcome.ts` so the dashboard and the Exports table say the same thing.
+
+**No backend changes.**
+
+**Tests:** `npm run check` 481 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 36 passed. New: dashboard empty states and zero figures for a new workspace, a new list appears, quick search to Companies and People with the URL, 390/768/1280 with axe. `e2e/b2b.spec.ts` now also checks the dashboard shows that workspace's real list, two exports and saved person, and that another workspace's dashboard shows none of them.

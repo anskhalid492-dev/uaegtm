@@ -37,7 +37,7 @@ export default async function ExportsPage() {
             title="No exports yet"
             body="Export people or companies from a list or from search results."
             action={
-              <Link href="/app/lists" className="text-primary hover:underline">
+              <Link href="/app/lists" className="text-brand-green hover:underline">
                 Go to your lists
               </Link>
             }

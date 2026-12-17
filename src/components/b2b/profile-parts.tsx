@@ -55,7 +55,7 @@ export function PeopleList({ people, total, empty }: { people: PersonRef[]; tota
       <ul className="divide-y divide-line text-sm">
         {people.map((p) => (
           <li key={p.id} className="flex flex-wrap items-baseline justify-between gap-2 py-2">
-            <Link href={`/app/people/${p.id}`} className="font-medium text-primary hover:underline">
+            <Link href={`/app/people/${p.id}`} className="font-medium text-brand-green hover:underline">
               {p.name}
             </Link>
             <span className="text-muted">{[p.title, seniorityLabel(p.seniority)].filter(Boolean).join(" · ")}</span>

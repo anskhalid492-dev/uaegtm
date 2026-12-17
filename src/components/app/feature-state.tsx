@@ -4,12 +4,12 @@
 import Link from "next/link";
 import { Banner, EmptyState, Notice } from "@/components/ui";
 
-export type FeatureStateKind = "suspended" | "spending_blocked" | "not_found" | "unavailable" | "rate_limited";
+export type FeatureStateKind = "suspended" | "spending_blocked" | "not_found" | "unavailable" | "rate_limited" | "access_off";
 
 type Copy = { title: string; body: string };
 
 /** Plain-words copy for each state. `what` names the thing ("person", "list"); `contact` is the support address. */
-export function featureStateCopy(kind: FeatureStateKind, o: { what?: string; workspace?: string; contact?: string } = {}): Copy {
+export function featureStateCopy(kind: FeatureStateKind, o: { what?: string; workspace?: string; contact?: string; access?: { reveals: boolean; exports: boolean } } = {}): Copy {
   const what = o.what ?? "page";
   const contact = o.contact ? `Contact ${o.contact}` : "Contact UAEGTM support";
   switch (kind) {
@@ -21,6 +21,13 @@ export function featureStateCopy(kind: FeatureStateKind, o: { what?: string; wor
       return { title: `This ${what} isn't available`, body: "It may have been removed, it isn't published, or it's private to someone else." };
     case "rate_limited":
       return { title: "Slow down a little", body: "You've made many requests in a short time. Wait a few seconds and try again." };
+    case "access_off": {
+      // Which of the two switches is off (the server refuses either way; this only explains it).
+      const r = o.access?.reveals ?? false;
+      const e = o.access?.exports ?? false;
+      const off = !r && !e ? "Unlocking contact details and exports aren't" : !r ? "Unlocking contact details isn't" : "Exports aren't";
+      return { title: `${off} available yet`, body: "You can search, open profiles and build lists. This opens here once UAEGTM switches it on." };
+    }
     case "unavailable":
       return { title: "Temporarily unavailable", body: `We couldn't load this ${what} right now. Reload in a moment.` };
   }
@@ -31,10 +38,12 @@ export function FeatureState({
   what,
   workspace,
   contact,
+  access,
   back,
   children,
 }: {
   kind: FeatureStateKind;
+  access?: { reveals: boolean; exports: boolean };
   what?: string;
   workspace?: string;
   contact?: string;
@@ -43,7 +52,7 @@ export function FeatureState({
   /** Extra sentence specific to the page. */
   children?: React.ReactNode;
 }) {
-  const c = featureStateCopy(kind, { what, workspace, contact });
+  const c = featureStateCopy(kind, { what, workspace, contact, access });
   const body = (
     <>
       {c.body}
@@ -51,6 +60,7 @@ export function FeatureState({
     </>
   );
   if (kind === "spending_blocked") return <Banner tone="warn" title={c.title}>{body}</Banner>;
+  if (kind === "access_off") return <Banner title={c.title}>{body}</Banner>;
   if (kind === "not_found")
     return (
       <EmptyState
@@ -58,7 +68,7 @@ export function FeatureState({
         body={c.body}
         action={
           back && (
-            <Link href={back.href} className="text-sm font-medium text-primary hover:underline">
+            <Link href={back.href} className="text-sm font-medium text-brand-green hover:underline">
               {back.label}
             </Link>
           )

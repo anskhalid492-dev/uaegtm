@@ -527,7 +527,7 @@ export function B2BSearch({
                         <td className="px-4 py-2 font-medium">
                           <Link
                             href={`/app/people/${h.id}`}
-                            className="text-primary hover:underline"
+                            className="text-brand-green hover:underline"
                           >
                             {h.name}
                           </Link>
@@ -575,7 +575,7 @@ export function B2BSearch({
                         <td className="px-4 py-2 font-medium">
                           <Link
                             href={`/app/companies/${h.id}`}
-                            className="text-primary hover:underline"
+                            className="text-brand-green hover:underline"
                           >
                             {h.name}
                           </Link>

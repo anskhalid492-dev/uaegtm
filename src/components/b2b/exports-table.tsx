@@ -1,7 +1,7 @@
 "use client";
 
 import { DataTable, StatusBadge, type Column } from "@/components/ui";
-import type { StatusTone } from "@/components/ui/badge";
+import { OUTCOME } from "./export-outcome";
 import { downloadUrl } from "./export";
 
 export type ExportRowView = {
@@ -22,12 +22,6 @@ const n = (x: number) => x.toLocaleString("en-US");
 const FIELDS: Record<string, Record<string, string>> = {
   people: { email: "emails", phone: "direct phones" },
   companies: { email: "general emails", phone: "main phones" },
-};
-const OUTCOME: Record<string, { label: string; tone: StatusTone }> = {
-  completed: { label: "Downloaded", tone: "ok" },
-  interrupted: { label: "Interrupted", tone: "warn" },
-  failed: { label: "Failed", tone: "error" },
-  streaming: { label: "Downloading", tone: "neutral" },
 };
 
 export function ExportsTable({
@@ -84,7 +78,7 @@ export function ExportsTable({
           <span className="flex flex-col items-end gap-0.5">
             <a
               href={downloadUrl(r.id)}
-              className="font-medium text-primary hover:underline"
+              className="font-medium text-brand-green hover:underline"
             >
               {r.downloads ? "Download again" : "Download"}
             </a>

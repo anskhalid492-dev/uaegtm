@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Company · UAEGTM" };
 
 const external = (url: string, label: string) => (
-  <a href={url} target="_blank" rel="noopener noreferrer nofollow" className="text-primary hover:underline">
+  <a href={url} target="_blank" rel="noopener noreferrer nofollow" className="text-brand-green hover:underline">
     {label}
   </a>
 );

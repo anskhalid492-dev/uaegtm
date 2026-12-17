@@ -95,7 +95,7 @@ export default async function BusinessPage({
                       href={b.website}
                       target="_blank"
                       rel="noopener noreferrer nofollow"
-                      className="text-primary hover:underline"
+                      className="text-brand-green hover:underline"
                     >
                       {b.website.replace(/^https?:\/\/(www\.)?/, "")}
                     </a>

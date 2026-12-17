@@ -226,7 +226,7 @@ export function LocalSearch({ workspaceId, emirates, categories }: { workspaceId
             <ul className="divide-y divide-line rounded border border-line">
               {items.map((h) => (
                 <li key={h.id} className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-2.5 text-sm">
-                  <Link href={`/app/search/${h.id}`} className="font-medium text-primary hover:underline">
+                  <Link href={`/app/search/${h.id}`} className="font-medium text-brand-green hover:underline">
                     {h.name}
                   </Link>
                   <span className="text-muted">

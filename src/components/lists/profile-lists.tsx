@@ -36,7 +36,7 @@ export async function ProfileLists({
                 {i > 0 && ", "}
                 <Link
                   href={`/app/lists/${l.id}`}
-                  className="text-primary hover:underline"
+                  className="text-brand-green hover:underline"
                 >
                   {l.name}
                 </Link>

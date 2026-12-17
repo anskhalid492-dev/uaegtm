@@ -21,4 +21,10 @@ describe("featureStateCopy", () => {
     expect(featureStateCopy("unavailable", { what: "company" }).body).toBe("We couldn't load this company right now. Reload in a moment.");
     expect(featureStateCopy("rate_limited").title).toBe("Slow down a little");
   });
+
+  it("says which data-access switch is off", () => {
+    expect(featureStateCopy("access_off", { access: { reveals: false, exports: false } }).title).toBe("Unlocking contact details and exports aren't available yet");
+    expect(featureStateCopy("access_off", { access: { reveals: false, exports: true } }).title).toBe("Unlocking contact details isn't available yet");
+    expect(featureStateCopy("access_off", { access: { reveals: true, exports: false } }).title).toBe("Exports aren't available yet");
+  });
 });

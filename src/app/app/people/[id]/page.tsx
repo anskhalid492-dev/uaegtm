@@ -48,7 +48,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                       {h.companyName && (
                         <>
                           {" at "}
-                          <Link href={`/app/companies/${h.companyId}`} className="text-primary hover:underline">
+                          <Link href={`/app/companies/${h.companyId}`} className="text-brand-green hover:underline">
                             {h.companyName}
                           </Link>
                         </>
@@ -89,7 +89,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
           {p.company && (
             <Panel title="Company">
               <p className="text-sm">
-                <Link href={`/app/companies/${p.company.id}`} className="font-medium text-primary hover:underline">
+                <Link href={`/app/companies/${p.company.id}`} className="font-medium text-brand-green hover:underline">
                   {p.company.name}
                 </Link>
               </p>

@@ -128,3 +128,47 @@ test("W2.0 paused spending: every customer page says so, and it clears when UAEG
   await owner.reload();
   await expect(owner.getByText("Credit spending is paused")).toHaveCount(0);
 });
+
+test("W2.1 dashboard: a new workspace sees empty states and real figures, quick search opens the right page", async ({ page }) => {
+  await newCustomer(page, "w2.home@example.com", "Hana Home", "W2 Home Co");
+  await page.setViewportSize(SIZES.desktop);
+  await page.goto("/app");
+  await expect(page.getByRole("heading", { name: "Welcome, Hana", level: 1 })).toBeVisible();
+  // Real figures from this workspace (all zero for a new one), never examples.
+  await expect(page.getByText("Credits available", { exact: true }).locator("..")).toContainText("0");
+  for (const label of ["Saved people", "Saved companies", "Saved businesses"]) await expect(page.getByText(label, { exact: true }).locator("..")).toContainText("0");
+  await expect(page.getByText("No lists yet")).toBeVisible();
+  await expect(page.getByText("No exports yet")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Invite them to W2 Home Co" })).toBeVisible();
+  await noSideScroll(page);
+  await axeClean(page);
+  await shot(page, "home-desktop");
+
+  // A list made here shows up on the dashboard.
+  await page.goto("/app/lists");
+  await page.getByLabel("Name", { exact: true }).fill("Sharjah logistics");
+  await page.getByRole("button", { name: "Create list" }).click();
+  await expect(page.getByRole("link", { name: "Sharjah logistics" })).toBeVisible();
+  await page.goto("/app");
+  await expect(page.getByRole("link", { name: "Sharjah logistics" })).toBeVisible();
+  await expect(page.getByText("No lists yet")).toHaveCount(0);
+
+  // Quick search: choose where, type, and land on that search with the words in the URL.
+  await page.getByRole("group", { name: "Search in" }).getByText("Companies", { exact: true }).click();
+  await expect(page.getByRole("radio", { name: "Companies" })).toBeChecked();
+  await page.getByRole("searchbox", { name: "Search companies" }).fill("Gulf Freight");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/companies\?q=Gulf\+Freight|\/app\/companies\?q=Gulf%20Freight/);
+  await page.goto("/app");
+  await page.getByRole("searchbox", { name: "Search people" }).fill("finance");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/app\/people\?q=finance/);
+
+  for (const size of ["tablet", "mobile"] as const) {
+    await page.setViewportSize(SIZES[size]);
+    await page.goto("/app");
+    await noSideScroll(page);
+    await axeClean(page);
+    await shot(page, `home-${size}`);
+  }
+});

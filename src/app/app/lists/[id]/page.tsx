@@ -54,7 +54,7 @@ export default async function ListPage({ params, searchParams }: { params: Promi
                   <span className="text-muted">No longer available</span>
                 ) : (
                   <span>
-                    <Link href={it.href} className="font-medium text-primary hover:underline">
+                    <Link href={it.href} className="font-medium text-brand-green hover:underline">
                       {it.name}
                     </Link>
                     {it.detail && <span className="text-muted"> · {it.detail}</span>}
@@ -67,7 +67,7 @@ export default async function ListPage({ params, searchParams }: { params: Promi
         )}
         {r.next && (
           <p className="mt-3 text-sm">
-            <Link href={`/app/lists/${l.id}?after=${encodeURIComponent(r.next)}`} className="text-primary hover:underline">
+            <Link href={`/app/lists/${l.id}?after=${encodeURIComponent(r.next)}`} className="text-brand-green hover:underline">
               Older records →
             </Link>
           </p>
