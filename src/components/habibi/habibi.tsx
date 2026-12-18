@@ -19,8 +19,8 @@ type ListOption = { id: string; name: string };
 export type HabibiProps = {
   workspaceId: string;
   firstName: string | null;
-  /** Name of the active AI provider, or null when Habibi is switched off. */
-  provider: string | null;
+  /** Whether Habibi is switched on. Customers are never told which AI provider is used. */
+  enabled: boolean;
   emirates: Option[];
   categories: Option[];
   lists: Record<Product, ListOption[]>;
@@ -70,7 +70,7 @@ const Thinking = () => (
 );
 
 export function Habibi(props: HabibiProps) {
-  const { workspaceId, provider } = props;
+  const { workspaceId, enabled } = props;
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -166,7 +166,7 @@ export function Habibi(props: HabibiProps) {
               </h1>
             </div>
 
-            {!provider ? (
+            {!enabled ? (
               <div className="mt-5">
                 <Notice tone="info" title="Habibi isn't switched on yet">
                   Meanwhile, search <Link className="font-medium underline" href="/app/people">people</Link>, <Link className="font-medium underline" href="/app/companies">companies</Link> or{" "}
@@ -238,7 +238,7 @@ export function Habibi(props: HabibiProps) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold">Your conversation with Habibi</h2>
-              {provider && <p className="text-xs text-muted">Habibi uses {provider} to turn your messages into filters. It never sees contact details or spends credits.</p>}
+              <p className="text-xs text-muted">Habibi turns your messages into search filters. It never sees contact details or spends credits.</p>
             </div>
             <Button variant="secondary" size="sm" onClick={reset} disabled={busy}>
               <Icon icon={RotateCcw} />
@@ -310,7 +310,7 @@ export function Habibi(props: HabibiProps) {
               "group flex h-full w-full flex-col overflow-hidden rounded border border-line bg-white text-start shadow-[0_1px_2px_rgb(23_23_23/0.05)] transition-shadow hover:border-line-strong hover:shadow-[0_8px_20px_-12px_rgb(23_23_23/0.35)] disabled:opacity-60";
             return (
               <li key={s.title}>
-                {provider ? (
+                {enabled ? (
                   <button type="button" onClick={() => void send(s.prompt)} disabled={busy} className={cls} aria-label={`${s.title}: ${s.prompt}`}>
                     {body}
                   </button>

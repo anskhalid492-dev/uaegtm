@@ -122,8 +122,9 @@ test("Habibi on Home: CEOs in Dubai, refinement, chips, unsupported and failing 
   await habibi.getByLabel("Message Habibi").press("Enter");
   const workspaceId = (JSON.parse((await req).postData() ?? "{}") as { workspaceId: string }).workspaceId;
   await expect(page).toHaveURL(/\/app\?seniority=c_suite&emirate=AE-DU$/);
-  // The provider is named once a conversation starts, outside the hero.
-  await expect(habibi.getByText("Habibi uses OpenAI to turn your messages into filters.", { exact: false })).toBeVisible();
+  // Customers are never told which AI provider is used (founder, 2026-12-18).
+  await expect(habibi.getByText("Habibi turns your messages into search filters.", { exact: false })).toBeVisible();
+  expect(await page.content()).not.toMatch(/OpenAI|Google Gemini|gemini-|gpt-/i);
   const results = page.getByRole("region", { name: "Find people" });
   await expect(results.getByRole("heading", { level: 2, name: "Find people" })).toBeVisible();
   const chips = results.getByRole("group", { name: "Active filters" });
@@ -233,7 +234,7 @@ test("Habibi providers: Gemini works, a switched-off provider means Habibi is of
   await habibi.getByLabel("Message Habibi").fill("Find marketing managers in Abu Dhabi.");
   await habibi.getByLabel("Message Habibi").press("Enter");
   await expect(page).toHaveURL(/seniority=manager&function=marketing&emirate=AE-AZ$/);
-  await expect(habibi.getByText("Habibi uses Google Gemini", { exact: false })).toBeVisible();
+  expect(await page.content()).not.toMatch(/OpenAI|Google Gemini|gemini-|gpt-/i);
 
   // Daily limit per person (admin-set).
   await panel(admin, "Daily message limits").getByLabel("Per person per day").fill("1");
