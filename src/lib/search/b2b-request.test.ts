@@ -21,4 +21,17 @@ describe("B2B search requests", () => {
   it("People and Companies never share a cache key", () => {
     expect(opKey(parseB2BOp({ product: "people", op: "results", query: {} }) as never)).not.toBe(opKey(parseB2BOp({ product: "companies", op: "results", query: {} }) as never));
   });
+  it("C-71: titles, People headcount and sort are validated; counts ignore the sort", () => {
+    expect(parseB2BOp({ product: "people", op: "results", query: { titles: ["CEO", "chief executive"], employees: { min: 50, max: 500 }, sort: "company" } })).toMatchObject({ query: { titles: ["CEO", "chief executive"], employees: { min: 50, max: 500 }, sort: "company" } });
+    expect(parseB2BOp({ product: "companies", op: "counts", query: { sort: "employees_desc" }, facets: [] })).toMatchObject({ query: { sort: undefined } });
+    for (const bad of [
+      { product: "people", op: "results", query: { titles: "CEO" } },
+      { product: "people", op: "results", query: { titles: [1] } },
+      { product: "people", op: "results", query: { sort: "name; drop" } },
+      { product: "companies", op: "results", query: { sort: 5 } },
+    ])
+      expect(() => parseB2BOp(bad)).toThrow();
+    // Different sorts are different cache entries.
+    expect(opKey(parseB2BOp({ product: "people", op: "results", query: { sort: "name_desc" } }) as never)).not.toBe(opKey(parseB2BOp({ product: "people", op: "results", query: {} }) as never));
+  });
 });

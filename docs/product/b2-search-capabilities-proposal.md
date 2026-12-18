@@ -204,3 +204,23 @@ WHERE company_id IS NOT NULL;
 No index (it's a residual filter and a bounded sort, like other ranges). Rollback: the column is ignored by older code; it can be dropped later. The `work_email` flag needs no migration (a new bit in the existing `flags` integer); existing published batches get it when re-published (Admin → Normalise → Publish again), which recomputes each row.
 
 **Status endpoint** (`POST /api/app/status`, up to 100 refs): lists the member can see that contain each record (`list_items_ref` + lists of the workspace, private lists of others excluded) and, for people and companies, which contact fields the workspace has unlocked (identity `contact_links` by owner → `unlocks` by primary key). States only, never values. Four queries per page at most, none per row.
+
+## 14. Built on staging (B2) and measured
+
+| Capability | API | Status |
+|---|---|---|
+| Saved searches | Actions `saved_search.list/create/rename/update/set_visibility/delete` on `POST /api/app/actions` | Built + tested (isolation, roles, 100 limit, names, validation) |
+| List membership + unlock state | `POST /api/app/status` `{workspaceId, refs[≤100]}` → `{status: {ref: {available, lists[], contact: {email, phone}}}}` | Built + tested; plans verified to use `list_items_ref` and the `unlocks` primary key |
+| Individual save / remove | Existing `list.add` / `list.remove` / `item.save` / `item.unsave` with one record | Already supported; duplicates impossible (primary key), tested |
+| Sorting | `query.sort` on `/api/app/b2b-search` (allowlist §12); `422 sort_unavailable` above 5,000 exact matches | Built + tested (order, unknown last, page consistency, refusal, cursor tied to its sort) |
+| Paging | Cursor per sort; counts unchanged | Built; URL/page-number display is UI work |
+| Job titles any-of | `query.titles` (≤ 5) | Built + tested (union equals each phrase's results) |
+| People company headcount | `query.employees` on People; hits carry `companyEmployees` | Built (migration b2b/0005) + tested (equals the company's own value, unknown excluded) |
+| Business email | `flags.all: ["work_email"]` | Built + tested (only work_email links; personal never) |
+| Extra fields | People: `department`, `companyEmployees`; Companies: `foundedYear`, `annualRevenue`, `companyType` | Returned as stored; columns appear in the UI after the redesign is approved |
+
+**Fix found on the way:** keyword queries kept stop words ("of", "and"…) and one-letter words that the index never stores, so "director of sales" matched nobody. Queries now use the index's own rule.
+
+**Rows read on the real D1 engine** (`npm run test:d1`, 2,000 synthetic people, first page): name Z–A 78 · titles any-of (2) 223 · headcount 50–500 258 · business email 80 · bounded sort by company, all 2,000 people 11,118 · bounded sort with a filter 2,330 · companies by employees 7,245 (page 2: 7,220). Name-order searches cost what they did before. A bounded sort reads its window on every page, roughly 5.5 rows per match: about 28,000 rows at the 5,000-match limit, inside the existing per-search guard of 50,000. The real-size benchmark (audit I2) will confirm this before launch.
+
+**Not in B2:** Local business sorting beyond name, the UI controls for all of the above (wait for the redesign approval), Habibi using `titles` / headcount / business email (it will once the UI shows those chips, so no filter is ever applied invisibly).

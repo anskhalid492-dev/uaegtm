@@ -108,3 +108,13 @@ describe("search protection", () => {
     expect(isOverload(new Error("D1_ERROR: too many terms in compound SELECT"))).toBe(false);
   });
 });
+
+describe("sort_unavailable (C-71)", () => {
+  it("is a 422 with the limit in plain words", async () => {
+    const { SortUnavailable } = await import("./types");
+    const { errorResponse } = await import("./protect");
+    const r = errorResponse(new SortUnavailable("Company A–Z", 5000));
+    expect(r.status).toBe(422);
+    expect(await r.json()).toEqual({ error: "sort_unavailable", message: 'Sorting by "Company A–Z" works when a search has 5,000 results or fewer. Add filters to narrow it, or sort by name.' });
+  });
+});
