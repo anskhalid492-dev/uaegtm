@@ -1,0 +1,260 @@
+// Habibi AI copilot (C-70). Runs after b2b.spec.ts, which publishes the synthetic B2B records.
+// Provider calls go to the deterministic mock (src/lib/ai/mock.ts), which the local test Worker uses
+// instead of OpenAI/Gemini: no paid API calls. Screenshots in test-results/ when E2E_SCREENSHOTS=1.
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Browser, type Page } from "@playwright/test";
+import { adminSignIn, newCustomer, WCAG } from "./helpers";
+
+const SIZES = {
+  mobile: { width: 390, height: 844 },
+  tablet: { width: 768, height: 1024 },
+  desktop: { width: 1280, height: 800 },
+} as const;
+const OPENAI_KEY = "sk-e2e-mock-0123456789abcdefghij";
+const GEMINI_KEY = "AIza-e2e-mock-0123456789abcdefghij";
+
+const axeClean = async (page: Page) => {
+  const r = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+  expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+};
+const noSideScroll = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+const shot = async (page: Page, name: string, fullPage = false) => {
+  if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: `test-results/habibi-${name}.png`, fullPage });
+};
+/** A same-origin request from the page, as the app itself makes it. */
+const call = (page: Page, url: string, method: string, body?: unknown) =>
+  page.evaluate(
+    async ([u, m, b]) => {
+      const r = await fetch(u as string, { method: m as string, headers: { "content-type": "application/json" }, body: b === undefined ? undefined : JSON.stringify(b) });
+      return { status: r.status, text: await r.text() };
+    },
+    [url, method, body] as const,
+  );
+
+async function adminPage(browser: Browser) {
+  const ctx = await browser.newContext({ viewport: SIZES.desktop });
+  const page = await ctx.newPage();
+  await adminSignIn(page);
+  await page.goto("/admin/ai-integrations");
+  await expect(page.getByRole("heading", { level: 1, name: "AI integrations" })).toBeVisible();
+  return page;
+}
+const panel = (page: Page, name: string) => page.locator("section").filter({ has: page.getByRole("heading", { level: 2, name, exact: true }) });
+
+async function configure(page: Page, name: "OpenAI" | "Google Gemini", key: string, model: string) {
+  const p = panel(page, name);
+  await p.getByLabel(new RegExp(`${name} API key`)).fill(key);
+  await p.getByRole("button", { name: "Save key" }).click();
+  await expect(p.getByText(/key saved and encrypted/)).toBeVisible();
+  await p.getByLabel("Model").fill(model);
+  await p.getByLabel(`${name} on`).check();
+  const save = p.getByRole("button", { name: "Save", exact: true });
+  if (await save.isDisabled()) return; // already this model and on: nothing to save
+  await save.click();
+  await expect(p.getByText(`${name} settings saved.`)).toBeVisible();
+}
+async function activate(page: Page, value: "openai" | "gemini" | "") {
+  const p = panel(page, "Active provider");
+  await p.getByLabel("Provider for Habibi").selectOption(value);
+  await p.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(p.getByText(value ? /is now active/ : /switched off/)).toBeVisible();
+}
+
+test.describe.configure({ mode: "serial" });
+
+test("Habibi admin: keys are write-only and encrypted, tests and activation are audited, customers can't reach it", async ({ browser, page }) => {
+  test.setTimeout(180_000);
+  // A customer can't read or change provider settings.
+  await newCustomer(page, "habibi.outsider@example.com", "Omar Outsider", "Habibi Outsider Co");
+  expect((await call(page, "/api/admin/ai", "GET")).status).toBe(403);
+  expect((await call(page, "/api/admin/ai", "PUT", { action: "activate", provider: null })).status).toBe(403);
+  await page.goto("/admin/ai-integrations");
+  await expect(page.getByText("AI_CONFIG_KEY")).toHaveCount(0);
+
+  const admin = await adminPage(browser);
+  await expect(admin.getByText("Encryption key needed")).toHaveCount(0); // AI_CONFIG_KEY_1 is set (throwaway)
+  // Invalid key: saved, but the connection test fails and says why.
+  await configure(admin, "OpenAI", "sk-e2e-invalid-0123456789abcdef", "mock-gpt");
+  await panel(admin, "OpenAI").getByRole("button", { name: "Test connection" }).click();
+  await expect(panel(admin, "OpenAI").getByText("The provider refused the API key.").first()).toBeVisible();
+  // The real (mock) key, then a passing test.
+  await configure(admin, "OpenAI", OPENAI_KEY, "mock-gpt");
+  await panel(admin, "OpenAI").getByRole("button", { name: "Test connection" }).click();
+  await expect(panel(admin, "OpenAI").getByText(/Connected\. Model "mock-gpt" is available\./).first()).toBeVisible();
+  await activate(admin, "openai");
+  await shot(admin, "admin-desktop", true);
+  await axeClean(admin);
+
+  // Never returned: not in the API, not in the page.
+  const api = await call(admin, "/api/admin/ai", "GET");
+  expect(api.status).toBe(200);
+  expect(api.text).not.toContain(OPENAI_KEY);
+  expect(api.text).not.toContain("enc");
+  await admin.reload();
+  expect(await admin.content()).not.toContain(OPENAI_KEY);
+  await expect(panel(admin, "OpenAI").getByText(/^Set .* by /)).toBeVisible();
+
+  // Audited, without the key.
+  await admin.goto("/admin/audit-logs?action=ai.");
+  await expect(admin.getByRole("table").getByText("AI provider key set").first()).toBeVisible();
+  await expect(admin.getByRole("table").getByText("AI provider connection tested").first()).toBeVisible();
+  await expect(admin.getByRole("table").getByText("AI integration settings changed").first()).toBeVisible();
+  expect(await admin.content()).not.toContain(OPENAI_KEY);
+  await admin.context().close();
+});
+
+test("Habibi on Home: CEOs in Dubai, refinement, chips, unsupported and failing requests, at every size", async ({ page }) => {
+  test.setTimeout(240_000);
+  await newCustomer(page, "habibi.home@example.com", "Hiba Habibi", "Habibi Home Co");
+  await page.setViewportSize(SIZES.desktop);
+  await page.goto("/app");
+  const habibi = page.getByRole("region", { name: "Habibi" });
+  await expect(habibi.getByText("Your UAE sales research assistant.")).toBeVisible();
+  await expect(habibi.getByText("Your messages are processed by OpenAI.", { exact: false })).toBeVisible();
+  const suggestions = habibi.getByRole("list", { name: "Suggestions" });
+  for (const s of ["Find CEOs in Dubai.", "Find marketing managers in Abu Dhabi.", "Find IT companies in the UAE.", "Find restaurants in Sharjah."]) await expect(suggestions.getByRole("button", { name: s })).toBeVisible();
+  await shot(page, "home-empty-desktop");
+  await axeClean(page);
+
+  // A suggestion → filters in the URL → the existing People search runs them.
+  const req = page.waitForRequest((r) => r.url().endsWith("/api/app/habibi"));
+  await suggestions.getByRole("button", { name: "Find CEOs in Dubai." }).click();
+  const workspaceId = (JSON.parse((await req).postData() ?? "{}") as { workspaceId: string }).workspaceId;
+  await expect(page).toHaveURL(/\/app\?seniority=c_suite&emirate=AE-DU$/);
+  const results = page.getByRole("region", { name: "Find people" });
+  await expect(results.getByRole("heading", { level: 2, name: "Find people" })).toBeVisible();
+  const chips = results.getByRole("group", { name: "Active filters" });
+  await expect(chips).toContainText("C-suite");
+  await expect(chips).toContainText("Dubai");
+  // The real count from the existing search (synthetic data), never one from the model.
+  await expect(results.locator('p[aria-live="polite"]')).toHaveText(/^(about )?\d[\d,]*\+? (person|people)$/);
+  await expect(results.getByRole("link", { name: "Open in full search" })).toHaveAttribute("href", "/app/people?seniority=c_suite&emirate=AE-DU");
+  const log = habibi.getByRole("list", { name: "Conversation with Habibi" });
+  await expect(log).toContainText("Find CEOs in Dubai.");
+  await expect(log).toContainText("Here are the filters I applied.");
+
+  // Refine: earlier filters are kept; include and exclude; several titles and places.
+  const input = habibi.getByLabel("Message Habibi");
+  await input.fill("also directors, with email, not in Sharjah");
+  await input.press("Enter");
+  await expect(page).toHaveURL(/seniority=c_suite%2Cdirector&emirate=AE-DU&emirate_not=AE-SH&has=email$/);
+  await expect(chips).toContainText("Director");
+  await expect(chips).toContainText("Sharjah");
+  await input.fill("add Abu Dhabi");
+  await input.press("Enter");
+  await expect(page).toHaveURL(/emirate=AE-DU%2CAE-AZ/);
+
+  // Chips stay editable: removing one is used by Habibi's next turn.
+  await chips.getByRole("button", { name: /Remove.*Director/ }).click();
+  await expect(page).toHaveURL(/seniority=c_suite&/);
+
+  // Values the search doesn't have are never applied, and Habibi says so.
+  await input.fill("people in martian mining in Dubai");
+  await input.press("Enter");
+  await expect(log.getByText(/Not applied: .*industry "martian mining"/)).toBeVisible();
+  expect(page.url()).not.toContain("martian");
+
+  // Unsupported: explains, suggests, changes nothing.
+  const before = page.url();
+  await input.fill("tell me a joke");
+  await input.press("Enter");
+  await expect(log.getByText(/I can only search people, companies and local businesses/)).toBeVisible();
+  expect(page.url()).toBe(before);
+
+  // Malformed answers and timeouts: a friendly error, filters unchanged.
+  await input.fill("CEOs [garbage]");
+  await input.press("Enter");
+  await expect(log.getByText(/couldn't understand that one/)).toBeVisible();
+  await input.fill("CEOs [timeout]");
+  await input.press("Enter");
+  await expect(log.getByText(/took too long to answer/)).toBeVisible();
+  expect(page.url()).toBe(before);
+
+  // Switching search: companies, then local businesses (no reveal or export there).
+  await input.fill("Find insurance companies in Dubai");
+  await input.press("Enter");
+  await expect(page).toHaveURL(/\/app\?(emirate=AE-DU&industry=insurance|industry=insurance&emirate=AE-DU)/);
+  await expect(page.getByRole("region", { name: "Find companies" })).toBeVisible();
+  await input.fill("Find restaurants in Sharjah");
+  await input.press("Enter");
+  const local = page.getByRole("region", { name: "Find local businesses" });
+  await expect(local).toBeVisible();
+  await expect(local.getByRole("button", { name: /Reveal|Export/ })).toHaveCount(0);
+
+  // The conversation survives moving away and back (this tab only).
+  await page.goto("/app/lists");
+  await page.goto("/app");
+  await expect(log).toContainText("Find restaurants in Sharjah");
+
+  // Habibi never returns records, contact values or keys.
+  const raw = await call(page, "/api/app/habibi", "POST", { workspaceId, message: "Find CEOs in Dubai", product: null, params: "", turns: [] });
+  expect(raw.status).toBe(200);
+  expect(Object.keys(JSON.parse(raw.text)).sort()).toEqual(["action", "ignored", "params", "product", "reply"]);
+  expect(raw.text).not.toContain(OPENAI_KEY);
+
+  // Responsive and accessible with a conversation and results.
+  await habibi.getByRole("button", { name: "New conversation" }).click();
+  await suggestions.getByRole("button", { name: "Find CEOs in Dubai." }).click();
+  await expect(page).toHaveURL(/seniority=c_suite/);
+  for (const size of ["desktop", "tablet", "mobile"] as const) {
+    await page.setViewportSize(SIZES[size]);
+    await page.waitForLoadState("networkidle");
+    await noSideScroll(page);
+    await axeClean(page);
+    await shot(page, `home-results-${size}`, true);
+  }
+
+  // Workspace isolation: another customer can't use this workspace.
+  const other = await page.context().browser()!.newContext();
+  const stranger = await other.newPage();
+  await newCustomer(stranger, "habibi.stranger@example.com", "Sami Stranger", "Habibi Stranger Co");
+  expect((await call(stranger, "/api/app/habibi", "POST", { workspaceId, message: "Find CEOs" })).status).toBe(403);
+  expect((await call(stranger, "/api/app/habibi", "POST", { workspaceId, message: "x".repeat(501) })).status).toBe(400);
+  await other.close();
+});
+
+test("Habibi providers: Gemini works, a switched-off provider means Habibi is off (no fallback), daily limits apply", async ({ browser, page }) => {
+  test.setTimeout(180_000);
+  const admin = await adminPage(browser);
+  await configure(admin, "Google Gemini", GEMINI_KEY, "mock-gemini");
+  await panel(admin, "Google Gemini").getByRole("button", { name: "Test connection" }).click();
+  await expect(panel(admin, "Google Gemini").getByText(/Connected\./).first()).toBeVisible();
+  await activate(admin, "gemini");
+
+  await newCustomer(page, "habibi.gemini@example.com", "Gina Gemini", "Habibi Gemini Co");
+  await page.goto("/app");
+  const habibi = page.getByRole("region", { name: "Habibi" });
+  await expect(habibi.getByText("Your messages are processed by Google Gemini.", { exact: false })).toBeVisible();
+  await habibi.getByRole("button", { name: "Find marketing managers in Abu Dhabi." }).click();
+  await expect(page).toHaveURL(/seniority=manager&function=marketing&emirate=AE-AZ$/);
+
+  // Daily limit per person (admin-set).
+  await panel(admin, "Daily message limits").getByLabel("Per person per day").fill("1");
+  await panel(admin, "Daily message limits").getByRole("button", { name: "Save limits" }).click();
+  await expect(admin.getByText("Limits saved.")).toBeVisible();
+  const input = habibi.getByLabel("Message Habibi");
+  await input.fill("only directors");
+  await input.press("Enter");
+  await expect(habibi.getByText(/You've used today's 1 Habibi messages/)).toBeVisible();
+  await panel(admin, "Daily message limits").getByLabel("Per person per day").fill("50");
+  await panel(admin, "Daily message limits").getByRole("button", { name: "Save limits" }).click();
+  await expect(admin.getByText("Limits saved.")).toBeVisible();
+
+  // Gemini switched off: Habibi is off; OpenAI (still configured) is NOT used instead.
+  const g = panel(admin, "Google Gemini");
+  await g.getByLabel("Google Gemini on").uncheck();
+  await g.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(g.getByText("Google Gemini settings saved.")).toBeVisible();
+  await page.reload();
+  await expect(habibi.getByText("Habibi isn't switched on yet")).toBeVisible();
+  await expect(habibi.getByLabel("Message Habibi")).toHaveCount(0);
+  const ws = await page.evaluate(() => Object.keys(sessionStorage).find((k) => k.startsWith("uaegtm.habibi."))?.slice("uaegtm.habibi.".length));
+  const r = await call(page, "/api/app/habibi", "POST", { workspaceId: ws, message: "Find CEOs" });
+  expect(r.status).toBe(503);
+  expect(JSON.parse(r.text).error).toBe("not_configured");
+  await shot(page, "home-off-desktop");
+
+  // Back to OpenAI for anything that runs later.
+  await activate(admin, "openai");
+  await admin.context().close();
+});

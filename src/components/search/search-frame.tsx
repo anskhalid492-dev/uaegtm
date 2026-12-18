@@ -83,7 +83,13 @@ export function SearchFrame({
   children,
   cards,
   pagination,
+  embedded = false,
 }: {
+  /**
+   * Shown inside another page (Habibi on Home): a bordered section with an h2 instead of a full-width
+   * page with an h1, and filters edited in the drawer at every width.
+   */
+  embedded?: boolean;
   /** The page title ("Find people"). */
   title: string;
   description?: React.ReactNode;
@@ -122,23 +128,24 @@ export function SearchFrame({
   const phone = useSyncExternalStore(onResize, isPhone, () => false);
   // The drawer is for small screens only: close it if the window grows past the breakpoint.
   useEffect(() => {
-    if (!open) return;
+    if (!open || embedded) return;
     const mq = window.matchMedia("(min-width: 1024px)");
     const close = () => mq.matches && setOpen(false);
     mq.addEventListener("change", close);
     return () => mq.removeEventListener("change", close);
-  }, [open]);
+  }, [open, embedded]);
   const toggle = () => writeHidden(!hidden);
+  const Heading = embedded ? "h2" : "h1";
   const count = activeFilters > 0 ? ` (${activeFilters})` : "";
   const showPager = pagination && (pagination.previous.enabled || pagination.next.enabled || pagination.summary);
 
   return (
     // Bleeds to the edges of the main area: a search is a full-width workspace, not a card on a page.
-    <section aria-label={title} className="-mx-4 -my-6 flex min-h-[calc(100vh-3.5rem)] flex-col sm:-mx-5 sm:-my-8 lg:-mx-10">
+    <section aria-label={title} className={embedded ? "flex flex-col rounded border border-line bg-white" : "-mx-4 -my-6 flex min-h-[calc(100vh-3.5rem)] flex-col sm:-mx-5 sm:-my-8 lg:-mx-10"}>
       <div className="border-b border-line px-4 pt-5 pb-3 sm:px-5 lg:px-6">
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
           <div className="min-w-0">
-            <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+            <Heading className={embedded ? "text-base font-semibold" : "text-xl font-semibold tracking-tight"}>{title}</Heading>
             {description && <p className="mt-0.5 max-w-3xl text-sm text-muted">{description}</p>}
           </div>
           {headerEnd}
@@ -150,12 +157,14 @@ export function SearchFrame({
             onText(text.trim());
           }}
         >
+          {!embedded && (
           <Button type="button" variant="secondary" size="sm" className="max-lg:hidden" onClick={toggle} aria-controls="search-filters" aria-expanded={!hidden}>
             <Icon icon={hidden ? PanelLeftOpen : PanelLeftClose} />
             {hidden ? "Show filters" : "Hide filters"}
             {activeFilters > 0 && <span className="rounded-full bg-brand-green-tint px-1.5 text-xs font-semibold text-brand-green-hover tabular-nums">{activeFilters}</span>}
           </Button>
-          <Button type="button" variant="secondary" size="sm" className="lg:hidden" onClick={() => setOpen(true)} aria-haspopup="dialog">
+          )}
+          <Button type="button" variant="secondary" size="sm" className={embedded ? undefined : "lg:hidden"} onClick={() => setOpen(true)} aria-haspopup="dialog">
             <Icon icon={SlidersHorizontal} />
             Filters{count}
           </Button>
@@ -169,7 +178,7 @@ export function SearchFrame({
       </div>
 
       <div className="flex min-h-0 flex-1">
-        {!hidden && (
+        {!hidden && !embedded && (
           <aside id="search-filters" aria-label="Filters" className="hidden w-72 shrink-0 border-e border-line bg-white lg:block">
             <div className="sticky top-14 flex max-h-[calc(100vh-3.5rem)] flex-col">
               <div className="flex items-center justify-between border-b border-line px-4 py-2.5">

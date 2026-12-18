@@ -130,7 +130,7 @@ test("W2.0 paused spending: every customer page says so, and it clears when UAEG
   await expect(owner.getByText("Credit spending is paused")).toHaveCount(0);
 });
 
-test("W2.1 dashboard: a new workspace sees empty states and real figures, quick search opens the right page", async ({ page }) => {
+test("W2.1 dashboard: a new workspace sees empty states and real figures, search from Home opens the right page", async ({ page }) => {
   await newCustomer(page, "w2.home@example.com", "Hana Home", "W2 Home Co");
   await page.setViewportSize(SIZES.desktop);
   await page.goto("/app");
@@ -155,16 +155,12 @@ test("W2.1 dashboard: a new workspace sees empty states and real figures, quick 
   await expect(page.getByRole("link", { name: "Sharjah logistics" })).toBeVisible();
   await expect(page.getByText("No lists yet")).toHaveCount(0);
 
-  // Quick search: choose where, type, and land on that search with the words in the URL.
-  await page.getByRole("group", { name: "Search in" }).getByText("Companies", { exact: true }).click();
-  await expect(page.getByRole("radio", { name: "Companies" })).toBeChecked();
-  await page.getByRole("searchbox", { name: "Search companies" }).fill("Gulf Freight");
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  // Searching from Home: the top-bar search (W4.0) replaced the quick-search card (C-70).
+  const global = page.getByRole("search", { name: "Search UAEGTM" });
+  await global.getByLabel("Search area").selectOption("companies");
+  await global.getByRole("searchbox").fill("Gulf Freight");
+  await global.getByRole("searchbox").press("Enter");
   await expect(page).toHaveURL(/\/app\/companies\?q=Gulf\+Freight|\/app\/companies\?q=Gulf%20Freight/);
-  await page.goto("/app");
-  await page.getByRole("searchbox", { name: "Search people" }).fill("finance");
-  await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/app\/people\?q=finance/);
 
   for (const size of ["tablet", "mobile"] as const) {
     await page.setViewportSize(SIZES[size]);

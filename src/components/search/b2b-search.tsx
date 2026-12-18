@@ -74,7 +74,12 @@ export function B2BSearch({
   can,
   companyName = null,
   banner,
+  embedded = false,
+  headerEnd,
 }: {
+  /** Inside Habibi on Home (see SearchFrame). */
+  embedded?: boolean;
+  headerEnd?: React.ReactNode;
   product: "people" | "companies";
   workspaceId: string;
   emirates: Option[];
@@ -386,6 +391,8 @@ export function B2BSearch({
           : "Published companies with UAE presence: industry, size, headcount, revenue, founding year and headquarters."
       }
       banner={banner}
+      embedded={embedded}
+      headerEnd={headerEnd}
       label={`Search ${noun}`}
       placeholder={people ? "Name or job title" : "Company name or domain"}
       text={text}

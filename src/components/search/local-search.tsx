@@ -41,7 +41,22 @@ const HAS: Option[] = [
 ];
 const MAIN_HAS = ["website", "email", "phone", "whatsapp", "instagram"];
 
-export function LocalSearch({ workspaceId, emirates, categories, lists }: { workspaceId: string; emirates: Option[]; categories: Option[]; lists: ListOption[] }) {
+export function LocalSearch({
+  workspaceId,
+  emirates,
+  categories,
+  lists,
+  embedded = false,
+  headerEnd,
+}: {
+  workspaceId: string;
+  emirates: Option[];
+  categories: Option[];
+  lists: ListOption[];
+  /** Inside Habibi on Home (see SearchFrame). */
+  embedded?: boolean;
+  headerEnd?: React.ReactNode;
+}) {
   const { search, current, go, set, q, text, setText, clearFilters } = useUrlFilters();
   const facets = [
     {
@@ -177,6 +192,8 @@ export function LocalSearch({ workspaceId, emirates, categories, lists }: { work
           {items.map(card)}
         </ResultCards>
       }
+      embedded={embedded}
+      headerEnd={headerEnd}
       title="Find local businesses"
       description="Published UAE businesses by name, category, emirate and what they have on file. Contact details are never shown here."
       label="Search local businesses"
