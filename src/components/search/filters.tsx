@@ -3,7 +3,7 @@
 // Filter controls shared by every search screen. They only edit the URL (through the callbacks);
 // the search runs from the URL, so a filtered search can be bookmarked, shared and reloaded.
 
-import { ChevronDown, Search, X, type LucideIcon } from "lucide-react";
+import { Check, ChevronDown, Search, X, type LucideIcon } from "lucide-react";
 import { useId, useState } from "react";
 import { cx, Icon } from "@/components/ui";
 import type { CountKind } from "@/lib/search/types";
@@ -90,7 +90,6 @@ export function FilterGroup({
   );
 }
 
-const SHOW = 6;
 
 /**
  * Include / exclude for each value of a facet. A value is included, excluded or off; excluding is a
@@ -115,7 +114,6 @@ export function FacetFilter({
   defaultOpen?: boolean;
   icon?: LucideIcon;
 }) {
-  const [all, setAll] = useState(false);
   // A small search inside the group finds a value by keyword (in the values this list holds).
   const [find, setFind] = useState("");
   const findId = useId();
@@ -124,7 +122,8 @@ export function FacetFilter({
   const known = new Set(options.map((o) => o.id));
   const rows: FacetOption[] = [...options, ...[...chosen].filter((v) => !known.has(v)).map((v) => ({ id: v, label: v }))];
   const q = find.trim().toLowerCase();
-  const visible = q ? rows.filter((o) => o.label.toLowerCase().includes(q)) : all ? rows : rows.filter((o, i) => i < SHOW || chosen.has(o.id));
+  // Every value is listed; the list scrolls inside the group (founder, 2026-12-18: no "Show all").
+  const visible = q ? rows.filter((o) => o.label.toLowerCase().includes(q)) : rows;
   const name = (v: string) => rows.find((o) => o.id === v)?.label ?? v;
   const summary = [...include.map(name), ...exclude.map((v) => `not ${name(v)}`)].join(", ");
   return (
@@ -147,35 +146,34 @@ export function FacetFilter({
         </div>
       )}
       {q && visible.length === 0 && <p className="text-xs text-muted">No {title.toLowerCase()} matches &ldquo;{find.trim()}&rdquo;.</p>}
-      {visible.map((o) => {
-        const inc = include.includes(o.id);
-        const exc = exclude.includes(o.id);
-        return (
-          <div key={o.id} className="group flex min-h-8 items-center gap-2 text-sm">
-            <label className={cx("flex min-w-0 flex-1 cursor-pointer items-center gap-2", exc && "text-muted line-through")}>
-              <input type="checkbox" className="size-4 shrink-0 accent-brand-green" checked={inc} onChange={(e) => onChange(o.id, e.target.checked ? "include" : "off")} />
-              <span className="min-w-0 truncate" title={o.label}>
-                {o.label}
-              </span>
-              {o.count && <span className="ms-auto shrink-0 text-xs text-muted tabular-nums no-underline">{o.count}</span>}
-            </label>
-            <button
-              type="button"
-              aria-pressed={exc}
-              aria-label={exc ? `Excluded ${o.label}` : `Exclude ${o.label}`}
-              onClick={() => onChange(o.id, exc ? "off" : "exclude")}
-              className={cx("shrink-0 rounded px-1.5 py-0.5 text-xs font-medium", exc ? "bg-danger-tint text-danger" : "text-muted hover:bg-surface hover:text-ink")}
-            >
-              {exc ? "Excluded" : "Exclude"}
-            </button>
-          </div>
-        );
-      })}
-      {!q && rows.length > SHOW && (
-        <button type="button" onClick={() => setAll((a) => !a)} className="text-xs font-medium text-brand-green hover:underline">
-          {all ? "Show fewer" : `Show all ${rows.length}`}
-        </button>
-      )}
+      <div className="-mx-1 max-h-60 overflow-y-auto px-1 py-0.5">
+        {visible.map((o) => {
+          const inc = include.includes(o.id);
+          const exc = exclude.includes(o.id);
+          return (
+            <div key={o.id} className={cx("group flex min-h-8 items-center gap-1 rounded-md text-sm", inc ? "bg-brand-green-tint" : exc ? "bg-danger-tint/60" : "hover:bg-surface")}>
+              {/* The checkbox stays for keyboards and screen readers; the row itself shows the choice. */}
+              <label className={cx("flex min-w-0 flex-1 cursor-pointer items-center gap-2 py-1 ps-2", exc && "text-muted line-through", inc && "font-medium text-[#0b5d2e]")}>
+                <input type="checkbox" className="peer sr-only" checked={inc} onChange={(e) => onChange(o.id, e.target.checked ? "include" : "off")} />
+                <span className="min-w-0 truncate rounded-sm peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-green" title={o.label}>
+                  {o.label}
+                </span>
+                {inc && <Icon icon={Check} className="h-3.5 w-3.5 shrink-0 text-brand-green" />}
+                {o.count && <span className="ms-auto shrink-0 text-xs font-normal text-muted tabular-nums no-underline">{o.count}</span>}
+              </label>
+              <button
+                type="button"
+                aria-pressed={exc}
+                aria-label={exc ? `Excluded ${o.label}` : `Exclude ${o.label}`}
+                onClick={() => onChange(o.id, exc ? "off" : "exclude")}
+                className={cx("me-1 shrink-0 rounded px-1.5 py-0.5 text-xs font-medium", exc ? "text-danger" : "text-muted hover:bg-white hover:text-ink lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100")}
+              >
+                {exc ? "Excluded" : "Exclude"}
+              </button>
+            </div>
+          );
+        })}
+      </div>
     </FilterGroup>
   );
 }
@@ -207,17 +205,18 @@ export function FlagFilter({
       defaultOpen={defaultOpen}
       icon={icon}
     >
-      {options.map((o) => (
-        <label key={o.id} className="flex min-h-8 cursor-pointer items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="size-4 accent-brand-green"
-            checked={selected.includes(o.id)}
-            onChange={(e) => onChange(e.target.checked ? [...selected, o.id] : selected.filter((x) => x !== o.id))}
-          />
-          {o.label}
-        </label>
-      ))}
+      <div className="space-y-0.5">
+        {options.map((o) => {
+          const on = selected.includes(o.id);
+          return (
+            <label key={o.id} className={cx("flex min-h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-sm", on ? "bg-brand-green-tint font-medium text-[#0b5d2e]" : "hover:bg-surface")}>
+              <input type="checkbox" className="peer sr-only" checked={on} onChange={(e) => onChange(e.target.checked ? [...selected, o.id] : selected.filter((x) => x !== o.id))} />
+              <span className="rounded-sm peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-green">{o.label}</span>
+              {on && <Icon icon={Check} className="ms-auto h-3.5 w-3.5 text-brand-green" />}
+            </label>
+          );
+        })}
+      </div>
     </FilterGroup>
   );
 }

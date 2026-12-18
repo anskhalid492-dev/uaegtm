@@ -666,6 +666,21 @@ test("W2.4 reveal: quote first, a changed price is asked again, one charge, paus
   await expect(phoneRow.getByRole("button", { name: /^Copy/ })).toBeVisible();
   await expect(balance).toContainText("7");
 
+  // Results tables: the unlocked phone shows its value in the row (from the server, nothing charged);
+  // locked fields show a "Reveal" button per field that opens the same quote dialog.
+  const companyName = (await page.getByRole("heading", { level: 1 }).textContent())!.trim();
+  await page.goto(`/app/companies?q=${encodeURIComponent(companyName)}`);
+  await settled(page);
+  const row = page.getByRole("row").filter({ has: page.getByRole("link", { name: companyName, exact: true }) }).first();
+  await expect(row).toContainText("+971");
+  await expect(row.getByRole("button", { name: `Copy main phone of ${companyName}` })).toBeVisible();
+  const anyReveal = page.getByRole("table").getByRole("button", { name: /^Reveal / }).first();
+  await anyReveal.click();
+  const rowDlg = page.getByRole("dialog", { name: "Reveal contact details" });
+  await expect(rowDlg.getByText("2 credits", { exact: true }).or(rowDlg.getByText("3 credits", { exact: true }))).toBeVisible();
+  await rowDlg.getByRole("button", { name: "Cancel" }).click();
+  await expect(balance).toContainText("7");
+
   // Back to the state the other tests expect.
   await setPrice("2");
   await admin.goto("/admin/data-access");

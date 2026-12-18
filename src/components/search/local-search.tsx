@@ -9,9 +9,9 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { BulkBar } from "@/components/app/bulk-bar";
 import { AddToList, type ListOption } from "@/components/lists/list-controls";
-import { Globe, Mail, Map as MapIcon, MapPin, MessageCircle, Phone, Store, Tag } from "lucide-react";
+import { Globe, Map as MapIcon, MapPin, Phone, Store, Tag } from "lucide-react";
 import { FilterChip, Icon, Notice, StatusBadge } from "@/components/ui";
-import { AvailabilityIcons } from "./availability";
+import { Handles, type HandleKey } from "./handles";
 import { ResultCard, ResultCards } from "./result-cards";
 import { Cell, ResultsTable, type ResultColumn } from "./results-table";
 import { list, DEFAULT_PAGE_SIZE, perPage, toggleFacet } from "@/lib/search/url-state";
@@ -27,6 +27,7 @@ import { useUrlFilters } from "./use-url-filters";
 type Option = { id: string; label: string };
 
 // Every "on file" fact the index keeps (local-index.ts FLAG_BITS), in plain words.
+const SOCIAL: HandleKey[] = ["whatsapp", "instagram", "facebook", "linkedin", "x", "tiktok", "youtube", "telegram", "snapchat", "pinterest"];
 const HAS: Option[] = [
   { id: "website", label: "Website" },
   { id: "email", label: "Email" },
@@ -211,34 +212,17 @@ export function LocalSearch({
     ) : (
       <span className="text-muted">—</span>
     );
-  // Contact channels: phone, email and WhatsApp as named icons, then how many other channels are on file.
-  const contactChannels = (h: LocalHit) => {
-    const others = HAS.filter((o) => !["phone", "email", "whatsapp", "website"].includes(o.id) && has1(h, o.id));
-    return (
-      <span className="flex items-center gap-2">
-        <AvailabilityIcons
-          label="Contact channels"
-          items={[
-            { key: "phone", label: "phone", icon: Phone, on: has1(h, "phone") },
-            { key: "email", label: "email", icon: Mail, on: has1(h, "email") },
-            { key: "whatsapp", label: "WhatsApp", icon: MessageCircle, on: has1(h, "whatsapp") },
-          ]}
-        />
-        {others.length > 0 && (
-          <span className="text-xs text-muted" title={others.map((o) => o.label).join(", ")}>
-            +{others.length} more
-          </span>
-        )}
-      </span>
-    );
-  };
+  const onFile = (on: boolean) => (on ? <span className="text-[12.5px] text-ink">On file</span> : <span className="text-muted">—</span>);
   const columns: ResultColumn<LocalHit>[] = [
     { key: "name", header: "Business", width: "14rem", render: businessLink },
     { key: "category", header: "Category", width: "10rem", render: (h) => <Cell title={name(categories, h.primaryNodeId)}>{name(categories, h.primaryNodeId)}</Cell> },
     { key: "emirate", header: "Emirate", render: (h) => name(emirates, h.emirateCode) },
     ...(places.length ? [{ key: "area", header: "Area", render: (h: LocalHit) => <Cell title={area(h.placeId)}>{area(h.placeId)}</Cell> }] : []),
     { key: "website", header: "Website", render: website },
-    { key: "contact", header: "Contact channels", render: contactChannels },
+    // Local businesses have no reveal on the server yet, so these say only whether a detail is on file.
+    { key: "email", header: "Email", render: (h) => onFile(has1(h, "email")) },
+    { key: "phone", header: "Phone", render: (h) => onFile(has1(h, "phone")) },
+    { key: "handles", header: "Handles", render: (h) => { const on = SOCIAL.filter((k) => has1(h, k)); return <Handles items={on.slice(0, 4)} more={on.length > 4 ? on.length - 4 : undefined} />; } },
     ...(shown.has("status") ? [{ key: "status", header: "Status", render: (h: LocalHit) => <StatusBadge tone={status(h.businessStatus).tone}>{status(h.businessStatus).label}</StatusBadge> }] : []),
     ...(shown.has("channels") ? [{ key: "channels", header: "All channels on file", width: "14rem", render: channels }] : []),
   ];

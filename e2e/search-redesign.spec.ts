@@ -93,11 +93,11 @@ test("Search redesign: toolbar, new filters, sort, page size, columns, saved sea
   await main.getByLabel("Sort results").selectOption("name_asc");
   await expect(page).not.toHaveURL(/sort=/);
 
-  // Company headcount and business email filters reach the URL and the server.
-  const headcount = filters.getByRole("group", { name: "Company headcount" });
-  await headcount.getByRole("button", { name: /^Company headcount/ }).click();
-  await filters.getByLabel("Company headcount: from").fill("1000");
-  await filters.getByLabel("Company headcount: from").press("Enter");
+  // Headcount and business email filters reach the URL and the server.
+  const headcount = filters.getByRole("group", { name: "Headcount" });
+  await headcount.getByRole("button", { name: /^Headcount/ }).click();
+  await filters.getByLabel("Headcount: from").fill("1000");
+  await filters.getByLabel("Headcount: from").press("Enter");
   await expect(page).toHaveURL(/employees=1000-/);
   await settled(page);
   for (const t of await rows.locator("td:nth-child(5)").allTextContents()) expect(Number(t.replace(/,/g, ""))).toBeGreaterThanOrEqual(1000);

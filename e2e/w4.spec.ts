@@ -149,9 +149,11 @@ test("W4.2 Company search: dense table, availability icons, people link, phone c
   const table = page.getByRole("table", { name: "Companies matching the search" });
   await expect(table.locator("tbody tr")).toHaveCount(50);
   // Domain sits under the name; Size, Founded, Revenue and Company type are optional columns.
-  await expect(table.getByRole("columnheader")).toHaveText([/^$/, /^Company$/, /^Industry$/, /^Employees$/, /^Headquarters$/, /^People$/, /^On file$/]);
+  await expect(table.getByRole("columnheader")).toHaveText([/^$/, /^Company$/, /^Industry$/, /^Employees$/, /^Headquarters$/, /^People$/, /^Email$/, /^Phone$/, /^Handles$/]);
   const first = table.locator("tbody tr").first();
-  await expect(first.getByRole("list", { name: "On file" }).getByRole("img")).toHaveCount(4);
+  // Reveals are off in this test: on-file fields say so as text, with no icon and no Reveal button.
+  await expect(table.getByRole("button", { name: /^Reveal / })).toHaveCount(0);
+  await expect(table.getByRole("list", { name: "Handles on file" }).first().getByRole("img").first()).toBeVisible();
   // "People" opens People search filtered by this company.
   const people = first.getByRole("link", { name: / people at / });
   if (await people.count()) {
@@ -198,7 +200,7 @@ test("W4.3 Local business search: same workspace, no reveal or export, empty and
   const table = page.getByRole("table", { name: "Businesses matching the search" });
   // Area appears when the environment has reference areas.
   const headers = (await table.getByRole("columnheader").allTextContents()).map((h) => h.trim()).filter((h) => h !== "Area");
-  expect(headers).toEqual(["", "Business", "Category", "Emirate", "Website", "Contact channels"]);
+  expect(headers).toEqual(["", "Business", "Category", "Emirate", "Website", "Email", "Phone", "Handles"]);
   await expect(page.getByText("No businesses published yet")).toBeVisible();
   // No reveal or export anywhere on this page (the server has none for local businesses).
   await expect(page.getByRole("button", { name: /Reveal|Export/ })).toHaveCount(0);

@@ -12,7 +12,7 @@ import { canCreateWorkspace } from "./access";
 import { completeOnboarding, saveOnboardingStep, updatePreferences, updateProfile } from "@/lib/account/preferences";
 import { memberLimitStatement, memberLimitValid } from "@/lib/credits/ledger";
 import { confirmExport, previewExport } from "@/lib/b2b/exports";
-import { confirmReveal, previewReveal, type RevealDeps } from "@/lib/b2b/reveals";
+import { confirmReveal, contactFieldViews, previewReveal, REF as REVEAL_REF, type RevealDeps } from "@/lib/b2b/reveals";
 import { addItems, createList, deleteList, removeItems, renameList, setSaved, type Exists } from "@/lib/lists/service";
 import { acceptInvitation, inviteToWorkspace, resendWorkspaceInvitation, revokeWorkspaceInvitation, type InvitationRow } from "./invitations";
 import { fail, ROLES, type Actor, type Fail, type Role } from "./model";
@@ -205,6 +205,27 @@ export async function runAction(core: Db, actor: Actor, raw: unknown, deps: Acti
       const r = b.action === "reveal.preview" ? await previewReveal(rd, ws, sel) : await confirmReveal(rd, ws, actor.userId, sel, b.token, b.idempotencyKey);
       if (!r.ok) return { ok: false, status: (r.status === 402 ? 409 : r.status) as Fail["status"], error: r.message, code: r.code, ...("quote" in r && r.quote ? { quote: r.quote } : {}) } as Fail;
       return r as ActionResult;
+    }
+    case "reveal.values": {
+      // Full values of the contact fields this workspace has already unlocked, for the rows on screen.
+      // Read only: nothing is charged or unlocked here, locked fields are never returned (not even
+      // masked), and the same suppression check as a profile runs per record (fails closed).
+      const a = await authorize(core, actor, ws, "workspace.view");
+      if (!a.ok) return a;
+      if (!deps.revealDeps) return fail(400, "Reveals aren't available here.");
+      const refs = Array.isArray(b.refs) ? [...new Set(b.refs.filter((r): r is string => typeof r === "string" && REVEAL_REF.test(r)))] : [];
+      if (refs.length === 0 || refs.length > 100) return fail(400, "Choose between 1 and 100 records.");
+      const rd = await deps.revealDeps();
+      const values: Record<string, { email?: string; phone?: string }> = {};
+      try {
+        const views = await Promise.all(refs.map((r) => contactFieldViews(rd, ws, r)));
+        refs.forEach((r, i) => {
+          for (const v of views[i]) if (v.state === "unlocked") (values[r] ??= {})[v.field] = v.value;
+        });
+      } catch {
+        return fail(409, "Contact details are temporarily unavailable. Try again shortly.");
+      }
+      return { ok: true, values };
     }
     case "export.preview":
     case "export.confirm": {

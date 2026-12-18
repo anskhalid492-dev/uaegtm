@@ -5,11 +5,11 @@ import { useState } from "react";
 import { Icon } from "./icon";
 
 /** An identifier people may need to quote (order, export, review). Mono text plus a copy button. */
-export function CopyValue({ value, label = "Copy", display }: { value: string; label?: string; display?: string }) {
+export function CopyValue({ value, label = "Copy", display, iconOnly = false }: { value: string; label?: string; display?: string; /** Only the copy button (the caller shows the value). */ iconOnly?: boolean }) {
   const [copied, setCopied] = useState(false);
   return (
     <span className="inline-flex items-center gap-1">
-      <span className="font-mono text-xs text-ink">{display ?? value}</span>
+      {!iconOnly && <span className="font-mono text-xs text-ink">{display ?? value}</span>}
       <button
         type="button"
         aria-label={`${label} ${display ?? value}`}

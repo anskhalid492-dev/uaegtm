@@ -5,7 +5,7 @@
 // per page (C-66). Bulk actions reuse the existing list, reveal and export flows, which quote first
 // and are checked again on the server.
 
-import { Briefcase, Building2, CalendarDays, CircleCheck, Gauge, Globe, Landmark, Mail, MapPin, Network, Phone, Tag, Users, type LucideIcon } from "lucide-react";
+import { AtSign, Briefcase, Building2, CalendarDays, CircleCheck, Gauge, Globe, Landmark, Mail, MapPin, Network, Phone, Tag, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -13,7 +13,8 @@ import { BulkBar } from "@/components/app/bulk-bar";
 import { ExportButton } from "@/components/b2b/export";
 import { AddToList, type ListOption } from "@/components/lists/list-controls";
 import { FilterChip, Icon, Notice } from "@/components/ui";
-import { BulkReveal, RowReveal } from "@/components/b2b/reveal";
+import { BulkReveal, FieldReveal, RowReveal, useContactValues } from "@/components/b2b/reveal";
+import { Handles, type HandleKey } from "./handles";
 import { AvailabilityIcons, COMPANY_AVAILABILITY } from "./availability";
 import { ResultCard, ResultCards } from "./result-cards";
 import { Cell, ResultsTable, type ResultColumn } from "./results-table";
@@ -57,14 +58,18 @@ const PEOPLE_EMAIL: Option[] = [
 const PEOPLE_CONTACT: Option[] = [
   { id: "direct_phone", label: "Direct phone on file" },
   { id: "linkedin", label: "LinkedIn" },
-  { id: "company_phone", label: "Company phone" },
+  { id: "company_phone", label: "Office phone" },
 ];
 const PEOPLE_HAS = [...PEOPLE_EMAIL, ...PEOPLE_CONTACT];
-const COMPANY_HAS = [
+const COMPANY_EMAIL: Option[] = [{ id: "generic_email", label: "General email on file" }];
+const COMPANY_CONTACT: Option[] = [{ id: "phone", label: "Main phone on file" }];
+const COMPANY_HANDLES: Option[] = [
   { id: "website", label: "Website" },
   { id: "linkedin", label: "LinkedIn" },
-  { id: "phone", label: "Company phone" },
-] as const;
+  { id: "facebook", label: "Facebook" },
+  { id: "x", label: "X" },
+];
+const COMPANY_HAS = [...COMPANY_EMAIL, ...COMPANY_CONTACT, ...COMPANY_HANDLES];
 
 const capital = (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase());
 let regionNames: Intl.DisplayNames | null = null;
@@ -132,19 +137,19 @@ export function B2BSearch({
           title: "Job function",
           fixed: FUNCTIONS,
         },
-        { icon: MapPin, key: "emirate", facet: "emirate", title: "Person location", fixed: emirates },
+        { icon: MapPin, key: "emirate", facet: "emirate", title: "Location", fixed: emirates },
         {
           icon: Users,
           key: "size",
           facet: "size_band",
-          title: "Company size",
+          title: "Employer size",
           fixed: SIZE_BANDS,
         },
         {
           icon: Tag,
           key: "industry",
           facet: "industry",
-          title: "Company industry",
+          title: "Industry",
           fixed: null,
           label: capital,
         },
@@ -186,8 +191,8 @@ export function B2BSearch({
         {
           icon: Building2,
           key: "employees",
-          title: "Company headcount",
-          hint: "Exact employee counts from the company record; people at companies without one are left out.",
+          title: "Headcount",
+          hint: "Exact employee counts of the employer; people whose employer has none on file are left out.",
           limits: [0, 10_000_000],
           placeholder: ["e.g. 50", "e.g. 1000"],
         },
@@ -327,7 +332,9 @@ export function B2BSearch({
       {facets.map((f, i) => facetFilter(f, i < 2))}
       {ranges.map(rangeFilter)}
       <TextFilter title="Domain" icon={Globe} value={domain} placeholder="example.com" normalize={normalizeDomain} invalid="Enter a domain like example.com." onApply={(v) => set("domain", v)} />
-      <FlagFilter defaultOpen title="On file" icon={CircleCheck} options={[...hasOptions]} selected={has} onChange={(next) => set("has", next.join(","))} />
+      {flagGroup("Email", Mail, COMPANY_EMAIL)}
+      {flagGroup("Contact details", Phone, COMPANY_CONTACT)}
+      {flagGroup("Handles", AtSign, COMPANY_HANDLES)}
     </>
   );
 
@@ -371,6 +378,23 @@ export function B2BSearch({
       <Icon icon={icon} className="h-4 w-4" />
     </span>
   );
+  // Values of the fields this workspace already unlocked, for the rows on screen (server-checked).
+  const unlockedRefs = items.map((h) => `b2b:${h.id}`).filter((r) => status[r]?.contact?.email === "unlocked" || status[r]?.contact?.phone === "unlocked");
+  const values = useContactValues(workspaceId, unlockedRefs, !embedded);
+  /** One field of one row: the value once unlocked, a "Reveal" button while locked, "—" if not on file. */
+  const fieldCell = (id: string, field: "email" | "phone", what: string, onFile: boolean) => (
+    <FieldReveal
+      workspaceId={workspaceId}
+      refId={`b2b:${id}`}
+      field={field}
+      what={what}
+      onFile={onFile}
+      unlocked={status[`b2b:${id}`]?.contact?.[field] === "unlocked"}
+      value={values[`b2b:${id}`]?.[field]}
+      canReveal={canReveal}
+      onDone={refresh}
+    />
+  );
   const contactAction = (id: string, name: string, email: boolean, phone: boolean, href: string) => {
     const c = status[`b2b:${id}`]?.contact ?? null;
     const lockedEmail = email && c?.email !== "unlocked";
@@ -406,9 +430,9 @@ export function B2BSearch({
     ...(shown.has("seniority") ? [{ key: "seniority", header: "Seniority", render: (h: PersonHit) => seniority(h.seniority) }] : []),
     ...(shown.has("function") ? [{ key: "function", header: "Job function", render: (h: PersonHit) => fn(h.function) }] : []),
     ...(shown.has("department") ? [{ key: "department", header: "Department", render: (h: PersonHit) => <Cell title={h.department}>{h.department ?? "—"}</Cell> }] : []),
-    { key: "email", header: "Email", render: (h) => mark(h.flags.includes("email"), h.flags.includes("email_reported_verified") ? "email (source reports verified)" : "email", Mail, status[`b2b:${h.id}`]?.contact?.email === "unlocked") },
-    { key: "phone", header: "Phone", render: (h) => mark(h.flags.includes("direct_phone"), "direct phone", Phone, status[`b2b:${h.id}`]?.contact?.phone === "unlocked") },
-    ...(canReveal ? [{ key: "actions", header: "Contact", render: (h: PersonHit) => contactAction(h.id, h.name, h.flags.includes("email"), h.flags.includes("direct_phone"), `/app/people/${h.id}`) }] : []),
+    { key: "email", header: "Email", render: (h) => fieldCell(h.id, "email", `email of ${h.name}`, h.flags.includes("email")) },
+    { key: "phone", header: "Phone", render: (h) => fieldCell(h.id, "phone", `direct phone of ${h.name}`, h.flags.includes("direct_phone")) },
+    { key: "handles", header: "Handles", render: (h) => <Handles items={h.flags.includes("linkedin") ? ["linkedin"] : []} /> },
   ];
   const personCard = (h: PersonHit) => (
     <ResultCard
@@ -458,8 +482,9 @@ export function B2BSearch({
     ...(shown.has("type") ? [{ key: "type", header: "Company type", render: (h: CompanyHit) => <Cell title={h.companyType}>{h.companyType ? capital(h.companyType) : "—"}</Cell> }] : []),
     { key: "hq", header: "Headquarters", render: (h) => location(h.hqEmirate, h.hqCountry) },
     { key: "people", header: "People", align: "right", render: peopleAt },
-    { key: "flags", header: "On file", render: (h) => <AvailabilityIcons items={companyFlags(h)} /> },
-    ...(canReveal ? [{ key: "actions", header: "Contact", render: (h: CompanyHit) => contactAction(h.id, h.name, h.flags.includes("generic_email"), h.flags.includes("phone"), `/app/companies/${h.id}`) }] : []),
+    { key: "email", header: "Email", render: (h) => fieldCell(h.id, "email", `general email of ${h.name}`, h.flags.includes("generic_email")) },
+    { key: "phone", header: "Phone", render: (h) => fieldCell(h.id, "phone", `main phone of ${h.name}`, h.flags.includes("phone")) },
+    { key: "handles", header: "Handles", render: (h) => <Handles items={(["website", "linkedin", "facebook", "x"] as const).filter((k) => h.flags.includes(k)) as HandleKey[]} /> },
   ];
   const companyCard = (h: CompanyHit) => (
     <ResultCard

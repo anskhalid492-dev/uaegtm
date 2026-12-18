@@ -8,7 +8,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { act } from "@/components/app/act";
-import { CreditQuote, type CreditQuoteData } from "@/components/app/credit-quote";
+import { type CreditQuoteData } from "@/components/app/credit-quote";
 import { LockKeyhole, Mail, Phone } from "lucide-react";
 import { Button, ConfirmDialog, CopyValue, Icon, Menu, Notice, StatusBadge, useToast } from "@/components/ui";
 
@@ -88,18 +88,73 @@ export function RevealConfirm({ workspaceId, refs, fields, open, nonce, onClose,
       <div className="space-y-3">
         {!q && !err && <p className="text-sm text-muted">Calculating the cost…</p>}
         {err && <Notice tone={problemTone(err.code)}>{err.code === "quote_changed" ? "The cost changed since you reviewed it. Nothing was charged. The new cost is below: confirm again if it's still right." : err.message}</Notice>}
-        {q && preview && (
-          <CreditQuote
-            quote={q}
-            records={[
-              ["Selected", preview.selected],
-              ["Not available (left out, never charged)", preview.unavailableRecords + q.restrictedFields],
-            ]}
-            note="Unlocked details stay available to everyone in this workspace. They're never charged twice here."
-          />
-        )}
+        {q && preview && <RevealSummary quote={q} selected={preview.selected} unavailable={preview.unavailableRecords + q.restrictedFields} fields={fields} />}
       </div>
     </ConfirmDialog>
+  );
+}
+
+/**
+ * The reveal quote, laid out for a quick decision: the cost first, then what it covers and the
+ * balance before and after. Every number is the server's (nothing is calculated here).
+ */
+function RevealSummary({ quote: q, selected, unavailable, fields }: { quote: Quote; selected: number; unavailable: number; fields: string[] }) {
+  const credits = (x: number) => `${n(x)} ${x === 1 ? "credit" : "credits"}`;
+  const what = fields.map((f) => (f === "email" ? "Email" : f === "phone" ? "Phone" : f));
+  return (
+    <div className="space-y-4 text-sm">
+      <div className="flex items-center gap-3.5 rounded-xl border border-brand-green/25 bg-brand-green-tint px-4 py-3.5">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-brand-green shadow-sm">
+          <Icon icon={LockKeyhole} size={18} />
+        </span>
+        <div className="min-w-0">
+          <p className="text-xs font-medium text-[#0b5d2e]">{q.total === 0 ? "Nothing to pay" : "Cost"}</p>
+          <p className="text-xl font-semibold tabular-nums text-ink">{q.total === 0 ? "Free" : credits(q.total)}</p>
+        </div>
+        <ul className="ms-auto flex flex-wrap justify-end gap-1.5" aria-label="Details to reveal">
+          {what.map((w) => (
+            <li key={w} className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-ink">
+              <Icon icon={w === "Email" ? Mail : Phone} size={13} className="text-brand-green" />
+              {w}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <dl className="divide-y divide-line rounded-xl border border-line">
+        {[
+          ["Records selected", selected],
+          ["New details to unlock", q.newFields],
+          ["Already unlocked here (free)", q.fieldsAlreadyUnlocked],
+          ...(unavailable > 0 ? [["Not available (never charged)", unavailable] as const] : []),
+        ].map(([t, v]) => (
+          <div key={t} className="flex items-center justify-between px-4 py-2">
+            <dt className="text-muted">{t}</dt>
+            <dd className="font-medium tabular-nums">{n(v as number)}</dd>
+          </div>
+        ))}
+        {q.lines.map((l) => (
+          <div key={l.action} className="flex items-center justify-between px-4 py-2">
+            <dt className="text-muted">{l.name}</dt>
+            <dd className="tabular-nums text-muted">
+              {n(l.fields)} × {n(l.unitCredits)} each
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <div className="flex items-center justify-between rounded-xl bg-surface px-4 py-2.5">
+        <span className="text-muted">Workspace balance</span>
+        <span className="flex items-center gap-2 font-semibold tabular-nums">
+          <span aria-label={`Now ${n(q.balance)}`}>{n(q.balance)}</span>
+          <span aria-hidden className="text-muted">→</span>
+          <span aria-label={`After ${n(q.balanceAfter)}`} className={q.enough ? "text-brand-green-hover" : "text-danger"}>
+            {n(q.balanceAfter)}
+          </span>
+        </span>
+      </div>
+      {q.lines.some((l) => l.isTest) && <p className="text-xs text-muted">Test prices: not commercial prices.</p>}
+      {!q.enough && <Notice tone="warn">Not enough credits for this.</Notice>}
+      <p className="text-xs text-muted">Unlocked details stay available to everyone in this workspace and are never charged twice here. Nothing is charged until you confirm.</p>
+    </div>
   );
 }
 
@@ -262,4 +317,96 @@ export function RowReveal({ workspaceId, kind, refId, name, email, phone, onDone
       />
     </>
   );
+}
+
+/**
+ * One contact field in a results row (email or phone): the value once this workspace has unlocked it,
+ * a small "Reveal" button while it's locked, or "—" when nothing is on file. Revealing goes through
+ * the same preview → quote → confirm dialog (server-side pricing, idempotency key, suppression).
+ */
+export function FieldReveal({
+  workspaceId,
+  refId,
+  field,
+  what,
+  onFile,
+  unlocked,
+  value,
+  canReveal,
+  onDone,
+}: {
+  workspaceId: string;
+  refId: string;
+  field: "email" | "phone";
+  /** Names the field for screen readers ("email", "direct phone"). */
+  what: string;
+  onFile: boolean;
+  unlocked: boolean;
+  value?: string;
+  canReveal: boolean;
+  onDone?: () => void;
+}) {
+  const router = useRouter();
+  const { toast } = useToast();
+  const [open, setOpen] = useState(false);
+  const [nonce, setNonce] = useState(0);
+  if (!onFile) return <span className="text-muted" aria-label={`No ${what} on file`}>—</span>;
+  if (value)
+    return (
+      <span className="flex min-w-0 max-w-[15rem] items-center gap-1.5">
+        <span className="truncate text-[13px]" title={value}>
+          {value}
+        </span>
+        <CopyValue value={value} label={`Copy ${what}`} iconOnly />
+      </span>
+    );
+  if (unlocked) return <span className="text-[12.5px] font-medium text-brand-green-hover">Revealed</span>;
+  if (!canReveal) return <span className="text-[12.5px] text-muted">On file</span>;
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={`Reveal ${what}`}
+        onClick={() => {
+          setOpen(true);
+          setNonce((x) => x + 1);
+        }}
+        className="inline-flex h-7 items-center rounded-md border border-line-strong bg-white px-2.5 text-[12.5px] font-semibold text-ink hover:border-brand-green hover:text-brand-green-hover"
+      >
+        Reveal
+      </button>
+      <RevealConfirm
+        workspaceId={workspaceId}
+        refs={[refId]}
+        fields={[field]}
+        open={open}
+        nonce={nonce}
+        onClose={() => setOpen(false)}
+        onDone={(r) => {
+          setOpen(false);
+          toast({ title: resultText(r) });
+          router.refresh();
+          onDone?.();
+        }}
+      />
+    </>
+  );
+}
+
+/** Full values of already unlocked fields for the rows on screen (server checks membership and privacy). */
+export function useContactValues(workspaceId: string, refs: string[], enabled: boolean) {
+  const [values, setValues] = useState<Record<string, { email?: string; phone?: string }>>({});
+  const sig = refs.join(",");
+  useEffect(() => {
+    if (!enabled || refs.length === 0) return;
+    let live = true;
+    void act({ action: "reveal.values", workspaceId, refs }).then((r) => {
+      if (live && r.ok) setValues((v) => ({ ...v, ...(r.values as typeof v) }));
+    });
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sig stands for refs
+  }, [workspaceId, sig, enabled]);
+  return values;
 }
