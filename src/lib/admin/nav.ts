@@ -2,7 +2,7 @@
 // open a page that says so and nothing else.
 
 import {
-  Activity, BadgeCheck, Ban, Building2, ClipboardCheck, Coins, CreditCard, Database, FileSearch, FolderInput, GitMerge, Globe, HardDrive, KeyRound, LayoutDashboard, ListChecks, Mail, MapPin, Network, Palette, Receipt, RefreshCw, Rocket, ScrollText, Settings, ShieldCheck, SlidersHorizontal, Store, Tags, Users, UserSquare, Workflow,
+  Activity, BadgeCheck, Ban, BotMessageSquare, Building2, ClipboardCheck, Coins, CreditCard, Database, FileSearch, FolderInput, GitMerge, Globe, HardDrive, KeyRound, LayoutDashboard, ListChecks, Mail, MapPin, Network, Palette, Receipt, RefreshCw, Rocket, ScrollText, Settings, ShieldCheck, SlidersHorizontal, Store, Tags, Users, UserSquare, Workflow,
   type LucideIcon,
 } from "lucide-react";
 
@@ -90,6 +90,7 @@ export const ADMIN_NAV: NavSection[] = [
       { label: "General settings", slug: "settings", status: "available", icon: Settings, purpose: "Platform-wide settings such as the official contact email." },
       { label: "Launch controls", slug: "launch-controls", status: "available", icon: Rocket, purpose: "Customer registration, sign-in methods, private beta, maintenance and launch status." },
       { label: "Audit logs", slug: "audit-logs", status: "available", icon: ScrollText, purpose: "Every administrative action, who did it and when." },
+      { label: "AI integrations", slug: "ai-integrations", status: "available", icon: BotMessageSquare, purpose: "OpenAI and Google Gemini for Habibi: keys, models, connection tests, the active provider and daily message limits." },
       { label: "Backup management", slug: "backups", status: "available", icon: HardDrive, purpose: "Scheduled database backups, history, retention and restores." },
       { label: "Security", slug: "security", status: "planned", phase: "Not scheduled", icon: KeyRound, purpose: "Admin access, sessions and security review results (one admin level for now, C-67)." },
       { label: "API configuration", slug: "api-config", status: "planned", phase: "Not scheduled", icon: Globe, purpose: "Third-party API connections such as email verification." },

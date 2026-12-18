@@ -43,6 +43,10 @@ export const ACTION_LABELS: Record<AuditAction, string> = {
   "credits.chargeback": "Chargeback recorded",
   "credits.taken_back": "Credits taken back (billing review)",
   "billing.settings_changed": "Billing settings changed",
+  "ai.settings_changed": "AI integration settings changed",
+  "ai.key_set": "AI provider key set",
+  "ai.key_cleared": "AI provider key removed",
+  "ai.tested": "AI provider connection tested",
   "billing.test_purchase_started": "Billing test purchase started",
   "billing.refund_requested": "Billing refund requested",
   "billing.review_decided": "Billing review decided",
@@ -96,6 +100,7 @@ export const ACTION_LABELS: Record<AuditAction, string> = {
 export const ACTION_GROUPS: Record<string, string> = {
   "admin.": "Admin sign-ins",
   "billing.": "Billing",
+  "ai.": "AI integrations",
   "credits.": "Credits",
   "workspace.": "Workspaces",
   "data_source.": "Data sources",
