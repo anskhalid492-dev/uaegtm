@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { PageHeader } from "@/components/ui";
+import { PageHeader, StatCard } from "@/components/ui";
 import { can, canChangeRole, canRemove, invitableRoles } from "@/lib/workspaces/authz";
 import { listWorkspaceInvitations } from "@/lib/workspaces/invitations";
 import { ROLES } from "@/lib/workspaces/model";
@@ -14,7 +14,17 @@ export default async function TeamPage() {
   const { core, actor, context } = await requireActiveWorkspacePage();
   const ws = context.workspace;
   const me = context.role;
-  const [m, inv] = await Promise.all([listMembers(core, actor, ws.id), listWorkspaceInvitations(core, actor, ws.id)]);
+  const [m, inv, seen] = await Promise.all([
+    listMembers(core, actor, ws.id),
+    listWorkspaceInvitations(core, actor, ws.id),
+    // "Last active" = the newest sign-in session activity. Expired sessions are cleaned up nightly, so
+    // someone inactive for longer than a session lasts shows no date.
+    core
+      .prepare(`SELECT s."userId" AS user_id, MAX(s."updatedAt") AS at FROM "session" s JOIN workspace_members m ON m.user_id = s."userId" AND m.workspace_id = ? GROUP BY s."userId"`)
+      .bind(ws.id)
+      .all<{ user_id: string; at: string }>(),
+  ]);
+  const lastSeen = new Map(seen.results.map((r) => [r.user_id, r.at]));
   const members: TeamMember[] = m.ok
     ? m.members.map((r) => ({
         userId: r.user_id,
@@ -22,6 +32,7 @@ export default async function TeamPage() {
         email: r.email,
         role: r.role,
         joinedAt: r.joined_at,
+        lastActiveAt: lastSeen.get(r.user_id) ?? null,
         isMe: r.user_id === actor.userId,
         roleOptions: r.user_id === actor.userId ? [] : ROLES.filter((next) => next !== r.role && canChangeRole(me, r.role, next)),
         canRemove: r.user_id !== actor.userId && canRemove(me, r.role),
@@ -34,7 +45,13 @@ export default async function TeamPage() {
 
   return (
     <div className="max-w-5xl">
-      <PageHeader title="Team" description={`People who can use ${ws.name}. Owners manage everything, admins manage people, members use the product.`} />
+      <PageHeader title="Team & permissions" description={`People who can use ${ws.name}. Owners manage everything, admins manage people, members use the product.`} />
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <StatCard label="Members" value={members.length} />
+        <StatCard label="Pending invitations" value={invitations.length} />
+        <StatCard label="Owners and admins" value={members.filter((x) => x.role !== "member").length} />
+        <StatCard label="Member role" value={members.filter((x) => x.role === "member").length} />
+      </div>
       <TeamManager
         workspaceId={ws.id}
         workspaceName={ws.name}

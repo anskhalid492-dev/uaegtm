@@ -389,7 +389,7 @@ test("W2.2 B2B search: every company filter, include and exclude, URL state, pag
 
   await page.goto("/app/companies");
   await expect(page.getByText(`${manifest.companies} companies`)).toBeVisible();
-  await expect(rows).toHaveCount(10);
+  await expect(rows).toHaveCount(50);
 
   await settled(page);
   // Domain: what people paste is normalised; one exact company.
@@ -408,7 +408,7 @@ test("W2.2 B2B search: every company filter, include and exclude, URL state, pag
   await expect(filters.getByRole("textbox", { name: "Domain" })).toHaveValue("co1.example");
   await chips.getByRole("button", { name: "Remove filter Domain: co1.example" }).click();
   await expect(page).not.toHaveURL(/domain=/);
-  await expect(rows).toHaveCount(10);
+  await expect(rows).toHaveCount(50);
 
   // Employees: at least 100,000. Every row shown has that many.
   await expand("Employees");
@@ -463,25 +463,25 @@ test("W2.2 B2B search: every company filter, include and exclude, URL state, pag
   await axe(page);
   await page.getByRole("button", { name: /^Clear all/ }).click();
 
-  // People: pages of 10 (the default) with Previous / Next; selection belongs to the page.
+  // People: pages of 50 (the default) with Previous / Next; selection belongs to the page.
   await page.goto("/app/people");
   await expect(page.getByText(`${manifest.people} people`)).toBeVisible();
   await rows.nth(0).getByRole("checkbox").check();
   await rows.nth(1).getByRole("checkbox").check();
   await expect(page.getByRole("region", { name: "Selected records" })).toContainText("2 selected on this page");
   const pager = page.getByRole("navigation", { name: "Pagination" });
-  await expect(pager.getByText(/^Showing 1–10 of [\d,]+ · Page 1 of \d+$/)).toBeVisible();
+  await expect(pager.getByText(/^Showing 1–50 of [\d,]+ · Page 1 of \d+$/)).toBeVisible();
   await pager.getByRole("button", { name: "Next" }).click();
-  await expect(pager.getByText(/^Showing 11–20 of [\d,]+ · Page 2 of \d+$/)).toBeVisible();
+  await expect(pager.getByText(/^Showing 51–100 of [\d,]+ · Page 2 of \d+$/)).toBeVisible();
   await expect(page.getByRole("region", { name: "Selected records" })).toHaveCount(0);
   await pager.getByRole("button", { name: "Previous" }).click();
-  await expect(pager.getByText(/^Showing 1–10 of /)).toBeVisible();
+  await expect(pager.getByText(/^Showing 1–50 of /)).toBeVisible();
   // Wait for page 1's results to land: a page change clears the selection by design, so selecting
   // while it is still arriving is a race in the test, not a product behaviour.
   await settled(page);
   // Select all on this page, then clear.
   await page.getByRole("checkbox", { name: "Select all on this page" }).check();
-  await expect(page.getByRole("region", { name: "Selected records" })).toContainText("10 selected on this page");
+  await expect(page.getByRole("region", { name: "Selected records" })).toContainText("50 selected on this page");
   await page.getByRole("button", { name: "Clear selection" }).click();
 
   // Seniority include: every row shown has it.

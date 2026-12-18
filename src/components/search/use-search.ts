@@ -15,7 +15,7 @@ export type SearchProblem = { kind: "busy" | "rate_limited" | "unavailable" | "i
 export type SearchCounts = { total: Count; facets: Record<string, { kind: CountKind; values: { value: string | null; count: number }[] }> };
 export type SearchPage<T> = { items: T[]; nextCursor: string | null; partial: boolean; exhaustive: boolean; withheld?: number };
 
-export const PAGE_SIZE = 10;
+export const PAGE_SIZE = 50;
 
 async function post(endpoint: string, body: object, signal: AbortSignal): Promise<{ ok: true; data: unknown } | { ok: false; problem: SearchProblem }> {
   const res = await fetch(endpoint, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal });

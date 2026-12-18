@@ -8,6 +8,7 @@ import { Habibi } from "@/components/habibi/habibi";
 import { Icon } from "@/components/ui";
 import { dataAccessFor } from "@/lib/access/server";
 import { getAiSettings, habibiEnabled } from "@/lib/ai/settings";
+import { getPreferences } from "@/lib/account/preferences";
 import { recentActivity, timeAgo, type Activity } from "@/lib/home/activity";
 import { listLists, type List as ListT } from "@/lib/lists/service";
 import { can } from "@/lib/workspaces/authz";
@@ -77,13 +78,14 @@ export default async function AppHome() {
   const ws = workspace.id;
   const first = session.user.name?.trim().split(/\s+/)[0] ?? null;
   const canExport = can(role, "exports.create");
-  const [lists, access, ai, emirates, categories, activity] = await Promise.all([
+  const [lists, access, ai, emirates, categories, activity, prefs] = await Promise.all([
     listLists(core, actor, ws),
     dataAccessFor(core),
     getAiSettings(core),
     core.prepare("SELECT code AS id, name_en AS label FROM emirates ORDER BY sort_order").all<{ id: string; label: string }>(),
     core.prepare("SELECT id, name_en AS label FROM taxonomy_nodes WHERE kind = 'category' AND status = 'active' ORDER BY name_en LIMIT 500").all<{ id: string; label: string }>(),
     recentActivity(core, actor, ws, { canExport }),
+    getPreferences(core, actor.userId),
   ]);
   // Only "Habibi is on" reaches the page: never keys, settings or which AI provider is used (founder, 2026-12-18).
   const enabled = habibiEnabled(ai);
@@ -99,6 +101,9 @@ export default async function AppHome() {
           workspaceId={ws}
           firstName={first}
           enabled={enabled}
+          defaultScope={prefs.defaultSearch}
+          // The first emirate the person focuses on (Settings → Preferences / setup), for Habibi's example.
+          exampleEmirate={emirates.results.find((e) => prefs.targetEmirates[0] && e.id === prefs.targetEmirates[0])?.label ?? null}
           emirates={emirates.results}
           categories={categories.results}
           lists={{ people: listsOf("people"), companies: listsOf("companies"), local: listsOf("businesses") }}

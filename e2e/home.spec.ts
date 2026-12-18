@@ -58,7 +58,7 @@ test("Home: concept layout with real activity, at every size, accessible", async
   await expect(main.getByRole("region", { name: "Your gateway to UAE business opportunities" }).getByRole("link", { name: "Explore lists" })).toHaveAttribute("href", "/app/lists");
   // Top bar: credits with the gem, and the account.
   await expect(page.getByRole("link", { name: /^0 credits available/ })).toBeVisible();
-  await expect(page.getByRole("complementary", { name: "Product navigation" }).getByRole("link", { name: "Account" })).toHaveAttribute("href", "/app/account");
+  await expect(page.getByRole("complementary", { name: "Product navigation" }).getByRole("button", { name: /^Account menu for/ })).toBeVisible();
 
   for (const size of ["desktop", "tablet", "mobile"] as const) {
     await page.setViewportSize(SIZES[size]);

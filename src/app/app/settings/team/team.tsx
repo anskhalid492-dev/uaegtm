@@ -6,7 +6,7 @@ import { act } from "@/components/app/act";
 import { Button, ConfirmDialog, DataTable, Field, Input, Notice, Panel, Select, StatusBadge, useToast, type Column } from "@/components/ui";
 import { ROLE_LABELS, type Role } from "@/lib/workspaces/model";
 
-export type TeamMember = { userId: string; name: string; email: string; role: Role; joinedAt: string; isMe: boolean; roleOptions: Role[]; canRemove: boolean };
+export type TeamMember = { userId: string; name: string; email: string; role: Role; joinedAt: string; lastActiveAt: string | null; isMe: boolean; roleOptions: Role[]; canRemove: boolean };
 export type TeamInvitation = { id: string; email: string; role: Role; sentAt: string; expiresAt: string; canManage: boolean };
 
 const date = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Dubai" });
@@ -102,6 +102,7 @@ export function TeamManager(p: {
     },
     { key: "status", header: "Status", render: () => <StatusBadge tone="ok">Active</StatusBadge> },
     { key: "joined", header: "Joined", sortValue: (m) => m.joinedAt, render: (m) => date(m.joinedAt) },
+    { key: "seen", header: "Last active", sortValue: (m) => m.lastActiveAt ?? "", render: (m) => (m.lastActiveAt ? date(m.lastActiveAt) : <span className="text-muted">—</span>) },
     {
       key: "actions",
       header: "Actions",

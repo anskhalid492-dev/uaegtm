@@ -19,7 +19,7 @@ import { ResultCard, ResultCards } from "./result-cards";
 import { Cell, ResultsTable, type ResultColumn } from "./results-table";
 import { FUNCTIONS, SENIORITY, SIZE_BANDS } from "@/lib/b2b/labels";
 import type { CompanyHit, PersonHit } from "@/lib/search/b2b-types";
-import { companyQueryFromParams, formatRange, list, MAX_TITLES, normalizeDomain, PAGE_SIZES, parseRange, peopleQueryFromParams, perPage, sortOf, titlesOf, toggleFacet } from "@/lib/search/url-state";
+import { companyQueryFromParams, formatRange, list, MAX_TITLES, normalizeDomain, DEFAULT_PAGE_SIZE, parseRange, peopleQueryFromParams, perPage, sortOf, titlesOf, toggleFacet } from "@/lib/search/url-state";
 import { countLabel, pageSummary, rangeLabel } from "./count-label";
 import { FacetFilter, FlagFilter, RangeFilter, rankOptions, TextFilter, TitlesFilter, type FacetOption } from "./filters";
 import { SearchFrame } from "./search-frame";
@@ -90,7 +90,10 @@ export function B2BSearch({
   embedded = false,
   headerEnd,
   habibi = false,
+  defaultPer,
 }: {
+  /** Personal preference: rows per page when the URL doesn't say (Settings → Preferences). */
+  defaultPer?: number | null;
   /** Habibi is switched on (offers "Research with Habibi"; never on the embedded Home search). */
   habibi?: boolean;
   /** Inside Habibi on Home (see SearchFrame). */
@@ -217,7 +220,7 @@ export function B2BSearch({
   const flagIds = hasOptions.map((o) => o.id);
 
   const sort = sortOf(current);
-  const per = perPage(current);
+  const per = perPage(current, defaultPer ?? DEFAULT_PAGE_SIZE);
   const query = useMemo(
     () => ({ ...(people ? peopleQueryFromParams(current, flagIds) : companyQueryFromParams(current, flagIds)), ...(sort ? { sort } : {}) }) as Record<string, unknown>,
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the query is fully described by the URL
@@ -554,7 +557,7 @@ export function B2BSearch({
         )
       }
       resultsEnd={!embedded && <ColumnsMenu options={people ? peopleOptional : companyOptional} shown={shown} onChange={setShown} />}
-      perPage={!embedded && <PerPageSelect value={per} onChange={(n) => set("per", n === PAGE_SIZES[0] ? "" : String(n))} />}
+      perPage={!embedded && <PerPageSelect value={per} onChange={(n) => set("per", n === (defaultPer ?? DEFAULT_PAGE_SIZE) ? "" : String(n))} />}
       onResetSort={() => set("sort", "")}
       summary={
         s.loading && !s.page ? (

@@ -31,7 +31,8 @@ import {
 } from "@/lib/workspaces/model";
 import { requireWorkspacePage } from "@/lib/workspaces/server";
 import { SkylineArt } from "@/components/app/skyline-art";
-import { SignOutButton } from "./sign-out-button";
+import { getPreferences } from "@/lib/account/preferences";
+import { AccountMenu, Avatar } from "./account-menu";
 
 export const dynamic = "force-dynamic";
 
@@ -51,6 +52,9 @@ export default async function CustomerLayout({
   const { session, core, actor, controls, resolved } =
     await requireWorkspacePage();
   if (!session.user.name?.trim()) redirect("/onboarding");
+  // First-time setup must be finished (it resumes where the person stopped).
+  const prefs = await getPreferences(core, actor.userId);
+  if (!prefs.onboardingCompletedAt) redirect("/onboarding");
 
   const all = resolved.all.map((m) => toSwitcher(m.workspace, m.role));
   const current =
@@ -68,9 +72,10 @@ export default async function CustomerLayout({
       ? await creditSummary(core, resolved.context.workspace.id)
       : null;
   // The support address is only needed when there is something to contact support about.
+  const supportEmail = await getContactEmail(core);
   const contact =
     resolved.kind === "suspended" || credits?.spendingBlocked
-      ? await getContactEmail(core)
+      ? supportEmail
       : undefined;
 
   // Credits stay visible on every page: top right (founder, 2026-12-18), beside the account.
@@ -170,17 +175,16 @@ export default async function CustomerLayout({
         </nav>
       )}
       <SkylineArt className="mt-auto h-14 w-full shrink-0 text-[#9fd3b4]" />
-      <div className="-mx-4 -mt-5 space-y-2 border-t border-line px-4 pb-5 pt-4">
-        <p className="truncate text-sm font-medium" title={session.user.email}>
-          {session.user.name}
-        </p>
-        <p className="truncate text-xs text-muted">{session.user.email}</p>
-        <div className="flex gap-3 text-sm">
-          <Link href="/app/account" className="text-muted hover:text-ink">
-            Account
-          </Link>
-          <SignOutButton />
-        </div>
+      <div className="-mx-4 -mt-5 border-t border-line px-2 pb-3 pt-2">
+        <AccountMenu
+          userId={actor.userId}
+          name={session.user.name ?? ""}
+          email={session.user.email}
+          role={role ? ROLE_LABELS[role] : null}
+          hasAvatar={prefs.hasAvatar}
+          canTeam={Boolean(role && can(role, "members.view"))}
+          contactEmail={supportEmail}
+        />
       </div>
     </>
   );
@@ -196,10 +200,8 @@ export default async function CustomerLayout({
       topBarEnd={
         <div className="flex items-center gap-2">
           {creditsPill}
-          <Link href="/app/account" className="hidden h-10 items-center gap-2 rounded-lg pe-2 ps-1 text-sm font-semibold hover:bg-surface sm:flex">
-            <span aria-hidden className="grid h-8 w-8 place-items-center rounded-full bg-brand-green text-sm font-semibold text-white">
-              {(session.user.name?.trim()[0] ?? "?").toUpperCase()}
-            </span>
+          <Link href="/app/settings/profile" className="hidden h-10 items-center gap-2 rounded-lg pe-2 ps-1 text-sm font-semibold hover:bg-surface sm:flex">
+            <Avatar userId={actor.userId} name={session.user.name || session.user.email} hasAvatar={prefs.hasAvatar} size={32} />
             <span className="max-w-32 truncate max-lg:sr-only">
               <span className="sr-only">Account: </span>
               {session.user.name?.trim().split(/\s+/)[0]}

@@ -14,7 +14,7 @@ import { FilterChip, Icon, Notice, StatusBadge } from "@/components/ui";
 import { AvailabilityIcons } from "./availability";
 import { ResultCard, ResultCards } from "./result-cards";
 import { Cell, ResultsTable, type ResultColumn } from "./results-table";
-import { list, PAGE_SIZES, perPage, toggleFacet } from "@/lib/search/url-state";
+import { list, DEFAULT_PAGE_SIZE, perPage, toggleFacet } from "@/lib/search/url-state";
 import type { LocalHit } from "@/lib/search/types";
 import { countLabel, pageSummary, rangeLabel } from "./count-label";
 import { FacetFilter, FlagFilter, rankOptions } from "./filters";
@@ -55,7 +55,10 @@ export function LocalSearch({
   embedded = false,
   headerEnd,
   habibi = false,
+  defaultPer,
 }: {
+  /** Personal preference: rows per page when the URL doesn't say (Settings → Preferences). */
+  defaultPer?: number | null;
   workspaceId: string;
   emirates: Option[];
   categories: Option[];
@@ -82,7 +85,7 @@ export function LocalSearch({
     ...(places.length ? [{ icon: MapIcon, key: "area", facet: "place", title: "Area", fixed: places }] : []),
   ];
   const has = list(current.get("has")).filter((h) => HAS.some((o) => o.id === h));
-  const per = perPage(current);
+  const per = perPage(current, defaultPer ?? DEFAULT_PAGE_SIZE);
 
   const query = useMemo(() => {
     const io = (k: string) => {
@@ -303,7 +306,7 @@ export function LocalSearch({
               { key: "status", label: "Status" },
               { key: "channels", label: "All channels on file" },
             ]} shown={shown} onChange={setShown} />}
-      perPage={!embedded && <PerPageSelect value={per} onChange={(n) => set("per", n === PAGE_SIZES[0] ? "" : String(n))} />}
+      perPage={!embedded && <PerPageSelect value={per} onChange={(n) => set("per", n === (defaultPer ?? DEFAULT_PAGE_SIZE) ? "" : String(n))} />}
       label="Search local businesses"
       placeholder="Search businesses by name or category"
       text={text}

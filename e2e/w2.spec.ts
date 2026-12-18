@@ -227,7 +227,7 @@ test("W2.8 settings, team and account: sections, saved message, roles explained,
 
   for (const size of ["tablet", "mobile"] as const) {
     await page.setViewportSize(SIZES[size]);
-    for (const path of ["/app/settings", "/app/settings/team", "/app/account"]) {
+    for (const path of ["/app/settings", "/app/settings/team", "/app/settings/security"]) {
       await page.goto(path);
       await noSideScroll(page);
       await axeClean(page);

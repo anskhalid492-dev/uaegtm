@@ -54,8 +54,8 @@ test("account page lists devices; signing out other devices and everywhere works
   await otherPage.goto(await requestLink(otherPage, email));
   await expect(otherPage).toHaveURL(/\/app$/);
 
-  await page.goto("/app/account");
-  await expect(page.getByRole("heading", { name: "Account", level: 1 })).toBeVisible();
+  await page.goto("/app/settings/security");
+  await expect(page.getByRole("heading", { name: "Login & security", level: 1 })).toBeVisible();
   await expect(page.locator("tbody tr")).toHaveCount(2);
   await expect(page.locator("tbody").getByText("This device", { exact: true })).toHaveCount(1);
   const axe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
@@ -91,12 +91,15 @@ test("works on a phone: sign-in, home and account fit the screen and stay access
   // Account and sign-out are reachable on a phone, not only on desktop.
   // Below 1024px the navigation lives in a drawer behind the menu button (W0 app shell).
   await page.getByRole("button", { name: "Open navigation" }).click();
-  await page.getByRole("dialog", { name: "Navigation" }).getByRole("link", { name: "Account" }).click();
-  await expect(page).toHaveURL(/\/app\/account$/);
+  await page.getByRole("dialog", { name: "Navigation" }).getByRole("button", { name: /^Account menu for/ }).click();
+  await page.getByRole("menuitem", { name: "My account" }).click();
+  await expect(page).toHaveURL(/\/app\/settings\/profile$/);
   await expect(page.getByRole("dialog", { name: "Navigation" })).toBeHidden();
   expect(await noSideScroll()).toBe(true);
   await page.getByRole("button", { name: "Open navigation" }).click();
-  await expect(page.getByRole("dialog", { name: "Navigation" }).getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+  await page.getByRole("dialog", { name: "Navigation" }).getByRole("button", { name: /^Account menu for/ }).click();
+  await expect(page.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   const axe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   expect(axe.violations.map((v) => v.id)).toEqual([]);
@@ -160,7 +163,9 @@ test("launch controls: invitation-only registration sends links only to addresse
   await vpage.goto(await requestLink(vpage, "invited@example.com"));
   await expect(vpage).toHaveURL(/\/onboarding$/);
   // On the access list, so they may create their own workspace during invitation-only.
-  await expect(vpage.getByRole("button", { name: "Create workspace" })).toBeVisible();
+  await vpage.getByLabel("Full name").fill("Vera Invited");
+  await vpage.getByRole("button", { name: "Continue" }).click();
+  await expect(vpage.getByLabel("Workspace name")).toBeVisible();
   await visitor.close();
 
   // Back to the environment default for any later tests.

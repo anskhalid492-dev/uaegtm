@@ -48,11 +48,12 @@ test("Search redesign: toolbar, new filters, sort, page size, columns, saved sea
   await seniority.getByLabel("Search seniority").fill("");
 
   // Page size and "Page N of M".
-  await main.getByLabel("Rows per page").selectOption("50");
-  await expect(page).toHaveURL(/per=50/);
+  await expect(rows).toHaveCount(50); // 50 by default (founder, 2026-12-18)
+  await main.getByLabel("Rows per page").selectOption("25");
+  await expect(page).toHaveURL(/per=25/);
   await settled(page);
-  await expect(rows).toHaveCount(50);
-  await expect(page.getByRole("navigation", { name: "Pagination" })).toContainText(/Showing 1–50 of [\d,]+ · Page 1 of \d+/);
+  await expect(rows).toHaveCount(25);
+  await expect(page.getByRole("navigation", { name: "Pagination" })).toContainText(/Showing 1–25 of [\d,]+ · Page 1 of \d+/);
 
   // Job titles: any of them, as removable chips; the URL carries them.
   const filters = page.getByRole("complementary", { name: "Filters" });

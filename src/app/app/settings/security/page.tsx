@@ -1,0 +1,52 @@
+import type { Metadata } from "next";
+import { headers } from "next/headers";
+import { DescriptionList, PageHeader, Panel, StatusBadge } from "@/components/ui";
+import { getCustomerSession } from "@/lib/auth/session";
+import { formatUaeTime } from "@/lib/format";
+import { requireWorkspacePage } from "@/lib/workspaces/server";
+import { SignOutButton } from "../../sign-out-button";
+import { Sessions, type SessionRow } from "../../account/sessions";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Login & security · UAEGTM" };
+
+function device(ua: string | null | undefined): string {
+  if (!ua) return "Unknown device";
+  const browser = /Edg\//.test(ua) ? "Edge" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "Browser";
+  const os = /iPhone|iPad/.test(ua) ? "iOS" : /Android/.test(ua) ? "Android" : /Mac OS X/.test(ua) ? "macOS" : /Windows/.test(ua) ? "Windows" : /Linux/.test(ua) ? "Linux" : "";
+  return os ? `${browser} on ${os}` : browser;
+}
+
+// How you sign in, and where you're signed in. UAEGTM has no passwords: sign-in is by an emailed
+// one-time link or Google, so there is no password to manage here.
+export default async function SecurityPage() {
+  const { core, actor } = await requireWorkspacePage();
+  const { session, auth } = await getCustomerSession();
+  if (!session || !auth) return null;
+  const [list, google] = await Promise.all([
+    auth.api.listSessions({ headers: await headers() }).catch(() => []),
+    core.prepare(`SELECT 1 AS ok FROM account WHERE userId = ? AND providerId = 'google' LIMIT 1`).bind(actor.userId).first(),
+  ]);
+  const rows: SessionRow[] = list
+    .map((s) => ({ id: s.id, current: s.id === session.session.id, device: device(s.userAgent), lastActive: formatUaeTime(new Date(s.updatedAt).toISOString()), sortKey: new Date(s.updatedAt).getTime() }))
+    .sort((a, b) => Number(b.current) - Number(a.current) || b.sortKey - a.sortKey);
+  return (
+    <div className="max-w-3xl space-y-6">
+      <PageHeader title="Login & security" description="How you sign in and the devices signed in to your account." actions={<SignOutButton button />} />
+      <Panel title="Sign-in methods">
+        <DescriptionList
+          columns={2}
+          items={[
+            { term: "Email link", value: <span className="flex items-center gap-2">{session.user.email} <StatusBadge tone="ok">On</StatusBadge></span> },
+            { term: "Google", value: google ? <StatusBadge tone="ok">Connected</StatusBadge> : <span className="text-muted">Not used yet. Choose Google on the sign-in page with the same address.</span> },
+            { term: "Password", value: <span className="text-muted">UAEGTM doesn&rsquo;t use passwords: each sign-in link works once.</span> },
+            { term: "Account created (UAE)", value: formatUaeTime(new Date(session.user.createdAt).toISOString()) },
+          ]}
+        />
+      </Panel>
+      <Panel title="Signed-in devices" description="Sign out anywhere you don't recognise. Sessions end automatically after 30 days without use.">
+        <Sessions rows={rows} />
+      </Panel>
+    </div>
+  );
+}

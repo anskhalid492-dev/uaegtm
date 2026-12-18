@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
-import { PageHeader } from "@/components/ui";
+import { DescriptionList, PageHeader, Panel } from "@/components/ui";
+import { formatUaeTime } from "@/lib/format";
 import { can } from "@/lib/workspaces/authz";
 import { ROLE_LABELS } from "@/lib/workspaces/model";
 import { requireActiveWorkspacePage } from "@/lib/workspaces/server";
 import { WorkspaceSettings } from "./settings";
+import { WorkspaceLogo } from "./workspace-logo";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Workspace settings · UAEGTM" };
@@ -11,13 +13,31 @@ export const metadata: Metadata = { title: "Workspace settings · UAEGTM" };
 export default async function SettingsPage() {
   const { core, context } = await requireActiveWorkspacePage();
   const ws = context.workspace;
-  const owners = await core.prepare("SELECT COUNT(*) AS n FROM workspace_members WHERE workspace_id = ? AND role = 'owner'").bind(ws.id).first<{ n: number }>();
+  const [owners, owner] = await Promise.all([
+    core.prepare("SELECT COUNT(*) AS n FROM workspace_members WHERE workspace_id = ? AND role = 'owner'").bind(ws.id).first<{ n: number }>(),
+    core.prepare(`SELECT u.name, u.email FROM workspace_members m JOIN "user" u ON u.id = m.user_id WHERE m.workspace_id = ? AND m.role = 'owner' ORDER BY m.joined_at LIMIT 1`).bind(ws.id).first<{ name: string; email: string }>(),
+  ]);
+  const canEdit = can(context.role, "workspace.update");
   return (
-    <div className="max-w-5xl">
+    <div className="max-w-4xl space-y-8">
       <PageHeader title="Workspace settings" description={`Your role in ${ws.name}: ${ROLE_LABELS[context.role]}.`} />
+      <Panel title="Workspace">
+        <div className="space-y-5">
+          <WorkspaceLogo workspaceId={ws.id} name={ws.name} hasLogo={Boolean(ws.has_logo)} canEdit={canEdit} />
+          <DescriptionList
+            columns={2}
+            items={[
+              { term: "Workspace ID", value: <code className="font-mono text-[13px]">{ws.id}</code> },
+              { term: "Owner", value: owner ? `${owner.name || owner.email}` : "—" },
+              { term: "Created (UAE)", value: formatUaeTime(ws.created_at) },
+              { term: "Your role", value: ROLE_LABELS[context.role] },
+            ]}
+          />
+        </div>
+      </Panel>
       <WorkspaceSettings
         workspace={{ id: ws.id, name: ws.name, website: ws.website ?? "", industry: ws.industry ?? "", companySize: ws.company_size ?? "", primaryUse: ws.primary_use ?? "" }}
-        canEdit={can(context.role, "workspace.update")}
+        canEdit={canEdit}
         canDelete={can(context.role, "workspace.delete")}
         canLeave={context.role !== "owner" || (owners?.n ?? 0) > 1}
       />

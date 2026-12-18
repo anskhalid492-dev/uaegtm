@@ -68,8 +68,8 @@ describe("search redesign URL keys (C-75)", () => {
   });
   it("accepts only the offered page sizes and well-formed sort ids", () => {
     expect(perPage(p("per=50"))).toBe(50);
-    expect(perPage(p("per=1000"))).toBe(10);
-    expect(perPage(p(""))).toBe(10);
+    expect(perPage(p("per=1000"))).toBe(50);
+    expect(perPage(p(""))).toBe(50);
     expect(perPage(p("per=25"))).toBe(25);
     expect(sortOf(p("sort=employees_desc"))).toBe("employees_desc");
     expect(sortOf(p("sort=DROP%20TABLE"))).toBeUndefined();

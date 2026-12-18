@@ -17,6 +17,10 @@ import { saveConversation, useConversation, type Message, type Product } from ".
 type Option = { id: string; label: string };
 type ListOption = { id: string; name: string };
 export type HabibiProps = {
+  /** Personal preference (Settings → Preferences): the search type selected at first. */
+  defaultScope?: Product | null;
+  /** Personal preference: the emirate Habibi's example starts from. */
+  exampleEmirate?: string | null;
   workspaceId: string;
   firstName: string | null;
   /** Whether Habibi is switched on. Customers are never told which AI provider is used. */
@@ -78,7 +82,7 @@ export function Habibi(props: HabibiProps) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   // Search type: none chosen = Auto (Habibi decides); a chosen one is sent as the product to search.
-  const [pinned, setPinned] = useState<Product | null>(null);
+  const [pinned, setPinned] = useState<Product | null>(props.defaultScope ?? null);
   const product = convo.product;
   const current = params.toString();
   const talking = convo.messages.length > 0;
@@ -203,7 +207,7 @@ export function Habibi(props: HabibiProps) {
                     maxLength={500}
                     value={text}
                     onChange={(e) => setText(e.target.value)}
-                    placeholder={talking ? "Refine, e.g. only Abu Dhabi" : "Ask Habibi, e.g. CEOs in Dubai"}
+                    placeholder={talking ? "Refine, e.g. only Abu Dhabi" : `Ask Habibi, e.g. CEOs in ${props.exampleEmirate ?? "Dubai"}`}
                     className="h-11 min-w-0 flex-1 truncate bg-transparent text-[15px] text-ink placeholder:text-muted focus:outline-none sm:h-12 sm:text-[17px]"
                     disabled={busy}
                     autoComplete="off"
