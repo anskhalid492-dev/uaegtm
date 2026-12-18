@@ -2,6 +2,7 @@
 // The route handles the session, same-origin and launch controls; this module validates the body
 // and calls the service, which re-checks membership, role and workspace status every time.
 
+import { createSavedSearch, deleteSavedSearch, listSavedSearches, renameSavedSearch, setSavedSearchVisibility, updateSavedSearch, type SavedSearchProduct } from "@/lib/searches/saved";
 import type { Db } from "@/lib/db/types";
 import type { LaunchControls } from "@/lib/launch/controls";
 import { maybeGrantTrial } from "@/lib/credits/trials";
@@ -136,6 +137,19 @@ export async function runAction(core: Db, actor: Actor, raw: unknown, deps: Acti
       if (!deps.listsExists) return fail(400, "Lists aren't available here.");
       return setSaved(core, actor, ws, b.ref, b.action === "item.save", await deps.listsExists());
     }
+    // ---------- saved searches (src/lib/searches/saved.ts, C-71) ----------
+    case "saved_search.list":
+      return listSavedSearches(core, actor, ws, b.product === undefined ? undefined : (b.product as SavedSearchProduct));
+    case "saved_search.create":
+      return createSavedSearch(core, actor, ws, { name: b.name, product: b.product, params: b.params, sort: b.sort, visibility: b.visibility });
+    case "saved_search.rename":
+      return renameSavedSearch(core, actor, ws, id(b.searchId), b.name);
+    case "saved_search.update":
+      return updateSavedSearch(core, actor, ws, id(b.searchId), { params: b.params, sort: b.sort });
+    case "saved_search.set_visibility":
+      return setSavedSearchVisibility(core, actor, ws, id(b.searchId), b.visibility);
+    case "saved_search.delete":
+      return deleteSavedSearch(core, actor, ws, id(b.searchId));
     // ---------- contact reveals (src/lib/b2b/reveals.ts) ----------
     case "reveal.preview":
     case "reveal.confirm": {
