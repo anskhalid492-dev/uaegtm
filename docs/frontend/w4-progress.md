@@ -34,3 +34,16 @@ Delivered together: People search is the first page on the shared foundation, so
 **Server changes:** none.
 
 **Tests:** `e2e/w4.spec.ts` W4.2 (column headers exactly the supported fields, 4 named on-file icons, the people link opens People filtered by the company with the company chip, range filters open on demand, cards on phones, no sideways scroll, axe at three widths). W2.3 reads the People column at its new position. `npm run check` 510 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 61 passed.
+
+## W4.3 Local business search (2026-12-18)
+
+**Built**
+- Local businesses on the dense table: Business, Category, Emirate, **Status** (as the source reported it: Open, Temporarily closed, Closed, Not reported), **On file** (phone, website, email icons) and **Channels on file** (up to four named, "+N" for the rest, all in the tooltip). Phones: business cards (category and emirate, status, channels).
+- "Show all 13 channels" in the Has filter.
+- **No reveal and no export**, as before: only "Add to list" for selected rows. Contact values are never shown.
+
+**Server changes:** none.
+
+**Limitation:** synthetic local data is never published to customers, so in test environments the page shows its empty and filtered-empty states; the table with rows uses the same component as People and Companies.
+
+**Tests:** `e2e/w4.spec.ts` W4.3 (headers are the supported fields, empty and filtered states, no Reveal or Export anywhere, all 13 channels, axe and no sideways scroll at three widths). `npm run check` 510 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 62 passed.

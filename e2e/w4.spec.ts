@@ -195,3 +195,37 @@ test("W4.2 Company search: dense table, availability icons, people link, phone c
   await axeClean(page);
   await shot(page, "companies-mobile");
 });
+
+test("W4.3 Local business search: same workspace, no reveal or export, empty and filtered states, every size", async ({ page }) => {
+  test.setTimeout(120_000);
+  await newCustomer(page, "w4.local@example.com", "Lina Local", "W4 Local Co");
+  await page.setViewportSize(SIZES.desktop);
+  await page.goto("/app/search");
+  await settled(page);
+  await expect(page.getByRole("heading", { level: 1, name: "Find local businesses" })).toBeVisible();
+  // Synthetic local data is never published to customers: a fresh environment shows the empty state.
+  const table = page.getByRole("table", { name: "Businesses matching the search" });
+  await expect(table.getByRole("columnheader")).toHaveText([/^$/, /^Business$/, /^Category$/, /^Emirate$/, /^Status$/, /^On file$/, /^Channels on file$/]);
+  await expect(page.getByText("No businesses published yet")).toBeVisible();
+  // No reveal or export anywhere on this page (the server has none for local businesses).
+  await expect(page.getByRole("button", { name: /Reveal|Export/ })).toHaveCount(0);
+  const filters = page.getByRole("complementary", { name: "Filters" });
+  await filters.getByRole("group", { name: "Has" }).getByRole("checkbox", { name: "Phone" }).check();
+  await expect(page).toHaveURL(/has=phone/);
+  await settled(page);
+  await expect(page.getByText("No businesses match")).toBeVisible();
+  await filters.getByRole("button", { name: "Show all 13 channels" }).click();
+  await expect(filters.getByRole("checkbox", { name: "Telegram" })).toBeVisible();
+  await axeClean(page);
+  await shot(page, "local-desktop");
+  for (const size of ["tablet", "mobile"] as const) {
+    await page.setViewportSize(SIZES[size]);
+    await page.reload();
+    await settled(page);
+    await expect(page.getByText("No businesses match")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Reveal|Export/ })).toHaveCount(0);
+    await noSideScroll(page);
+    await axeClean(page);
+    await shot(page, `local-${size}`);
+  }
+});

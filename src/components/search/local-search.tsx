@@ -8,7 +8,11 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { BulkBar } from "@/components/app/bulk-bar";
 import { AddToList, type ListOption } from "@/components/lists/list-controls";
-import { DataTable, FilterChip, Notice, type Column } from "@/components/ui";
+import { Globe, Mail, Phone } from "lucide-react";
+import { FilterChip, Notice, StatusBadge } from "@/components/ui";
+import { AvailabilityIcons } from "./availability";
+import { ResultCard, ResultCards } from "./result-cards";
+import { Cell, ResultsTable, type ResultColumn } from "./results-table";
 import { list, toggleFacet } from "@/lib/search/url-state";
 import type { LocalHit } from "@/lib/search/types";
 import { countLabel, rangeLabel } from "./count-label";
@@ -118,32 +122,49 @@ export function LocalSearch({ workspaceId, emirates, categories, lists }: { work
     </>
   );
 
-  const columns: Column<LocalHit>[] = [
-    {
-      key: "name",
-      header: "Business",
-      render: (h) => (
-        <Link href={`/app/search/${h.id}`} className="font-medium text-brand-green hover:underline">
-          {h.name}
-        </Link>
-      ),
-    },
-    {
-      key: "category",
-      header: "Category",
-      render: (h) => name(categories, h.primaryNodeId),
-    },
-    {
-      key: "emirate",
-      header: "Emirate",
-      render: (h) => name(emirates, h.emirateCode),
-    },
-    {
-      key: "has",
-      header: "On file",
-      render: (h) => <span className="text-muted">{h.flags.map((f) => name(HAS, f)).join(", ") || "—"}</span>,
-    },
+  // Business status as the source reported it, in plain words.
+  const status = (v: string) => {
+    const k = v.toLowerCase();
+    if (k === "operational" || k === "open") return { label: "Open", tone: "ok" as const };
+    if (k.includes("temporar")) return { label: "Temporarily closed", tone: "warn" as const };
+    if (k.includes("perman") || k === "closed") return { label: "Closed", tone: "neutral" as const };
+    return { label: "Not reported", tone: "neutral" as const };
+  };
+  const channels = (h: LocalHit) => {
+    const on = HAS.filter((o) => h.flags.includes(o.id as never));
+    if (!on.length) return <span className="text-muted">Nothing on file</span>;
+    const main = on.slice(0, 4).map((o) => o.label).join(", ");
+    return <Cell title={on.map((o) => o.label).join(", ")}>{on.length > 4 ? `${main} +${on.length - 4}` : main}</Cell>;
+  };
+  const businessLink = (h: LocalHit) => (
+    <Link href={`/app/search/${h.id}`} className="font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink" title={h.name}>
+      {h.name}
+    </Link>
+  );
+  const columns: ResultColumn<LocalHit>[] = [
+    { key: "name", header: "Business", width: "14rem", render: businessLink },
+    { key: "category", header: "Category", width: "10rem", render: (h) => <Cell title={name(categories, h.primaryNodeId)}>{name(categories, h.primaryNodeId)}</Cell> },
+    { key: "emirate", header: "Emirate", render: (h) => name(emirates, h.emirateCode) },
+    { key: "status", header: "Status", render: (h) => <StatusBadge tone={status(h.businessStatus).tone}>{status(h.businessStatus).label}</StatusBadge> },
+    { key: "main", header: "On file", render: (h) => <AvailabilityIcons items={[{ key: "phone", label: "phone", icon: Phone, on: h.flags.includes("phone" as never) }, { key: "website", label: "website", icon: Globe, on: h.flags.includes("website" as never) }, { key: "email", label: "email", icon: Mail, on: h.flags.includes("email" as never) }]} /> },
+    { key: "channels", header: "Channels on file", width: "14rem", render: channels },
   ];
+  const card = (h: LocalHit) => (
+    <ResultCard
+      key={h.id}
+      selected={selected.has(h.id)}
+      onSelect={(on) => {
+        const next = new Set(selected);
+        if (on) next.add(h.id);
+        else next.delete(h.id);
+        setSelected(next);
+      }}
+      selectLabel={`Select ${h.name}`}
+      title={businessLink(h)}
+      lines={[[name(categories, h.primaryNodeId), name(emirates, h.emirateCode)].filter((x) => x !== "—").join(" · ") || null, `Status: ${status(h.businessStatus).label}`]}
+      footer={<span className="text-sm">{channels(h)}</span>}
+    />
+  );
   const items = s.page?.items ?? [];
   const start = (s.pageNumber - 1) * PAGE_SIZE + 1;
   const filtered = chips.length > 0 || !!q;
@@ -151,6 +172,11 @@ export function LocalSearch({ workspaceId, emirates, categories, lists }: { work
 
   return (
     <SearchFrame
+      cards={
+        <ResultCards label="Businesses matching the search" loading={s.loading} count={items.length} empty={filtered ? { title: "No businesses match", body: "Remove a filter or try other keywords." } : { title: "No businesses published yet", body: "Local businesses appear here once UAEGTM publishes them." }}>
+          {items.map(card)}
+        </ResultCards>
+      }
       title="Find local businesses"
       description="Published UAE businesses by name, category, emirate and what they have on file. Contact details are never shown here."
       label="Search local businesses"
@@ -215,28 +241,14 @@ export function LocalSearch({ workspaceId, emirates, categories, lists }: { work
         next: { enabled: s.hasNext && !s.loading, onClick: s.next },
       }}
     >
-      <DataTable<LocalHit>
+      <ResultsTable<LocalHit>
         caption="Businesses matching the search"
         columns={columns}
         rows={items}
         rowKey={(h) => h.id}
-        selection={{
-          selected,
-          onChange: setSelected,
-          label: (h) => `Select ${h.name}`,
-        }}
-        state={s.loading ? { kind: "loading" } : { kind: "ready" }}
-        empty={
-          filtered
-            ? {
-                title: "No businesses match",
-                body: "Remove a filter or try other keywords.",
-              }
-            : {
-                title: "No businesses published yet",
-                body: "Local businesses appear here once UAEGTM publishes them.",
-              }
-        }
+        selection={{ selected, onChange: setSelected, label: (h) => `Select ${h.name}` }}
+        loading={s.loading}
+        empty={filtered ? { title: "No businesses match", body: "Remove a filter or try other keywords." } : { title: "No businesses published yet", body: "Local businesses appear here once UAEGTM publishes them." }}
       />
     </SearchFrame>
   );
