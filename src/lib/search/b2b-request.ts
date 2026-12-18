@@ -49,13 +49,14 @@ function common(o: Record<string, unknown>) {
   if (o.text !== undefined && typeof o.text !== "string") throw new InvalidQuery("Invalid keywords");
   if (o.cursor !== undefined && (typeof o.cursor !== "string" || o.cursor.length > 1000)) throw new InvalidQuery("Invalid cursor");
   if (o.limit !== undefined && (typeof o.limit !== "number" || !Number.isFinite(o.limit))) throw new InvalidQuery("Invalid limit");
-  return { text: (o.text as string | undefined)?.trim() || undefined, cursor: o.cursor as string | undefined, limit: o.limit as number | undefined };
+  if (o.sort !== undefined && (typeof o.sort !== "string" || !/^[a-z_]{1,40}$/.test(o.sort))) throw new InvalidQuery("Unknown sort order");
+  return { text: (o.text as string | undefined)?.trim() || undefined, cursor: o.cursor as string | undefined, limit: o.limit as number | undefined, sort: o.sort as string | undefined };
 }
 
 export function parsePeopleQuery(v: unknown): PeopleQuery {
   const o = obj(v, "query") ?? {};
   if (o.companyId !== undefined && typeof o.companyId !== "string") throw new InvalidQuery("Invalid company");
-  return { ...common(o), seniority: inOut(o.seniority, "seniority"), function: inOut(o.function, "job function"), emirates: inOut(o.emirates, "emirates"), industries: inOut(o.industries, "industries"), sizeBands: inOut(o.sizeBands, "company sizes"), companyId: o.companyId as string | undefined, flags: flags(o.flags, PEOPLE_FLAGS) };
+  return { ...common(o), seniority: inOut(o.seniority, "seniority"), function: inOut(o.function, "job function"), emirates: inOut(o.emirates, "emirates"), industries: inOut(o.industries, "industries"), sizeBands: inOut(o.sizeBands, "company sizes"), companyId: o.companyId as string | undefined, titles: strings(o.titles, "job titles"), employees: range(o.employees, "employees"), flags: flags(o.flags, PEOPLE_FLAGS) };
 }
 
 export function parseCompanyQuery(v: unknown): CompanyQuery {
@@ -75,14 +76,14 @@ export function parseB2BOp(body: unknown): B2BOp {
     if (b.op === "results") return { product: "people", op: "results", query: parsePeopleQuery(b.query) };
     if (b.op === "counts") {
       if (facets.some((f) => !(PEOPLE_FACETS as string[]).includes(f))) throw new InvalidQuery("Unknown facet");
-      return { product: "people", op: "counts", query: { ...parsePeopleQuery(b.query), cursor: undefined, limit: undefined }, facets: facets as PeopleFacet[] };
+      return { product: "people", op: "counts", query: { ...parsePeopleQuery(b.query), cursor: undefined, limit: undefined, sort: undefined }, facets: facets as PeopleFacet[] };
     }
   }
   if (b.product === "companies") {
     if (b.op === "results") return { product: "companies", op: "results", query: parseCompanyQuery(b.query) };
     if (b.op === "counts") {
       if (facets.some((f) => !(COMPANY_FACETS as string[]).includes(f))) throw new InvalidQuery("Unknown facet");
-      return { product: "companies", op: "counts", query: { ...parseCompanyQuery(b.query), cursor: undefined, limit: undefined }, facets: facets as CompanyFacet[] };
+      return { product: "companies", op: "counts", query: { ...parseCompanyQuery(b.query), cursor: undefined, limit: undefined, sort: undefined }, facets: facets as CompanyFacet[] };
     }
   }
   throw new InvalidQuery("Invalid request");

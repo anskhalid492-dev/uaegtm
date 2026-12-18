@@ -40,10 +40,13 @@ const STOP = new Set(["and", "of", "the", "for", "in", "at", "و", "في"]);
  * Keywords for one business: the words of its name (plus `extra`, e.g. a second-language name).
  * Category words are matched at query time from the taxonomy (category-words.ts), not stored here.
  */
+/** Whether a normalised word is kept as a keyword (the same rule for the index and for queries). */
+export const isTerm = (w: string) => !!w && !STOP.has(w) && (w.length >= 2 || /\d/.test(w));
+
 export function termsOf(name: string, extra: string[] = []): string[] {
   const out = new Set<string>();
   const add = (s: string) => {
-    for (const w of s.split(" ")) if (w && !STOP.has(w) && (w.length >= 2 || /\d/.test(w)) && out.size < MAX_TERMS) out.add(w);
+    for (const w of s.split(" ")) if (isTerm(w) && out.size < MAX_TERMS) out.add(w);
   };
   add(normalizeName(name));
   for (const c of extra) add(normalizeName(c));

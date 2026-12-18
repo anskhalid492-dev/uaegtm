@@ -17,6 +17,9 @@ export const PEOPLE_FLAG_BITS = {
   company_phone: 8,
   /** The source reported the email as verified: a source claim, not our verification. */
   email_reported_verified: 16,
+  /** A business email of the person: classified work_email by the C-54 domain rule (not a free/personal
+   * provider). Personal addresses never set it, and nor does a missing email (C-71). */
+  work_email: 32,
 } as const;
 export const COMPANY_FLAG_BITS = { website: 1, linkedin: 2, phone: 4, generic_email: 8, facebook: 16, x: 32 } as const;
 export type PeopleFlag = keyof typeof PEOPLE_FLAG_BITS;
@@ -44,6 +47,8 @@ export type PersonDoc = {
   placeId: string | null;
   industry: string | null;
   sizeBand: string | null;
+  /** The company's own headcount, copied as is (null = unknown, never estimated from the band). */
+  companyEmployees: number | null;
   flags: number;
 };
 export type CompanyDoc = {
@@ -63,7 +68,7 @@ export type CompanyDoc = {
 };
 
 type Spec = { table: string; words: string; id: string; columns: string[] };
-const PEOPLE: Spec = { table: "search_people", words: "search_people_words", id: "contact_id", columns: ["name", "sort_key", "title", "company_id", "company_name", "seniority", "function", "department", "country", "emirate", "place_id", "industry", "size_band", "flags"] };
+const PEOPLE: Spec = { table: "search_people", words: "search_people_words", id: "contact_id", columns: ["name", "sort_key", "title", "company_id", "company_name", "seniority", "function", "department", "country", "emirate", "place_id", "industry", "size_band", "company_employees", "flags"] };
 const COMPANIES: Spec = { table: "search_companies", words: "search_companies_words", id: "company_id", columns: ["name", "sort_key", "domain", "industry", "size_band", "employees", "annual_revenue", "founded_year", "company_type", "hq_country", "hq_emirate", "hq_place_id", "flags"] };
 
 async function hash(values: unknown[]): Promise<string> {
@@ -109,7 +114,7 @@ export function peopleStatements(db: Db, docs: PersonDoc[], at: string): Promise
     PEOPLE,
     docs.map((d) => ({
       id: d.contactId,
-      values: [d.name, sortKey(d.name), d.title, d.companyId, d.companyName, d.seniority, d.function, d.department, d.country, d.emirate, d.placeId, d.industry, d.sizeBand, d.flags],
+      values: [d.name, sortKey(d.name), d.title, d.companyId, d.companyName, d.seniority, d.function, d.department, d.country, d.emirate, d.placeId, d.industry, d.sizeBand, d.companyEmployees, d.flags],
       terms: termsOf(d.name, d.title ? [d.title] : []),
     })),
     at,

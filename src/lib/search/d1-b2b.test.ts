@@ -115,7 +115,7 @@ describe("People search", () => {
   it("rejects unsafe input", async () => {
     await expect(ctx.people.search({ seniority: { in: ["a|b"] } })).rejects.toThrow();
     await expect(ctx.people.search({ cursor: "nope" })).rejects.toThrow();
-    await expect(ctx.people.search({ text: "a b c d e f" })).rejects.toThrow();
+    await expect(ctx.people.search({ text: "aa bb cc dd ee ff" })).rejects.toThrow();
   });
 });
 
@@ -162,5 +162,111 @@ describe("Profiles", () => {
     expect(await companyProfile(deps, "co_x' OR 1=1 --")).toBeNull();
     const suppressed = (await ctx.intake.prepare("SELECT contact_id FROM search_people ORDER BY sort_key LIMIT 1").first<{ contact_id: string }>())!.contact_id; // suppressed in an earlier test
     expect(await personProfile(deps, suppressed)).toBeNull();
+  });
+});
+
+// ---------- C-71: sorting, paging, titles, headcount, business email, extra fields ----------
+async function pageAll<T extends { id: string }>(run: (cursor?: string) => Promise<{ items: T[]; nextCursor: string | null }>, max = 100): Promise<T[]> {
+  const out: T[] = [];
+  let cursor: string | undefined;
+  for (let i = 0; i < max; i++) {
+    const r = await run(cursor);
+    out.push(...r.items);
+    if (!r.nextCursor) break;
+    cursor = r.nextCursor;
+  }
+  return out;
+}
+
+describe("C-71 search capabilities", () => {
+  it("name Z–A pages through everything once, exactly reversing A–Z", async () => {
+    const asc = await pageAll((cursor) => ctx.people.search({ limit: 37, cursor }));
+    const desc = await pageAll((cursor) => ctx.people.search({ limit: 37, cursor, sort: "name_desc" }));
+    expect(asc.length).toBeGreaterThan(ctx.manifest.people - 5); // an earlier test suppresses someone
+    expect(new Set(desc.map((x) => x.id)).size).toBe(desc.length);
+    expect(desc.map((x) => x.id)).toEqual(asc.map((x) => x.id).reverse());
+    // Z–A with a filter driver and with keywords too.
+    const heads = await pageAll((cursor) => ctx.people.search({ seniority: { in: ["head"] }, limit: 5, cursor, sort: "name_desc" }));
+    const headsAsc = await pageAll((cursor) => ctx.people.search({ seniority: { in: ["head"] }, limit: 5, cursor }));
+    expect(heads.map((x) => x.id)).toEqual(headsAsc.map((x) => x.id).reverse());
+  });
+
+  it("job titles match ANY phrase (all words of that phrase)", async () => {
+    const { results } = await ctx.intake.prepare("SELECT title, COUNT(*) AS n FROM search_people WHERE title IS NOT NULL GROUP BY title ORDER BY n DESC LIMIT 2").all<{ title: string; n: number }>();
+    const [t1, t2] = results.map((r) => r.title);
+    const r = await pageAll((cursor) => ctx.people.search({ titles: [t1, t2], limit: 50, cursor }));
+    const words = (t: string) => t.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+    const matches = (title: string | null, t: string) => !!title && words(t).every((w) => words(title).some((x) => x.startsWith(w)));
+    expect(r.length).toBeGreaterThan(0);
+    expect(r.every((x) => matches(x.title, t1) || matches(x.title, t2))).toBe(true);
+    // Union: at least as many as either phrase alone, and exactly the people of both.
+    const a = await pageAll((cursor) => ctx.people.search({ titles: [t1], limit: 50, cursor }));
+    const b = await pageAll((cursor) => ctx.people.search({ titles: [t2], limit: 50, cursor }));
+    expect(new Set(r.map((x) => x.id))).toEqual(new Set([...a, ...b].map((x) => x.id)));
+    const c = await ctx.people.counts({ titles: [t1, t2] }, []);
+    expect(c.total).toEqual({ value: r.length, kind: "exact" });
+    await expect(ctx.people.search({ titles: ["a", "b", "c", "d", "e", "f"] })).rejects.toThrow(/at most 5 job titles/);
+  });
+
+  it("People headcount is the company's own value; unknown never matches a range", async () => {
+    const mismatched = await one(ctx.intake, "SELECT COUNT(*) AS n FROM search_people p JOIN search_companies c ON c.company_id = p.company_id WHERE p.company_employees IS NOT c.employees");
+    expect(mismatched).toBe(0);
+    const r = await pageAll((cursor) => ctx.people.search({ employees: { min: 50, max: 500 }, limit: 50, cursor }));
+    expect(r.every((x) => x.companyEmployees !== null && x.companyEmployees >= 50 && x.companyEmployees <= 500)).toBe(true);
+    expect(r.length).toBe(await one(ctx.intake, "SELECT COUNT(*) AS n FROM search_people WHERE company_employees BETWEEN 50 AND 500"));
+  });
+
+  it("business email: set only from a work_email link, never for personal-only or no email", async () => {
+    const { results: links } = await ctx.identity.prepare("SELECT owner_ref, role FROM contact_links WHERE owner_type = 'contact' AND role IN ('work_email', 'personal')").all<{ owner_ref: string; role: string }>();
+    const work = new Set(links.filter((l) => l.role === "work_email").map((l) => l.owner_ref.slice(4)));
+    const personalOnly = new Set(links.filter((l) => l.role === "personal" && !work.has(l.owner_ref.slice(4))).map((l) => l.owner_ref.slice(4)));
+    expect(work.size).toBeGreaterThan(0);
+    const r = await pageAll((cursor) => ctx.people.search({ flags: { all: ["work_email"] }, limit: 100, cursor }));
+    const visible = await pageAll((cursor) => ctx.people.search({ limit: 100, cursor }));
+    const shown = new Set(visible.map((x) => x.id));
+    expect(new Set(r.map((x) => x.id))).toEqual(new Set([...work].filter((id) => shown.has(id))));
+    expect(r.some((x) => personalOnly.has(x.id))).toBe(false);
+    expect(r.every((x) => x.flags.includes("email"))).toBe(true);
+  });
+
+  it("bounded sort: companies by employees, unknown last, consistent pages, ties by name", async () => {
+    const sorted = await pageAll((cursor) => ctx.companies.search({ limit: 7, cursor, sort: "employees_desc" }));
+    expect(sorted.length).toBe(ctx.manifest.companies);
+    expect(new Set(sorted.map((x) => x.id)).size).toBe(sorted.length);
+    const known = sorted.filter((x) => x.employees !== null);
+    const firstUnknown = sorted.findIndex((x) => x.employees === null);
+    if (firstUnknown >= 0) expect(sorted.slice(firstUnknown).every((x) => x.employees === null)).toBe(true);
+    for (let i = 1; i < known.length; i++) expect(known[i - 1].employees!).toBeGreaterThanOrEqual(known[i].employees!);
+    const asc = await pageAll((cursor) => ctx.companies.search({ limit: 9, cursor, sort: "employees_asc" }));
+    const knownAsc = asc.filter((x) => x.employees !== null);
+    for (let i = 1; i < knownAsc.length; i++) expect(knownAsc[i - 1].employees!).toBeLessThanOrEqual(knownAsc[i].employees!);
+    expect(asc.slice(knownAsc.length).every((x) => x.employees === null)).toBe(true);
+    // Extra fields come back as stored (no invented values).
+    const raw = await ctx.intake.prepare("SELECT founded_year, annual_revenue, company_type FROM search_companies WHERE company_id = ?").bind(sorted[0].id).first<{ founded_year: number | null; annual_revenue: number | null; company_type: string | null }>();
+    expect([sorted[0].foundedYear, sorted[0].annualRevenue, sorted[0].companyType]).toEqual([raw!.founded_year, raw!.annual_revenue, raw!.company_type]);
+  });
+
+  it("bounded sort on People keeps filters and the privacy check; text sorts are case-insensitive", async () => {
+    const r = await pageAll((cursor) => ctx.people.search({ seniority: { in: ["head", "director"] }, limit: 11, cursor, sort: "company" }));
+    expect(r.every((x) => x.seniority === "head" || x.seniority === "director")).toBe(true);
+    const names = r.filter((x) => x.companyName).map((x) => x.companyName!.toLowerCase());
+    expect(names).toEqual([...names].sort());
+    expect(r.slice(names.length).every((x) => !x.companyName)).toBe(true);
+    const byName = await pageAll((cursor) => ctx.people.search({ seniority: { in: ["head", "director"] }, limit: 50, cursor }));
+    expect(new Set(r.map((x) => x.id))).toEqual(new Set(byName.map((x) => x.id))); // same people (privacy check included), only the order differs
+  });
+
+  it("bounded sort is refused, never sampled, above the limit or when the window can't prove the count", async () => {
+    const strict = new D1CompanySearch(ctx.intake, { limits: { sortMax: 5 } });
+    await expect(strict.search({ sort: "founded_desc" })).rejects.toThrow(/works when a search has 5 results or fewer/);
+    const tinyWindow = new D1CompanySearch(ctx.intake, { limits: { resultsWindow: 10 } });
+    await expect(tinyWindow.search({ sort: "founded_desc" })).rejects.toThrow(/Add filters to narrow it/);
+    // Name order is never refused.
+    expect((await strict.search({ sort: "name_desc", limit: 3 })).items.length).toBe(3);
+    await expect(ctx.companies.search({ sort: "salary" })).rejects.toThrow(/Unknown sort order/);
+    // A cursor from one sort can't be replayed under another.
+    const p1 = await ctx.companies.search({ sort: "employees_desc", limit: 2 });
+    await expect(ctx.companies.search({ sort: "founded_desc", cursor: p1.nextCursor! })).rejects.toThrow(/Invalid cursor/);
+    await expect(ctx.companies.search({ cursor: p1.nextCursor! })).rejects.toThrow(/Invalid cursor/);
   });
 });

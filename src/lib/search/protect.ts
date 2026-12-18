@@ -17,7 +17,7 @@
 //    ever reaches a customer.
 // 8. When the breaker opens, background jobs are told to back off (search/pressure.ts).
 
-import { InvalidQuery } from "./types";
+import { InvalidQuery, SortUnavailable } from "./types";
 
 export class RateLimited extends Error {
   constructor(public retryAfterSec: number) {
@@ -217,6 +217,7 @@ export function errorResponse(e: unknown): Response {
   const body = (status: number, error: string, message: string, retryAfter?: number) =>
     Response.json({ error, message, ...(retryAfter ? { retryAfter } : {}) }, { status, headers: { "Cache-Control": "no-store", ...(retryAfter ? { "Retry-After": String(retryAfter) } : {}) } });
   if (e instanceof InvalidQuery) return body(400, "invalid_query", e.message);
+  if (e instanceof SortUnavailable) return body(422, "sort_unavailable", e.message);
   if (e instanceof RateLimited) return body(429, "rate_limited", "You're searching faster than we can keep up. Try again in a few seconds.", e.retryAfterSec);
   if (e instanceof SearchBusy) return body(503, "busy", "Search is busy right now. Your filters are kept: try again in a moment.", e.retryAfterSec);
   return body(503, "unavailable", "Search is temporarily unavailable. Your filters are kept: try again in a moment.", 5);

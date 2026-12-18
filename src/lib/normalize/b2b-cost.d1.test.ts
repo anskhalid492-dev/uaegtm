@@ -111,6 +111,17 @@ it("measures B2B and Local Business normalisation cost and round trips", async (
   await measure("people: counts with facets", () => peopleSearch.counts({ seniority: { in: ["head"] } }, ["seniority", "function", "emirate", "industry", "size_band"]));
   await measure("companies: employee range", () => companySearch.search({ employees: { min: 10_001 } }));
   await measure("companies: counts", () => companySearch.counts({}, ["industry", "size_band", "emirate", "country"]));
+  // C-71: new capabilities on the same data.
+  await measure("people: name Z–A", () => peopleSearch.search({ sort: "name_desc" }));
+  await measure("people: titles any of (2)", () => peopleSearch.search({ titles: ["sales director", "chief executive"] }));
+  await measure("people: company headcount 50–500", () => peopleSearch.search({ employees: { min: 50, max: 500 } }));
+  await measure("people: business email", () => peopleSearch.search({ flags: { all: ["work_email"] } }));
+  await measure("people: bounded sort by company (all)", () => peopleSearch.search({ sort: "company" }));
+  await measure("people: bounded sort, filtered", () => peopleSearch.search({ seniority: { in: ["head"] }, sort: "company" }));
+  await measure("companies: bounded sort by employees", () => companySearch.search({ sort: "employees_desc" }));
+  // Second page of a bounded sort reads the same bounded window again (no cache in the engine).
+  const firstPage = await companySearch.search({ sort: "employees_desc" });
+  await measure("companies: bounded sort, page 2", () => companySearch.search({ sort: "employees_desc", cursor: firstPage.nextCursor ?? undefined }));
 
   // Local Business, same engine, for comparison (C-53 §4: measured separately).
   const fit = generateFitness({ rows: PEOPLE, seed: 42, distinct: true });

@@ -12,13 +12,15 @@
 
 import type { Db } from "@/lib/db/types";
 import { normalizeName } from "@/lib/reference/normalize";
+import { isTerm } from "./local-index";
 import { COMPANY_FLAG_BITS, listOf, PEOPLE_FLAG_BITS } from "./b2b-index";
 import type { B2BCounts, CompanyFacet, CompanyHit, CompanyQuery, CompanySearchService, FacetCounts, Page, PeopleFacet, PeopleQuery, PeopleSearchService, PersonHit, Range } from "./b2b-types";
 import type { PrivacyGuard } from "./d1-local";
-import { InvalidQuery, type IncludeExclude } from "./types";
+import { BOUNDED_SORT_MAX, sortDef, type SortDef } from "./sorts";
+import { InvalidQuery, SortUnavailable, type IncludeExclude } from "./types";
 
-export type B2BLimits = { resultsWindow: number; keywordWindow: number; countsBudget: number };
-export const B2B_DEFAULT_LIMITS: B2BLimits = { resultsWindow: 15_000, keywordWindow: 2_000, countsBudget: 50_000 };
+export type B2BLimits = { resultsWindow: number; keywordWindow: number; countsBudget: number; sortMax: number };
+export const B2B_DEFAULT_LIMITS: B2BLimits = { resultsWindow: 15_000, keywordWindow: 2_000, countsBudget: 50_000, sortMax: BOUNDED_SORT_MAX };
 const MAX_LIMIT = 100;
 const MAX_WORDS = 5;
 const MAX_VALUES = 200;
@@ -29,8 +31,10 @@ const FACET_VALUES = 50;
 const READS_PER_ROW = 3;
 
 type Cond = { col: string; in?: string[]; out?: string[] };
-type Filters = { conds: Cond[]; ranges: { col: string; r: Range }[]; equals: { col: string; v: string }[]; all: number; none: number; words: string[] };
-type Driver = { kind: "words"; word: string } | { kind: "equals"; col: string; v: string } | { kind: "sort" };
+type Filters = { conds: Cond[]; ranges: { col: string; r: Range }[]; equals: { col: string; v: string }[]; all: number; none: number; words: string[]; anyOf: string[][] };
+type Driver = { kind: "words"; word: string } | { kind: "anyWords"; words: string[] } | { kind: "equals"; col: string; v: string } | { kind: "sort" };
+type Dir = "asc" | "desc";
+const MAX_TITLES = 5;
 type Spec = { table: string; words: string; indexed: Set<string> };
 
 const PEOPLE: Spec = { table: "search_people", words: "search_people_words", indexed: new Set(["seniority", "function", "emirate", "company_id"]) };
@@ -73,9 +77,18 @@ function flagBits(table: Record<string, number>, list: string[] | undefined): nu
   return f;
 }
 function wordsOf(text: string | undefined): string[] {
-  const ws = [...new Set(normalizeName(text ?? "").split(" ").filter(Boolean))];
+  const ws = [...new Set(normalizeName(text ?? "").split(" ").filter(isTerm))];
   if (ws.length > MAX_WORDS) throw new InvalidQuery(`Use at most ${MAX_WORDS} keywords`);
   return ws;
+}
+
+/** Job title phrases ("any of"): each phrase's words, normalised like keywords. */
+function phrasesOf(titles: string[] | undefined): string[][] {
+  if (!titles?.length) return [];
+  if (titles.length > MAX_TITLES || titles.some((t) => typeof t !== "string" || t.length > 60)) throw new InvalidQuery(`Use at most ${MAX_TITLES} job titles`);
+  const out = titles.map((t) => [...new Set(normalizeName(t).split(" ").filter(isTerm))]).filter((ws) => ws.length);
+  if (out.some((ws) => ws.length > MAX_WORDS)) throw new InvalidQuery(`Use at most ${MAX_WORDS} words per job title`);
+  return out;
 }
 
 /** SQL for every filter except the driver's own, checked on the row x (plain comparisons only). */
@@ -120,11 +133,18 @@ function residual(f: Filters, skipCol?: string): { sql: string; args: unknown[] 
     parts.push("instr(x.terms, ?) > 0");
     args.push(`"${w}`);
   }
+  // Job titles: ANY phrase, each with all of its words.
+  if (f.anyOf.length) {
+    parts.push(`(${f.anyOf.map((ws) => `(${ws.map(() => "instr(x.terms, ?) > 0").join(" AND ")})`).join(" OR ")})`);
+    for (const ws of f.anyOf) for (const w of ws) args.push(`"${w}`);
+  }
   return { sql: parts.join(" AND "), args };
 }
 
 function driverOf(s: Spec, f: Filters): Driver {
   if (f.words.length) return { kind: "words", word: [...f.words].sort((a, b) => b.length - a.length)[0] };
+  // Titles: the union of each phrase's longest word (every match contains at least one of them).
+  if (f.anyOf.length) return { kind: "anyWords", words: [...new Set(f.anyOf.map((ws) => [...ws].sort((a, b) => b.length - a.length)[0]))] };
   const eq = f.equals.find((e) => s.indexed.has(e.col));
   if (eq) return { kind: "equals", col: eq.col, v: eq.v };
   // A filter with exactly one included value can drive through its (value, name) index.
@@ -133,50 +153,106 @@ function driverOf(s: Spec, f: Filters): Driver {
   return { kind: "sort" };
 }
 
-/** (sort_key, doc) of the driver's next `limit` entries after the cursor, in name order. */
-function windowSql(s: Spec, d: Driver, cursor: [string, number] | null, limit: number, keywordWindow: number): { sql: string; args: unknown[] } {
-  const after = cursor ? " AND (sort_key, doc) > (?, ?)" : "";
+/** (sort_key, doc) of the driver's next `limit` entries after the cursor, in name order (either direction). */
+function windowSql(s: Spec, d: Driver, cursor: [string, number] | null, limit: number, keywordWindow: number, dir: Dir = "asc"): { sql: string; args: unknown[] } {
+  const after = cursor ? ` AND (sort_key, doc) ${dir === "asc" ? ">" : "<"} (?, ?)` : "";
   const cargs = cursor ? [cursor[0], cursor[1]] : [];
-  if (d.kind === "words") {
-    // Exact word in name order, plus longer words starting with it (bounded window), merged in name
-    // order with the LIMIT on the compound itself (wrapping it would make SQLite sort everything).
-    return {
-      sql: `SELECT sort_key, doc FROM ${s.words} WHERE term = ?${after}
-            UNION SELECT sort_key, doc FROM (SELECT sort_key, doc FROM ${s.words} WHERE term > ? AND term < ? LIMIT ?) WHERE 1${after}
-            ORDER BY sort_key, doc LIMIT ?`,
-      args: [d.word, ...cargs, d.word, `${d.word}￿`, keywordWindow, ...cargs, limit],
-    };
+  const order = dir === "asc" ? "sort_key, doc" : "sort_key DESC, doc DESC";
+  // Exact word in name order, plus longer words starting with it (bounded window), merged in name
+  // order with the LIMIT on the compound itself (wrapping it would make SQLite sort everything).
+  const wordParts = (word: string) => ({
+    sql: `SELECT sort_key, doc FROM ${s.words} WHERE term = ?${after}
+          UNION SELECT sort_key, doc FROM (SELECT sort_key, doc FROM ${s.words} WHERE term > ? AND term < ? LIMIT ?) WHERE 1${after}`,
+    args: [word, ...cargs, word, `${word}\uffff`, keywordWindow, ...cargs],
+  });
+  if (d.kind === "words" || d.kind === "anyWords") {
+    const parts = (d.kind === "words" ? [d.word] : d.words).map(wordParts);
+    return { sql: `${parts.map((p) => p.sql).join("\n UNION ")} ORDER BY ${order} LIMIT ?`, args: [...parts.flatMap((p) => p.args), limit] };
   }
-  if (d.kind === "equals") return { sql: `SELECT sort_key, doc FROM ${s.table} WHERE visible = 1 AND ${d.col} = ?${after} ORDER BY sort_key, doc LIMIT ?`, args: [d.v, ...cargs, limit] };
-  return { sql: `SELECT sort_key, doc FROM ${s.table} WHERE visible = 1${after} ORDER BY sort_key, doc LIMIT ?`, args: [...cargs, limit] };
+  if (d.kind === "equals") return { sql: `SELECT sort_key, doc FROM ${s.table} WHERE visible = 1 AND ${d.col} = ?${after} ORDER BY ${order} LIMIT ?`, args: [d.v, ...cargs, limit] };
+  return { sql: `SELECT sort_key, doc FROM ${s.table} WHERE visible = 1${after} ORDER BY ${order} LIMIT ?`, args: [...cargs, limit] };
+}
+
+/** True when every keyword's "longer words" window held all of them (else results are a sample). */
+async function keywordsExhaustive(db: Db, s: Spec, d: Driver, keywordWindow: number): Promise<boolean> {
+  const words = d.kind === "words" ? [d.word] : d.kind === "anyWords" ? d.words : [];
+  const counts = await Promise.all(words.map((w) => db.prepare(`SELECT COUNT(*) AS n FROM (SELECT 1 FROM ${s.words} WHERE term > ? AND term < ? LIMIT ?)`).bind(w, `${w}\uffff`, keywordWindow + 1).first<{ n: number }>()));
+  return counts.every((c) => (c?.n ?? 0) <= keywordWindow);
 }
 
 type Base<Row> = { db: Db; spec: Spec; limits: B2BLimits; select: string; join: string; hit: (r: Row) => unknown };
 
-async function runSearch<Row extends { sort_key: string; doc: number }>(b: Base<Row>, f: Filters, cursorStr: string | undefined, limitIn: number | undefined): Promise<{ rows: Row[]; nextCursor: string | null; partial: boolean; exhaustive: boolean }> {
+async function runSearch<Row extends { sort_key: string; doc: number }>(b: Base<Row>, f: Filters, cursorStr: string | undefined, limitIn: number | undefined, dir: Dir = "asc"): Promise<{ rows: Row[]; nextCursor: string | null; partial: boolean; exhaustive: boolean }> {
   const limit = Math.min(MAX_LIMIT, Math.max(1, Math.floor(limitIn ?? 25)));
   const cursor = decodeCursor(cursorStr);
   const d = driverOf(b.spec, f);
   const skip = d.kind === "equals" ? d.col : undefined;
-  const w = windowSql(b.spec, d, cursor, b.limits.resultsWindow, b.limits.keywordWindow);
+  const w = windowSql(b.spec, d, cursor, b.limits.resultsWindow, b.limits.keywordWindow, dir);
   const res = residual({ ...f, equals: f.equals.filter((e) => e.col !== skip), conds: f.conds.filter((c) => !(c.col === skip && c.in?.length === 1 && !c.out)) }, undefined);
-  const page = b.db
-    .prepare(`SELECT ${b.select} FROM (${w.sql}) w JOIN ${b.spec.table} x ON x.doc = w.doc ${b.join} WHERE ${res.sql} ORDER BY w.sort_key, w.doc LIMIT ?`)
-    .bind(...w.args, ...res.args, limit + 1);
-  const overflow =
-    d.kind === "words"
-      ? b.db.prepare(`SELECT COUNT(*) AS n FROM (SELECT 1 FROM ${b.spec.words} WHERE term > ? AND term < ? LIMIT ?)`).bind(d.word, `${d.word}￿`, b.limits.keywordWindow + 1).first<{ n: number }>()
-      : Promise.resolve({ n: 0 });
-  const [{ results }, over] = await Promise.all([page.all<Row>(), overflow]);
-  const exhaustive = (over?.n ?? 0) <= b.limits.keywordWindow;
+  const order = dir === "asc" ? "w.sort_key, w.doc" : "w.sort_key DESC, w.doc DESC";
+  const page = b.db.prepare(`SELECT ${b.select} FROM (${w.sql}) w JOIN ${b.spec.table} x ON x.doc = w.doc ${b.join} WHERE ${res.sql} ORDER BY ${order} LIMIT ?`).bind(...w.args, ...res.args, limit + 1);
+  const [{ results }, exhaustive] = await Promise.all([page.all<Row>(), keywordsExhaustive(b.db, b.spec, d, b.limits.keywordWindow)]);
   if (results.length > limit) {
     const last = results[limit - 1];
     return { rows: results.slice(0, limit), nextCursor: encodeB2BCursor(last.sort_key, last.doc), partial: false, exhaustive };
   }
   // Not a full page: either everything was shown, or the window ran out first (then continue there).
-  const end = windowSql(b.spec, d, cursor, b.limits.resultsWindow, b.limits.keywordWindow);
+  const end = windowSql(b.spec, d, cursor, b.limits.resultsWindow, b.limits.keywordWindow, dir);
   const stop = await b.db.prepare(`SELECT sort_key, doc FROM (${end.sql}) LIMIT 1 OFFSET ?`).bind(...end.args, b.limits.resultsWindow - 1).first<{ sort_key: string; doc: number }>();
   return { rows: results, nextCursor: stop ? encodeB2BCursor(stop.sort_key, stop.doc) : null, partial: !!stop, exhaustive };
+}
+
+// ---------- Bounded sorts (C-71) ----------
+// Sorting by anything but name has no index of its own (one per filter and sort would multiply the
+// writes of every published record). So it runs only when the EXACT number of matches is at most
+// BOUNDED_SORT_MAX: the driver's window is read once to prove that (count) and once to sort the
+// matches; anything bigger, or a keyword sample, is refused with SortUnavailable rather than shown
+// as a sorted sample. Unknown values sort last in either direction; ties break on name, then doc.
+// Cursor: ["b", sort id, unknown flag, value, sort_key, doc].
+type BoundedCursor = [number, string | number, string, number];
+const encodeBounded = (id: string, c: BoundedCursor) => btoa(unescape(encodeURIComponent(JSON.stringify(["b", id, ...c])))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+function decodeBounded(id: string, c: string | undefined): BoundedCursor | null {
+  if (!c) return null;
+  try {
+    const v = JSON.parse(decodeURIComponent(escape(atob(c.replace(/-/g, "+").replace(/_/g, "/")))));
+    if (Array.isArray(v) && v.length === 6 && v[0] === "b" && v[1] === id && (v[2] === 0 || v[2] === 1) && (typeof v[3] === "string" || typeof v[3] === "number") && typeof v[4] === "string" && Number.isInteger(v[5])) return [v[2], v[3], v[4], v[5]];
+  } catch {
+    /* fall through */
+  }
+  throw new InvalidQuery("Invalid cursor");
+}
+
+async function runBoundedSort<Row extends { sort_key: string; doc: number }>(b: Base<Row>, f: Filters, def: SortDef, cursorStr: string | undefined, limitIn: number | undefined): Promise<{ rows: Row[]; nextCursor: string | null; partial: boolean; exhaustive: boolean }> {
+  const limit = Math.min(MAX_LIMIT, Math.max(1, Math.floor(limitIn ?? 25)));
+  const cursor = decodeBounded(def.id, cursorStr);
+  const col = def.column!;
+  const d = driverOf(b.spec, f);
+  const W = b.limits.resultsWindow;
+  const w = windowSql(b.spec, d, null, W, b.limits.keywordWindow);
+  const res = residual(f);
+  const [count, exhaustive] = await Promise.all([
+    b.db.prepare(`SELECT COUNT(*) AS scanned, COALESCE(SUM(CASE WHEN ${res.sql} THEN 1 ELSE 0 END), 0) AS hits FROM (${w.sql}) w JOIN ${b.spec.table} x ON x.doc = w.doc`).bind(...res.args, ...w.args).first<{ scanned: number; hits: number }>(),
+    keywordsExhaustive(b.db, b.spec, d, b.limits.keywordWindow),
+  ]);
+  if (!count || count.scanned >= W || count.hits > b.limits.sortMax || !exhaustive) throw new SortUnavailable(def.label, b.limits.sortMax);
+  const unknown = def.numeric ? `(x.${col} IS NULL)` : `(x.${col} IS NULL OR x.${col} = '')`;
+  const value = def.numeric ? `COALESCE(${def.desc ? "-" : ""}x.${col}, 0)` : `COALESCE(lower(x.${col}), '')`;
+  const after = cursor ? ` AND (${unknown}, ${value}, x.sort_key, x.doc) > (?, ?, ?, ?)` : "";
+  const { results } = await b.db
+    .prepare(`SELECT ${b.select}, ${unknown} AS _u, ${value} AS _v FROM (${w.sql}) w JOIN ${b.spec.table} x ON x.doc = w.doc ${b.join} WHERE ${res.sql}${after} ORDER BY _u, _v, x.sort_key, x.doc LIMIT ?`)
+    .bind(...w.args, ...res.args, ...(cursor ?? []), limit + 1)
+    .all<Row & { _u: number; _v: string | number }>();
+  const rows = results.slice(0, limit);
+  const last = rows[rows.length - 1];
+  return { rows, nextCursor: results.length > limit && last ? encodeBounded(def.id, [last._u, last._v, last.sort_key, last.doc]) : null, partial: false, exhaustive: true };
+}
+
+/** Name order (either direction) or a bounded sort, from an allowlisted id. */
+function runSorted<Row extends { sort_key: string; doc: number }>(b: Base<Row>, product: "people" | "companies", f: Filters, q: { sort?: string; cursor?: string; limit?: number }) {
+  const def = sortDef(product, q.sort);
+  if (!def) throw new InvalidQuery("Unknown sort order");
+  if (def.kind === "always") return runSearch<Row>(b, f, q.cursor, q.limit, def.id === "name_desc" ? "desc" : "asc");
+  return runBoundedSort<Row>(b, f, def, q.cursor, q.limit);
 }
 
 async function runCounts<F extends string>(b: Base<unknown>, f: Filters, facets: F[], facetCol: Record<F, string>): Promise<B2BCounts<F>> {
@@ -212,18 +288,19 @@ async function runCounts<F extends string>(b: Base<unknown>, f: Filters, facets:
 
 // ---------- People ----------
 
-type PersonRow = { doc: number; sort_key: string; contact_id: string; name: string; title: string | null; company_id: string | null; company_name: string | null; seniority: string | null; function: string | null; emirate: string | null; country: string | null; flags: number; sr: string };
+type PersonRow = { doc: number; sort_key: string; contact_id: string; name: string; title: string | null; company_id: string | null; company_name: string | null; seniority: string | null; function: string | null; department: string | null; emirate: string | null; country: string | null; company_employees: number | null; flags: number; sr: string };
 const PEOPLE_FACETS: Record<PeopleFacet, string> = { seniority: "seniority", function: "function", emirate: "emirate", industry: "industry", size_band: "size_band" };
 
 function peopleFilters(q: PeopleQuery): Filters {
   if (q.companyId !== undefined && (typeof q.companyId !== "string" || !SAFE.test(q.companyId))) throw new InvalidQuery("Invalid company");
   return {
     conds: [...cond("seniority", q.seniority, "seniority"), ...cond("function", q.function, "job function"), ...cond("emirate", q.emirates, "emirates"), ...cond("industry", q.industries, "industries"), ...cond("size_band", q.sizeBands, "company sizes")],
-    ranges: [],
+    ranges: range("company_employees", q.employees),
     equals: q.companyId ? [{ col: "company_id", v: q.companyId }] : [],
     all: flagBits(PEOPLE_FLAG_BITS, q.flags?.all),
     none: flagBits(PEOPLE_FLAG_BITS, q.flags?.none),
     words: wordsOf(q.text),
+    anyOf: phrasesOf(q.titles),
   };
 }
 
@@ -234,15 +311,15 @@ export class D1PeopleSearch implements PeopleSearchService {
       db,
       spec: PEOPLE,
       limits: { ...B2B_DEFAULT_LIMITS, ...opts.limits },
-      select: "x.doc, x.sort_key, x.contact_id, x.name, x.title, x.company_id, x.company_name, x.seniority, x.function, x.emirate, x.country, x.flags, c.origin_source_id || ':' || c.origin_record_key AS sr",
+      select: "x.doc, x.sort_key, x.contact_id, x.name, x.title, x.company_id, x.company_name, x.seniority, x.function, x.department, x.emirate, x.country, x.company_employees, x.flags, c.origin_source_id || ':' || c.origin_record_key AS sr",
       join: "JOIN contacts c ON c.id = x.contact_id",
       hit: (r) => r,
     };
   }
   async search(q: PeopleQuery): Promise<Page<PersonHit>> {
-    const r = await runSearch<PersonRow>(this.base, peopleFilters(q), q.cursor, q.limit);
+    const r = await runSorted<PersonRow>(this.base, "people", peopleFilters(q), q);
     const blocked = r.rows.length ? await this.guard(r.rows.map((x) => ({ id: x.contact_id, sourceRecord: x.sr, contactId: `b2b:contact:${x.contact_id}` }))) : new Set<string>();
-    const items = r.rows.filter((x) => !blocked.has(x.contact_id)).map((x) => ({ id: x.contact_id, name: x.name, title: x.title, companyId: x.company_id, companyName: x.company_name, seniority: x.seniority, function: x.function, emirate: x.emirate, country: x.country, flags: listOf(PEOPLE_FLAG_BITS, x.flags) }));
+    const items = r.rows.filter((x) => !blocked.has(x.contact_id)).map((x) => ({ id: x.contact_id, name: x.name, title: x.title, companyId: x.company_id, companyName: x.company_name, seniority: x.seniority, function: x.function, department: x.department, emirate: x.emirate, country: x.country, companyEmployees: x.company_employees, flags: listOf(PEOPLE_FLAG_BITS, x.flags) }));
     return { items, nextCursor: r.nextCursor, partial: r.partial, exhaustive: r.exhaustive, withheld: r.rows.length - items.length };
   }
   counts(q: PeopleQuery, facets: PeopleFacet[]): Promise<B2BCounts<PeopleFacet>> {
@@ -252,7 +329,7 @@ export class D1PeopleSearch implements PeopleSearchService {
 
 // ---------- Companies ----------
 
-type CompanyRow = { doc: number; sort_key: string; company_id: string; name: string; domain: string | null; industry: string | null; size_band: string | null; employees: number | null; hq_country: string | null; hq_emirate: string | null; people: number; flags: number };
+type CompanyRow = { doc: number; sort_key: string; company_id: string; name: string; domain: string | null; industry: string | null; size_band: string | null; employees: number | null; annual_revenue: number | null; founded_year: number | null; company_type: string | null; hq_country: string | null; hq_emirate: string | null; people: number; flags: number };
 const COMPANY_FACETS: Record<CompanyFacet, string> = { industry: "industry", size_band: "size_band", emirate: "hq_emirate", country: "hq_country" };
 
 function companyFilters(q: CompanyQuery): Filters {
@@ -264,17 +341,18 @@ function companyFilters(q: CompanyQuery): Filters {
     all: flagBits(COMPANY_FLAG_BITS, q.flags?.all),
     none: flagBits(COMPANY_FLAG_BITS, q.flags?.none),
     words: wordsOf(q.text),
+    anyOf: [],
   };
 }
 
 export class D1CompanySearch implements CompanySearchService {
   private base: Base<CompanyRow>;
   constructor(db: Db, opts: { limits?: Partial<B2BLimits> } = {}) {
-    this.base = { db, spec: COMPANIES, limits: { ...B2B_DEFAULT_LIMITS, ...opts.limits }, select: "x.doc, x.sort_key, x.company_id, x.name, x.domain, x.industry, x.size_band, x.employees, x.hq_country, x.hq_emirate, x.people, x.flags", join: "", hit: (r) => r };
+    this.base = { db, spec: COMPANIES, limits: { ...B2B_DEFAULT_LIMITS, ...opts.limits }, select: "x.doc, x.sort_key, x.company_id, x.name, x.domain, x.industry, x.size_band, x.employees, x.annual_revenue, x.founded_year, x.company_type, x.hq_country, x.hq_emirate, x.people, x.flags", join: "", hit: (r) => r };
   }
   async search(q: CompanyQuery): Promise<Page<CompanyHit>> {
-    const r = await runSearch<CompanyRow>(this.base, companyFilters(q), q.cursor, q.limit);
-    const items = r.rows.map((x) => ({ id: x.company_id, name: x.name, domain: x.domain, industry: x.industry, sizeBand: x.size_band, employees: x.employees, hqCountry: x.hq_country, hqEmirate: x.hq_emirate, people: x.people, flags: listOf(COMPANY_FLAG_BITS, x.flags) }));
+    const r = await runSorted<CompanyRow>(this.base, "companies", companyFilters(q), q);
+    const items = r.rows.map((x) => ({ id: x.company_id, name: x.name, domain: x.domain, industry: x.industry, sizeBand: x.size_band, employees: x.employees, annualRevenue: x.annual_revenue, foundedYear: x.founded_year, companyType: x.company_type, hqCountry: x.hq_country, hqEmirate: x.hq_emirate, people: x.people, flags: listOf(COMPANY_FLAG_BITS, x.flags) }));
     return { items, nextCursor: r.nextCursor, partial: r.partial, exhaustive: r.exhaustive, withheld: 0 };
   }
   counts(q: CompanyQuery, facets: CompanyFacet[]): Promise<B2BCounts<CompanyFacet>> {

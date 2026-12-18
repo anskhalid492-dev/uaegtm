@@ -68,3 +68,9 @@ export interface LocalSearchService {
 }
 
 export class InvalidQuery extends Error {}
+/** A bounded sort (C-71) asked of more matches than it may sort, or of a sample: never sorted partially. */
+export class SortUnavailable extends Error {
+  constructor(public label: string, public max: number) {
+    super(`Sorting by "${label}" works when a search has ${max.toLocaleString("en-US")} results or fewer. Add filters to narrow it, or sort by name.`);
+  }
+}

@@ -120,12 +120,13 @@ export async function publishB2BBatch(
       const ref = contactRef(c.id);
       const present = [
         ...(has.has(`${ref}|work_email`) || has.has(`${ref}|personal`) ? ["email"] : []),
+        ...(has.has(`${ref}|work_email`) ? ["work_email"] : []),
         ...(has.has(`${ref}|direct_phone`) ? ["direct_phone"] : []),
         ...(c.linkedin_slug ? ["linkedin"] : []),
         ...(co && has.has(`${companyRef(co.id)}|switchboard`) ? ["company_phone"] : []),
         ...(c.email_status_source === "verified" ? ["email_reported_verified"] : []),
       ];
-      out.push({ contactId: c.id, name: c.full_name, title: c.title, companyId: co && !co.duplicate_of ? co.id : null, companyName: co?.name ?? null, seniority: c.seniority, function: c.function, department: c.department, country: c.country, emirate: c.emirate, placeId: c.place_id, industry: co?.industry ? normalizeTerm(co.industry) : null, sizeBand: co?.size_band ?? null, flags: bitsOf(PEOPLE_FLAG_BITS, present) });
+      out.push({ contactId: c.id, name: c.full_name, title: c.title, companyId: co && !co.duplicate_of ? co.id : null, companyName: co?.name ?? null, seniority: c.seniority, function: c.function, department: c.department, country: c.country, emirate: c.emirate, placeId: c.place_id, industry: co?.industry ? normalizeTerm(co.industry) : null, sizeBand: co?.size_band ?? null, companyEmployees: co?.employees ?? null, flags: bitsOf(PEOPLE_FLAG_BITS, present) });
     }
     const coDocs: CompanyDoc[] = cos
       .filter((co) => !co.duplicate_of && co.publish_status !== "withdrawn" && !companiesDone.has(co.id))

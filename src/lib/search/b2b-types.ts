@@ -18,7 +18,13 @@ export type PeopleQuery = {
   /** The company's size band. */
   sizeBands?: IncludeExclude;
   companyId?: string;
+  /** Job titles, matched as ANY of up to 5 phrases (every word of a phrase must start a word of the name or title). */
+  titles?: string[];
+  /** The company's exact headcount, where the company has one (unknown never matches a range). */
+  employees?: Range;
   flags?: { all?: PeopleFlag[]; none?: PeopleFlag[] };
+  /** Allowlisted sort id (src/lib/search/sorts.ts); default name A–Z. */
+  sort?: string;
   cursor?: string;
   limit?: number;
 };
@@ -36,13 +42,15 @@ export type CompanyQuery = {
   founded?: Range;
   domain?: string;
   flags?: { all?: CompanyFlag[]; none?: CompanyFlag[] };
+  /** Allowlisted sort id (src/lib/search/sorts.ts); default name A–Z. */
+  sort?: string;
   cursor?: string;
   limit?: number;
 };
 export type CompanyFacet = "industry" | "size_band" | "emirate" | "country";
 
-export type PersonHit = { id: string; name: string; title: string | null; companyId: string | null; companyName: string | null; seniority: string | null; function: string | null; emirate: string | null; country: string | null; flags: PeopleFlag[] };
-export type CompanyHit = { id: string; name: string; domain: string | null; industry: string | null; sizeBand: string | null; employees: number | null; hqCountry: string | null; hqEmirate: string | null; people: number; flags: CompanyFlag[] };
+export type PersonHit = { id: string; name: string; title: string | null; companyId: string | null; companyName: string | null; seniority: string | null; function: string | null; department: string | null; emirate: string | null; country: string | null; companyEmployees: number | null; flags: PeopleFlag[] };
+export type CompanyHit = { id: string; name: string; domain: string | null; industry: string | null; sizeBand: string | null; employees: number | null; annualRevenue: number | null; foundedYear: number | null; companyType: string | null; hqCountry: string | null; hqEmirate: string | null; people: number; flags: CompanyFlag[] };
 
 export type Page<T> = {
   items: T[];
