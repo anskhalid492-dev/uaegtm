@@ -107,6 +107,8 @@ Bounded D1 search with precomputed and labelled counts, protections and strict s
 | W3 | Admin dashboard on W0 | ✅ complete on staging (C-67): W3.0–W3.8 all on staging, awaiting founder review ([progress](frontend/w3-progress.md), [plan](frontend/w3-admin-plan.md)) |
 | W4 | Customer app redesign | ✅ complete on staging (C-69): W4.0–W4.6, awaiting founder review ([progress](frontend/w4-progress.md), [handoff](frontend/w4-implementation-handoff.md)); saved searches proposed separately ([proposal](product/saved-searches-proposal.md)) |
 | Habibi | AI search copilot on Home (C-70) | ✅ built on staging: OpenAI/Gemini admin integration (encrypted keys), natural language → existing People/Company/Local filters, multi-turn, Home redesign; needs `AI_CONFIG_KEY_1` + a provider key on staging to switch on ([filters](product/habibi-filters.md)) |
+| B1 | Review, UI prototypes, audit | ✅ proposals on staging; UI direction awaiting founder approval of previews ([UI](frontend/b1-ui-redesign-proposal.md), [audit](security/production-readiness-audit-2026-12-18.md)) |
+| B2 | Search backend (C-71) | ✅ on staging: saved searches, record status (lists + unlocked), sorting (name both ways; bounded ≤ 5,000), job titles any-of, People company headcount, business-email flag, extra fields; migrations core/0023–0024, b2b/0005. UI waits for the redesign approval ([proposal §12–14](product/b2-search-capabilities-proposal.md)) |
 | 4.1d | Customer billing (credits page, packs, payment states, purchase history); admin Billing section | Admin Billing section ✅ in W3.6; customer billing screens ⏸ not authorised ([requirements](product/billing-frontend-requirements.md)) |
 
 **Blocked on founder decisions** ([launch readiness](security/phase-4-launch-readiness.md) §5):
