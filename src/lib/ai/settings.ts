@@ -188,3 +188,6 @@ export async function recordTest(core: Db, admin: Admin, provider: AiProvider, r
   s.providers[provider] = { ...s.providers[provider], lastTest: r, lastSuccessAt: r.ok ? r.at : s.providers[provider].lastSuccessAt };
   await save(core, s, admin, "ai.tested", { provider, ok: r.ok, message: r.message });
 }
+
+/** Whether Habibi can answer: a provider is active, switched on, has a key and a model. Customers learn only this, never which provider (C-73). */
+export const habibiEnabled = (ai: AiSettings): boolean => Boolean(ai.active && ai.providers[ai.active].enabled && ai.providers[ai.active].key && ai.providers[ai.active].model);

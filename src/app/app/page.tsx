@@ -7,7 +7,7 @@ import { FeatureState } from "@/components/app/feature-state";
 import { Habibi } from "@/components/habibi/habibi";
 import { Icon } from "@/components/ui";
 import { dataAccessFor } from "@/lib/access/server";
-import { getAiSettings } from "@/lib/ai/settings";
+import { getAiSettings, habibiEnabled } from "@/lib/ai/settings";
 import { recentActivity, timeAgo, type Activity } from "@/lib/home/activity";
 import { listLists, type List as ListT } from "@/lib/lists/service";
 import { can } from "@/lib/workspaces/authz";
@@ -86,7 +86,7 @@ export default async function AppHome() {
     recentActivity(core, actor, ws, { canExport }),
   ]);
   // Only "Habibi is on" reaches the page: never keys, settings or which AI provider is used (founder, 2026-12-18).
-  const enabled = Boolean(ai.active && ai.providers[ai.active].enabled && ai.providers[ai.active].key && ai.providers[ai.active].model);
+  const enabled = habibiEnabled(ai);
   const own = lists.ok ? lists.lists.filter((l) => !l.system) : [];
   const listsOf = (kind: ListT["kind"]) => own.filter((l) => l.kind === kind).map((l) => ({ id: l.id, name: l.name }));
   const banner = !access.reveals || !access.exports ? <FeatureState kind="access_off" access={access} /> : undefined;

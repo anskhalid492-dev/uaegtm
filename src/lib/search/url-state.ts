@@ -7,6 +7,9 @@
 //   employees=10-500            range; "10-" = at least 10; "-500" = at most 500
 //   domain=example.com          exact company domain (scheme, www and path removed)
 //   has=email,linkedin          "has" flags (all must be on file)
+//   title=ceo,founder           job titles, any of them (People, up to 5; same key as saved searches)
+//   sort=employees_desc         a sort order from sorts.ts (the server checks it)
+//   per=50                      results per page: 25, 50 or 100
 import type { CompanyQuery, PeopleQuery, Range } from "./b2b-types";
 import type { IncludeExclude } from "./types";
 
@@ -64,9 +67,37 @@ export function peopleQueryFromParams<K extends string>(p: Params, flagIds: read
     industries: readFacet(p, "industry"),
     sizeBands: readFacet(p, "size"),
     companyId: p.get("company") || undefined,
+    titles: titlesOf(p),
+    employees: parseRange(p.get("employees")),
     flags: flags(p, flagIds) as PeopleQuery["flags"],
   };
 }
+
+/** Job titles to match (any of them): at most 5, trimmed, duplicates removed. */
+export const MAX_TITLES = 5;
+export function titlesOf(p: Params): string[] | undefined {
+  const seen = new Set<string>();
+  for (const t of (p.get("title") ?? "").split(",")) {
+    const v = t.trim().replace(/\s+/g, " ");
+    if (v && v.length <= 60) seen.add(v);
+  }
+  const out = [...seen].slice(0, MAX_TITLES);
+  return out.length ? out : undefined;
+}
+
+export const PAGE_SIZES = [25, 50, 100] as const;
+/** Results per page from the URL; anything else is the default (25). */
+export const perPage = (p: Params): number => {
+  const n = Number(p.get("per"));
+  return (PAGE_SIZES as readonly number[]).includes(n) ? n : PAGE_SIZES[0];
+};
+/** The sort id from the URL, shape-checked only (the server allowlists it). */
+export const sortOf = (p: Params): string | undefined => {
+  const s = p.get("sort") ?? "";
+  return /^[a-z_]{1,40}$/.test(s) ? s : undefined;
+};
+/** Keys that aren't filters: kept by "Clear all". */
+export const NOT_FILTERS = ["q", "sort", "per"] as const;
 
 export function companyQueryFromParams<K extends string>(p: Params, flagIds: readonly K[]): CompanyQuery {
   const domain = normalizeDomain(p.get("domain") ?? "");
