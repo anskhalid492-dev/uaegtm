@@ -220,7 +220,7 @@ export function ListItems({
   return (
     <div className="space-y-3">
       {err && <Notice tone="error">{err}</Notice>}
-      <BulkBar count={selected.size} onClear={() => setSelected(new Set())}>
+      <BulkBar standalone count={selected.size} onClear={() => setSelected(new Set())}>
         <Button size="sm" variant="secondary" busy={busy} onClick={() => remove(chosen)}>
           Remove {selected.size}
         </Button>

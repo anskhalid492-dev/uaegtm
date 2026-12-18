@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { PageHeader } from "@/components/ui";
 import { LocalSearch } from "@/components/search/local-search";
 import { listLists } from "@/lib/lists/service";
 import { requireActiveWorkspacePage } from "@/lib/workspaces/server";
@@ -18,9 +17,13 @@ export default async function SearchPage() {
   ]);
   return (
     <>
-      <PageHeader title="Local businesses" description="Search published UAE businesses by name, category, emirate and what they have on file. Contact details are never shown here." />
       <Suspense>
-        <LocalSearch workspaceId={context.workspace.id} emirates={emirates.results} categories={results.map((r) => ({ id: r.id, label: r.name_en }))} lists={lists.ok ? lists.lists.filter((l) => !l.system).map((l) => ({ id: l.id, name: l.name })) : []} />
+        <LocalSearch
+          workspaceId={context.workspace.id}
+          emirates={emirates.results}
+          categories={results.map((r) => ({ id: r.id, label: r.name_en }))}
+          lists={lists.ok ? lists.lists.filter((l) => !l.system).map((l) => ({ id: l.id, name: l.name })) : []}
+        />
       </Suspense>
     </>
   );

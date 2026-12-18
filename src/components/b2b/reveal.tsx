@@ -9,7 +9,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { act } from "@/components/app/act";
 import { CreditQuote, type CreditQuoteData } from "@/components/app/credit-quote";
-import { Button, ConfirmDialog, CopyValue, Notice, StatusBadge, useToast } from "@/components/ui";
+import { LockKeyhole } from "lucide-react";
+import { Button, ConfirmDialog, CopyValue, Icon, Menu, Notice, StatusBadge, useToast } from "@/components/ui";
 
 type Quote = CreditQuoteData & { records: number; unavailable: number; restrictedFields: number };
 type Preview = { quote: Quote; selected: number; unavailableRecords: number; lines: { ref: string; field: string; state: string }[] };
@@ -203,5 +204,57 @@ export function BulkReveal({ workspaceId, kind, refs, onDone }: { workspaceId: s
         }}
       />
     </span>
+  );
+}
+
+/**
+ * Reveal from a search row (W4.1): a small menu to reveal one record's email, phone or both. It opens
+ * the same preview → quote → confirm dialog as everywhere else; fields not on file are disabled here
+ * and never charged by the server anyway.
+ */
+export function RowReveal({ workspaceId, kind, refId, name, email, phone }: { workspaceId: string; kind: Kind; refId: string; name: string; email: boolean; phone: boolean }) {
+  const router = useRouter();
+  const { toast } = useToast();
+  const [fields, setFields] = useState<string[]>([]);
+  const [open, setOpen] = useState(false);
+  const [nonce, setNonce] = useState(0);
+  const one = kind === "people" ? { email: "email", phone: "direct phone" } : { email: "general email", phone: "main phone" };
+  if (!email && !phone) return <span className="text-xs text-muted">Nothing to reveal</span>;
+  const start = (f: string[]) => {
+    setFields(f);
+    setOpen(true);
+    setNonce((x) => x + 1);
+  };
+  return (
+    <>
+      <Menu
+        label={`Reveal contact details for ${name}`}
+        buttonClassName="border border-line-strong bg-white text-ink font-medium"
+        trigger={
+          <>
+            <Icon icon={LockKeyhole} size={14} />
+            Reveal
+          </>
+        }
+        items={[
+          { label: `Reveal ${one.email}`, disabled: !email, onSelect: () => start(["email"]) },
+          { label: `Reveal ${one.phone}`, disabled: !phone, onSelect: () => start(["phone"]) },
+          { label: "Reveal both", disabled: !(email && phone), onSelect: () => start(["email", "phone"]) },
+        ]}
+      />
+      <RevealConfirm
+        workspaceId={workspaceId}
+        refs={[refId]}
+        fields={fields}
+        open={open}
+        nonce={nonce}
+        onClose={() => setOpen(false)}
+        onDone={(r) => {
+          setOpen(false);
+          toast({ title: resultText(r), body: `Open ${name}'s profile to see the details.` });
+          router.refresh();
+        }}
+      />
+    </>
   );
 }

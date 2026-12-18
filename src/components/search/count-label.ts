@@ -7,3 +7,10 @@ export function countLabel(c: Count): string {
   const mag = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(c.value, 1))) - 1);
   return `about ${(Math.round(c.value / mag) * mag).toLocaleString("en-US")}`;
 }
+
+/** The rows on this page and, when known, of how many: "1–25 of 1,234", "26–50 of about 12,000". */
+export function rangeLabel(start: number, shown: number, total: Count | null, stoppedEarly = false): string {
+  if (!shown) return "";
+  const range = `${start.toLocaleString("en-US")}–${(start + shown - 1).toLocaleString("en-US")}`;
+  return `${range}${total ? ` of ${countLabel(total)}` : ""}${stoppedEarly ? " (this page stopped early to stay fast)" : ""}`;
+}

@@ -1,8 +1,8 @@
 "use client";
 
-import { Menu as MenuIcon } from "lucide-react";
+import { Menu as MenuIcon, Search, X } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Drawer, Icon } from "@/components/ui";
 
 /**
@@ -10,15 +10,35 @@ import { Drawer, Icon } from "@/components/ui";
  * Tablet and phone: a top bar with the brand and a menu button; the same sidebar opens in a Drawer
  * (focus trapped, Esc closes) and closes itself after navigation.
  * `sidebar` is rendered twice (desktop column, drawer), so it must not contain unique ids.
+ * W4.0: an optional `search` sits in a top bar on every width: beside `topBarEnd` on desktop, behind a
+ * search button on small screens (focused when opened, closed when submitted).
  */
-export function AppShell({ sidebar, brand, topBarEnd, children }: { sidebar: React.ReactNode; brand: React.ReactNode; topBarEnd?: React.ReactNode; children: React.ReactNode }) {
+export function AppShell({
+  sidebar,
+  brand,
+  topBarEnd,
+  search,
+  children,
+}: {
+  sidebar: React.ReactNode;
+  brand: React.ReactNode;
+  topBarEnd?: React.ReactNode;
+  search?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   const [open, setOpen] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const searchRow = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (searching) searchRow.current?.querySelector<HTMLInputElement>("input[type=search]")?.focus();
+  }, [searching]);
   const pathname = usePathname();
   // Close the drawer after navigating (adjusting state during render, no effect cascade).
   const [lastPath, setLastPath] = useState(pathname);
   if (pathname !== lastPath) {
     setLastPath(pathname);
     if (open) setOpen(false);
+    if (searching) setSearching(false);
   }
   // A drawer left open while the window grows to desktop width closes itself.
   useEffect(() => {
@@ -38,12 +58,36 @@ export function AppShell({ sidebar, brand, topBarEnd, children }: { sidebar: Rea
           <Icon icon={MenuIcon} size={20} />
         </button>
         <div className="min-w-0 flex-1">{brand}</div>
+        {search && (
+          <button
+            type="button"
+            onClick={() => setSearching((v) => !v)}
+            aria-label={searching ? "Close search" : "Search"}
+            aria-expanded={searching}
+            className="flex h-10 w-10 items-center justify-center rounded text-ink hover:bg-surface"
+          >
+            <Icon icon={searching ? X : Search} size={20} />
+          </button>
+        )}
         {topBarEnd}
       </header>
+      {search && searching && (
+        <div ref={searchRow} onSubmit={() => setSearching(false)} className="sticky top-14 z-20 border-b border-line bg-white px-3 py-2 lg:hidden">
+          {search}
+        </div>
+      )}
       <Drawer open={open} onClose={() => setOpen(false)} title="Navigation" side="start" hideTitle width="w-[min(18rem,calc(100vw-3rem))]">
         <div className="flex min-h-full flex-col gap-5">{sidebar}</div>
       </Drawer>
-      <main className="min-w-0 flex-1 px-4 py-6 sm:px-5 sm:py-8 lg:px-10">{children}</main>
+      <div className="flex min-w-0 flex-1 flex-col">
+        {search && (
+          <div className="sticky top-0 z-20 hidden h-14 items-center gap-4 border-b border-line bg-white px-6 lg:flex">
+            <div className="w-full max-w-xl">{search}</div>
+            <div className="ms-auto">{topBarEnd}</div>
+          </div>
+        )}
+        <main className="min-w-0 flex-1 px-4 py-6 sm:px-5 sm:py-8 lg:px-10">{children}</main>
+      </div>
     </div>
   );
 }

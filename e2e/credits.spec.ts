@@ -32,7 +32,7 @@ async function withReason(page: Page, confirm: string, reason: string) {
 test("empty states, then an admin grant shows up for the customer", async ({ browser, page }) => {
   const owner = await (await browser.newContext()).newPage();
   await newCustomer(owner, "credits.owner@example.com", "Cora Credits", "Credit Co");
-  await expect(owner.getByRole("link", { name: /^Credits 0 available/ })).toBeVisible();
+  await expect(owner.getByRole("link", { name: /^0 credits available/ })).toBeVisible();
   await owner.getByRole("link", { name: "Credits & usage" }).click();
   await expect(owner.getByRole("heading", { name: "Credits & usage" })).toBeVisible();
   await expect(owner.getByText("No credits yet")).toBeVisible();
@@ -70,7 +70,7 @@ test("empty states, then an admin grant shows up for the customer", async ({ bro
   await expect(page.getByText("Deducted 50 credits.")).toBeVisible();
 
   await owner.reload();
-  await expect(owner.getByRole("link", { name: /^Credits 200 available/ })).toBeVisible();
+  await expect(owner.getByRole("link", { name: /^200 credits available/ })).toBeVisible();
   await expect(owner.getByRole("heading", { name: "Credits received" })).toBeVisible();
   await expect(owner.getByRole("cell", { name: "Promotional" })).toBeVisible();
   await expect(owner.getByRole("heading", { name: "Upcoming expirations" })).toBeVisible();

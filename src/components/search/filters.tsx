@@ -3,8 +3,9 @@
 // Filter controls shared by every search screen. They only edit the URL (through the callbacks);
 // the search runs from the URL, so a filtered search can be bookmarked, shared and reloaded.
 
+import { ChevronDown, type LucideIcon } from "lucide-react";
 import { useId, useState } from "react";
-import { cx } from "@/components/ui";
+import { cx, Icon } from "@/components/ui";
 import type { CountKind } from "@/lib/search/types";
 import { countLabel } from "./count-label";
 
@@ -22,16 +23,69 @@ export function rankOptions(base: { id: string; label: string }[] | null, counts
   return all
     .map((o, i) => ({ o, i, k: n.get(o.id) ?? -1 }))
     .sort((x, y) => y.k - x.k || x.i - y.i)
-    .map(({ o }) => ({ id: o.id, label: o.label, count: n.has(o.id) ? countLabel({ value: n.get(o.id)!, kind: counts!.kind }) : undefined }));
+    .map(({ o }) => ({
+      id: o.id,
+      label: o.label,
+      count: n.has(o.id) ? countLabel({ value: n.get(o.id)!, kind: counts!.kind }) : undefined,
+    }));
 }
 
-/** One group of filters with a visible title. */
-export function FilterGroup({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+/**
+ * One group of filters (W4.0): a heading button that opens and closes it, the number of active values
+ * beside the title, and, while closed, the chosen values as a short line so nothing is hidden. The group
+ * is a fieldset named by its title. Groups with active values start open.
+ */
+export function FilterGroup({
+  title,
+  hint,
+  active = 0,
+  chosen,
+  defaultOpen = false,
+  icon,
+  onBlur,
+  children,
+}: {
+  title: string;
+  hint?: string;
+  /** Number of values in use (shown beside the title). */
+  active?: number;
+  /** The chosen values, shown while the group is closed. */
+  chosen?: string;
+  defaultOpen?: boolean;
+  icon?: LucideIcon;
+  onBlur?: React.FocusEventHandler<HTMLFieldSetElement>;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(defaultOpen || active > 0);
+  const id = useId();
   return (
-    <fieldset className="min-w-0 space-y-2 border-t border-line pt-4 first:border-t-0 first:pt-0">
-      <legend className="float-left mb-2 w-full text-sm font-semibold">{title}</legend>
-      {hint && <p className="clear-both text-xs text-muted">{hint}</p>}
-      <div className="clear-both space-y-1.5">{children}</div>
+    <fieldset className="min-w-0 border-b border-line px-4 py-1" onBlur={onBlur}>
+      <legend className="sr-only">{title}</legend>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={`${id}-body`}
+        onClick={() => setOpen((o) => !o)}
+        className="flex min-h-10 w-full items-center gap-2 text-start text-sm font-medium text-ink"
+      >
+        {icon && <Icon icon={icon} className="shrink-0 text-muted" />}
+        <span className="min-w-0 flex-1 truncate">{title}</span>
+        {active > 0 && (
+          <span className="rounded-full bg-brand-green-tint px-1.5 text-xs font-semibold text-brand-green-hover tabular-nums" aria-label={`${active} in use`}>
+            {active}
+          </span>
+        )}
+        <Icon icon={ChevronDown} className={cx("shrink-0 text-muted transition-transform motion-reduce:transition-none", open && "rotate-180")} />
+      </button>
+      {!open && chosen && (
+        <p className="-mt-1 mb-2 truncate text-xs text-muted" title={chosen}>
+          {chosen}
+        </p>
+      )}
+      <div id={`${id}-body`} hidden={!open} className="space-y-1.5 pb-3">
+        {hint && <p className="text-xs text-muted">{hint}</p>}
+        {children}
+      </div>
     </fieldset>
   );
 }
@@ -49,6 +103,8 @@ export function FacetFilter({
   exclude,
   onChange,
   emptyText = "No values for this search.",
+  defaultOpen,
+  icon,
 }: {
   title: string;
   options: FacetOption[];
@@ -56,6 +112,8 @@ export function FacetFilter({
   exclude: string[];
   onChange: (value: string, mode: "include" | "exclude" | "off") => void;
   emptyText?: string;
+  defaultOpen?: boolean;
+  icon?: LucideIcon;
 }) {
   const [all, setAll] = useState(false);
   // Chosen values stay visible even when they aren't among the first few.
@@ -63,8 +121,10 @@ export function FacetFilter({
   const known = new Set(options.map((o) => o.id));
   const rows: FacetOption[] = [...options, ...[...chosen].filter((v) => !known.has(v)).map((v) => ({ id: v, label: v }))];
   const visible = all ? rows : rows.filter((o, i) => i < SHOW || chosen.has(o.id));
+  const name = (v: string) => rows.find((o) => o.id === v)?.label ?? v;
+  const summary = [...include.map(name), ...exclude.map((v) => `not ${name(v)}`)].join(", ");
   return (
-    <FilterGroup title={title}>
+    <FilterGroup title={title} active={chosen.size} chosen={summary} defaultOpen={defaultOpen} icon={icon}>
       {rows.length === 0 && <p className="text-xs text-muted">{emptyText}</p>}
       {visible.map((o) => {
         const inc = include.includes(o.id);
@@ -73,7 +133,9 @@ export function FacetFilter({
           <div key={o.id} className="group flex min-h-8 items-center gap-2 text-sm">
             <label className={cx("flex min-w-0 flex-1 cursor-pointer items-center gap-2", exc && "text-muted line-through")}>
               <input type="checkbox" className="size-4 shrink-0 accent-brand-green" checked={inc} onChange={(e) => onChange(o.id, e.target.checked ? "include" : "off")} />
-              <span className="min-w-0 truncate" title={o.label}>{o.label}</span>
+              <span className="min-w-0 truncate" title={o.label}>
+                {o.label}
+              </span>
               {o.count && <span className="ms-auto shrink-0 text-xs text-muted tabular-nums no-underline">{o.count}</span>}
             </label>
             <button
@@ -98,9 +160,32 @@ export function FacetFilter({
 }
 
 /** "Has" filters: every ticked item must be on file. */
-export function FlagFilter({ title, options, selected, onChange }: { title: string; options: FacetOption[]; selected: string[]; onChange: (next: string[]) => void }) {
+export function FlagFilter({
+  title,
+  options,
+  selected,
+  onChange,
+  defaultOpen,
+  icon,
+}: {
+  title: string;
+  options: FacetOption[];
+  selected: string[];
+  onChange: (next: string[]) => void;
+  defaultOpen?: boolean;
+  icon?: LucideIcon;
+}) {
   return (
-    <FilterGroup title={title}>
+    <FilterGroup
+      title={title}
+      active={selected.length}
+      chosen={options
+        .filter((o) => selected.includes(o.id))
+        .map((o) => o.label)
+        .join(", ")}
+      defaultOpen={defaultOpen}
+      icon={icon}
+    >
       {options.map((o) => (
         <label key={o.id} className="flex min-h-8 cursor-pointer items-center gap-2 text-sm">
           <input
@@ -130,6 +215,8 @@ export function RangeFilter({
   onApply,
   placeholder = ["Any", "Any"],
   limits = [0, 1e15],
+  defaultOpen,
+  icon,
 }: {
   title: string;
   hint?: string;
@@ -138,6 +225,8 @@ export function RangeFilter({
   onApply: (min: number | undefined, max: number | undefined) => void;
   placeholder?: [string, string];
   limits?: [number, number];
+  defaultOpen?: boolean;
+  icon?: LucideIcon;
 }) {
   const [a, setA] = useState(min?.toString() ?? "");
   const [b, setB] = useState(max?.toString() ?? "");
@@ -154,7 +243,8 @@ export function RangeFilter({
     const lo = num(a);
     const hi = num(b);
     for (const v of [lo, hi]) {
-      if (v !== undefined && (!Number.isInteger(v) || v < limits[0] || v > limits[1])) return setError(`Use whole numbers from ${limits[0].toLocaleString("en-US")} to ${limits[1].toLocaleString("en-US")}.`);
+      if (v !== undefined && (!Number.isInteger(v) || v < limits[0] || v > limits[1]))
+        return setError(`Use whole numbers from ${limits[0].toLocaleString("en-US")} to ${limits[1].toLocaleString("en-US")}.`);
     }
     if (lo !== undefined && hi !== undefined && lo > hi) return setError("The first number must not be larger than the second.");
     setError(null);
@@ -180,15 +270,27 @@ export function RangeFilter({
       />
     </label>
   );
+  const set = min !== undefined || max !== undefined;
+  const shownRange =
+    min !== undefined && max !== undefined
+      ? `${min.toLocaleString("en-US")}–${max.toLocaleString("en-US")}`
+      : min !== undefined
+        ? `at least ${min.toLocaleString("en-US")}`
+        : max !== undefined
+          ? `at most ${max.toLocaleString("en-US")}`
+          : "";
   return (
-    <fieldset
-      className="min-w-0 space-y-2 border-t border-line pt-4 first:border-t-0 first:pt-0"
+    <FilterGroup
+      title={title}
+      active={set ? 1 : 0}
+      chosen={shownRange}
+      defaultOpen={defaultOpen}
+      icon={icon}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) apply();
       }}
     >
-      <legend className="float-left mb-2 w-full text-sm font-semibold">{title}</legend>
-      <div className="clear-both flex gap-2">
+      <div className="flex gap-2">
         {box(`${title}: from`, a, setA, placeholder[0])}
         {box(`${title}: to`, b, setB, placeholder[1])}
       </div>
@@ -202,7 +304,7 @@ export function RangeFilter({
           {error}
         </p>
       )}
-    </fieldset>
+    </FilterGroup>
   );
 }
 
@@ -214,6 +316,8 @@ export function TextFilter({
   normalize,
   invalid,
   onApply,
+  defaultOpen,
+  icon,
 }: {
   title: string;
   value: string;
@@ -221,6 +325,8 @@ export function TextFilter({
   normalize: (raw: string) => string;
   invalid: string;
   onApply: (v: string) => void;
+  defaultOpen?: boolean;
+  icon?: LucideIcon;
 }) {
   const [v, setV] = useState(value);
   const [error, setError] = useState(false);
@@ -243,11 +349,10 @@ export function TextFilter({
     if (n !== value) onApply(n);
   };
   return (
-    <fieldset className="min-w-0 space-y-2 border-t border-line pt-4 first:border-t-0 first:pt-0">
-      <legend className="float-left mb-2 w-full text-sm font-semibold">{title}</legend>
+    <FilterGroup title={title} active={value ? 1 : 0} chosen={value} defaultOpen={defaultOpen} icon={icon}>
       <input
         aria-label={title}
-        className={cx(inputClass, "clear-both")}
+        className={inputClass}
         value={v}
         placeholder={placeholder}
         aria-invalid={error}
@@ -266,6 +371,6 @@ export function TextFilter({
           {invalid}
         </p>
       )}
-    </fieldset>
+    </FilterGroup>
   );
 }

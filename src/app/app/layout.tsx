@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Building2, Coins, Download, House, List, Settings, Store, Users, UsersRound } from "lucide-react";
 import { FeatureState } from "@/components/app/feature-state";
+import { GlobalSearch } from "@/components/app/global-search";
 import { WorkspaceSwitcher, type SwitcherWorkspace } from "@/components/app/workspace-switcher";
 import { AppShell, NavItem } from "@/components/patterns";
 import { Credits, Icon, Logo } from "@/components/ui";
@@ -22,7 +23,8 @@ export default async function CustomerLayout({ children }: { children: React.Rea
   if (!session.user.name?.trim()) redirect("/onboarding");
 
   const all = resolved.all.map((m) => toSwitcher(m.workspace, m.role));
-  const current = resolved.kind === "ok" ? toSwitcher(resolved.context.workspace, resolved.context.role) : toSwitcher(resolved.workspace, resolved.all.find((m) => m.workspace.id === resolved.workspace.id)!.role);
+  const current =
+    resolved.kind === "ok" ? toSwitcher(resolved.context.workspace, resolved.context.role) : toSwitcher(resolved.workspace, resolved.all.find((m) => m.workspace.id === resolved.workspace.id)!.role);
   const canCreate = await canCreateWorkspace(core, controls, actor.email);
   const role = resolved.kind === "ok" ? resolved.context.role : null;
   const credits = resolved.kind === "ok" && can(role, "credits.view") ? await creditSummary(core, resolved.context.workspace.id) : null;
@@ -35,16 +37,6 @@ export default async function CustomerLayout({ children }: { children: React.Rea
         <Logo size={17} />
       </Link>
       <WorkspaceSwitcher current={current} all={all} canCreate={canCreate} />
-      {credits && (
-        <Link href="/app/credits" className="flex items-center justify-between gap-2 rounded border border-line bg-white px-3 py-2 text-sm hover:border-line-strong">
-          <span className="text-muted">Credits</span>{" "}
-          <span className="font-semibold tabular-nums">
-            <Credits value={credits.available} unit={false} />
-            <span className="sr-only"> available</span>
-            {credits.reserved > 0 && <span className="ms-1 text-xs font-normal text-muted">+{credits.reserved.toLocaleString("en-US")} reserved</span>}
-          </span>
-        </Link>
-      )}
       {resolved.kind === "ok" && (
         <nav className="flex flex-col gap-4" aria-label="Workspace">
           <NavItem href="/app" exact icon={<Icon icon={House} />}>
@@ -111,11 +103,19 @@ export default async function CustomerLayout({ children }: { children: React.Rea
           <Logo size={15} />
         </Link>
       }
+      search={resolved.kind === "ok" ? <GlobalSearch className="w-full" /> : undefined}
       topBarEnd={
         credits ? (
-          <Link href="/app/credits" className="rounded px-2 py-1 text-sm hover:bg-surface">
-            <Credits value={credits.available} className="font-semibold" />
-            <span className="sr-only"> available</span>
+          <Link
+            href="/app/credits"
+            className="flex items-center gap-1.5 rounded px-2 py-1 text-sm hover:bg-surface"
+            aria-label={`${credits.available.toLocaleString("en-US")} ${credits.available === 1 ? "credit" : "credits"} available${credits.reserved > 0 ? `, ${credits.reserved.toLocaleString("en-US")} reserved` : ""}`}
+          >
+            <Icon icon={Coins} className="text-brand-green" />
+            <span className="font-semibold tabular-nums">
+              <Credits value={credits.available} />
+            </span>
+            {credits.reserved > 0 && <span className="hidden text-xs text-muted sm:inline">+{credits.reserved.toLocaleString("en-US")} reserved</span>}
           </Link>
         ) : undefined
       }

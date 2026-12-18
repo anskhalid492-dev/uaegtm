@@ -384,6 +384,11 @@ test("W2.2 B2B search: every company filter, include and exclude, URL state, pag
   const rows = page.locator("tbody tr");
   const filters = page.getByRole("complementary", { name: "Filters" });
   const chips = page.getByRole("group", { name: "Active filters" });
+  // W4.0: filter groups open and close; open one if it's closed.
+  const expand = async (name: string) => {
+    const b = filters.getByRole("group", { name }).getByRole("button", { name: new RegExp(`^${name}`) });
+    if ((await b.getAttribute("aria-expanded")) === "false") await b.click();
+  };
 
   await page.goto("/app/companies");
   await expect(page.getByText(`${manifest.companies} companies`)).toBeVisible();
@@ -391,6 +396,7 @@ test("W2.2 B2B search: every company filter, include and exclude, URL state, pag
 
   await settled(page);
   // Domain: what people paste is normalised; one exact company.
+  await expand("Domain");
   await filters.getByLabel("Domain").fill("https://www.co1.example/about");
   await filters.getByLabel("Domain").press("Enter");
   await expect(page).toHaveURL(/domain=co1\.example/);
@@ -407,6 +413,7 @@ test("W2.2 B2B search: every company filter, include and exclude, URL state, pag
   await expect(rows).toHaveCount(25);
 
   // Employees: at least 100,000. Every row shown has that many.
+  await expand("Employees");
   await filters.getByLabel("Employees: from").fill("100000");
   await filters.getByLabel("Employees: from").press("Enter");
   await expect(page).toHaveURL(/employees=100000-/);
@@ -424,12 +431,14 @@ test("W2.2 B2B search: every company filter, include and exclude, URL state, pag
   await expect(page).not.toHaveURL(/employees=/);
 
   // Founded and revenue: the synthetic file has no founding years, so any founded range matches nothing.
+  await expand("Founded");
   await filters.getByLabel("Founded: from").fill("1990");
   await filters.getByLabel("Founded: to").fill("2000");
   await filters.getByLabel("Founded: to").press("Enter");
   await expect(page).toHaveURL(/founded=1990-2000/);
   await expect(page.getByText("No companies match")).toBeVisible();
   await page.getByRole("button", { name: "Clear filters" }).click();
+  await expand("Annual revenue");
   await filters.getByLabel("Annual revenue: to").fill("1");
   await filters.getByLabel("Annual revenue: to").press("Enter");
   await expect(page).toHaveURL(/revenue=-1/);
@@ -463,12 +472,12 @@ test("W2.2 B2B search: every company filter, include and exclude, URL state, pag
   await rows.nth(1).getByRole("checkbox").check();
   await expect(page.getByRole("region", { name: "Selected records" })).toContainText("2 selected on this page");
   const pager = page.getByRole("navigation", { name: "Pagination" });
-  await expect(pager.getByText("Showing 1–25")).toBeVisible();
+  await expect(pager.getByText(/^1–25 of /)).toBeVisible();
   await pager.getByRole("button", { name: "Next" }).click();
-  await expect(pager.getByText("Showing 26–50")).toBeVisible();
+  await expect(pager.getByText(/^26–50 of /)).toBeVisible();
   await expect(page.getByRole("region", { name: "Selected records" })).toHaveCount(0);
   await pager.getByRole("button", { name: "Previous" }).click();
-  await expect(pager.getByText("Showing 1–25")).toBeVisible();
+  await expect(pager.getByText(/^1–25 of /)).toBeVisible();
   // Select all on this page, then clear.
   await page.getByRole("checkbox", { name: "Select all on this page" }).check();
   await expect(page.getByRole("region", { name: "Selected records" })).toContainText("25 selected on this page");
@@ -602,7 +611,7 @@ test("W2.4 reveal: quote first, a changed price is asked again, one charge, paus
   await setPrice("2");
 
   // A company with a main phone on file.
-  const balance = page.getByRole("complementary", { name: "Product navigation" }).getByRole("link", { name: /^Credits [0-9,]+ available/ });
+  const balance = page.getByRole("link", { name: /^[0-9,]+ credits? available/ });
   let opened = false;
   for (let i = 0; i < 10 && !opened; i++) {
     await page.goto("/app/companies");

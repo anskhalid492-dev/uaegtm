@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { FeatureState } from "@/components/app/feature-state";
-import { PageHeader } from "@/components/ui";
 import { B2BSearch } from "@/components/search/b2b-search";
 import { dataAccessFor } from "@/lib/access/server";
 import { loadProfile } from "@/lib/b2b/profile-load";
@@ -18,7 +17,12 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   // "People at a company" (from a company profile): name the company in the filter chip. The search
   // itself filters by id on the server; the name is only a label, loaded through the same checks.
   const companyId = typeof company === "string" && /^co_[a-f0-9]{24}$/.test(company) ? company : null;
-  const companyProfile = companyId ? await loadProfile("company", companyId, { userId: actor.userId, workspaceId: context.workspace.id }) : null;
+  const companyProfile = companyId
+    ? await loadProfile("company", companyId, {
+        userId: actor.userId,
+        workspaceId: context.workspace.id,
+      })
+    : null;
   const companyName = companyProfile?.state === "ok" ? companyProfile.value.name : null;
   // Emirates come from the core database (never hardcoded); lists are the ones this person can add to.
   const [emirates, lists, access] = await Promise.all([
@@ -27,16 +31,20 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
     dataAccessFor(core),
   ]);
   return (
-    <>
-      <PageHeader title="People" description="Search published UAE professionals by name, job title, seniority, function, location and company. Contact details stay partly hidden until your workspace unlocks them." />
-      {(!access.reveals || !access.exports) && (
-        <div className="mb-4">
-          <FeatureState kind="access_off" access={access} />
-        </div>
-      )}
-      <Suspense>
-        <B2BSearch product="people" workspaceId={context.workspace.id} companyName={companyName} access={access} can={{ reveal: can(context.role, "credits.use"), export: can(context.role, "exports.create") }} emirates={emirates.results} lists={lists.ok ? lists.lists.filter((l) => !l.system).map((l) => ({ id: l.id, name: l.name })) : []} />
-      </Suspense>
-    </>
+    <Suspense>
+      <B2BSearch
+        banner={!access.reveals || !access.exports ? <FeatureState kind="access_off" access={access} /> : undefined}
+        product="people"
+        workspaceId={context.workspace.id}
+        companyName={companyName}
+        access={access}
+        can={{
+          reveal: can(context.role, "credits.use"),
+          export: can(context.role, "exports.create"),
+        }}
+        emirates={emirates.results}
+        lists={lists.ok ? lists.lists.filter((l) => !l.system).map((l) => ({ id: l.id, name: l.name })) : []}
+      />
+    </Suspense>
   );
 }
