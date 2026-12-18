@@ -59,3 +59,15 @@ Delivered together: People search is the first page on the shared foundation, so
 **Server changes:** none. Masking, unlock state and the reveal gate still come from the server (`ContactPanelFields`).
 
 **Tests:** `e2e/w4.spec.ts` W4.4 (Contact details before Profile, no full mailbox in the page, no Reveal while reveals are off, header company link, axe and no sideways scroll at three widths). `npm run check` 510 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 63 passed.
+
+## W4.5 Company profile (2026-12-18)
+
+**Built**
+- Header: initials block, name, the domain (linked to the website when one is on file), industry / headquarters / headcount chips, Save.
+- **Summary figures**: Employees, People in UAEGTM (published contacts), Founded, Headquarters. A figure the source didn't give says "Not reported", in a quieter style; nothing is estimated.
+- **Contact details first** in the main column (main phone and general email with icons, masked until revealed through the existing quote → confirm; a company number is never shown as a person's direct line), then People, Technologies and Keywords ("as reported by the source").
+- Side column: Lists, then **About** (description and every company fact, revenue still "as reported; currency not stated").
+
+**Server changes:** none.
+
+**Tests:** `e2e/w4.spec.ts` W4.5 (summary labels, Contact details before People, About present, no "Direct phone" in company contacts, no full mailbox in the page, axe and no sideways scroll at three widths). `npm run check` 510 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 64 passed.

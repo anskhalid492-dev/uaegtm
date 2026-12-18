@@ -6,16 +6,21 @@ import { capital, Facts, OnFileList, PeopleList, placeLabel } from "@/components
 import { SaveButton } from "@/components/lists/list-controls";
 import { ProfileLists } from "@/components/lists/profile-lists";
 import { DetailLayout } from "@/components/patterns";
-import { Panel } from "@/components/ui";
+import { Mail, Phone } from "lucide-react";
+import { Panel, StatCard } from "@/components/ui";
+import { initials } from "@/lib/workspaces/model";
 import { loadProfile } from "@/lib/b2b/profile-load";
 import { listContext } from "@/lib/lists/service";
 import { requireActiveWorkspacePage } from "@/lib/workspaces/server";
 
 export const dynamic = "force-dynamic";
+
+// A figure the source didn't give is said plainly, in a quieter style than real numbers.
+const NR = <span className="text-base font-normal text-muted">Not reported</span>;
 export const metadata: Metadata = { title: "Company · UAEGTM" };
 
 const external = (url: string, label: string) => (
-  <a href={url} target="_blank" rel="noopener noreferrer nofollow" className="text-brand-green hover:underline">
+  <a href={url} target="_blank" rel="noopener noreferrer nofollow" className="text-brand-green underline-offset-2 hover:underline">
     {label}
   </a>
 );
@@ -46,62 +51,71 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
 
   return (
     <DetailLayout
+      summary={
+        <>
+          <StatCard label="Employees" value={c.employees !== null ? c.employees.toLocaleString("en-US") : c.sizeBand ? c.sizeBand : NR} />
+          <StatCard label="People in UAEGTM" value={c.peopleTotal.toLocaleString("en-US")} hint="Published contacts at this company" />
+          <StatCard label="Founded" value={c.foundedYear ? String(c.foundedYear) : NR} />
+          <StatCard label="Headquarters" value={hq ? <span className="text-base">{hq}</span> : NR} />
+        </>
+      }
       header={
         <RecordHeader
           crumbs={[{ label: "Companies", href: "/app/companies" }, { label: c.name }]}
           title={c.name}
-          subtitle={c.domain}
+          avatar={initials(c.name)}
+          subtitle={c.domain ? (c.website ? external(c.website, c.domain) : c.domain) : null}
           facts={[c.industry ? capital(c.industry) : null, hq || null, c.employees !== null ? `${c.employees.toLocaleString("en-US")} employees` : c.sizeBand ? `${c.sizeBand} employees` : null]}
           actions={<SaveButton workspaceId={ws} refId={ref} saved={lists.saved} />}
         />
       }
       aside={
         <>
-          <Panel title="Contact details" description="Shown partly hidden until your workspace unlocks them.">
-            <ContactPanelFields
-              core={core}
-              workspaceId={ws}
-              refId={ref}
-              labels={{ email: "General email (e.g. info@)", phone: "Main phone (switchboard)" }}
-              fallback={
-                <OnFileList
-                  items={[
-                    ["Main phone (switchboard)", c.onFile.companyPhone],
-                    ["General email (e.g. info@)", c.onFile.genericEmail],
-                  ]}
-                />
-              }
-            />
-          </Panel>
           <ProfileLists workspaceId={ws} refId={ref} kind="companies" inLists={lists.inLists} options={lists.options} />
+          <Panel title="About">
+            {c.description && <p className="mb-4 max-w-prose text-sm">{c.description}</p>}
+            <Facts
+              rows={[
+                ["Also known as", c.altName],
+                ["Domain", c.domain],
+                ["Website", c.website ? external(c.website, c.domain ?? "Website") : null],
+                ["LinkedIn", c.linkedinUrl ? external(c.linkedinUrl, "Company page") : null],
+                ["Industry", c.industry ? capital(c.industry) : null],
+                ["Employees", c.employees !== null ? c.employees.toLocaleString("en-US") : null],
+                ["Size", c.sizeBand ? `${c.sizeBand} employees` : null],
+                ["Annual revenue", c.annualRevenue !== null ? `${c.annualRevenue.toLocaleString("en-US")} (as reported; currency not stated)` : null],
+                ["Founded", c.foundedYear],
+                ["Type", c.companyType],
+                ["Headquarters", hq || null],
+                ["Address", c.hq.address],
+              ]}
+            />
+            {c.socials.length > 0 && (
+              <p className="mt-4 flex flex-wrap gap-3 text-sm">
+                {c.socials.map((s) => (
+                  <span key={s.url}>{external(s.url, capital(s.network))}</span>
+                ))}
+              </p>
+            )}
+          </Panel>
         </>
       }
     >
-      <Panel title="Company">
-        {c.description && <p className="mb-4 max-w-prose text-sm">{c.description}</p>}
-        <Facts
-          rows={[
-            ["Also known as", c.altName],
-            ["Domain", c.domain],
-            ["Website", c.website ? external(c.website, c.domain ?? "Website") : null],
-            ["LinkedIn", c.linkedinUrl ? external(c.linkedinUrl, "Company page") : null],
-            ["Industry", c.industry ? capital(c.industry) : null],
-            ["Employees", c.employees !== null ? c.employees.toLocaleString("en-US") : null],
-            ["Size", c.sizeBand ? `${c.sizeBand} employees` : null],
-            ["Annual revenue", c.annualRevenue !== null ? `${c.annualRevenue.toLocaleString("en-US")} (as reported; currency not stated)` : null],
-            ["Founded", c.foundedYear],
-            ["Type", c.companyType],
-            ["Headquarters", hq || null],
-            ["Address", c.hq.address],
-          ]}
+      <Panel title="Contact details" description="Values stay partly hidden until your workspace reveals them. You see the cost first; nothing is charged until you confirm.">
+        <ContactPanelFields
+          core={core}
+          workspaceId={ws}
+          refId={ref}
+          labels={{ email: "General email (e.g. info@)", phone: "Main phone (switchboard)" }}
+          fallback={
+            <OnFileList
+              items={[
+                ["Main phone (switchboard)", c.onFile.companyPhone, Phone],
+                ["General email (e.g. info@)", c.onFile.genericEmail, Mail],
+              ]}
+            />
+          }
         />
-        {c.socials.length > 0 && (
-          <p className="mt-4 flex flex-wrap gap-3 text-sm">
-            {c.socials.map((s) => (
-              <span key={s.url}>{external(s.url, capital(s.network))}</span>
-            ))}
-          </p>
-        )}
       </Panel>
       <Panel title={`People (${c.peopleTotal.toLocaleString("en-US")})`}>
         <PeopleList people={c.people} total={c.peopleTotal} empty="No published people at this company yet." searchHref={c.peopleTotal > 0 ? `/app/people?company=${c.id}` : undefined} />

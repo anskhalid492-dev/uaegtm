@@ -264,3 +264,34 @@ test("W4.4 Contact profile: contact details first, masked until revealed, compan
     await shot(page, `contact-${size}`, true);
   }
 });
+
+test("W4.5 Company profile: summary figures, contact details first, about and lists aside, people, every size", async ({ page }) => {
+  test.setTimeout(150_000);
+  await newCustomer(page, "w4.company@example.com", "Coco Company", "W4 Company Co");
+  await page.setViewportSize(SIZES.desktop);
+  await page.goto("/app/companies");
+  await settled(page);
+  const row = page.getByRole("table", { name: "Companies matching the search" }).locator("tbody tr").first();
+  const name = (await row.getByRole("link").first().textContent())!.trim();
+  await row.getByRole("link").first().click();
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  const main = page.getByRole("main");
+  // Summary figures are real values or "Not reported", never placeholders.
+  for (const label of ["Employees", "People in UAEGTM", "Founded", "Headquarters"]) await expect(main.getByText(label, { exact: true }).first()).toBeVisible();
+  const headings = await main.getByRole("heading", { level: 2 }).allTextContents();
+  expect(headings.indexOf("Contact details")).toBeGreaterThanOrEqual(0);
+  expect(headings.indexOf("Contact details")).toBeLessThan(headings.findIndex((h) => h.startsWith("People (")));
+  expect(headings).toContain("About");
+  const contact = page.locator("section", { has: page.getByRole("heading", { name: "Contact details" }) });
+  await expect(contact).not.toContainText("Direct phone");
+  expect(await page.content()).not.toMatch(/[A-Za-z0-9._%+-]@(?:mail\.)?co\d+\.example/);
+  await axeClean(page);
+  await shot(page, "company-desktop", true);
+  for (const size of ["tablet", "mobile"] as const) {
+    await page.setViewportSize(SIZES[size]);
+    await page.reload();
+    await noSideScroll(page);
+    await axeClean(page);
+    await shot(page, `company-${size}`, true);
+  }
+});
