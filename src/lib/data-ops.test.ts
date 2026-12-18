@@ -94,6 +94,7 @@ describe("migrations", () => {
       "trial_attempts",
       "unlocks",
       "user",
+      "user_preferences", // 0025
       "verification",
       "workspace_events",
       "workspace_members",

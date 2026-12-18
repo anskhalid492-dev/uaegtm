@@ -9,6 +9,8 @@ import { maybeGrantTrial } from "@/lib/credits/trials";
 import type { BillingDeps } from "@/lib/billing/core";
 import { startCheckout, type Limiter } from "@/lib/billing/orders";
 import { canCreateWorkspace } from "./access";
+import { completeOnboarding, saveOnboardingStep, updatePreferences, updateProfile } from "@/lib/account/preferences";
+import { memberLimitStatement, memberLimitValid } from "@/lib/credits/ledger";
 import { confirmExport, previewExport } from "@/lib/b2b/exports";
 import { confirmReveal, previewReveal, type RevealDeps } from "@/lib/b2b/reveals";
 import { addItems, createList, deleteList, removeItems, renameList, setSaved, type Exists } from "@/lib/lists/service";
@@ -17,6 +19,8 @@ import { fail, ROLES, type Actor, type Fail, type Role } from "./model";
 import {
   authorize,
   changeRole,
+  eventStatement,
+  listMemberships,
   createWorkspace,
   deleteWorkspace,
   getMembership,
@@ -65,6 +69,46 @@ export async function runAction(core: Db, actor: Actor, raw: unknown, deps: Acti
       const r = await createWorkspace(core, actor, input);
       if (r.ok) await maybeGrantTrial(core, r.workspace.id, { id: actor.userId, email: actor.email }); // off until enabled (C-43)
       return r.ok ? { ok: true, workspaceId: r.workspace.id } : r;
+    }
+    // ---------- personal profile, preferences and first-time setup (core/0025) ----------
+    case "profile.update":
+      return updateProfile(core, actor.userId, { fullName: b.fullName, jobTitle: b.jobTitle, phone: b.phone });
+    case "preferences.update":
+      return updatePreferences(core, actor.userId, { defaultSearch: b.defaultSearch, pageSize: b.pageSize, targetEmirates: b.targetEmirates });
+    case "onboarding.save":
+      return saveOnboardingStep(core, actor.userId, Number(b.step), b);
+    case "onboarding.workspace": {
+      // Never a second workspace: someone who already belongs to one (created earlier, or joined by
+      // invitation) just moves on. Otherwise the same creation path as everywhere else.
+      const existing = await listMemberships(core, actor.userId);
+      if (existing.length) {
+        await saveOnboardingStep(core, actor.userId, 2, {});
+        return { ok: true, workspaceId: existing[0].workspace.id, existing: true };
+      }
+      if (!(await canCreateWorkspace(core, deps.controls, actor.email))) return fail(403, "Creating workspaces needs an invitation during the private beta.");
+      const input = validateWorkspaceInput(b.workspace, { requirePrimaryUse: false });
+      if ("ok" in input) return input;
+      const r = await createWorkspace(core, actor, input);
+      if (!r.ok) return r;
+      await saveOnboardingStep(core, actor.userId, 2, {});
+      return { ok: true, workspaceId: r.workspace.id };
+    }
+    case "onboarding.complete":
+      return completeOnboarding(core, actor.userId);
+    // ---------- member spending limits (owners; credits.manage_limits) ----------
+    case "credits.set_member_limit": {
+      const a = await authorize(core, actor, ws, "credits.manage_limits");
+      if (!a.ok) return a;
+      const target = await getMembership(core, id(b.userId), ws);
+      if (!target) return fail(404, "That person isn't in this workspace.");
+      const v = { spendingEnabled: b.spendingEnabled === true, monthlyLimit: b.monthlyLimit === null || b.monthlyLimit === "" || b.monthlyLimit === undefined ? null : Number(b.monthlyLimit) };
+      if (!memberLimitValid(v)) return fail(400, "Enter a whole number of credits, or leave it empty for no limit.");
+      // Through the credit service's statement, with the workspace activity entry in the same batch.
+      await core.batch([
+        memberLimitStatement(core, ws, id(b.userId), actor.userId, v),
+        eventStatement(core, ws, actor.userId, "credits.member_limit_changed", id(b.userId), { spendingEnabled: v.spendingEnabled, monthlyLimit: v.monthlyLimit }),
+      ]);
+      return { ok: true };
     }
     case "create_workspace": {
       if (!(await canCreateWorkspace(core, deps.controls, actor.email))) return fail(403, "Creating workspaces needs an invitation during the private beta.");
