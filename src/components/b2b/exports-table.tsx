@@ -1,7 +1,8 @@
 "use client";
 
+import { Download } from "lucide-react";
 import { useState } from "react";
-import { Button, DataTable, DescriptionList, Drawer, StatusBadge, type Column } from "@/components/ui";
+import { Button, DataTable, DescriptionList, Drawer, Icon, StatusBadge, type Column } from "@/components/ui";
 import { OUTCOME } from "./export-outcome";
 import { downloadUrl } from "./export";
 
@@ -88,10 +89,8 @@ export function ExportsTable({
           </span>
         ) : canDownload ? (
           <span className="flex flex-col items-end gap-0.5">
-            <a
-              href={downloadUrl(r.id)}
-              className="font-medium text-brand-green hover:underline"
-            >
+            <a href={downloadUrl(r.id)} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#8cc5a3] bg-white px-2.5 text-[13px] font-semibold text-[#0b5d2e] hover:border-brand-green">
+              <Icon icon={Download} className="h-3.5 w-3.5" />
               {r.downloads ? "Download again" : "Download"}
             </a>
             <span className="text-xs text-muted">
