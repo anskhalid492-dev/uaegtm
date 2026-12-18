@@ -21,7 +21,7 @@ const ACTIVITY_ICON: Record<Activity["kind"], typeof List> = { list: List, expor
 /** Real recorded events only (C-72): lists, this member's exports, saved searches. */
 function RecentActivity({ items }: { items: Activity[] }) {
   return (
-    <section aria-labelledby="activity-title" className="rounded border border-line bg-white p-4 shadow-[0_1px_2px_rgb(23_23_23/0.05),0_12px_28px_-16px_rgb(23_23_23/0.3)]">
+    <section aria-labelledby="activity-title" className="rounded-xl border border-line bg-white/95 p-4 text-start shadow-[0_12px_30px_-22px_rgb(23_23_23/0.4)]">
       <div className="flex items-center gap-2">
         <Icon icon={ActivityIcon} className="h-5 w-5 text-brand-green" />
         <h2 id="activity-title" className="text-base font-semibold">
@@ -41,12 +41,12 @@ function RecentActivity({ items }: { items: Activity[] }) {
         <ul className="mt-2 divide-y divide-line">
           {items.map((a) => (
             <li key={`${a.kind}-${a.href}-${a.at}`}>
-              <Link href={a.href} className="flex items-start gap-3 rounded py-3 hover:bg-surface/60">
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded bg-surface text-ink">
+              <Link href={a.href} className="flex items-center gap-3 rounded py-2.5 hover:bg-surface/60">
+                <span className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full bg-surface text-ink">
                   <Icon icon={ACTIVITY_ICON[a.kind]} />
                 </span>
                 <span className="min-w-0">
-                  <span className="block truncate text-sm font-medium">{a.title}</span>
+                  <span className="block truncate text-sm font-semibold">{a.title}</span>
                   <span className="block text-xs text-muted">
                     {a.detail} · {timeAgo(a.at)}
                   </span>

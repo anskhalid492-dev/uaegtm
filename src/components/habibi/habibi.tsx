@@ -139,35 +139,47 @@ export function Habibi(props: HabibiProps) {
 
   return (
     <div className="space-y-8">
-      {/* ---------- Hero: mascot, welcome, Habibi search, search type, recent activity ---------- */}
-      <section aria-labelledby="habibi-title" className="relative overflow-hidden rounded border border-[#dceee3] bg-gradient-to-b from-white to-[#f2f8f4]">
-        {/* Decorative skyline from the approved concept (C-72). */}
+      {/* ---------- Hero: Habibi, welcome, the Habibi search, search type, recent activity (C-72, previews approved 2026-12-18) ---------- */}
+      <section
+        aria-labelledby="habibi-title"
+        className="relative overflow-hidden rounded-xl border border-[#e3ede7] bg-[radial-gradient(120%_90%_at_70%_0%,#eaf3fb_0%,rgb(234_243_251/0)_55%),linear-gradient(180deg,#fbfdfc,#f1f8f4)]"
+      >
         <img
-          src="/home/hero-skyline.webp"
+          src="/home/hero-burj.webp"
           alt=""
           aria-hidden
-          width={242}
-          height={206}
-          className="pointer-events-none absolute end-0 top-0 hidden h-[200px] w-auto opacity-50 [mask-image:linear-gradient(to_left,black_30%,transparent_85%)] md:block xl:end-[300px]"
+          width={303}
+          height={422}
+          className="pointer-events-none absolute top-0 end-0 h-[220px] w-auto opacity-30 mix-blend-multiply [mask-image:radial-gradient(60%_70%_at_65%_35%,black_30%,transparent_78%)] sm:h-[300px] sm:opacity-55 xl:end-[300px]"
         />
-        <div className="relative grid gap-6 p-5 sm:p-6 md:grid-cols-[150px_minmax(0,1fr)] lg:p-7 xl:grid-cols-[150px_minmax(0,1fr)_280px] xl:gap-5">
-          <img src="/home/habibi-mascot.webp" alt="Habibi, your UAE sales research assistant" width={253} height={370} className="hidden self-end md:-mb-6 md:block md:w-[150px] lg:-mb-7" />
-          <div className="min-w-0">
-            <div className="flex items-center justify-center gap-3 text-center">
-              <img src="/home/habibi-mascot.webp" alt="" aria-hidden width={253} height={370} className="h-14 w-14 shrink-0 rounded border border-[#dceee3] bg-white object-cover object-top md:hidden" />
-              <h1 id="habibi-title" className="text-[28px] font-semibold leading-9 tracking-tight sm:text-[34px] sm:leading-[42px]">
-                Welcome back
-                {props.firstName ? (
-                  <>
-                    , <span className="text-brand-green">{props.firstName}</span>
-                  </>
-                ) : null}
-                !
-              </h1>
-            </div>
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-[radial-gradient(80%_120%_at_70%_120%,#d7eedf_0%,rgb(215_238_223/0)_70%)]" />
+        <div className="relative px-4 pt-4 sm:px-6 sm:pt-5">
+          {/* Small greeting chip, top left (founder, 2026-12-18). White on brand green: 4.81:1. */}
+          <h1 id="habibi-title" className="inline-flex items-center gap-1.5 rounded-full bg-brand-green px-3.5 py-1.5 text-sm font-semibold text-white shadow-[0_6px_16px_-10px_rgb(0_132_61/0.8)]">
+            Welcome back{props.firstName ? `, ${props.firstName}` : ""}!
+            <span aria-hidden>👋</span>
+          </h1>
+        </div>
+        <div className="relative grid items-center gap-x-6 px-4 pt-2 sm:px-7 sm:pt-2 md:grid-cols-[170px_minmax(0,1fr)] xl:grid-cols-[170px_minmax(0,1fr)_260px] xl:gap-x-5 2xl:grid-cols-[230px_minmax(0,1fr)_290px] 2xl:gap-x-6">
+          <img
+            src="/home/habibi-hero.webp"
+            alt="Habibi, your UAE sales research assistant"
+            width={378}
+            height={630}
+            className="hidden self-end mix-blend-multiply [mask-composite:intersect] [mask-image:linear-gradient(to_right,transparent,black_14%,black_88%,transparent),linear-gradient(to_bottom,transparent,black_12%,black_82%,transparent)] md:block md:w-[170px] 2xl:w-[230px]"
+          />
+          <div className="min-w-0 pb-6 text-center sm:pb-8">
+            <img
+              src="/home/habibi-hero.webp"
+              alt=""
+              aria-hidden
+              width={378}
+              height={630}
+              className="mx-auto mb-3 h-[72px] w-[72px] rounded-full border-2 border-white bg-brand-green-tint object-cover object-[50%_8%] shadow-[0_4px_14px_-6px_rgb(23_23_23/0.35)] md:hidden"
+            />
 
             {!enabled ? (
-              <div className="mt-5">
+              <div className="mx-auto mt-5 max-w-xl text-start">
                 <Notice tone="info" title="Habibi isn't switched on yet">
                   Meanwhile, search <Link className="font-medium underline" href="/app/people">people</Link>, <Link className="font-medium underline" href="/app/companies">companies</Link> or{" "}
                   <Link className="font-medium underline" href="/app/search">local businesses</Link> with filters.
@@ -176,13 +188,13 @@ export function Habibi(props: HabibiProps) {
             ) : (
               <>
                 <form
-                  className="mx-auto mt-6 flex w-full max-w-2xl items-center gap-3 rounded border border-line-strong bg-white py-1.5 ps-4 pe-1.5 shadow-[0_1px_2px_rgb(23_23_23/0.05),0_10px_24px_-14px_rgb(23_23_23/0.35)] focus-within:border-brand-green"
+                  className="mx-auto mt-4 flex w-full max-w-[620px] items-center gap-3 rounded-xl sm:mt-8 border border-line-strong bg-white py-2 ps-4 pe-2 shadow-[0_1px_2px_rgb(23_23_23/0.05),0_18px_34px_-20px_rgb(23_23_23/0.35)] focus-within:border-brand-green sm:ps-5"
                   onSubmit={(e) => {
                     e.preventDefault();
                     void send(text);
                   }}
                 >
-                  <Icon icon={Sparkles} className="h-5 w-5 text-brand-green" />
+                  <Icon icon={Sparkles} className="h-[22px] w-[22px] text-brand-green" />
                   <label htmlFor="habibi-input" className="sr-only">
                     Message Habibi
                   </label>
@@ -192,15 +204,15 @@ export function Habibi(props: HabibiProps) {
                     value={text}
                     onChange={(e) => setText(e.target.value)}
                     placeholder={talking ? "Refine, e.g. only Abu Dhabi" : "Ask Habibi, e.g. CEOs in Dubai"}
-                    className="h-11 min-w-0 flex-1 bg-transparent text-[15px] text-ink placeholder:text-muted focus:outline-none sm:text-base"
+                    className="h-11 min-w-0 flex-1 truncate bg-transparent text-[15px] text-ink placeholder:text-muted focus:outline-none sm:h-12 sm:text-[17px]"
                     disabled={busy}
                     autoComplete="off"
                   />
-                  <button type="submit" disabled={busy || !text.trim()} aria-label="Send" className="grid h-11 w-11 shrink-0 place-items-center rounded bg-brand-green text-white hover:bg-brand-green-hover disabled:opacity-60">
+                  <button type="submit" disabled={busy || !text.trim()} aria-label="Send" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-brand-green text-white hover:bg-brand-green-hover disabled:opacity-60 sm:h-12 sm:w-12">
                     {busy ? <Spinner /> : <Icon icon={ArrowRight} className="h-5 w-5" />}
                   </button>
                 </form>
-                <div role="group" aria-label="Search type" className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                <div role="group" aria-label="Search type" className="mt-4 flex flex-wrap items-center justify-center gap-2 2xl:gap-2.5">
                   {SCOPES.map((s) => {
                     const on = pinned === s.id;
                     return (
@@ -210,8 +222,8 @@ export function Habibi(props: HabibiProps) {
                         aria-pressed={on}
                         onClick={() => setPinned(on ? null : s.id)}
                         className={cx(
-                          "inline-flex h-10 items-center gap-1.5 rounded px-3 text-sm font-semibold shadow-[0_1px_2px_rgb(23_23_23/0.06)] transition-colors",
-                          on ? "bg-brand-green-tint text-brand-green-hover ring-1 ring-brand-green" : "bg-white text-ink ring-1 ring-line hover:ring-line-strong",
+                          "inline-flex h-10 items-center gap-2 rounded-full border px-3 text-sm font-semibold shadow-[0_1px_2px_rgb(23_23_23/0.06)] transition-colors 2xl:h-11 2xl:px-[18px] 2xl:text-[15px]",
+                          on ? "border-brand-green bg-brand-green-tint text-[#0b5d2e]" : "border-line bg-white text-ink hover:border-line-strong",
                         )}
                       >
                         <Icon icon={s.icon} className="h-[18px] w-[18px] text-brand-green" />
@@ -228,7 +240,7 @@ export function Habibi(props: HabibiProps) {
               </div>
             )}
           </div>
-          <div className="md:col-span-2 xl:col-span-1">{props.activity}</div>
+          <div className="pb-5 md:col-span-2 xl:col-span-1 xl:self-start xl:pb-0 xl:pt-1">{props.activity}</div>
         </div>
       </section>
 
@@ -256,7 +268,7 @@ export function Habibi(props: HabibiProps) {
                 </li>
               ) : (
                 <li key={m.id} className="flex max-w-[85%] gap-3">
-                  <img src="/home/habibi-mascot.webp" alt="" aria-hidden width={253} height={370} className="h-8 w-8 shrink-0 rounded border border-line bg-white object-cover object-top" />
+                  <img src="/home/habibi-hero.webp" alt="" aria-hidden width={378} height={630} className="h-8 w-8 shrink-0 rounded-full border border-line bg-brand-green-tint object-cover object-[50%_8%]" />
                   <div className="min-w-0 text-[15px] leading-6">
                     <span className="sr-only">Habibi: </span>
                     {m.tone === "error" ? (
