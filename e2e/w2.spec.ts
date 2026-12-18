@@ -134,13 +134,10 @@ test("W2.1 dashboard: a new workspace sees empty states and real figures, search
   await newCustomer(page, "w2.home@example.com", "Hana Home", "W2 Home Co");
   await page.setViewportSize(SIZES.desktop);
   await page.goto("/app");
-  await expect(page.getByRole("heading", { name: "Welcome, Hana", level: 1 })).toBeVisible();
-  // Real figures from this workspace (all zero for a new one), never examples.
-  await expect(page.getByText("Credits available", { exact: true }).locator("..")).toContainText("0");
-  for (const label of ["Saved people", "Saved companies", "Saved businesses"]) await expect(page.getByText(label, { exact: true }).locator("..")).toContainText("0");
-  await expect(page.getByText("No lists yet")).toBeVisible();
-  await expect(page.getByText("No exports yet")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Invite them to W2 Home Co" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Welcome back, Hana!", level: 1 })).toBeVisible();
+  // Real figures from this workspace (zero for a new one), never examples (C-72 Home).
+  await expect(page.getByRole("link", { name: /^0 credits available/ })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Recent activity" }).getByText("No activity yet")).toBeVisible();
   await noSideScroll(page);
   await axeClean(page);
   await shot(page, "home-desktop");
@@ -152,8 +149,8 @@ test("W2.1 dashboard: a new workspace sees empty states and real figures, search
   await page.getByRole("dialog", { name: "New list" }).getByRole("button", { name: "Create list" }).click();
   await expect(page.getByRole("link", { name: "Sharjah logistics" })).toBeVisible();
   await page.goto("/app");
-  await expect(page.getByRole("link", { name: "Sharjah logistics" })).toBeVisible();
-  await expect(page.getByText("No lists yet")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Recent activity" }).getByRole("link", { name: /List: Sharjah logistics/ })).toBeVisible();
+  await expect(page.getByText("No activity yet")).toHaveCount(0);
 
   // Searching from Home: the top-bar search (W4.0) replaced the quick-search card (C-70).
   const global = page.getByRole("search", { name: "Search UAEGTM" });

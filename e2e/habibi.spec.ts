@@ -108,17 +108,19 @@ test("Habibi on Home: CEOs in Dubai, refinement, chips, unsupported and failing 
   await newCustomer(page, "habibi.home@example.com", "Hiba Habibi", "Habibi Home Co");
   await page.setViewportSize(SIZES.desktop);
   await page.goto("/app");
-  const habibi = page.getByRole("region", { name: "Habibi" });
-  await expect(habibi.getByText("Your UAE sales research assistant.")).toBeVisible();
+  const habibi = page.getByRole("main");
+  await expect(habibi.getByRole("heading", { level: 1, name: "Welcome back, Hiba!" })).toBeVisible();
   await expect(habibi.getByText("Your messages are processed by OpenAI.", { exact: false })).toBeVisible();
   const suggestions = habibi.getByRole("list", { name: "Suggestions" });
-  for (const s of ["Find CEOs in Dubai.", "Find marketing managers in Abu Dhabi.", "Find IT companies in the UAE.", "Find restaurants in Sharjah."]) await expect(suggestions.getByRole("button", { name: s })).toBeVisible();
+  for (const s of ["Dubai business leads", "Abu Dhabi companies", "UAE decision makers", "Sharjah businesses", "UAE tech companies", "Hospitality & tourism leads"]) await expect(suggestions.getByRole("button", { name: new RegExp(`^${s.replace(/[&]/g, "\\&")}:`) })).toBeVisible();
+  await expect(habibi.getByRole("group", { name: "Search type" }).getByRole("button")).toHaveCount(3);
   await shot(page, "home-empty-desktop");
   await axeClean(page);
 
-  // A suggestion → filters in the URL → the existing People search runs them.
+  // A typed request → filters in the URL → the existing People search runs them.
   const req = page.waitForRequest((r) => r.url().endsWith("/api/app/habibi"));
-  await suggestions.getByRole("button", { name: "Find CEOs in Dubai." }).click();
+  await habibi.getByLabel("Message Habibi").fill("Find CEOs in Dubai.");
+  await habibi.getByLabel("Message Habibi").press("Enter");
   const workspaceId = (JSON.parse((await req).postData() ?? "{}") as { workspaceId: string }).workspaceId;
   await expect(page).toHaveURL(/\/app\?seniority=c_suite&emirate=AE-DU$/);
   const results = page.getByRole("region", { name: "Find people" });
@@ -194,7 +196,10 @@ test("Habibi on Home: CEOs in Dubai, refinement, chips, unsupported and failing 
 
   // Responsive and accessible with a conversation and results.
   await habibi.getByRole("button", { name: "New conversation" }).click();
-  await suggestions.getByRole("button", { name: "Find CEOs in Dubai." }).click();
+  // A suggested-search tile sends its prompt to Habibi (curated, never "popular").
+  const tileReq = page.waitForRequest((r) => r.url().endsWith("/api/app/habibi"));
+  await suggestions.getByRole("button", { name: /^UAE decision makers:/ }).click();
+  expect(JSON.parse((await tileReq).postData() ?? "{}").message).toBe("Find CEOs, founders and directors in the UAE.");
   await expect(page).toHaveURL(/seniority=c_suite/);
   for (const size of ["desktop", "tablet", "mobile"] as const) {
     await page.setViewportSize(SIZES[size]);
@@ -223,9 +228,10 @@ test("Habibi providers: Gemini works, a switched-off provider means Habibi is of
 
   await newCustomer(page, "habibi.gemini@example.com", "Gina Gemini", "Habibi Gemini Co");
   await page.goto("/app");
-  const habibi = page.getByRole("region", { name: "Habibi" });
+  const habibi = page.getByRole("main");
   await expect(habibi.getByText("Your messages are processed by Google Gemini.", { exact: false })).toBeVisible();
-  await habibi.getByRole("button", { name: "Find marketing managers in Abu Dhabi." }).click();
+  await habibi.getByLabel("Message Habibi").fill("Find marketing managers in Abu Dhabi.");
+  await habibi.getByLabel("Message Habibi").press("Enter");
   await expect(page).toHaveURL(/seniority=manager&function=marketing&emirate=AE-AZ$/);
 
   // Daily limit per person (admin-set).

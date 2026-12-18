@@ -64,7 +64,7 @@ export async function onboard(page: Page, name: string, workspace: string) {
   await page.getByRole("radio", { name: "Sales and lead generation" }).check();
   await page.getByRole("button", { name: "Create workspace" }).click();
   await expect(page).toHaveURL(/\/app$/);
-  await expect(page.getByRole("heading", { name: `Welcome, ${name.split(" ")[0]}` })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: `Welcome back, ${name.split(" ")[0]}!` })).toBeVisible();
 }
 
 /** Signs a new customer in and completes onboarding. */

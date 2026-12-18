@@ -341,12 +341,10 @@ test("synthetic B2B: publish as preview, search, open profiles, save and build a
 
   // W2.1 dashboard: this workspace's real lists and exports, nothing else.
   await page.goto("/app");
-  const recentLists = page.getByRole("region", { name: "Recent lists" });
-  await expect(recentLists.getByRole("link", { name: "Dubai targets" })).toBeVisible();
-  const recentExports = page.getByRole("region", { name: "Your recent exports" });
-  await expect(recentExports.getByRole("listitem")).toHaveCount(2);
-  await expect(recentExports.getByText("Downloaded").first()).toBeVisible();
-  await expect(page.getByText("Saved people", { exact: true }).locator("..")).toContainText("1");
+  // Home (C-72): recent activity shows this workspace's real lists and exports.
+  const activity = page.getByRole("region", { name: "Recent activity" });
+  await expect(activity.getByRole("link", { name: /List: Dubai targets/ })).toBeVisible();
+  await expect(activity.getByRole("link", { name: /^Exported \d+ people/ }).first()).toBeVisible();
   await axe(page);
 
   // Nobody else can download it: signed out, or another customer.
@@ -362,8 +360,7 @@ test("synthetic B2B: publish as preview, search, open profiles, save and build a
   expect((await other.request.get(href)).status()).toBe(404);
   // ...and another workspace's dashboard shows none of this workspace's lists or exports.
   await other.goto("/app");
-  await expect(other.getByText("No lists yet")).toBeVisible();
-  await expect(other.getByText("No exports yet")).toBeVisible();
+  await expect(other.getByRole("region", { name: "Recent activity" }).getByText("No activity yet")).toBeVisible();
   await expect(other.getByText("Dubai targets")).toHaveCount(0);
   // A download started from another site is refused.
   expect(

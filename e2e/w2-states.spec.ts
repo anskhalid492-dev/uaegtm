@@ -103,8 +103,7 @@ test("shared states: exports switched off, records not found, an empty workspace
 
   // An empty workspace: useful empty states, no invented records.
   await page.goto("/app");
-  await expect(page.getByText("No lists yet")).toBeVisible();
-  await expect(page.getByText("No exports yet")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Recent activity" }).getByText("No activity yet")).toBeVisible();
   await page.goto("/app/lists");
   await expect(page.getByText("No lists yet")).toBeVisible();
   await page.goto("/app/exports");

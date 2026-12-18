@@ -2,6 +2,12 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { adminSignIn, blockTurnstile, newCustomer, ORIGIN, outboxLink, requestLink, WCAG } from "./helpers";
 
+/** The sidebar workspace switcher names the active workspace (the Home page no longer repeats it). */
+async function expectActiveWorkspace(page: Page, name: string) {
+  await expect(page.locator("button[aria-expanded][aria-controls]").getByText(name, { exact: true }).first()).toBeVisible();
+}
+
+
 // Workspaces and roles (C-41): onboarding, invitations, team management, switching, isolation and suspension.
 test.describe.configure({ mode: "serial" });
 
@@ -34,7 +40,7 @@ test("onboarding, invitation by email, and accepting it with the invited address
   await owner.getByRole("radio", { name: "Agency client acquisition" }).check();
   if (process.env.E2E_SCREENSHOTS) await owner.screenshot({ path: "test-results/onboarding.png", fullPage: true });
   await owner.getByRole("button", { name: "Create workspace" }).click();
-  await expect(owner.getByRole("heading", { name: "Welcome, Omar" })).toBeVisible();
+  await expect(owner.getByRole("heading", { name: "Welcome back, Omar!" })).toBeVisible();
   await expect(owner.getByRole("button", { name: /Acme Trading/ })).toBeVisible(); // switcher
 
   await owner.getByRole("link", { name: "Team" }).click();
@@ -71,8 +77,8 @@ test("onboarding, invitation by email, and accepting it with the invited address
   await expect(colleague.getByLabel("Workspace name")).toHaveCount(0);
   await colleague.getByLabel("Your full name").fill("Cara Colleague");
   await colleague.getByRole("button", { name: "Continue" }).click();
-  await expect(colleague.getByRole("heading", { name: "Welcome, Cara" })).toBeVisible();
-  await expect(colleague.getByText("You're working in Acme Trading.")).toBeVisible();
+  await expect(colleague.getByRole("heading", { name: "Welcome back, Cara!" })).toBeVisible();
+  await expectActiveWorkspace(colleague, "Acme Trading");
 
   // Single use.
   await colleague.goto(invite);
@@ -105,7 +111,7 @@ test("roles, removal and cross-workspace isolation are enforced on the server", 
   const anon = await browser.newContext();
   expect((await anon.request.post("/api/app/actions", { headers: { origin: ORIGIN, "content-type": "application/json" }, data: { action: "switch_workspace", workspaceId: gulf } })).status()).toBe(401);
   await owner.reload();
-  await expect(owner.getByText("You're working in Gulf Realty.")).toBeVisible();
+  await expectActiveWorkspace(owner, "Gulf Realty");
 
   // Invite a member; a member can't invite or manage people.
   await owner.goto("/app/settings/team");
@@ -118,7 +124,7 @@ test("roles, removal and cross-workspace isolation are enforced on the server", 
   await expect(member).toHaveURL(/\/onboarding$/);
   await member.getByLabel("Your full name").fill("Mia Member");
   await member.getByRole("button", { name: "Join workspace" }).click(); // pending invitation shown at onboarding
-  await expect(member.getByText("You're working in Gulf Realty.")).toBeVisible();
+  await expectActiveWorkspace(member, "Gulf Realty");
   await member.goto("/app/settings/team");
   await expect(member.getByRole("button", { name: "Send invitation" })).toHaveCount(0);
   expect((await act(member, { action: "invite", workspaceId: gulf, email: "x@gulf.example", role: "member" })).status()).toBe(403);
@@ -151,12 +157,12 @@ test("several workspaces: create, switch, and settings", async ({ browser }) => 
   await page.getByLabel("Website").fill("second.ae");
   await page.getByRole("radio", { name: "Market research" }).check();
   await page.getByRole("button", { name: "Create workspace" }).click();
-  await expect(page.getByText("You're working in Second Workspace.")).toBeVisible();
+  await expectActiveWorkspace(page, "Second Workspace");
 
   await page.getByRole("button", { name: /Second Workspace/ }).click();
   if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/switcher.png", fullPage: false });
   await page.getByRole("button", { name: "First Workspace" }).click();
-  await expect(page.getByText("You're working in First Workspace.")).toBeVisible();
+  await expectActiveWorkspace(page, "First Workspace");
 
   await page.goto("/app/settings");
   await axeClean(page);
@@ -171,7 +177,7 @@ test("several workspaces: create, switch, and settings", async ({ browser }) => 
   await expect(dialog.getByRole("button", { name: "Delete workspace" })).toBeDisabled();
   await dialog.getByLabel("Type First Workspace Renamed to confirm").fill("First Workspace Renamed");
   await dialog.getByRole("button", { name: "Delete workspace" }).click();
-  await expect(page.getByText("You're working in Second Workspace.")).toBeVisible();
+  await expectActiveWorkspace(page, "Second Workspace");
   await page.getByRole("button", { name: /Second Workspace/ }).click();
   await expect(page.getByRole("button", { name: "First Workspace Renamed" })).toHaveCount(0);
 });
@@ -213,7 +219,7 @@ test("admin: customers and workspaces, notes, suspension enforced everywhere, au
   await page.getByRole("dialog").getByRole("button", { name: "Reactivate workspace" }).click();
   await expect(page.getByRole("button", { name: "Suspend workspace" })).toBeVisible();
   await customer.goto("/app");
-  await expect(customer.getByText("You're working in Suspend Test Co.")).toBeVisible();
+  await expectActiveWorkspace(customer, "Suspend Test Co");
 
   await page.goto("/admin/audit-logs");
   await expect(page.getByRole("table").getByText("Workspace suspended").first()).toBeVisible();
