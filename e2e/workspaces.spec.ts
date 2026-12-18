@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { adminSignIn, blockTurnstile, newCustomer, ORIGIN, outboxLink, requestLink, WCAG } from "./helpers";
+import { adminSignIn, blockTurnstile, newCustomer, ORIGIN, outboxLink, requestLink, WCAG, setupAsInvited } from "./helpers";
 
 /** The sidebar workspace switcher names the active workspace (the Home page no longer repeats it). */
 async function expectActiveWorkspace(page: Page, name: string) {
@@ -30,16 +30,38 @@ test("onboarding, invitation by email, and accepting it with the invited address
   await owner.goto(await requestLink(owner, "owner@acme.example"));
   await expect(owner).toHaveURL(/\/onboarding$/);
   await axeClean(owner);
-  // Required fields are explained; optional ones never block.
-  await owner.getByRole("button", { name: "Create workspace" }).click();
+  // Five steps; required fields are explained, optional ones never block.
+  await owner.getByRole("button", { name: "Continue" }).click();
   await expect(owner.getByText("Enter your full name.")).toBeVisible();
+  await owner.getByLabel("Full name").fill("Omar Owner");
+  await owner.getByLabel("Job title").fill("Managing Director");
+  await owner.getByRole("button", { name: "Continue" }).click();
+  await owner.getByRole("button", { name: "Continue" }).click();
   await expect(owner.getByText("Enter a workspace name of 2 to 80 characters.")).toBeVisible();
-  await expect(owner.getByText("Choose what you'll mainly use UAEGTM for.")).toBeVisible();
-  await owner.getByLabel("Your full name").fill("Omar Owner");
   await owner.getByLabel("Workspace name").fill("Acme Trading");
-  await owner.getByRole("radio", { name: "Agency client acquisition" }).check();
+  await owner.getByLabel("Website").fill("acme.ae");
+  await owner.getByRole("button", { name: "Continue" }).click();
+  // Leaving and coming back resumes at the first unfinished step, with saved answers kept.
+  await owner.reload();
+  await expect(owner.getByRole("heading", { level: 1, name: "What are you looking to achieve?" })).toBeVisible();
+  await owner.getByText("Generate B2B leads").click();
+  await owner.getByText("Find decision-makers").click();
+  await owner.getByRole("button", { name: "Continue" }).click();
+  // "All UAE" and single emirates exclude each other.
+  await owner.getByText("Dubai", { exact: true }).click();
+  await owner.getByText("All UAE").click();
+  await expect(owner.getByRole("checkbox", { name: "Dubai" })).not.toBeChecked();
+  await owner.getByText("Abu Dhabi", { exact: true }).click();
+  await expect(owner.getByRole("checkbox", { name: "All UAE" })).not.toBeChecked();
+  await owner.getByRole("button", { name: "Back" }).click();
+  await expect(owner.getByRole("checkbox", { name: "Generate B2B leads" })).toBeChecked(); // kept when going back
+  await owner.getByRole("button", { name: "Continue" }).click();
+  await owner.getByRole("button", { name: "Continue" }).click();
+  await expect(owner.getByRole("heading", { level: 1, name: "Who are you looking for?" })).toBeVisible();
+  await expect(owner.getByText("Find CEOs in Dubai.")).toBeVisible();
+  await axeClean(owner);
   if (process.env.E2E_SCREENSHOTS) await owner.screenshot({ path: "test-results/onboarding.png", fullPage: true });
-  await owner.getByRole("button", { name: "Create workspace" }).click();
+  await owner.getByRole("button", { name: "Finish setup" }).click();
   await expect(owner.getByRole("heading", { name: "Welcome back, Omar!" })).toBeVisible();
   await expect(owner.getByRole("button", { name: /Acme Trading/ })).toBeVisible(); // switcher
 
@@ -73,11 +95,8 @@ test("onboarding, invitation by email, and accepting it with the invited address
   await colleague.goto(link);
   await expect(colleague).toHaveURL(new RegExp(`/invite/${token}$`));
   await colleague.getByRole("button", { name: "Accept invitation" }).click();
-  await expect(colleague).toHaveURL(/\/onboarding$/); // invited people only add their name
-  await expect(colleague.getByLabel("Workspace name")).toHaveCount(0);
-  await colleague.getByLabel("Your full name").fill("Cara Colleague");
-  await colleague.getByRole("button", { name: "Continue" }).click();
-  await expect(colleague.getByRole("heading", { name: "Welcome back, Cara!" })).toBeVisible();
+  // Invited people join the workspace; setup never offers them a second one.
+  await setupAsInvited(colleague, "Cara Colleague", "joined");
   await expectActiveWorkspace(colleague, "Acme Trading");
 
   // Single use.
@@ -121,9 +140,7 @@ test("roles, removal and cross-workspace isolation are enforced on the server", 
   const member = await (await browser.newContext()).newPage();
   await blockTurnstile(member);
   await member.goto(await requestLink(member, "member@gulf.example"));
-  await expect(member).toHaveURL(/\/onboarding$/);
-  await member.getByLabel("Your full name").fill("Mia Member");
-  await member.getByRole("button", { name: "Join workspace" }).click(); // pending invitation shown at onboarding
+  await setupAsInvited(member, "Mia Member", "join"); // pending invitation shown at onboarding
   await expectActiveWorkspace(member, "Gulf Realty");
   await member.goto("/app/settings/team");
   await expect(member.getByRole("button", { name: "Send invitation" })).toHaveCount(0);

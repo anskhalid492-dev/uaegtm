@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { adminSignIn, blockTurnstile, newCustomer, requestLink, WCAG } from "./helpers";
+import { adminSignIn, blockTurnstile, newCustomer, requestLink, WCAG, setupAsInvited } from "./helpers";
 
 // Credits (C-43): admin grants/deductions with reasons, prices as versions, customer balance and
 // Credits & usage page, role-based visibility, mobile and accessibility.
@@ -110,8 +110,7 @@ test("members see the shared balance and only their own usage", async ({ browser
   const member = await (await browser.newContext()).newPage();
   await blockTurnstile(member);
   await member.goto(await requestLink(member, "team.member@example.com"));
-  await member.getByLabel("Your full name").fill("Max Member");
-  await member.getByRole("button", { name: "Join workspace" }).click();
+  await setupAsInvited(member, "Max Member", "join");
   await member.getByRole("link", { name: "Credits & usage" }).click();
   await expect(member.getByText("Used by you")).toBeVisible();
   await expect(member.getByRole("heading", { name: "Usage by team member" })).toHaveCount(0);
