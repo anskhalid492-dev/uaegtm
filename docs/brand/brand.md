@@ -13,6 +13,10 @@ Status: colours **Confirmed** (C-11, C-35) · design system v1 **built, awaiting
 
 Rules: red never carries body text or small labels; errors never use brand red. The full token set (greys, hovers, tints) lives in `src/lib/design/tokens.ts` and `src/app/globals.css`; a test keeps them identical and checks every text colour passes WCAG AA. `subtle` (3.22:1) is for decoration, placeholders and disabled controls only.
 
+## Habibi and Home imagery (C-72)
+
+The Habibi mascot (`public/home/habibi-mascot.webp`), the six suggested-search photos and the flag banner on Home come from the founder's approved concept (2026-12-18). They are AI-generated, cut at the concept's resolution; replace them with higher-resolution versions of the same images when available. Don't add other people, photos or flag imagery without a new decision.
+
 ## Personality
 Premium, precise, data-confident, built for the UAE. Not a government portal (no crests, no heavy flag imagery), not an email-list shop (no stock "leads" imagery), not a generic AI dashboard (no gradients-everywhere, no purple, no glassmorphism).
 
