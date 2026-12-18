@@ -15,7 +15,7 @@ Rules: red never carries body text or small labels; errors never use brand red. 
 
 ## Habibi and Home imagery (C-72)
 
-The Habibi mascot (`public/home/habibi-mascot.webp`), the six suggested-search photos and the flag banner on Home come from the founder's approved concept (2026-12-18). They are AI-generated, cut at the concept's resolution; replace them with higher-resolution versions of the same images when available. Don't add other people, photos or flag imagery without a new decision.
+The Habibi character (`public/home/habibi-hero.webp`) and Burj Khalifa skyline (`hero-burj.webp`) come from the founder's hero image (C-74); the six suggested-search photos and the flag banner come from the approved concept (C-72). Use the same Emirati character everywhere Habibi appears; never a robot or generic AI mascot. They are AI-generated, cut at the concept's resolution; replace them with higher-resolution versions of the same images when available. Don't add other people, photos or flag imagery without a new decision.
 
 ## Personality
 Premium, precise, data-confident, built for the UAE. Not a government portal (no crests, no heavy flag imagery), not an email-list shop (no stock "leads" imagery), not a generic AI dashboard (no gradients-everywhere, no purple, no glassmorphism).
