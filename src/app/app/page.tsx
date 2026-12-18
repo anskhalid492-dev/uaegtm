@@ -1,237 +1,142 @@
+/* eslint-disable @next/next/no-img-element -- small, pre-sized WebP files in public/home (C-72); next/image optimisation would need a paid image service on Workers (C-50) */
 import type { Metadata } from "next";
+import { Activity as ActivityIcon, ArrowRight, Bookmark, Building2, ChartColumnIncreasing, Download, Layers, List, Users } from "lucide-react";
 import Link from "next/link";
+import { Suspense } from "react";
 import { FeatureState } from "@/components/app/feature-state";
 import { Habibi } from "@/components/habibi/habibi";
-import { OUTCOME } from "@/components/b2b/export-outcome";
-import { Suspense } from "react";
-import { Card, Credits, EmptyState, StatusBadge } from "@/components/ui";
+import { Icon } from "@/components/ui";
 import { dataAccessFor } from "@/lib/access/server";
 import { getAiSettings } from "@/lib/ai/settings";
 import { AI_PROVIDER_NAMES } from "@/lib/ai/types";
-import { listExports, type ExportSummary } from "@/lib/b2b/exports";
-import { creditSummary } from "@/lib/credits/reports";
-import { formatUaeTime } from "@/lib/format";
-import { listLists, type List } from "@/lib/lists/service";
+import { recentActivity, timeAgo, type Activity } from "@/lib/home/activity";
+import { listLists, type List as ListT } from "@/lib/lists/service";
 import { can } from "@/lib/workspaces/authz";
 import { requireWorkspacePage } from "@/lib/workspaces/server";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Home · UAEGTM" };
 
-const KIND_LABEL: Record<List["kind"], string> = {
-  people: "People",
-  companies: "Companies",
-  businesses: "Local businesses",
-};
-const count = (n: number, one: string, many: string) =>
-  `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
-const link = "font-medium text-brand-green underline-offset-2 hover:underline";
+const ACTIVITY_ICON: Record<Activity["kind"], typeof List> = { list: List, export: Download, saved_search: Bookmark };
 
-// Home = Habibi (C-70) + the workspace's own figures, lists and exports, read through the same services
-// as the rest of the app (each checks membership and permissions again). A new workspace sees empty
-// states, never examples. Habibi's results are the existing search components, embedded.
+/** Real recorded events only (C-72): lists, this member's exports, saved searches. */
+function RecentActivity({ items }: { items: Activity[] }) {
+  return (
+    <section aria-labelledby="activity-title" className="rounded border border-line bg-white p-4 shadow-[0_1px_2px_rgb(23_23_23/0.05),0_12px_28px_-16px_rgb(23_23_23/0.3)]">
+      <div className="flex items-center gap-2">
+        <Icon icon={ActivityIcon} className="h-5 w-5 text-brand-green" />
+        <h2 id="activity-title" className="text-base font-semibold">
+          Recent activity
+        </h2>
+        <Link href="/app/lists" className="ms-auto inline-flex items-center gap-1 text-sm font-semibold text-brand-green hover:underline">
+          View all
+          <Icon icon={ArrowRight} />
+        </Link>
+      </div>
+      {items.length === 0 ? (
+        <div className="mt-4 rounded bg-surface px-3 py-4 text-sm">
+          <p className="font-medium">No activity yet</p>
+          <p className="mt-1 text-muted">Saved searches, lists and exports from your workspace show up here.</p>
+        </div>
+      ) : (
+        <ul className="mt-2 divide-y divide-line">
+          {items.map((a) => (
+            <li key={`${a.kind}-${a.href}-${a.at}`}>
+              <Link href={a.href} className="flex items-start gap-3 rounded py-3 hover:bg-surface/60">
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded bg-surface text-ink">
+                  <Icon icon={ACTIVITY_ICON[a.kind]} />
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-medium">{a.title}</span>
+                  <span className="block text-xs text-muted">
+                    {a.detail} · {timeAgo(a.at)}
+                  </span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+const QUICK: { href: string; label: string; icon: typeof List }[] = [
+  { href: "/app/search", label: "Explore UAE businesses", icon: Building2 },
+  { href: "/app/people", label: "Find decision-makers", icon: Users },
+  { href: "/app/lists", label: "Build prospect lists", icon: Layers },
+  { href: "/app/companies", label: "Company research", icon: ChartColumnIncreasing },
+];
+
+// Home = the founder's concept (C-72): Habibi hero with mascot and recent activity, suggested
+// searches, quick links and the UAE banner. Everything shown is the workspace's own data, read
+// through the same services (and permission checks) as the rest of the app; no invented examples.
 export default async function AppHome() {
   const { resolved, session, core, actor } = await requireWorkspacePage();
   if (resolved.kind !== "ok") return null; // the layout shows the suspension notice
   const { workspace, role } = resolved.context;
   const ws = workspace.id;
-  const first = session.user.name?.trim().split(/\s+/)[0];
+  const first = session.user.name?.trim().split(/\s+/)[0] ?? null;
   const canExport = can(role, "exports.create");
-  const [credits, lists, exports, access, ai, emirates, categories] = await Promise.all([
-    can(role, "credits.view") ? creditSummary(core, ws) : null,
+  const [lists, access, ai, emirates, categories, activity] = await Promise.all([
     listLists(core, actor, ws),
-    canExport ? listExports(core, actor, ws) : null,
     dataAccessFor(core),
     getAiSettings(core),
     core.prepare("SELECT code AS id, name_en AS label FROM emirates ORDER BY sort_order").all<{ id: string; label: string }>(),
     core.prepare("SELECT id, name_en AS label FROM taxonomy_nodes WHERE kind = 'category' AND status = 'active' ORDER BY name_en LIMIT 500").all<{ id: string; label: string }>(),
+    recentActivity(core, actor, ws, { canExport }),
   ]);
   // Only the active provider's name reaches the page (never keys or settings), and only when it's usable.
   const active = ai.active && ai.providers[ai.active].enabled && ai.providers[ai.active].key && ai.providers[ai.active].model ? AI_PROVIDER_NAMES[ai.active] : null;
-  const all = lists.ok ? lists.lists : [];
-  const saved = (kind: List["kind"]) =>
-    all.find((l) => l.system === "saved" && l.kind === kind && l.mine)
-      ?.itemCount ?? 0;
-  const own = all.filter((l) => !l.system);
-  const recentExports: ExportSummary[] = exports?.ok
-    ? exports.exports.slice(0, 3)
-    : [];
-  const now = new Date().toISOString();
-  const listsOf = (kind: List["kind"]) => own.filter((l) => l.kind === kind).map((l) => ({ id: l.id, name: l.name }));
+  const own = lists.ok ? lists.lists.filter((l) => !l.system) : [];
+  const listsOf = (kind: ListT["kind"]) => own.filter((l) => l.kind === kind).map((l) => ({ id: l.id, name: l.name }));
   const banner = !access.reveals || !access.exports ? <FeatureState kind="access_off" access={access} /> : undefined;
 
   return (
     <div className="space-y-8">
-      <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h1 className="text-base font-semibold">{first ? `Welcome, ${first}` : "Welcome to UAEGTM"}</h1>
-        <p className="text-sm text-muted">You&apos;re working in {workspace.name}.</p>
-      </header>
       {banner}
-
       <Suspense>
         <Habibi
           workspaceId={ws}
+          firstName={first}
           provider={active}
           emirates={emirates.results}
           categories={categories.results}
           lists={{ people: listsOf("people"), companies: listsOf("companies"), local: listsOf("businesses") }}
           access={access}
           can={{ reveal: can(role, "credits.use"), export: canExport }}
+          activity={<RecentActivity items={activity} />}
         />
       </Suspense>
 
-      <section aria-labelledby="home-figures" className="space-y-3">
-        <h2 id="home-figures" className="text-base font-semibold">
-          At a glance
-        </h2>
-        <dl className="grid grid-cols-2 divide-line rounded border border-line bg-white sm:grid-cols-4 sm:divide-x">
-          {credits && (
-            <div className="px-4 py-3">
-              <dt className="text-xs text-muted">Credits available</dt>
-              <dd className="mt-0.5 text-lg font-semibold tabular-nums">
-                <Link href="/app/credits" className="hover:underline">
-                  <Credits value={credits.available} unit={false} />
-                </Link>
-                {credits.reserved > 0 && <span className="ms-2 text-xs font-normal text-muted">{credits.reserved.toLocaleString("en-US")} reserved</span>}
-              </dd>
-            </div>
-          )}
-          {(
-            [
-              ["Saved people", "people"],
-              ["Saved companies", "companies"],
-              ["Saved businesses", "businesses"],
-            ] as const
-          ).map(([label, kind]) => (
-            <div key={kind} className="px-4 py-3">
-              <dt className="text-xs text-muted">{label}</dt>
-              <dd className="mt-0.5 text-lg font-semibold tabular-nums">{saved(kind).toLocaleString("en-US")}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section aria-label="Recent lists">
-          <Card
-            className="h-full"
-            title="Recent lists"
-            footer={
-              own.length > 0 ? (
-                <Link href="/app/lists" className={link}>
-                  All lists
-                </Link>
-              ) : undefined
-            }
+      <nav aria-label="Quick links" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {QUICK.map((q) => (
+          <Link
+            key={q.href}
+            href={q.href}
+            className="group flex items-center gap-3 rounded border border-line bg-white px-5 py-4 font-semibold shadow-[0_1px_2px_rgb(23_23_23/0.05)] transition-shadow hover:border-line-strong hover:shadow-[0_8px_20px_-12px_rgb(23_23_23/0.35)]"
           >
-            {!lists.ok ? (
-              <FeatureState kind="unavailable" what="lists" />
-            ) : own.length === 0 ? (
-              <EmptyState
-                title="No lists yet"
-                body="Build lists from search results or profiles. Shared lists are visible to everyone in this workspace."
-                action={
-                  <Link href="/app/lists" className={link}>
-                    Create a list
-                  </Link>
-                }
-              />
-            ) : (
-              <ul className="divide-y divide-line">
-                {own.slice(0, 3).map((l) => (
-                  <li
-                    key={l.id}
-                    className="flex items-center justify-between gap-3 py-2.5"
-                  >
-                    <span className="min-w-0">
-                      <Link
-                        href={`/app/lists/${l.id}`}
-                        className="block truncate text-sm font-medium hover:underline"
-                      >
-                        {l.name}
-                      </Link>
-                      <span className="text-xs text-muted">
-                        {KIND_LABEL[l.kind]} ·{" "}
-                        {count(l.itemCount, "record", "records")} ·{" "}
-                        {l.visibility === "workspace" ? "Shared" : "Only you"}
-                      </span>
-                    </span>
-                    <span className="shrink-0 text-xs text-muted">
-                      {formatUaeTime(l.updatedAt)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
-        </section>
-
-        {canExport && (
-          <section aria-label="Your recent exports">
-            <Card
-              className="h-full"
-              title="Your recent exports"
-              footer={
-                recentExports.length > 0 ? (
-                  <Link href="/app/exports" className={link}>
-                    All exports
-                  </Link>
-                ) : undefined
-              }
-            >
-              {recentExports.length === 0 ? (
-                <EmptyState
-                  title="No exports yet"
-                  body="Export a list or a selection of people or companies as CSV. You see the credit cost before anything is charged."
-                />
-              ) : (
-                <ul className="divide-y divide-line">
-                  {recentExports.map((e) => (
-                    <li
-                      key={e.id}
-                      className="flex items-center justify-between gap-3 py-2.5"
-                    >
-                      <span className="min-w-0 text-sm">
-                        <span className="block font-medium">
-                          {KIND_LABEL[e.kind]}:{" "}
-                          {count(e.records, "record", "records")}
-                        </span>
-                        <span className="text-xs text-muted">
-                          {formatUaeTime(e.createdAt)}
-                        </span>
-                      </span>
-                      {e.status === "expired" || e.validUntil <= now ? (
-                        <StatusBadge tone="neutral">Window ended</StatusBadge>
-                      ) : e.lastOutcome ? (
-                        <StatusBadge
-                          tone={OUTCOME[e.lastOutcome]?.tone ?? "neutral"}
-                        >
-                          {OUTCOME[e.lastOutcome]?.label ?? e.lastOutcome}
-                        </StatusBadge>
-                      ) : (
-                        <StatusBadge tone="pending">
-                          Not downloaded yet
-                        </StatusBadge>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-          </section>
-        )}
-      </div>
-
-      {can(role, "members.invite") && (
-        <p className="text-sm text-muted">
-          Working with colleagues?{" "}
-          <Link href="/app/settings/team" className={link}>
-            Invite them to {workspace.name}
+            <Icon icon={q.icon} className="h-7 w-7 text-brand-green" />
+            <span className="flex-1">{q.label}</span>
+            <Icon icon={ArrowRight} className="text-brand-green transition-transform group-hover:translate-x-0.5" />
           </Link>
-          . Lists, exports and credits belong to the workspace, so your team
-          shares them.
-        </p>
-      )}
+        ))}
+      </nav>
+
+      <section aria-labelledby="gateway-title" className="relative isolate overflow-hidden rounded border border-line bg-gradient-to-r from-white via-white to-[#f2f8f4]">
+        <img src="/home/banner-flag.webp" alt="" aria-hidden width={316} height={158} className="pointer-events-none absolute inset-y-0 start-0 -z-10 h-full w-auto max-w-[30%] object-cover object-left [mask-image:linear-gradient(to_right,black_60%,transparent)]" />
+        <img src="/home/banner-skyline.webp" alt="" aria-hidden width={344} height={158} className="pointer-events-none absolute inset-y-0 end-0 -z-10 hidden h-full w-auto object-cover object-right [mask-image:linear-gradient(to_left,black_70%,transparent)] md:block" />
+        <div className="mx-auto flex max-w-2xl flex-col items-center px-6 py-8 text-center max-md:ms-[30%] max-md:items-start max-md:text-start sm:py-10">
+          <h2 id="gateway-title" className="text-xl font-semibold tracking-tight sm:text-2xl">
+            Your gateway to UAE business opportunities
+          </h2>
+          <p className="mt-1 text-base text-ink">Discover. Connect. Grow.</p>
+          <Link href="/app/lists" className="mt-4 inline-flex h-10 items-center gap-2 rounded bg-brand-green px-5 font-semibold text-white hover:bg-brand-green-hover">
+            Explore lists
+            <Icon icon={ArrowRight} />
+          </Link>
+        </div>
+      </section>
     </div>
   );
 }

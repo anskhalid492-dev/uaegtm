@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Building2, Coins, Download, House, List, Settings, Store, Users, UsersRound } from "lucide-react";
+import { Building2, Coins, Gem, Download, House, List, Settings, Store, Users, UsersRound } from "lucide-react";
 import { FeatureState } from "@/components/app/feature-state";
 import { GlobalSearch } from "@/components/app/global-search";
 import { WorkspaceSwitcher, type SwitcherWorkspace } from "@/components/app/workspace-switcher";
@@ -105,19 +105,31 @@ export default async function CustomerLayout({ children }: { children: React.Rea
       }
       search={resolved.kind === "ok" ? <GlobalSearch className="w-full" /> : undefined}
       topBarEnd={
-        credits ? (
-          <Link
-            href="/app/credits"
-            className="flex items-center gap-1.5 rounded px-2 py-1 text-sm hover:bg-surface"
-            aria-label={`${credits.available.toLocaleString("en-US")} ${credits.available === 1 ? "credit" : "credits"} available${credits.reserved > 0 ? `, ${credits.reserved.toLocaleString("en-US")} reserved` : ""}`}
-          >
-            <Icon icon={Coins} className="text-brand-green" />
-            <span className="font-semibold tabular-nums">
-              <Credits value={credits.available} />
+        <div className="flex items-center gap-2">
+          {credits && (
+            <Link
+              href="/app/credits"
+              className="flex h-10 items-center gap-2 rounded bg-brand-green-tint px-3 text-sm font-semibold text-brand-green-hover hover:bg-[#d8ecdf]"
+              aria-label={`${credits.available.toLocaleString("en-US")} ${credits.available === 1 ? "credit" : "credits"} available${credits.reserved > 0 ? `, ${credits.reserved.toLocaleString("en-US")} reserved` : ""}`}
+            >
+              <Icon icon={Gem} className="h-[18px] w-[18px] text-brand-green" />
+              <span className="tabular-nums">
+                <Credits value={credits.available} unit={false} />
+              </span>{" "}
+              <span className="max-sm:hidden">{credits.available === 1 ? "Credit" : "Credits"}</span>
+              {credits.reserved > 0 && <span className="hidden text-xs font-normal text-muted xl:inline">+{credits.reserved.toLocaleString("en-US")} reserved</span>}
+            </Link>
+          )}
+          <Link href="/app/account" className="hidden h-10 items-center gap-2 rounded pe-2 ps-1 text-sm font-semibold hover:bg-surface sm:flex">
+            <span aria-hidden className="grid h-8 w-8 place-items-center rounded-full bg-brand-green text-sm font-semibold text-white">
+              {(session.user.name?.trim()[0] ?? "?").toUpperCase()}
             </span>
-            {credits.reserved > 0 && <span className="hidden text-xs text-muted sm:inline">+{credits.reserved.toLocaleString("en-US")} reserved</span>}
+            <span className="max-w-32 truncate max-lg:sr-only">
+              <span className="sr-only">Account: </span>
+              {session.user.name?.trim().split(/\s+/)[0]}
+            </span>
           </Link>
-        ) : undefined
+        </div>
       }
     >
       {resolved.kind === "suspended" ? (
