@@ -73,7 +73,7 @@ export default async function CustomerLayout({
       ? await getContactEmail(core)
       : undefined;
 
-  // Credits stay visible on every page: in the sidebar on desktop, in the top bar on small screens.
+  // Credits stay visible on every page: top right (founder, 2026-12-18), beside the account.
   const creditsPill = credits ? (
     <Link
       href="/app/credits"
@@ -105,9 +105,6 @@ export default async function CustomerLayout({
         <Logo size={17} />
       </Link>
       <WorkspaceSwitcher current={current} all={all} canCreate={canCreate} />
-      {creditsPill && (
-        <div className="hidden lg:flex [&>a]:w-full">{creditsPill}</div>
-      )}
       {resolved.kind === "ok" && (
         <nav className="flex flex-col gap-3" aria-label="Workspace">
           <NavItem tone="app" href="/app" exact icon={<Icon icon={House} />}>
@@ -196,7 +193,20 @@ export default async function CustomerLayout({
           <Logo size={15} />
         </Link>
       }
-      topBarEnd={creditsPill}
+      topBarEnd={
+        <div className="flex items-center gap-2">
+          {creditsPill}
+          <Link href="/app/account" className="hidden h-10 items-center gap-2 rounded-lg pe-2 ps-1 text-sm font-semibold hover:bg-surface sm:flex">
+            <span aria-hidden className="grid h-8 w-8 place-items-center rounded-full bg-brand-green text-sm font-semibold text-white">
+              {(session.user.name?.trim()[0] ?? "?").toUpperCase()}
+            </span>
+            <span className="max-w-32 truncate max-lg:sr-only">
+              <span className="sr-only">Account: </span>
+              {session.user.name?.trim().split(/\s+/)[0]}
+            </span>
+          </Link>
+        </div>
+      }
     >
       {resolved.kind === "suspended" ? (
         <FeatureState

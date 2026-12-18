@@ -170,7 +170,7 @@ export function SearchFrame({
   );
 
   return (
-    <section aria-label={title} className={embedded ? "flex flex-col rounded-xl border border-line bg-white" : "-mx-4 -my-6 px-4 py-5 sm:-mx-5 sm:-my-8 sm:px-5 lg:-mx-10 lg:flex lg:h-screen lg:flex-col lg:px-6"}>
+    <section aria-label={title} className={embedded ? "flex flex-col rounded-xl border border-line bg-white" : "-mx-4 -my-6 px-4 py-5 sm:-mx-5 sm:-my-8 sm:px-5 lg:-mx-10 lg:mt-0 lg:flex lg:h-[calc(100vh-3.5rem)] lg:flex-col lg:px-6 lg:pt-0"}>
       <div className={embedded ? "border-b border-line px-4 pt-4 pb-3" : ""}>
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
           <div className="flex min-w-0 items-center gap-3.5">

@@ -6,8 +6,8 @@ import { useEffect, useState } from "react";
 import { Drawer, Icon } from "@/components/ui";
 
 /**
- * Customer app shell (W0). Desktop (lg, ≥1024px): the sidebar is a fixed column beside the content,
- * with no top bar (founder, 2026-12-18). Tablet and phone: a top bar with the menu button, the brand
+ * Customer app shell (W0). Desktop (lg, ≥1024px): the sidebar is a fixed column beside the content;
+ * `topBarEnd` (credits, account) sits at the top right with no bar behind it (founder, 2026-12-18). Tablet and phone: a top bar with the menu button, the brand
  * and `topBarEnd`; the same sidebar opens in a Drawer (focus trapped, Esc closes) and closes itself
  * after navigation. `sidebar` is rendered twice (desktop column, drawer), so it must not contain unique ids.
  */
@@ -44,7 +44,8 @@ export function AppShell({ sidebar, brand, topBarEnd, children }: { sidebar: Rea
         <div className="flex min-h-full flex-col gap-5">{sidebar}</div>
       </Drawer>
       <div className="flex min-w-0 flex-1 flex-col">
-        <main className="min-w-0 flex-1 px-4 py-6 sm:px-5 sm:py-8 lg:px-10">{children}</main>
+        {topBarEnd && <div className="hidden h-14 shrink-0 items-center justify-end px-10 lg:flex">{topBarEnd}</div>}
+        <main className="min-w-0 flex-1 px-4 py-6 sm:px-5 sm:py-8 lg:px-10 lg:pt-0">{children}</main>
       </div>
     </div>
   );
