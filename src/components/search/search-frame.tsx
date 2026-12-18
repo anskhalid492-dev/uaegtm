@@ -45,6 +45,15 @@ const subscribe = (l: () => void) => {
 // The server (and the first browser render) always shows the filters; the saved choice applies after.
 const snapshot = () => memory ?? (memory = readHidden());
 
+// Phones get cards, wider screens the table: only one is rendered (the server renders the table).
+const PHONE = "(max-width: 767.98px)";
+const onResize = (l: () => void) => {
+  const mq = window.matchMedia(PHONE);
+  mq.addEventListener("change", l);
+  return () => mq.removeEventListener("change", l);
+};
+const isPhone = () => window.matchMedia(PHONE).matches;
+
 export type PageNav = {
   summary: string;
   previous: { enabled: boolean; onClick: () => void };
@@ -110,6 +119,7 @@ export function SearchFrame({
 }) {
   const [open, setOpen] = useState(false);
   const hidden = useSyncExternalStore(subscribe, snapshot, () => false);
+  const phone = useSyncExternalStore(onResize, isPhone, () => false);
   // The drawer is for small screens only: close it if the window grows past the breakpoint.
   useEffect(() => {
     if (!open) return;
@@ -206,15 +216,7 @@ export function SearchFrame({
               </Notice>
             )}
             {!problem && notes}
-            {!problem &&
-              (cards ? (
-                <>
-                  <div className="hidden md:block">{children}</div>
-                  <div className="md:hidden">{cards}</div>
-                </>
-              ) : (
-                children
-              ))}
+            {!problem && (cards && phone ? cards : children)}
           </div>
 
           {!problem && showPager && (

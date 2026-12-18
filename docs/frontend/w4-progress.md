@@ -22,3 +22,15 @@ Delivered together: People search is the first page on the shared foundation, so
 **Server changes:** none.
 
 **Tests:** `e2e/w4.spec.ts` W4.0 (global search and `/`, scope, URL; balance; group open/close and summary; Hide filters remembered; selection bar; tablet and phone search button and filters drawer; no sideways scroll; axe) and W4.1 (25 rows, named icons, no contact values in the page, no reveal control while reveals are off, keyboard: Tab to a row's box, Space selects, Tab to the name; tablet scrolls inside the table; phone cards with selection; axe at three widths). Older tests updated for the new layout: balance now in the top bar, collapsed filter groups opened before use, pager text "1–25 of …". `npm run check` 510 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 60 passed.
+
+## W4.2 Company search (2026-12-18)
+
+**Built**
+- Companies on the dense table: Company, Domain, Industry, Employees, Size, Headquarters, **People** (a link that opens People search filtered to the company, named "N people at …"), **On file** (website, general email, LinkedIn page, main phone), and **Contact**: a per-row Reveal menu (general email, main phone, both) through the existing quote → confirm, shown only when reveals are on and the member may spend credits.
+- Phones: company cards (domain and industry, headcount and headquarters, on-file icons, a "N people" link).
+- Phones and wider screens now render **only one** of cards or table (a width check, not CSS hiding), so there are never two copies of the same controls.
+- The loading placeholder sits under the table instead of as empty table rows, so nothing can read a half-loaded table (this fixed the timing failure GitHub's browser tests hit on `f7784f4`).
+
+**Server changes:** none.
+
+**Tests:** `e2e/w4.spec.ts` W4.2 (column headers exactly the supported fields, 4 named on-file icons, the people link opens People filtered by the company with the company chip, range filters open on demand, cards on phones, no sideways scroll, axe at three widths). W2.3 reads the People column at its new position. `npm run check` 510 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 61 passed.

@@ -16,6 +16,7 @@ export const PEOPLE_AVAILABILITY = (flags: string[]): Availability[] => [
 
 export const COMPANY_AVAILABILITY = (flags: string[]): Availability[] => [
   { key: "website", label: "website", icon: Globe, on: flags.includes("website") },
+  { key: "generic_email", label: "general email", icon: Mail, on: flags.includes("generic_email") },
   { key: "linkedin", label: "LinkedIn page", icon: ContactRound, on: flags.includes("linkedin") },
   { key: "phone", label: "main phone", icon: Phone, on: flags.includes("phone") },
 ];

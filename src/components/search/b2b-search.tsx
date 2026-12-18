@@ -10,9 +10,9 @@ import { useMemo, useState } from "react";
 import { BulkBar } from "@/components/app/bulk-bar";
 import { ExportButton } from "@/components/b2b/export";
 import { AddToList, type ListOption } from "@/components/lists/list-controls";
-import { DataTable, FilterChip, Notice, type Column } from "@/components/ui";
+import { FilterChip, Notice } from "@/components/ui";
 import { BulkReveal, RowReveal } from "@/components/b2b/reveal";
-import { AvailabilityIcons, PEOPLE_AVAILABILITY } from "./availability";
+import { AvailabilityIcons, COMPANY_AVAILABILITY, PEOPLE_AVAILABILITY } from "./availability";
 import { ResultCard, ResultCards } from "./result-cards";
 import { Cell, ResultsTable, type ResultColumn } from "./results-table";
 import { FUNCTIONS, SENIORITY, SIZE_BANDS } from "@/lib/b2b/labels";
@@ -312,40 +312,53 @@ export function B2BSearch({
       }
     />
   );
-  const companyColumns: Column<CompanyHit>[] = [
-    {
-      key: "name",
-      header: "Company",
-      render: (h) => (
-        <Link href={`/app/companies/${h.id}`} className="font-medium text-brand-green hover:underline">
-          {h.name}
-        </Link>
-      ),
-    },
-    { key: "domain", header: "Domain", render: (h) => h.domain ?? "—" },
-    {
-      key: "industry",
-      header: "Industry",
-      render: (h) => (h.industry ? capital(h.industry) : "—"),
-    },
-    {
-      key: "employees",
-      header: "Employees",
-      align: "right",
-      render: (h) => (h.employees !== null ? h.employees.toLocaleString("en-US") : "—"),
-    },
-    {
-      key: "hq",
-      header: "Headquarters",
-      render: (h) => emirateName(h.hqEmirate) ?? (h.hqCountry ? country(h.hqCountry) : "—"),
-    },
-    {
-      key: "people",
-      header: "People",
-      align: "right",
-      render: (h) => h.people.toLocaleString("en-US"),
-    },
+  const size = (v: string | null) => (v ? (SIZE_BANDS.find((o) => o.id === v)?.label ?? v) : "—");
+  const companyFlags = (h: CompanyHit) => COMPANY_AVAILABILITY(h.flags);
+  const peopleAt = (h: CompanyHit) =>
+    h.people > 0 ? (
+      <Link href={`/app/people?company=${h.id}`} className="hover:underline" aria-label={`${h.people.toLocaleString("en-US")} people at ${h.name}`}>
+        {h.people.toLocaleString("en-US")}
+      </Link>
+    ) : (
+      "0"
+    );
+  const companyReveal = (h: CompanyHit) => <RowReveal workspaceId={workspaceId} kind="companies" refId={`b2b:${h.id}`} name={h.name} email={h.flags.includes("generic_email")} phone={h.flags.includes("phone")} />;
+  const companyColumns: ResultColumn<CompanyHit>[] = [
+    { key: "name", header: "Company", width: "13rem", render: (h) => nameLink(`/app/companies/${h.id}`, h.name) },
+    { key: "domain", header: "Domain", render: (h) => <Cell title={h.domain}>{h.domain ?? "—"}</Cell> },
+    { key: "industry", header: "Industry", width: "10rem", render: (h) => <Cell title={h.industry ? capital(h.industry) : null}>{h.industry ? capital(h.industry) : "—"}</Cell> },
+    { key: "employees", header: "Employees", align: "right", render: (h) => (h.employees !== null ? h.employees.toLocaleString("en-US") : "—") },
+    { key: "size", header: "Size", render: (h) => size(h.sizeBand) },
+    { key: "hq", header: "Headquarters", render: (h) => location(h.hqEmirate, h.hqCountry) },
+    { key: "people", header: "People", align: "right", render: peopleAt },
+    { key: "flags", header: "On file", render: (h) => <AvailabilityIcons items={companyFlags(h)} /> },
+    ...(canReveal ? [{ key: "actions", header: "Contact", render: companyReveal }] : []),
   ];
+  const companyCard = (h: CompanyHit) => (
+    <ResultCard
+      key={h.id}
+      selected={selected.has(h.id)}
+      onSelect={(on) => toggleOne(h.id, on)}
+      selectLabel={`Select ${h.name}`}
+      title={nameLink(`/app/companies/${h.id}`, h.name)}
+      lines={[[h.domain, h.industry ? capital(h.industry) : null].filter(Boolean).join(" · ") || null, [h.employees !== null ? `${h.employees.toLocaleString("en-US")} employees` : null, location(h.hqEmirate, h.hqCountry)].filter((x) => x && x !== "—").join(" · ") || null]}
+      footer={
+        <>
+          <AvailabilityIcons items={companyFlags(h)} />
+          <span className="flex items-center gap-3 text-sm">
+            {h.people > 0 ? (
+              <Link href={`/app/people?company=${h.id}`} className="underline underline-offset-4">
+                {h.people.toLocaleString("en-US")} {h.people === 1 ? "person" : "people"}
+              </Link>
+            ) : (
+              <span className="text-muted">No people yet</span>
+            )}
+            {canReveal && companyReveal(h)}
+          </span>
+        </>
+      }
+    />
+  );
 
   const items = s.page?.items ?? [];
   const start = (s.pageNumber - 1) * PAGE_SIZE + 1;
@@ -360,7 +373,11 @@ export function B2BSearch({
           <ResultCards label="People matching the search" loading={s.loading} count={items.length} empty={filtered ? { title: "No people match", body: "Remove a filter or try other keywords." } : { title: "No people published yet", body: "People appear here once UAEGTM publishes them." }}>
             {(items as PersonHit[]).map(personCard)}
           </ResultCards>
-        ) : undefined
+        ) : (
+          <ResultCards label="Companies matching the search" loading={s.loading} count={items.length} empty={filtered ? { title: "No companies match", body: "Remove a filter or try other keywords." } : { title: "No companies published yet", body: "Companies appear here once UAEGTM publishes them." }}>
+            {(items as CompanyHit[]).map(companyCard)}
+          </ResultCards>
+        )
       }
       title={people ? "Find people" : "Find companies"}
       description={
@@ -446,28 +463,14 @@ export function B2BSearch({
           empty={filtered ? { title: "No people match", body: "Remove a filter or try other keywords." } : { title: "No people published yet", body: "People appear here once UAEGTM publishes them." }}
         />
       ) : (
-        <DataTable<CompanyHit>
+        <ResultsTable<CompanyHit>
           caption="Companies matching the search"
           columns={companyColumns}
           rows={items as CompanyHit[]}
           rowKey={(h) => h.id}
-          selection={{
-            selected,
-            onChange: setSelected,
-            label: (h) => `Select ${h.name}`,
-          }}
-          state={s.loading ? { kind: "loading" } : { kind: "ready" }}
-          empty={
-            filtered
-              ? {
-                  title: "No companies match",
-                  body: "Remove a filter or try other keywords.",
-                }
-              : {
-                  title: "No companies published yet",
-                  body: "Companies appear here once UAEGTM publishes them.",
-                }
-          }
+          selection={{ selected, onChange: setSelected, label: (h) => `Select ${h.name}` }}
+          loading={s.loading}
+          empty={filtered ? { title: "No companies match", body: "Remove a filter or try other keywords." } : { title: "No companies published yet", body: "Companies appear here once UAEGTM publishes them." }}
         />
       )}
     </SearchFrame>

@@ -148,3 +148,50 @@ test("W4.1 People search: dense table, availability icons, row reveal through th
   await shot(page, "people-mobile");
   await shot(page, "people-mobile-full", true);
 });
+
+test("W4.2 Company search: dense table, availability icons, people link, phone cards, every size", async ({ page }) => {
+  test.setTimeout(180_000);
+  await newCustomer(page, "w4.companies@example.com", "Cyrus Companies", "W4 Companies Co");
+  await page.setViewportSize(SIZES.desktop);
+  await page.goto("/app/companies");
+  await settled(page);
+  await expect(page.getByRole("heading", { level: 1, name: "Find companies" })).toBeVisible();
+  const table = page.getByRole("table", { name: "Companies matching the search" });
+  await expect(table.locator("tbody tr")).toHaveCount(25);
+  await expect(table.getByRole("columnheader")).toHaveText(["Select all on this page", "Company", "Domain", "Industry", "Employees", "Size", "Headquarters", "People", "On file"].map((h) => new RegExp(h === "Select all on this page" ? "^$" : `^${h}$`)));
+  const first = table.locator("tbody tr").first();
+  await expect(first.getByRole("list", { name: "On file" }).getByRole("img")).toHaveCount(4);
+  // "People" opens People search filtered by this company.
+  const people = first.getByRole("link", { name: / people at / });
+  if (await people.count()) {
+    const name = (await first.getByRole("link").first().textContent())!.trim();
+    await people.click();
+    await expect(page).toHaveURL(/\/app\/people\?company=co_[a-f0-9]{24}/);
+    await expect(page.getByRole("group", { name: "Active filters" }).getByText(`Company: ${name}`)).toBeVisible();
+    await page.goBack();
+    await settled(page);
+  }
+  // Ranges start closed; a closed range group says nothing is set; opening it shows the inputs.
+  const filters = page.getByRole("complementary", { name: "Filters" });
+  await filters.getByRole("group", { name: "Employees" }).getByRole("button", { name: /^Employees/ }).click();
+  await expect(filters.getByLabel("Employees: from")).toBeVisible();
+  await axeClean(page);
+  await shot(page, "companies-desktop");
+
+  await page.setViewportSize(SIZES.tablet);
+  await page.reload();
+  await settled(page);
+  await noSideScroll(page);
+  await axeClean(page);
+  await shot(page, "companies-tablet");
+
+  await page.setViewportSize(SIZES.mobile);
+  await page.reload();
+  await settled(page);
+  await expect(table).toBeHidden();
+  const cards = page.getByRole("list", { name: "Companies matching the search" });
+  await expect(cards.getByRole("checkbox")).toHaveCount(25);
+  await noSideScroll(page);
+  await axeClean(page);
+  await shot(page, "companies-mobile");
+});

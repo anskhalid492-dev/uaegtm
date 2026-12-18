@@ -87,18 +87,7 @@ export function ResultsTable<T>({
           </tr>
         </thead>
         <tbody>
-          {loading && rows.length === 0 ? (
-            Array.from({ length: 8 }, (_, r) => (
-              <tr key={r}>
-                {selection && <td className="border-b border-line px-3 py-2.5" />}
-                {columns.map((c) => (
-                  <td key={c.key} className="border-b border-line px-3 py-2.5">
-                    <Skeleton className="h-4 w-3/4" />
-                  </td>
-                ))}
-              </tr>
-            ))
-          ) : rows.length === 0 ? (
+          {loading && rows.length === 0 ? null          : rows.length === 0 ? (
             <tr>
               <td colSpan={columns.length + (selection ? 1 : 0)}>
                 <EmptyState title={empty.title} body={empty.body} />
@@ -147,6 +136,14 @@ export function ResultsTable<T>({
           )}
         </tbody>
       </table>
+      {loading && rows.length === 0 && (
+        // Placeholder lines while the first results load (outside the table, so no fake rows exist).
+        <div role="status" aria-label="Loading results" className="space-y-3 px-3 py-3">
+          {Array.from({ length: 8 }, (_, r) => (
+            <Skeleton key={r} className="h-4 w-full" />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
