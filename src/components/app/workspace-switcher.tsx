@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { cx, Notice, Spinner } from "@/components/ui";
 import { act } from "./act";
+import { SkylineArt } from "./skyline-art";
 
 export type SwitcherWorkspace = { id: string; name: string; initials: string; role: string; suspended: boolean };
 
@@ -56,14 +57,15 @@ export function WorkspaceSwitcher({ current, all, canCreate }: { current: Switch
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center gap-2.5 rounded border border-line bg-white px-2.5 py-2 text-start hover:border-line-strong focus-visible:outline-2 focus-visible:outline-brand-green"
+        className="relative flex w-full items-center gap-3 overflow-hidden rounded-lg border border-[#dceee3] bg-[linear-gradient(100deg,#fff_40%,#f2f8f4)] p-3 text-start hover:border-[#b9d8c5] focus-visible:outline-2 focus-visible:outline-brand-green"
       >
-        <WorkspaceAvatar initials={current.initials} />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium">{current.name}</span>
-          <span className="block text-xs text-muted">{current.role}</span>
+        <SkylineArt className="absolute bottom-0 end-9 h-10 w-28 text-[#7cc29a] opacity-70" />
+        <WorkspaceAvatar initials={current.initials} className="relative h-10 w-10 rounded-md bg-[#0b5d2e] text-sm" />
+        <span className="relative min-w-0 flex-1">
+          <span className="block truncate text-[15px] font-semibold leading-tight">{current.name}</span>
+          <span className="block text-[13px] text-muted">{current.role}</span>
         </span>
-        <svg aria-hidden viewBox="0 0 16 16" className="h-4 w-4 text-muted">
+        <svg aria-hidden viewBox="0 0 16 16" className="relative h-4 w-4 text-muted">
           <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" />
         </svg>
         <span className="sr-only">Switch workspace</span>

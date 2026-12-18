@@ -61,7 +61,7 @@ test("W2.0 navigation: grouped sections with icons, current page marked, at ever
     await page.goto("/app/companies");
     await page.getByRole("button", { name: "Open navigation" }).click();
     const drawer = page.getByRole("dialog", { name: "Navigation" });
-    await expect(drawer.getByRole("group", { name: "Search" }).getByRole("link", { name: "Companies" })).toHaveAttribute("aria-current", "page");
+    await expect(drawer.getByRole("group", { name: "Search & discover" }).getByRole("link", { name: "Companies" })).toHaveAttribute("aria-current", "page");
     await axeClean(page);
     await shot(page, `nav-${size}`, false);
     await page.keyboard.press("Escape");

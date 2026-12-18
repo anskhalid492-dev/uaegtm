@@ -50,7 +50,7 @@ export function AppShell({
 
   return (
     <div className="min-h-screen bg-white lg:flex">
-      <aside aria-label="Product navigation" className="hidden shrink-0 flex-col gap-5 border-e border-line bg-surface px-4 py-5 lg:flex lg:min-h-screen lg:w-64">
+      <aside aria-label="Product navigation" className="hidden shrink-0 flex-col gap-5 overflow-y-auto border-e border-line bg-[linear-gradient(#fbfcfb,#f6f8f7)] px-4 pt-5 lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[264px]">
         {sidebar}
       </aside>
       <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line bg-white px-3 lg:hidden">
@@ -81,9 +81,9 @@ export function AppShell({
       </Drawer>
       <div className="flex min-w-0 flex-1 flex-col">
         {search && (
-          <div className="sticky top-0 z-20 hidden h-14 items-center gap-4 border-b border-line bg-white px-6 lg:flex">
-            <div className="w-full max-w-xl">{search}</div>
-            <div className="ms-auto">{topBarEnd}</div>
+          <div className="sticky top-0 z-20 hidden h-[68px] grid-cols-[minmax(210px,1fr)_minmax(0,620px)_minmax(210px,1fr)] items-center gap-4 border-b border-line bg-white/95 px-6 backdrop-blur lg:grid">
+            <div className="col-start-2">{search}</div>
+            <div className="col-start-3 flex justify-end">{topBarEnd}</div>
           </div>
         )}
         <main className="min-w-0 flex-1 px-4 py-6 sm:px-5 sm:py-8 lg:px-10">{children}</main>

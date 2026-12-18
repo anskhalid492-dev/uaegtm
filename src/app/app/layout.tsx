@@ -12,6 +12,7 @@ import { canCreateWorkspace } from "@/lib/workspaces/access";
 import { can } from "@/lib/workspaces/authz";
 import { initials, ROLE_LABELS, type Workspace, type Role } from "@/lib/workspaces/model";
 import { requireWorkspacePage } from "@/lib/workspaces/server";
+import { SkylineArt } from "@/components/app/skyline-art";
 import { SignOutButton } from "./sign-out-button";
 
 export const dynamic = "force-dynamic";
@@ -38,49 +39,50 @@ export default async function CustomerLayout({ children }: { children: React.Rea
       </Link>
       <WorkspaceSwitcher current={current} all={all} canCreate={canCreate} />
       {resolved.kind === "ok" && (
-        <nav className="flex flex-col gap-4" aria-label="Workspace">
-          <NavItem href="/app" exact icon={<Icon icon={House} />}>
+        <nav className="flex flex-col gap-3" aria-label="Workspace">
+          <NavItem tone="app" href="/app" exact icon={<Icon icon={House} />}>
             Home
           </NavItem>
-          <NavGroup label="Search">
-            <NavItem href="/app/people" icon={<Icon icon={Users} />}>
+          <NavGroup label="Search &amp; discover">
+            <NavItem tone="app" href="/app/people" icon={<Icon icon={Users} />}>
               People
             </NavItem>
-            <NavItem href="/app/companies" icon={<Icon icon={Building2} />}>
+            <NavItem tone="app" href="/app/companies" icon={<Icon icon={Building2} />}>
               Companies
             </NavItem>
-            <NavItem href="/app/search" icon={<Icon icon={Store} />}>
+            <NavItem tone="app" href="/app/search" icon={<Icon icon={Store} />}>
               Local businesses
             </NavItem>
           </NavGroup>
           <NavGroup label="Your work">
-            <NavItem href="/app/lists" icon={<Icon icon={List} />}>
+            <NavItem tone="app" href="/app/lists" icon={<Icon icon={List} />}>
               Lists
             </NavItem>
             {role && can(role, "exports.create") && (
-              <NavItem href="/app/exports" icon={<Icon icon={Download} />}>
+              <NavItem tone="app" href="/app/exports" icon={<Icon icon={Download} />}>
                 Exports
               </NavItem>
             )}
           </NavGroup>
           <NavGroup label="Workspace">
             {role && can(role, "credits.view") && (
-              <NavItem href="/app/credits" icon={<Icon icon={Coins} />}>
+              <NavItem tone="app" href="/app/credits" icon={<Icon icon={Coins} />}>
                 Credits &amp; usage
               </NavItem>
             )}
             {role && can(role, "members.view") && (
-              <NavItem href="/app/settings/team" icon={<Icon icon={UsersRound} />}>
+              <NavItem tone="app" href="/app/settings/team" icon={<Icon icon={UsersRound} />}>
                 Team
               </NavItem>
             )}
-            <NavItem href="/app/settings" exact icon={<Icon icon={Settings} />}>
+            <NavItem tone="app" href="/app/settings" exact icon={<Icon icon={Settings} />}>
               Settings
             </NavItem>
           </NavGroup>
         </nav>
       )}
-      <div className="mt-auto space-y-2 border-t border-line pt-4">
+      <SkylineArt className="mt-auto h-14 w-full shrink-0 text-[#9fd3b4]" />
+      <div className="-mx-4 -mt-5 space-y-2 border-t border-line px-4 pb-5 pt-4">
         <p className="truncate text-sm font-medium" title={session.user.email}>
           {session.user.name}
         </p>
@@ -109,7 +111,7 @@ export default async function CustomerLayout({ children }: { children: React.Rea
           {credits && (
             <Link
               href="/app/credits"
-              className="flex h-10 items-center gap-2 rounded bg-brand-green-tint px-3 text-sm font-semibold text-brand-green-hover hover:bg-[#d8ecdf]"
+              className="flex h-10 items-center gap-2 rounded-lg bg-brand-green-tint px-3.5 text-sm font-semibold text-brand-green-hover hover:bg-[#d8ecdf]"
               aria-label={`${credits.available.toLocaleString("en-US")} ${credits.available === 1 ? "credit" : "credits"} available${credits.reserved > 0 ? `, ${credits.reserved.toLocaleString("en-US")} reserved` : ""}`}
             >
               <Icon icon={Gem} className="h-[18px] w-[18px] text-brand-green" />
@@ -120,7 +122,7 @@ export default async function CustomerLayout({ children }: { children: React.Rea
               {credits.reserved > 0 && <span className="hidden text-xs font-normal text-muted xl:inline">+{credits.reserved.toLocaleString("en-US")} reserved</span>}
             </Link>
           )}
-          <Link href="/app/account" className="hidden h-10 items-center gap-2 rounded pe-2 ps-1 text-sm font-semibold hover:bg-surface sm:flex">
+          <Link href="/app/account" className="hidden h-10 items-center gap-2 rounded-lg pe-2 ps-1 text-sm font-semibold hover:bg-surface sm:flex">
             <span aria-hidden className="grid h-8 w-8 place-items-center rounded-full bg-brand-green text-sm font-semibold text-white">
               {(session.user.name?.trim()[0] ?? "?").toUpperCase()}
             </span>
@@ -154,7 +156,7 @@ function NavGroup({ label, children }: { label: string; children: React.ReactNod
   const id = `nav-${label.toLowerCase().replace(/\W+/g, "-")}`;
   return (
     <div role="group" aria-labelledby={id} className="flex flex-col gap-0.5">
-      <p id={id} className="px-2.5 pb-1 text-xs font-medium text-muted">
+      <p id={id} className="px-3 pb-1 pt-1 text-[11.5px] font-semibold uppercase tracking-[0.06em] text-[#6b746f]">
         {label}
       </p>
       {children}

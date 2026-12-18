@@ -14,19 +14,19 @@ const SCOPES = [
     id: "people",
     label: "People",
     path: "/app/people",
-    placeholder: "Search people by name or job title",
+    placeholder: "Search people",
   },
   {
     id: "companies",
     label: "Companies",
     path: "/app/companies",
-    placeholder: "Search companies by name or domain",
+    placeholder: "Search companies",
   },
   {
     id: "local",
     label: "Local businesses",
     path: "/app/search",
-    placeholder: "Search local businesses by name",
+    placeholder: "Search local businesses",
   },
 ] as const;
 type Scope = (typeof SCOPES)[number]["id"];
@@ -66,7 +66,7 @@ export function GlobalSearch({ className }: { className?: string }) {
     <form
       role="search"
       aria-label="Search UAEGTM"
-      className={cx("flex h-9 min-w-0 items-center rounded border border-line-strong bg-white focus-within:border-ink", className)}
+      className={cx("flex h-11 min-w-0 items-center rounded-[10px] border border-line-strong bg-white shadow-[0_1px_2px_rgb(23_23_23/0.04),0_8px_20px_-14px_rgb(23_23_23/0.25)] focus-within:border-brand-green focus-within:shadow-[0_0_0_3px_rgb(0_132_61/0.14)]", className)}
       onSubmit={(e) => {
         e.preventDefault();
         const q = text.trim();
@@ -81,7 +81,7 @@ export function GlobalSearch({ className }: { className?: string }) {
         id={`${id}-scope`}
         value={scope}
         onChange={(e) => setScope(e.target.value as Scope)}
-        className="h-full shrink-0 rounded-s border-e border-line bg-surface ps-2.5 pe-1 text-sm font-medium text-ink outline-none"
+        className="h-full shrink-0 rounded-s-[10px] border-e border-line bg-white ps-3.5 pe-2 text-sm font-semibold text-ink outline-none"
       >
         {SCOPES.map((s) => (
           <option key={s.id} value={s.id}>
@@ -89,7 +89,7 @@ export function GlobalSearch({ className }: { className?: string }) {
           </option>
         ))}
       </select>
-      <Icon icon={Search} className="ms-2.5 shrink-0 text-muted" />
+      <Icon icon={Search} className="ms-3 shrink-0 text-muted" />
       <input
         ref={input}
         type="search"
@@ -97,9 +97,9 @@ export function GlobalSearch({ className }: { className?: string }) {
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder={current.placeholder}
-        className="h-full min-w-0 flex-1 bg-transparent px-2 text-sm text-ink outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
+        className="h-full min-w-0 flex-1 bg-transparent px-2.5 text-[15px] text-ink outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
       />
-      <kbd aria-hidden="true" className="me-2 hidden rounded border border-line px-1.5 font-mono text-xs text-muted lg:inline">
+      <kbd aria-hidden="true" className="me-2.5 hidden rounded-[5px] border border-line-strong px-1.5 font-mono text-xs text-muted lg:inline">
         /
       </kbd>
     </form>
