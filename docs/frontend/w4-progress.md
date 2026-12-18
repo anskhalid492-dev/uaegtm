@@ -47,3 +47,15 @@ Delivered together: People search is the first page on the shared foundation, so
 **Limitation:** synthetic local data is never published to customers, so in test environments the page shows its empty and filtered-empty states; the table with rows uses the same component as People and Companies.
 
 **Tests:** `e2e/w4.spec.ts` W4.3 (headers are the supported fields, empty and filtered states, no Reveal or Export anywhere, all 13 channels, axe and no sideways scroll at three widths). `npm run check` 510 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 62 passed.
+
+## W4.4 Contact profile (2026-12-18)
+
+**Built**
+- Header: initials block, name, "Job title at **Company**" (the company links to its profile), seniority / function / location chips, Save.
+- **Contact details first** in the main column (before Profile): each row with an icon (work or personal email, direct phone, LinkedIn profile, company switchboard), masked values from the server, a per-field Reveal when reveals are on (same preview → quote → confirm), or "Locked" / "On file · locked". The panel says the cost is shown first and nothing is charged until confirmed.
+- Email status line: "as reported by the source … That is the source's claim; we haven't verified it."
+- Side column: Lists, then the Company card. Earlier roles and other people at the company stay in the main column.
+
+**Server changes:** none. Masking, unlock state and the reveal gate still come from the server (`ContactPanelFields`).
+
+**Tests:** `e2e/w4.spec.ts` W4.4 (Contact details before Profile, no full mailbox in the page, no Reveal while reveals are off, header company link, axe and no sideways scroll at three widths). `npm run check` 510 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 63 passed.

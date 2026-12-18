@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { act } from "@/components/app/act";
 import { CreditQuote, type CreditQuoteData } from "@/components/app/credit-quote";
-import { LockKeyhole } from "lucide-react";
+import { LockKeyhole, Mail, Phone } from "lucide-react";
 import { Button, ConfirmDialog, CopyValue, Icon, Menu, Notice, StatusBadge, useToast } from "@/components/ui";
 
 type Quote = CreditQuoteData & { records: number; unavailable: number; restrictedFields: number };
@@ -107,6 +107,7 @@ const resultText = (r: { unlocked: number; charged: number }) => `Revealed ${n(r
 
 /** A profile's contact fields: masked until unlocked (by the server), then the value with a copy button. */
 export function ContactFields({ workspaceId, refId, views, enabled, labels }: { workspaceId: string; refId: string; views: FieldView[]; enabled: boolean; labels: Record<string, string> }) {
+  const FIELD_ICON = { email: Mail, phone: Phone } as const;
   const router = useRouter();
   const { toast } = useToast();
   const [field, setField] = useState<string | null>(null);
@@ -116,8 +117,11 @@ export function ContactFields({ workspaceId, refId, views, enabled, labels }: { 
       {views.length === 0 && <p className="text-sm text-muted">No email or phone on file.</p>}
       <ul className="divide-y divide-line text-sm">
         {views.map((v) => (
-          <li key={v.field} className="flex flex-wrap items-center justify-between gap-2 py-2">
-            <span className="text-muted">{labels[v.field] ?? v.field}</span>
+          <li key={v.field} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+            <span className="flex items-center gap-2 text-muted">
+              <Icon icon={FIELD_ICON[v.field]} />
+              {labels[v.field] ?? v.field}
+            </span>
             {v.state === "unlocked" ? (
               <CopyValue value={v.value} label={`Copy ${(labels[v.field] ?? v.field).toLowerCase()}`} />
             ) : (

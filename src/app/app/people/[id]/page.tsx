@@ -10,7 +10,9 @@ import { DetailLayout } from "@/components/patterns";
 import { Panel } from "@/components/ui";
 import { loadProfile } from "@/lib/b2b/profile-load";
 import { listContext } from "@/lib/lists/service";
+import { initials } from "@/lib/workspaces/model";
 import { requireActiveWorkspacePage } from "@/lib/workspaces/server";
+import { ContactRound, Mail, Phone, PhoneCall } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Contact · UAEGTM" };
@@ -35,42 +37,31 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
         <RecordHeader
           crumbs={[{ label: "People", href: "/app/people" }, { label: p.name }]}
           title={p.name}
-          subtitle={[p.title, p.company?.name].filter(Boolean).join(" at ") || null}
+          avatar={initials(p.name)}
+          subtitle={
+            p.title || p.company ? (
+              <>
+                {p.title}
+                {p.title && p.company && " at "}
+                {p.company && (
+                  <Link href={`/app/companies/${p.company.id}`} className="font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink">
+                    {p.company.name}
+                  </Link>
+                )}
+              </>
+            ) : null
+          }
           facts={[seniorityLabel(p.seniority.value), functionLabel(p.function.value), place || null]}
           actions={<SaveButton workspaceId={ws} refId={ref} saved={lists.saved} />}
         />
       }
       aside={
         <>
-          <Panel title="Contact details" description="Shown partly hidden until your workspace unlocks them.">
-            <ContactPanelFields
-              core={core}
-              workspaceId={ws}
-              refId={ref}
-              labels={{ email: p.onFile.personalEmail && !p.onFile.workEmail ? "Personal email" : "Work email", phone: "Direct phone" }}
-              fallback={
-                <OnFileList
-                  items={[
-                    ["Work email", p.onFile.workEmail],
-                    ["Personal email", p.onFile.personalEmail],
-                    ["Direct phone", p.onFile.directPhone],
-                  ]}
-                />
-              }
-            />
-            <OnFileList
-              items={[
-                ["LinkedIn profile", p.onFile.linkedin],
-                ["Company phone (switchboard)", p.onFile.companyPhone],
-              ]}
-            />
-            {p.emailStatusSource && <p className="mt-3 text-xs text-muted">The source reported this email as &ldquo;{p.emailStatusSource}&rdquo;. That is the source&rsquo;s claim; we haven&rsquo;t verified it.</p>}
-          </Panel>
           <ProfileLists workspaceId={ws} refId={ref} kind="people" inLists={lists.inLists} options={lists.options} />
           {p.company && (
             <Panel title="Company">
               <p className="mb-3 text-sm">
-                <Link href={`/app/companies/${p.company.id}`} className="font-medium text-brand-green hover:underline">
+                <Link href={`/app/companies/${p.company.id}`} className="font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink">
                   {p.company.name}
                 </Link>
               </p>
@@ -87,6 +78,34 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
         </>
       }
     >
+      <Panel title="Contact details" description="Values stay partly hidden until your workspace reveals them. You see the cost first; nothing is charged until you confirm.">
+        <ContactPanelFields
+          core={core}
+          workspaceId={ws}
+          refId={ref}
+          labels={{ email: p.onFile.personalEmail && !p.onFile.workEmail ? "Personal email" : "Work email", phone: "Direct phone" }}
+          fallback={
+            <OnFileList
+              items={[
+                ["Work email", p.onFile.workEmail, Mail],
+                ["Personal email", p.onFile.personalEmail, Mail],
+                ["Direct phone", p.onFile.directPhone, Phone],
+              ]}
+            />
+          }
+        />
+        <OnFileList
+          items={[
+            ["LinkedIn profile", p.onFile.linkedin, ContactRound],
+            ["Company phone (switchboard)", p.onFile.companyPhone, PhoneCall],
+          ]}
+        />
+        {p.emailStatusSource && (
+          <p className="mt-3 text-xs text-muted">
+            Email status, as reported by the source: &ldquo;{p.emailStatusSource}&rdquo;. That is the source&rsquo;s claim; we haven&rsquo;t verified it.
+          </p>
+        )}
+      </Panel>
       <Panel title="Profile">
         <Facts
           rows={[
@@ -127,7 +146,12 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
       )}
       {p.company && (
         <Panel title={`Other people at ${p.company.name}`}>
-          <PeopleList people={p.colleagues} total={p.colleaguesTotal} empty="No other published people at this company." searchHref={p.colleaguesTotal > 0 ? `/app/people?company=${p.company.id}` : undefined} />
+          <PeopleList
+            people={p.colleagues}
+            total={p.colleaguesTotal}
+            empty="No other published people at this company."
+            searchHref={p.colleaguesTotal > 0 ? `/app/people?company=${p.company.id}` : undefined}
+          />
         </Panel>
       )}
     </DetailLayout>

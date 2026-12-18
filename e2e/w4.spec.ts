@@ -229,3 +229,38 @@ test("W4.3 Local business search: same workspace, no reveal or export, empty and
     await shot(page, `local-${size}`);
   }
 });
+
+test("W4.4 Contact profile: contact details first, masked until revealed, company link, every size", async ({ page }) => {
+  test.setTimeout(150_000);
+  await newCustomer(page, "w4.contact@example.com", "Cara Contact", "W4 Contact Co");
+  await page.setViewportSize(SIZES.desktop);
+  await page.goto("/app/people");
+  await settled(page);
+  const row = page.getByRole("table", { name: "People matching the search" }).locator("tbody tr").first();
+  const name = (await row.getByRole("link").first().textContent())!.trim();
+  await row.getByRole("link").first().click();
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  const main = page.getByRole("main");
+  // Contact details come first in the main column, before the profile facts.
+  const headings = await main.getByRole("heading", { level: 2 }).allTextContents();
+  expect(headings.indexOf("Contact details")).toBeLessThan(headings.indexOf("Profile"));
+  expect(headings.indexOf("Contact details")).toBeGreaterThanOrEqual(0);
+  const contact = page.locator("section", { has: page.getByRole("heading", { name: "Contact details" }) });
+  await expect(contact).toContainText("nothing is charged until you confirm");
+  // Values stay masked (no full mailbox in the page) and reveals are off here: no Reveal button.
+  expect(await page.content()).not.toMatch(/[A-Za-z0-9._%+-]@(?:mail\.)?co\d+\.example/);
+  await expect(contact.getByRole("button", { name: "Reveal" })).toHaveCount(0);
+  // The company in the header links to its profile.
+  const header = main.locator("header").first();
+  const company = header.getByRole("link").filter({ hasNotText: "People" });
+  if (await company.count()) await expect(company.first()).toHaveAttribute("href", /\/app\/companies\/co_/);
+  await axeClean(page);
+  await shot(page, "contact-desktop", true);
+  for (const size of ["tablet", "mobile"] as const) {
+    await page.setViewportSize(SIZES[size]);
+    await page.reload();
+    await noSideScroll(page);
+    await axeClean(page);
+    await shot(page, `contact-${size}`, true);
+  }
+});

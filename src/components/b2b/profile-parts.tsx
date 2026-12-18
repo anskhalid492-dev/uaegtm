@@ -1,6 +1,7 @@
 // Small presentational pieces shared by the contact and company profiles.
 import Link from "next/link";
-import { DescriptionList, EmptyState, StatusBadge } from "@/components/ui";
+import type { LucideIcon } from "lucide-react";
+import { DescriptionList, EmptyState, Icon, StatusBadge } from "@/components/ui";
 import { FUNCTIONS, SENIORITY } from "@/lib/b2b/labels";
 import type { Derived, PersonRef } from "@/lib/b2b/profiles";
 
@@ -33,12 +34,15 @@ export function DerivedValue({ d, label }: { d: Derived; label: string | null })
 }
 
 /** Contact details: only whether each kind is on file. Values stay locked (reveals are not available yet). */
-export function OnFileList({ items }: { items: [string, boolean][] }) {
+export function OnFileList({ items }: { items: [string, boolean, LucideIcon?][] }) {
   return (
     <ul className="divide-y divide-line text-sm">
-      {items.map(([label, on]) => (
-        <li key={label} className="flex items-center justify-between gap-3 py-2">
-          <span>{label}</span>
+      {items.map(([label, on, icon]) => (
+        <li key={label} className="flex items-center justify-between gap-3 py-2.5">
+          <span className="flex items-center gap-2">
+            {icon && <Icon icon={icon} className="text-muted" />}
+            {label}
+          </span>
           {on ? <StatusBadge tone="neutral">On file · locked</StatusBadge> : <span className="text-muted">Not on file</span>}
         </li>
       ))}
