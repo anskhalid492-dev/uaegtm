@@ -295,3 +295,27 @@ test("W4.5 Company profile: summary figures, contact details first, about and li
     await shot(page, `company-${size}`, true);
   }
 });
+
+test("W4.6 remaining pages in the same visual language: home, lists, exports, credits, team, settings at every size", async ({ page }) => {
+  test.setTimeout(240_000);
+  await newCustomer(page, "w4.pages@example.com", "Pam Pages", "W4 Pages Co");
+  for (const size of ["desktop", "tablet", "mobile"] as const) {
+    await page.setViewportSize(SIZES[size]);
+    for (const [path, heading] of [
+      ["/app", /^Welcome, Pam$/],
+      ["/app/lists", /^Lists$/],
+      ["/app/exports", /^Exports$/],
+      ["/app/credits", /^Credits & usage$/],
+      ["/app/settings/team", /^Team$/],
+      ["/app/settings", /^Workspace settings$/],
+    ] as const) {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
+      // The credit balance stays visible in the top bar on every page.
+      await expect(page.getByRole("link", { name: /credits? available/ })).toBeVisible();
+      await noSideScroll(page);
+      await axeClean(page);
+      await shot(page, `page-${path.replace(/\W+/g, "-").replace(/^-|-$/g, "") || "home"}-${size}`);
+    }
+  }
+});

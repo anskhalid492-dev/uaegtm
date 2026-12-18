@@ -1,6 +1,6 @@
 # W4 customer app redesign: progress
 
-Status: **In progress on staging** (authorised C-69; direction C-68; [handoff](w4-implementation-handoff.md)). Production unchanged. One section per phase, newest last.
+Status: **Complete on staging** (authorised C-69; direction C-68; [handoff](w4-implementation-handoff.md)). Production unchanged. One section per phase, newest last.
 
 ## W4.0 + W4.1 Shared search workspace and People search (2026-12-18)
 
@@ -71,3 +71,19 @@ Delivered together: People search is the first page on the shared foundation, so
 **Server changes:** none.
 
 **Tests:** `e2e/w4.spec.ts` W4.5 (summary labels, Contact details before People, About present, no "Direct phone" in company contacts, no full mailbox in the page, axe and no sideways scroll at three widths). `npm run check` 510 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 64 passed.
+
+## W4.6 Remaining customer pages (2026-12-18)
+
+**Built**
+- Home, Lists, list detail, Exports, Credits & usage, Team and Settings already used W0 and now sit under the W4 top bar (global search and credit balance on every page). Record links in lists, list detail and "people at a company" use the same ink, underlined style as search results.
+- No new features on these pages: lists, exports and credits keep their existing flows, quotes and confirmations.
+
+**Server changes:** none.
+
+**Tests:** `e2e/w4.spec.ts` W4.6 (each page at three widths: heading, balance in the top bar, no sideways scroll, axe, screenshots). `npm run check` 510 passed; `npm run test:d1` 34 passed; `npm run build:cf` passed; full `npm run e2e` 65 passed.
+
+## W4 summary
+
+All phases W4.0–W4.6 are on staging. **No server changes in W4.** Business rules unchanged: authorization, workspace isolation, ledger and prices, reveal and export preview → quote → confirm with idempotency, server-side masking, no unpublished data, email status as reported by the source; no subscriptions, Dodo or enrichment; W3 untouched.
+
+**Still not built (backend limits, documented):** saved searches (separate proposal), sort orders other than name, page numbers or unlimited paging (cursor Previous/Next, 25 per page), per-row unlock or saved status in search results, net-new/saved counts, columns for fields search doesn't return. Local businesses can't be shown with rows in test environments because synthetic local data is never published to customers.

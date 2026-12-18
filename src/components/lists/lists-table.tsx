@@ -16,7 +16,7 @@ export function ListsTable({ lists }: { lists: ListSummary[] }) {
       sortValue: (l) => l.name.toLowerCase(),
       render: (l) => (
         <span className="flex flex-wrap items-center gap-2">
-          <Link href={`/app/lists/${l.id}`} className="font-medium text-brand-green hover:underline">
+          <Link href={`/app/lists/${l.id}`} className="font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink">
             {l.name}
           </Link>
           {l.saved && <StatusBadge tone="info">Saved</StatusBadge>}

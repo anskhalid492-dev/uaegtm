@@ -200,7 +200,7 @@ export function ListItems({
         "unavailable" in it ? (
           <span className="text-muted">No longer available</span>
         ) : (
-          <Link href={it.href} className="font-medium text-brand-green hover:underline">
+          <Link href={it.href} className="font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink">
             {it.name}
           </Link>
         ),

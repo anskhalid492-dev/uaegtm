@@ -105,7 +105,7 @@ Bounded D1 search with precomputed and labelled counts, protections and strict s
 | W0 | Shared design foundation (extends design system v1) | ✅ approved by the founder 2026-12-17 (C-65), staging `52b5d69` ([report](frontend/w0-implementation-report.md)) |
 | W2 | Customer application frontend on W0 | ✅ complete on staging (C-66): W2.0 ✅ W2.1 ✅ W2.2 ✅ W2.3 ✅ W2.4 ✅ W2.5 ✅ W2.6 ✅ W2.7 ✅ W2.8 ✅ W2.9 ✅ W2.10 ✅: all phases on staging, awaiting founder review ([progress](frontend/w2-progress.md), [plan](frontend/w2-customer-app-plan.md)) |
 | W3 | Admin dashboard on W0 | ✅ complete on staging (C-67): W3.0–W3.8 all on staging, awaiting founder review ([progress](frontend/w3-progress.md), [plan](frontend/w3-admin-plan.md)) |
-| W4 | Customer app redesign | ⏸ direction approved (C-68); waits for explicit authorisation ([handoff](frontend/w4-implementation-handoff.md), [proposal](frontend/w4-customer-ux-redesign-proposal.md)); saved searches proposed separately ([proposal](product/saved-searches-proposal.md)) |
+| W4 | Customer app redesign | ✅ complete on staging (C-69): W4.0–W4.6, awaiting founder review ([progress](frontend/w4-progress.md), [handoff](frontend/w4-implementation-handoff.md)); saved searches proposed separately ([proposal](product/saved-searches-proposal.md)) |
 | 4.1d | Customer billing (credits page, packs, payment states, purchase history); admin Billing section | Admin Billing section ✅ in W3.6; customer billing screens ⏸ not authorised ([requirements](product/billing-frontend-requirements.md)) |
 
 **Blocked on founder decisions** ([launch readiness](security/phase-4-launch-readiness.md) §5):
