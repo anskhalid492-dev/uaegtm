@@ -1,43 +1,113 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Building2, Coins, Gem, Download, House, List, Settings, Store, Users, UsersRound } from "lucide-react";
+import {
+  Building2,
+  Coins,
+  Gem,
+  Download,
+  House,
+  List,
+  Settings,
+  Store,
+  Users,
+  UsersRound,
+} from "lucide-react";
 import { FeatureState } from "@/components/app/feature-state";
-import { GlobalSearch } from "@/components/app/global-search";
-import { WorkspaceSwitcher, type SwitcherWorkspace } from "@/components/app/workspace-switcher";
+import {
+  WorkspaceSwitcher,
+  type SwitcherWorkspace,
+} from "@/components/app/workspace-switcher";
 import { AppShell, NavItem } from "@/components/patterns";
 import { Credits, Icon, Logo } from "@/components/ui";
 import { creditSummary } from "@/lib/credits/reports";
 import { getContactEmail } from "@/lib/settings/contact";
 import { canCreateWorkspace } from "@/lib/workspaces/access";
 import { can } from "@/lib/workspaces/authz";
-import { initials, ROLE_LABELS, type Workspace, type Role } from "@/lib/workspaces/model";
+import {
+  initials,
+  ROLE_LABELS,
+  type Workspace,
+  type Role,
+} from "@/lib/workspaces/model";
 import { requireWorkspacePage } from "@/lib/workspaces/server";
 import { SkylineArt } from "@/components/app/skyline-art";
 import { SignOutButton } from "./sign-out-button";
 
 export const dynamic = "force-dynamic";
 
-const toSwitcher = (w: Workspace, role: Role): SwitcherWorkspace => ({ id: w.id, name: w.name, initials: initials(w.name), role: ROLE_LABELS[role], suspended: w.status !== "active" });
+const toSwitcher = (w: Workspace, role: Role): SwitcherWorkspace => ({
+  id: w.id,
+  name: w.name,
+  initials: initials(w.name),
+  role: ROLE_LABELS[role],
+  suspended: w.status !== "active",
+});
 
-export default async function CustomerLayout({ children }: { children: React.ReactNode }) {
-  const { session, core, actor, controls, resolved } = await requireWorkspacePage();
+export default async function CustomerLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const { session, core, actor, controls, resolved } =
+    await requireWorkspacePage();
   if (!session.user.name?.trim()) redirect("/onboarding");
 
   const all = resolved.all.map((m) => toSwitcher(m.workspace, m.role));
   const current =
-    resolved.kind === "ok" ? toSwitcher(resolved.context.workspace, resolved.context.role) : toSwitcher(resolved.workspace, resolved.all.find((m) => m.workspace.id === resolved.workspace.id)!.role);
+    resolved.kind === "ok"
+      ? toSwitcher(resolved.context.workspace, resolved.context.role)
+      : toSwitcher(
+          resolved.workspace,
+          resolved.all.find((m) => m.workspace.id === resolved.workspace.id)!
+            .role,
+        );
   const canCreate = await canCreateWorkspace(core, controls, actor.email);
   const role = resolved.kind === "ok" ? resolved.context.role : null;
-  const credits = resolved.kind === "ok" && can(role, "credits.view") ? await creditSummary(core, resolved.context.workspace.id) : null;
+  const credits =
+    resolved.kind === "ok" && can(role, "credits.view")
+      ? await creditSummary(core, resolved.context.workspace.id)
+      : null;
   // The support address is only needed when there is something to contact support about.
-  const contact = resolved.kind === "suspended" || credits?.spendingBlocked ? await getContactEmail(core) : undefined;
+  const contact =
+    resolved.kind === "suspended" || credits?.spendingBlocked
+      ? await getContactEmail(core)
+      : undefined;
+
+  // Credits stay visible on every page: in the sidebar on desktop, in the top bar on small screens.
+  const creditsPill = credits ? (
+    <Link
+      href="/app/credits"
+      className="flex h-10 items-center gap-2 rounded-lg bg-brand-green-tint px-3.5 text-sm font-semibold text-brand-green-hover hover:bg-[#d8ecdf]"
+      aria-label={`${credits.available.toLocaleString("en-US")} ${credits.available === 1 ? "credit" : "credits"} available${credits.reserved > 0 ? `, ${credits.reserved.toLocaleString("en-US")} reserved` : ""}`}
+    >
+      <Icon icon={Gem} className="h-[18px] w-[18px] text-brand-green" />
+      <span className="tabular-nums">
+        <Credits value={credits.available} unit={false} />
+      </span>{" "}
+      <span className="max-sm:hidden">
+        {credits.available === 1 ? "Credit" : "Credits"}
+      </span>
+      {credits.reserved > 0 && (
+        <span className="hidden text-xs font-normal text-muted xl:inline">
+          +{credits.reserved.toLocaleString("en-US")} reserved
+        </span>
+      )}
+    </Link>
+  ) : null;
 
   const sidebar = (
     <>
-      <Link href="/app" aria-label="UAEGTM home" className="hidden self-start lg:block">
+      <Link
+        href="/app"
+        aria-label="UAEGTM home"
+        className="hidden self-start lg:block"
+      >
         <Logo size={17} />
       </Link>
       <WorkspaceSwitcher current={current} all={all} canCreate={canCreate} />
+      {creditsPill && (
+        <div className="hidden lg:flex [&>a]:w-full">{creditsPill}</div>
+      )}
       {resolved.kind === "ok" && (
         <nav className="flex flex-col gap-3" aria-label="Workspace">
           <NavItem tone="app" href="/app" exact icon={<Icon icon={House} />}>
@@ -47,7 +117,11 @@ export default async function CustomerLayout({ children }: { children: React.Rea
             <NavItem tone="app" href="/app/people" icon={<Icon icon={Users} />}>
               People
             </NavItem>
-            <NavItem tone="app" href="/app/companies" icon={<Icon icon={Building2} />}>
+            <NavItem
+              tone="app"
+              href="/app/companies"
+              icon={<Icon icon={Building2} />}
+            >
               Companies
             </NavItem>
             <NavItem tone="app" href="/app/search" icon={<Icon icon={Store} />}>
@@ -59,23 +133,40 @@ export default async function CustomerLayout({ children }: { children: React.Rea
               Lists
             </NavItem>
             {role && can(role, "exports.create") && (
-              <NavItem tone="app" href="/app/exports" icon={<Icon icon={Download} />}>
+              <NavItem
+                tone="app"
+                href="/app/exports"
+                icon={<Icon icon={Download} />}
+              >
                 Exports
               </NavItem>
             )}
           </NavGroup>
           <NavGroup label="Workspace">
             {role && can(role, "credits.view") && (
-              <NavItem tone="app" href="/app/credits" icon={<Icon icon={Coins} />}>
+              <NavItem
+                tone="app"
+                href="/app/credits"
+                icon={<Icon icon={Coins} />}
+              >
                 Credits &amp; usage
               </NavItem>
             )}
             {role && can(role, "members.view") && (
-              <NavItem tone="app" href="/app/settings/team" icon={<Icon icon={UsersRound} />}>
+              <NavItem
+                tone="app"
+                href="/app/settings/team"
+                icon={<Icon icon={UsersRound} />}
+              >
                 Team
               </NavItem>
             )}
-            <NavItem tone="app" href="/app/settings" exact icon={<Icon icon={Settings} />}>
+            <NavItem
+              tone="app"
+              href="/app/settings"
+              exact
+              icon={<Icon icon={Settings} />}
+            >
               Settings
             </NavItem>
           </NavGroup>
@@ -105,38 +196,17 @@ export default async function CustomerLayout({ children }: { children: React.Rea
           <Logo size={15} />
         </Link>
       }
-      search={resolved.kind === "ok" ? <GlobalSearch className="w-full" /> : undefined}
-      topBarEnd={
-        <div className="flex items-center gap-2">
-          {credits && (
-            <Link
-              href="/app/credits"
-              className="flex h-10 items-center gap-2 rounded-lg bg-brand-green-tint px-3.5 text-sm font-semibold text-brand-green-hover hover:bg-[#d8ecdf]"
-              aria-label={`${credits.available.toLocaleString("en-US")} ${credits.available === 1 ? "credit" : "credits"} available${credits.reserved > 0 ? `, ${credits.reserved.toLocaleString("en-US")} reserved` : ""}`}
-            >
-              <Icon icon={Gem} className="h-[18px] w-[18px] text-brand-green" />
-              <span className="tabular-nums">
-                <Credits value={credits.available} unit={false} />
-              </span>{" "}
-              <span className="max-sm:hidden">{credits.available === 1 ? "Credit" : "Credits"}</span>
-              {credits.reserved > 0 && <span className="hidden text-xs font-normal text-muted xl:inline">+{credits.reserved.toLocaleString("en-US")} reserved</span>}
-            </Link>
-          )}
-          <Link href="/app/account" className="hidden h-10 items-center gap-2 rounded-lg pe-2 ps-1 text-sm font-semibold hover:bg-surface sm:flex">
-            <span aria-hidden className="grid h-8 w-8 place-items-center rounded-full bg-brand-green text-sm font-semibold text-white">
-              {(session.user.name?.trim()[0] ?? "?").toUpperCase()}
-            </span>
-            <span className="max-w-32 truncate max-lg:sr-only">
-              <span className="sr-only">Account: </span>
-              {session.user.name?.trim().split(/\s+/)[0]}
-            </span>
-          </Link>
-        </div>
-      }
+      topBarEnd={creditsPill}
     >
       {resolved.kind === "suspended" ? (
-        <FeatureState kind="suspended" workspace={resolved.workspace.name} contact={contact}>
-          {all.some((w) => !w.suspended) ? "You can switch to another workspace from the menu." : null}
+        <FeatureState
+          kind="suspended"
+          workspace={resolved.workspace.name}
+          contact={contact}
+        >
+          {all.some((w) => !w.suspended)
+            ? "You can switch to another workspace from the menu."
+            : null}
         </FeatureState>
       ) : (
         <>
@@ -152,11 +222,20 @@ export default async function CustomerLayout({ children }: { children: React.Rea
   );
 }
 
-function NavGroup({ label, children }: { label: string; children: React.ReactNode }) {
+function NavGroup({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
   const id = `nav-${label.toLowerCase().replace(/\W+/g, "-")}`;
   return (
     <div role="group" aria-labelledby={id} className="flex flex-col gap-0.5">
-      <p id={id} className="px-3 pb-1 pt-1 text-[11.5px] font-semibold uppercase tracking-[0.06em] text-[#6b746f]">
+      <p
+        id={id}
+        className="px-3 pb-1 pt-1 text-[11.5px] font-semibold uppercase tracking-[0.06em] text-[#6b746f]"
+      >
         {label}
       </p>
       {children}

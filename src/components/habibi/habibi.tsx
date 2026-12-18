@@ -154,8 +154,8 @@ export function Habibi(props: HabibiProps) {
         />
         <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-[radial-gradient(80%_120%_at_70%_120%,#d7eedf_0%,rgb(215_238_223/0)_70%)]" />
         <div className="relative px-4 pt-4 sm:px-6 sm:pt-5">
-          {/* Small greeting chip, top left (founder, 2026-12-18). White on brand green: 4.81:1. */}
-          <h1 id="habibi-title" className="inline-flex items-center gap-1.5 rounded-full bg-brand-green px-3.5 py-1.5 text-sm font-semibold text-white shadow-[0_6px_16px_-10px_rgb(0_132_61/0.8)]">
+          {/* Small greeting chip, top left: white, not green (founder, 2026-12-18). */}
+          <h1 id="habibi-title" className="inline-flex items-center gap-2 rounded-full border border-line bg-white px-4 py-2 text-[15px] font-semibold text-ink shadow-[0_1px_2px_rgb(23_23_23/0.05),0_8px_20px_-14px_rgb(23_23_23/0.35)]">
             Welcome back{props.firstName ? `, ${props.firstName}` : ""}!
             <span aria-hidden>👋</span>
           </h1>

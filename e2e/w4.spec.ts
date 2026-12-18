@@ -20,24 +20,14 @@ const shot = async (page: Page, name: string, fullPage = false) => {
 };
 const settled = (page: Page) => page.waitForLoadState("networkidle");
 
-test("W4.0 shared search workspace: global search, credit balance, collapsible filters, chips, summary bar, pager, every size", async ({ page }) => {
+test("W4.0 shared search workspace: credit balance, collapsible filters, chips, summary bar, pager, every size", async ({ page }) => {
   test.setTimeout(180_000);
   await newCustomer(page, "w4.shell@example.com", "Wafa Workspace", "W4 Shell Co");
   await page.setViewportSize(SIZES.desktop);
   await page.goto("/app");
 
-  // Global search in the top bar: "/" focuses it, the scope picks the page, keywords go in the URL.
-  const global = page.getByRole("search", { name: "Search UAEGTM" });
-  await expect(global).toBeVisible();
-  await page.keyboard.press("/");
-  await expect(global.getByRole("searchbox")).toBeFocused();
-  await global.getByLabel("Search area").selectOption("companies");
-  await global.getByRole("searchbox").fill("co1");
-  await global.getByRole("searchbox").press("Enter");
-  await expect(page).toHaveURL(/\/app\/companies\?q=co1$/);
-  await expect(page.getByRole("heading", { level: 1, name: "Find companies" })).toBeVisible();
-  await expect(page.getByRole("main").getByRole("searchbox", { name: "Search companies" })).toHaveValue("co1");
-  // Credit balance always visible in the top bar.
+  await expect(page.getByRole("search", { name: "Search UAEGTM" })).toHaveCount(0); // no top bar on desktop (founder, 2026-12-18)
+  // Credit balance always visible (in the sidebar on desktop).
   await expect(page.getByRole("link", { name: /credits?\s+available/i })).toBeVisible();
 
   // Filters: groups open and close; a closed group still says what's chosen; Hide filters remembers.
@@ -73,14 +63,11 @@ test("W4.0 shared search workspace: global search, credit balance, collapsible f
   await sel.getByRole("button", { name: "Clear selection" }).click();
   await expect(sel).toHaveCount(0);
 
-  // Tablet and phone: menu and search buttons in the top bar, filters in a drawer, nothing scrolls sideways.
+  // Tablet and phone: menu button in the top bar, filters in a drawer, nothing scrolls sideways.
   for (const size of ["tablet", "mobile"] as const) {
     await page.setViewportSize(SIZES[size]);
     await page.goto("/app/people?seniority=director");
     await settled(page);
-    await page.getByRole("button", { name: "Search", exact: true }).click();
-    await expect(page.getByRole("search", { name: "Search UAEGTM" }).getByRole("searchbox")).toBeFocused();
-    await page.getByRole("button", { name: "Close search" }).click();
     await page.getByRole("button", { name: /^Filters \(1\)/ }).click();
     const drawer = page.getByRole("dialog", { name: "Filters" });
     await expect(drawer.getByRole("group", { name: "Seniority" }).getByRole("checkbox", { name: /^Director/ })).toBeChecked();

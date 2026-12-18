@@ -152,13 +152,6 @@ test("W2.1 dashboard: a new workspace sees empty states and real figures, search
   await expect(page.getByRole("region", { name: "Recent activity" }).getByRole("link", { name: /List: Sharjah logistics/ })).toBeVisible();
   await expect(page.getByText("No activity yet")).toHaveCount(0);
 
-  // Searching from Home: the top-bar search (W4.0) replaced the quick-search card (C-70).
-  const global = page.getByRole("search", { name: "Search UAEGTM" });
-  await global.getByLabel("Search area").selectOption("companies");
-  await global.getByRole("searchbox").fill("Gulf Freight");
-  await global.getByRole("searchbox").press("Enter");
-  await expect(page).toHaveURL(/\/app\/companies\?q=Gulf\+Freight|\/app\/companies\?q=Gulf%20Freight/);
-
   for (const size of ["tablet", "mobile"] as const) {
     await page.setViewportSize(SIZES[size]);
     await page.goto("/app");

@@ -220,7 +220,7 @@ export function ListsBrowser({ workspaceId, lists, newList }: { workspaceId: str
         {stat("people", KIND.people.plural, Users)}
         {stat("companies", KIND.companies.plural, Building2)}
         {stat("businesses", KIND.businesses.plural, MapPin)}
-        <div className="col-span-2 flex items-center justify-end xl:col-span-1 [&_button]:h-12 [&_button]:px-5 max-sm:[&_button]:w-full max-sm:[&>*]:w-full">{newList}</div>
+        <div className="col-span-2 flex items-center justify-end xl:col-span-1 [&_button]:h-12 [&_button]:rounded-xl [&_button]:px-5 max-sm:[&_button]:w-full max-sm:[&>*]:w-full">{newList}</div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2.5">
