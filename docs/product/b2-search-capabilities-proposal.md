@@ -1,6 +1,6 @@
 # B2: search capabilities, database and API proposal
 
-Status: **Proposed** (B1, 2026-12-18). Nothing in this document is built. Migrations and code wait for founder approval.
+Status: **Confirmed** (founder, 2026-12-18, C-71) with the decisions in §12. Built on staging in B2; the UI that uses it waits for approval of the redesign previews.
 
 Scope: saved searches, sorting, pagination, unlocked status, saved status, individual save/remove and additional columns (brief Part 3), plus two gaps found while checking Habibi's examples. Facts below come from the code at `8fd6d26`.
 
@@ -137,7 +137,7 @@ All additive: no existing column, CHECK or table changes, so no table rebuilds a
 | Status call adds 2–3 queries per page | Batched by page; skipped when the page is empty |
 | Extra columns widen each row | A handful of short fields; no extra reads |
 
-## 11. Decisions needed
+## 11. Decisions asked (answered in §12)
 
 1. Approve the sorting approach: name both ways always, other sorts only when results are exact and ≤ 5,000 (no new sort indexes)?
 2. Approve keyset paging with the cursor in the URL and page numbers "of N" (no jump to arbitrary page)?
@@ -145,3 +145,62 @@ All additive: no existing column, CHECK or table changes, so no table rebuilds a
 4. Add exact company headcount to People search (optional migration, §7)?
 5. Approve the job title "any of" filter and the "business email" flag (§7)?
 6. Saved searches: 100 per workspace; private + workspace sharing as for lists?
+
+## 12. Founder decisions (C-71) and the plan as built
+
+| # | Decision | What is built |
+|---|---|---|
+| 2 | Sorting approved | Name A–Z / Z–A always (existing indexes read in either direction). Other sorts only when the **exact** count is ≤ 5,000; otherwise the API answers `sort_unavailable` with a message naming the limit, never a sample sorted as if it were everything. Allowlist below |
+| 3 | Keyset paging with position in URL | The API already pages by cursor; cursors for name order and for bounded sorts are distinct and validated. "Page N of M" comes from the exact count. URL wiring is UI work (after approval) |
+| 4 | Migrations approved, document first | §13 |
+| 5 | Exact company headcount on People | `search_people.company_employees`, copied from the company's own `employees` value at publish; **NULL stays NULL** (unknown), never estimated from the size band |
+| 6 | Job titles OR + business email | `titles`: up to 5 phrases, a person matches **any** phrase (every word of that phrase). `has: work_email`: set only when the person has an email classified `work_email` by the existing C-54 rule (domain not a free/personal provider); personal emails and people with no email never get it; generic company inboxes are the company's, not the person's |
+| 7 | Saved searches | 100 live per workspace; **private by default**, shareable with the workspace; shared ones visible to members with `workspace.view`; only the creator, owners and admins change or delete them |
+| — | No popular-search tracking; curated suggestions only; recent activity only from recorded events; keep the Habibi mark; OpenAI/Gemini only; staging only | Nothing in B2 records searches. Saved searches store only what the customer explicitly saves |
+
+**Sort allowlist (server):** People: `name_asc`, `name_desc`, `title`, `company`, `seniority`, `location`, `employees_desc`, `employees_asc`. Companies: `name_asc`, `name_desc`, `employees_desc`, `employees_asc`, `founded_desc`, `founded_asc`, `industry`, `headquarters`, `people_desc`. Local businesses: name only for now (separate engine; no new sort there in B2). Records with an unknown value sort **after** those with one, in either direction. Ties break on name, then id, so pages never repeat or skip.
+
+## 13. Migrations: schema, indexes, rollback
+
+All additive: no existing table, column or CHECK changes, so no rebuilds and every existing row stays as it is. Applied by the build per environment (staging first). Each is tested on the real D1 engine with data (`npm run test:d1`).
+
+**`core/0023_saved_searches.sql`**
+
+```sql
+CREATE TABLE saved_searches (
+  id             TEXT PRIMARY KEY CHECK (id GLOB 'ss_*'),
+  workspace_id   TEXT NOT NULL REFERENCES workspaces(id),
+  created_by     TEXT NOT NULL,
+  product        TEXT NOT NULL CHECK (product IN ('people','companies','local')),
+  name           TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 80),
+  visibility     TEXT NOT NULL DEFAULT 'private' CHECK (visibility IN ('private','workspace')),
+  params         TEXT NOT NULL CHECK (length(params) <= 2000),   -- normalised URL query of the search page
+  sort           TEXT,                                            -- allowlisted id or NULL (name A–Z)
+  params_version INTEGER NOT NULL DEFAULT 1,
+  created_at     TEXT NOT NULL,
+  updated_at     TEXT NOT NULL,
+  deleted_at     TEXT
+);
+CREATE INDEX saved_searches_ws ON saved_searches (workspace_id, product, updated_at) WHERE deleted_at IS NULL;
+CREATE UNIQUE INDEX saved_searches_name ON saved_searches (workspace_id, created_by, product, name) WHERE deleted_at IS NULL;
+```
+The 100 limit is checked inside the insert statement itself (`INSERT … SELECT … WHERE (SELECT COUNT(*) …) < 100`), so two simultaneous saves can't pass it. Rollback: `DROP TABLE saved_searches` (nothing references it); the code path is unused without the table.
+
+**`core/0024_list_items_by_ref.sql`**
+
+```sql
+CREATE INDEX list_items_ref ON list_items (entity_ref, list_id);
+```
+Rollback: `DROP INDEX list_items_ref` (queries still work, slower).
+
+**`b2b/0005_people_company_employees.sql`**
+
+```sql
+ALTER TABLE search_people ADD COLUMN company_employees INTEGER;
+UPDATE search_people SET company_employees =
+  (SELECT c.employees FROM search_companies c WHERE c.company_id = search_people.company_id)
+WHERE company_id IS NOT NULL;
+```
+No index (it's a residual filter and a bounded sort, like other ranges). Rollback: the column is ignored by older code; it can be dropped later. The `work_email` flag needs no migration (a new bit in the existing `flags` integer); existing published batches get it when re-published (Admin → Normalise → Publish again), which recomputes each row.
+
+**Status endpoint** (`POST /api/app/status`, up to 100 refs): lists the member can see that contain each record (`list_items_ref` + lists of the workspace, private lists of others excluded) and, for people and companies, which contact fields the workspace has unlocked (identity `contact_links` by owner → `unlocks` by primary key). States only, never values. Four queries per page at most, none per row.
