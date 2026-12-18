@@ -478,6 +478,9 @@ test("W2.2 B2B search: every company filter, include and exclude, URL state, pag
   await expect(page.getByRole("region", { name: "Selected records" })).toHaveCount(0);
   await pager.getByRole("button", { name: "Previous" }).click();
   await expect(pager.getByText(/^1–25 of /)).toBeVisible();
+  // Wait for page 1's results to land: a page change clears the selection by design, so selecting
+  // while it is still arriving is a race in the test, not a product behaviour.
+  await settled(page);
   // Select all on this page, then clear.
   await page.getByRole("checkbox", { name: "Select all on this page" }).check();
   await expect(page.getByRole("region", { name: "Selected records" })).toContainText("25 selected on this page");
