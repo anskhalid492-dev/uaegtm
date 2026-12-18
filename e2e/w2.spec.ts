@@ -174,7 +174,7 @@ test("W2.7 local businesses: shared search frame, URL filters, no reveal or expo
   await filters.getByRole("group", { name: "Emirate" }).getByRole("button", { name: "Exclude Dubai" }).click();
   await expect(page).toHaveURL(/emirate_not=/);
   await expect(chips.getByText("Exclude Emirate: Dubai")).toBeVisible();
-  await filters.getByRole("group", { name: "Has" }).getByRole("checkbox", { name: "WhatsApp" }).check();
+  await filters.getByRole("group", { name: "On file" }).getByRole("checkbox", { name: "WhatsApp" }).check();
   await expect(page).toHaveURL(/has=whatsapp/);
   await page.waitForLoadState("networkidle");
   await expect(page.getByText("No businesses match")).toBeVisible();
@@ -184,7 +184,7 @@ test("W2.7 local businesses: shared search frame, URL filters, no reveal or expo
   await expect(page.getByRole("button", { name: /Reveal|Export/ })).toHaveCount(0);
   await axeClean(page);
   await shot(page, "local-desktop", false);
-  await page.getByRole("button", { name: "Clear filters" }).click();
+  await page.getByRole("button", { name: /^Clear all/ }).click();
   await expect(page).not.toHaveURL(/emirate_not|has=/);
 
   // A business that isn't published says so.

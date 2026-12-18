@@ -6,7 +6,7 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { withParam } from "@/lib/search/url-state";
+import { NOT_FILTERS, withParam } from "@/lib/search/url-state";
 
 export function useUrlFilters() {
   const router = useRouter();
@@ -43,7 +43,14 @@ export function useUrlFilters() {
     return () => clearTimeout(t);
   }, [text, q, search, go]);
 
-  /** Clear every filter but keep the keywords. */
-  const clearFilters = () => go(q ? `q=${encodeURIComponent(q)}` : "");
+  /** Clear every filter but keep the keywords, the sort order and the page size. */
+  const clearFilters = () => {
+    const keep = new URLSearchParams();
+    for (const k of NOT_FILTERS) {
+      const v = current.get(k);
+      if (v) keep.set(k, v);
+    }
+    go(keep.toString());
+  };
   return { search, current, go, set, q, text, setText, clearFilters };
 }

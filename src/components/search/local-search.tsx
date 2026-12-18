@@ -5,20 +5,23 @@
 // details are never shown here, only whether something is on file.
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { BulkBar } from "@/components/app/bulk-bar";
 import { AddToList, type ListOption } from "@/components/lists/list-controls";
-import { Globe, Mail, Phone } from "lucide-react";
+import { CircleCheck, Globe, Mail, Map as MapIcon, MapPin, Phone, Store, Tag } from "lucide-react";
 import { FilterChip, Notice, StatusBadge } from "@/components/ui";
 import { AvailabilityIcons } from "./availability";
 import { ResultCard, ResultCards } from "./result-cards";
 import { Cell, ResultsTable, type ResultColumn } from "./results-table";
-import { list, toggleFacet } from "@/lib/search/url-state";
+import { list, perPage, toggleFacet } from "@/lib/search/url-state";
 import type { LocalHit } from "@/lib/search/types";
 import { countLabel, rangeLabel } from "./count-label";
 import { FacetFilter, FlagFilter, rankOptions } from "./filters";
 import { SearchFrame } from "./search-frame";
-import { PAGE_SIZE, useSearch } from "./use-search";
+import { ColumnsMenu, HabibiResearch, PerPageSelect, SavedSearchesMenu, SaveSearchButton, SortSelect, useColumns, type SearchProduct } from "./toolbar";
+import { useRecordStatus } from "./use-record-status";
+import { useSearch } from "./use-search";
 import { useUrlFilters } from "./use-url-filters";
 
 type Option = { id: string; label: string };
@@ -45,13 +48,19 @@ export function LocalSearch({
   workspaceId,
   emirates,
   categories,
+  places = [],
   lists,
   embedded = false,
   headerEnd,
+  habibi = false,
 }: {
   workspaceId: string;
   emirates: Option[];
   categories: Option[];
+  /** Areas inside the emirates (reference data, C-72 data management), for the Area filter and column. */
+  places?: Option[];
+  /** Habibi is switched on (offers "Research with Habibi"; never on the embedded Home search). */
+  habibi?: boolean;
   lists: ListOption[];
   /** Inside Habibi on Home (see SearchFrame). */
   embedded?: boolean;
@@ -60,14 +69,18 @@ export function LocalSearch({
   const { search, current, go, set, q, text, setText, clearFilters } = useUrlFilters();
   const facets = [
     {
+      icon: Tag,
       key: "category",
       facet: "category",
       title: "Category",
       fixed: categories,
     },
-    { key: "emirate", facet: "emirate", title: "Emirate", fixed: emirates },
+    { icon: MapPin, key: "emirate", facet: "emirate", title: "Emirate", fixed: emirates },
+    // Areas only where the page loaded their names (not on Home's embedded search).
+    ...(places.length ? [{ icon: MapIcon, key: "area", facet: "place", title: "Area", fixed: places }] : []),
   ];
   const has = list(current.get("has")).filter((h) => HAS.some((o) => o.id === h));
+  const per = perPage(current);
 
   const query = useMemo(() => {
     const io = (k: string) => {
@@ -84,6 +97,7 @@ export function LocalSearch({
       text: q || undefined,
       categories: io("category"),
       emirates: io("emirate"),
+      places: io("area"),
       flags: has.length ? { all: has } : undefined,
     } as Record<string, unknown>;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fully described by the URL
@@ -92,7 +106,8 @@ export function LocalSearch({
     endpoint: "/api/app/search",
     base: { workspaceId },
     query,
-    facets: ["emirate", "category"],
+    facets: places.length ? ["emirate", "category", "place"] : ["emirate", "category"],
+    limit: per,
   });
 
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -104,6 +119,8 @@ export function LocalSearch({
   }
 
   const name = (opts: Option[], id: string | null) => (id ? (opts.find((o) => o.id === id)?.label ?? id) : "—");
+  // Areas are named only from the reference list; an id we can't name shows as unknown, never raw.
+  const area = (id: string | null) => (id ? (places.find((o) => o.id === id)?.label ?? "—") : "—");
   const chips: React.ReactNode[] = [];
   for (const f of facets) {
     for (const v of list(current.get(f.key))) chips.push(<FilterChip key={`${f.key}+${v}`} label={f.title} value={name(f.fixed, v)} onRemove={() => go(toggleFacet(search, f.key, v, "off"))} />);
@@ -117,10 +134,11 @@ export function LocalSearch({
   const hasOptions = allHas ? HAS : HAS.filter((o) => MAIN_HAS.includes(o.id) || has.includes(o.id));
   const panel = (
     <>
-      {facets.map((f) => (
+      {facets.map((f, i) => (
         <FacetFilter
           key={f.key}
-          defaultOpen
+          icon={f.icon}
+          defaultOpen={i < 2}
           title={f.title}
           options={rankOptions(f.fixed, s.counts?.facets[f.facet])}
           include={list(current.get(f.key))}
@@ -128,7 +146,7 @@ export function LocalSearch({
           onChange={(v, mode) => go(toggleFacet(search, f.key, v, mode))}
         />
       ))}
-      <FlagFilter defaultOpen title="Has" options={hasOptions} selected={has} onChange={(next) => set("has", next.join(","))} />
+      <FlagFilter defaultOpen title="On file" icon={CircleCheck} options={hasOptions} selected={has} onChange={(next) => set("has", next.join(","))} />
       <div className="px-4 py-2">
         <button type="button" onClick={() => setAllHas((a) => !a)} className="text-xs font-medium text-brand-green hover:underline">
           {allHas ? "Show fewer channels" : `Show all ${HAS.length} channels`}
@@ -151,18 +169,33 @@ export function LocalSearch({
     const main = on.slice(0, 4).map((o) => o.label).join(", ");
     return <Cell title={on.map((o) => o.label).join(", ")}>{on.length > 4 ? `${main} +${on.length - 4}` : main}</Cell>;
   };
-  const businessLink = (h: LocalHit) => (
-    <Link href={`/app/search/${h.id}`} className="font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink" title={h.name}>
-      {h.name}
-    </Link>
-  );
+  const items = s.page?.items ?? [];
+  // Which of the member's lists hold the rows on screen (local businesses have no contact unlocks).
+  const { status: rowStatus, refresh } = useRecordStatus(workspaceId, items.map((h) => `local:${h.id}`), !embedded);
+  const businessLink = (h: LocalHit) => {
+    const inLists = rowStatus[`local:${h.id}`]?.lists ?? [];
+    return (
+      <span className="flex min-w-0 items-center gap-1.5">
+        <Link href={`/app/search/${h.id}`} className="truncate font-semibold text-ink hover:underline" title={h.name}>
+          {h.name}
+        </Link>
+        {inLists.length > 0 && (
+          <span className="shrink-0 rounded-full bg-[#eaf1f8] px-1.5 text-[11px] font-semibold text-[#36506a]" title={`In ${inLists.map((l) => l.name).join(", ")}`}>
+            {inLists.length === 1 ? "1 list" : `${inLists.length} lists`}
+          </span>
+        )}
+      </span>
+    );
+  };
+  const [shown, setShown] = useColumns("local", ["channels"]);
   const columns: ResultColumn<LocalHit>[] = [
     { key: "name", header: "Business", width: "14rem", render: businessLink },
     { key: "category", header: "Category", width: "10rem", render: (h) => <Cell title={name(categories, h.primaryNodeId)}>{name(categories, h.primaryNodeId)}</Cell> },
     { key: "emirate", header: "Emirate", render: (h) => name(emirates, h.emirateCode) },
+    ...(places.length ? [{ key: "area", header: "Area", render: (h: LocalHit) => <Cell title={area(h.placeId)}>{area(h.placeId)}</Cell> }] : []),
     { key: "status", header: "Status", render: (h) => <StatusBadge tone={status(h.businessStatus).tone}>{status(h.businessStatus).label}</StatusBadge> },
     { key: "main", header: "On file", render: (h) => <AvailabilityIcons items={[{ key: "phone", label: "phone", icon: Phone, on: h.flags.includes("phone" as never) }, { key: "website", label: "website", icon: Globe, on: h.flags.includes("website" as never) }, { key: "email", label: "email", icon: Mail, on: h.flags.includes("email" as never) }]} /> },
-    { key: "channels", header: "Channels on file", width: "14rem", render: channels },
+    ...(shown.has("channels") ? [{ key: "channels", header: "Channels on file", width: "14rem", render: channels }] : []),
   ];
   const card = (h: LocalHit) => (
     <ResultCard
@@ -176,14 +209,32 @@ export function LocalSearch({
       }}
       selectLabel={`Select ${h.name}`}
       title={businessLink(h)}
-      lines={[[name(categories, h.primaryNodeId), name(emirates, h.emirateCode)].filter((x) => x !== "—").join(" · ") || null, `Status: ${status(h.businessStatus).label}`]}
+      lines={[[name(categories, h.primaryNodeId), [area(h.placeId), name(emirates, h.emirateCode)].filter((x) => x !== "—").join(", ")].filter((x) => x && x !== "—").join(" · ") || null, `Status: ${status(h.businessStatus).label}`]}
       footer={<span className="text-sm">{channels(h)}</span>}
     />
   );
-  const items = s.page?.items ?? [];
-  const start = (s.pageNumber - 1) * PAGE_SIZE + 1;
+  const start = (s.pageNumber - 1) * per + 1;
   const filtered = chips.length > 0 || !!q;
   const one = s.counts?.total.kind === "exact" && s.counts.total.value === 1;
+  const total = s.counts?.total ?? null;
+  const pages = total && total.kind === "exact" ? Math.max(1, Math.ceil(total.value / per)) : null;
+  const range = rangeLabel(start, items.length, total, !!(s.page?.partial && s.hasNext));
+  const router = useRouter();
+  const PATH: Record<SearchProduct, string> = { people: "/app/people", companies: "/app/companies", local: "/app/search" };
+  const filterParams = (() => {
+    const p = new URLSearchParams(search);
+    p.delete("sort");
+    p.delete("per");
+    return p.toString();
+  })();
+  const applyHabibi = (to: SearchProduct, params: string) => {
+    const p = new URLSearchParams(params);
+    if (to === "local") {
+      const v = current.get("per");
+      if (v) p.set("per", v);
+      go(p.toString());
+    } else router.push(`${PATH[to]}${p.toString() ? `?${p}` : ""}`);
+  };
 
   return (
     <SearchFrame
@@ -195,9 +246,22 @@ export function LocalSearch({
       embedded={embedded}
       headerEnd={headerEnd}
       title="Find local businesses"
+      icon={Store}
+      savedMenu={!embedded && <SavedSearchesMenu workspaceId={workspaceId} product="local" onApply={(params) => go(params)} />}
+      tools={
+        !embedded && (
+          <>
+            {habibi && <HabibiResearch workspaceId={workspaceId} product="local" params={filterParams} onApply={applyHabibi} />}
+            <SaveSearchButton workspaceId={workspaceId} product="local" params={filterParams} sort={undefined} />
+            <SortSelect product="local" value={undefined} onChange={() => undefined} />
+          </>
+        )
+      }
+      resultsEnd={!embedded && <ColumnsMenu options={[{ key: "channels", label: "Channels on file" }]} shown={shown} onChange={setShown} />}
+      perPage={!embedded && <PerPageSelect value={per} onChange={(n) => set("per", n === 25 ? "" : String(n))} />}
       description="Published UAE businesses by name, category, emirate and what they have on file. Contact details are never shown here."
       label="Search local businesses"
-      placeholder="Business name or category"
+      placeholder="Search businesses by name or category"
       text={text}
       onText={setText}
       pending={s.loading}
@@ -210,7 +274,9 @@ export function LocalSearch({
           "Searching…"
         ) : s.counts ? (
           <>
-            <strong className="font-semibold text-ink tabular-nums">{countLabel(s.counts.total)}</strong> {one ? "business" : "businesses"}
+            <strong className="text-[15px] font-semibold text-ink tabular-nums">{countLabel(s.counts.total)}</strong> {one ? "business" : "businesses"}
+            {" "}
+            <span className="ms-1 text-xs">{s.counts.total.kind === "exact" ? "exact count" : "approximate count"}</span>
           </>
         ) : s.countsProblem ? (
           "Counts are busy right now; the results below are complete."
@@ -232,6 +298,7 @@ export function LocalSearch({
               onDone={(m) => {
                 setSelected(new Set());
                 setNotice(m);
+                refresh();
               }}
             />
           </BulkBar>
@@ -253,7 +320,7 @@ export function LocalSearch({
         )
       }
       pagination={{
-        summary: rangeLabel(start, items.length, s.counts?.total ?? null, !!(s.page?.partial && s.hasNext)),
+        summary: range ? (pages ? `Page ${s.pageNumber.toLocaleString("en-US")} of ${pages.toLocaleString("en-US")} · ${range}` : range) : "",
         previous: { enabled: s.hasPrevious && !s.loading, onClick: s.previous },
         next: { enabled: s.hasNext && !s.loading, onClick: s.next },
       }}

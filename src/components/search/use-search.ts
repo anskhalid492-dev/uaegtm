@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Count, CountKind } from "@/lib/search/types";
 
-export type SearchProblem = { kind: "busy" | "rate_limited" | "unavailable" | "invalid"; message: string; retryAfter: number };
+export type SearchProblem = { kind: "busy" | "rate_limited" | "unavailable" | "invalid" | "sort"; message: string; retryAfter: number };
 export type SearchCounts = { total: Count; facets: Record<string, { kind: CountKind; values: { value: string | null; count: number }[] }> };
 export type SearchPage<T> = { items: T[]; nextCursor: string | null; partial: boolean; exhaustive: boolean; withheld?: number };
 
@@ -21,17 +21,17 @@ async function post(endpoint: string, body: object, signal: AbortSignal): Promis
   const res = await fetch(endpoint, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal });
   const j = (await res.json().catch(() => ({}))) as { data?: unknown; error?: string; message?: string; retryAfter?: number };
   if (res.ok) return { ok: true, data: j.data };
-  const kind = j.error === "busy" || j.error === "rate_limited" ? j.error : j.error === "invalid_query" ? "invalid" : "unavailable";
+  const kind = j.error === "busy" || j.error === "rate_limited" ? j.error : j.error === "invalid_query" ? "invalid" : j.error === "sort_unavailable" ? "sort" : "unavailable";
   return { ok: false, problem: { kind, message: j.message ?? "Search is temporarily unavailable. Your filters are kept: try again in a moment.", retryAfter: j.retryAfter ?? 5 } };
 }
 
-export function useSearch<T>({ endpoint, base, query, facets }: { endpoint: string; base: Record<string, unknown>; query: Record<string, unknown>; facets: string[] }) {
+export function useSearch<T>({ endpoint, base, query, facets, limit = PAGE_SIZE }: { endpoint: string; base: Record<string, unknown>; query: Record<string, unknown>; facets: string[]; /** Results per page (25, 50 or 100). */ limit?: number }) {
   // Stable keys: effects run when the search really changes, not on every render.
   const baseKey = JSON.stringify(base);
   const queryKey = JSON.stringify(query);
   const facetsKey = facets.join(",");
   // Cursors of the pages visited, for this search only: a different search starts at page 1.
-  const searchKey = `${baseKey}|${queryKey}`;
+  const searchKey = `${baseKey}|${queryKey}|${limit}`;
   const [nav, setNav] = useState<{ key: string; cursors: (string | undefined)[] }>({ key: searchKey, cursors: [undefined] });
   const cursors = nav.key === searchKey ? nav.cursors : [undefined];
   const [page, setPage] = useState<SearchPage<T> | null>(null);
@@ -52,7 +52,7 @@ export function useSearch<T>({ endpoint, base, query, facets }: { endpoint: stri
       setLoading(true);
       setProblem(null);
       try {
-        const r = await post(endpoint, { ...b, op: "results", query: { ...q, limit: PAGE_SIZE, ...(cursor ? { cursor } : {}) } }, ctl.signal);
+        const r = await post(endpoint, { ...b, op: "results", query: { ...q, limit, ...(cursor ? { cursor } : {}) } }, ctl.signal);
         if (ctl.signal.aborted) return;
         if (!r.ok) {
           setProblem(r.problem);
@@ -64,7 +64,10 @@ export function useSearch<T>({ endpoint, base, query, facets }: { endpoint: stri
         if (!withCounts) return;
         setCounts(null);
         setCountsProblem(false);
-        const c = await post(endpoint, { ...b, op: "counts", query: q, facets: facetsKey ? facetsKey.split(",") : [] }, ctl.signal);
+        // Counts take no sort (the server ignores it there).
+        const { sort: _sort, ...countQuery } = q;
+        void _sort;
+        const c = await post(endpoint, { ...b, op: "counts", query: countQuery, facets: facetsKey ? facetsKey.split(",") : [] }, ctl.signal);
         if (ctl.signal.aborted) return;
         if (c.ok) setCounts(c.data as SearchCounts);
         else setCountsProblem(true); // counts are optional: results stay on screen
@@ -74,7 +77,7 @@ export function useSearch<T>({ endpoint, base, query, facets }: { endpoint: stri
         if (!ctl.signal.aborted) setLoading(false);
       }
     },
-    [endpoint, baseKey, queryKey, facetsKey, cursor],
+    [endpoint, baseKey, queryKey, facetsKey, cursor, limit],
   );
 
   // Counts belong to the search, not the page: fetched again only when the search changes or after a failure.
@@ -98,7 +101,7 @@ export function useSearch<T>({ endpoint, base, query, facets }: { endpoint: stri
     autoRetried.current = false;
   }, [queryKey]);
   useEffect(() => {
-    if (!problem || problem.kind === "invalid" || countdown <= 0) return;
+    if (!problem || problem.kind === "invalid" || problem.kind === "sort" || countdown <= 0) return;
     const t = setTimeout(() => {
       if (countdown === 1 && !autoRetried.current) {
         autoRetried.current = true;

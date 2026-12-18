@@ -45,15 +45,18 @@ test("W4.0 shared search workspace: credit balance, collapsible filters, chips, 
   await settled(page);
   // Count in the summary bar, range in the pager.
   await expect(page.getByRole("navigation", { name: "Pagination" })).toContainText(/1–\d+ of /);
-  await expect(page.getByText("Sorted by name")).toBeVisible();
+  await expect(page.getByLabel("Sort results")).toHaveValue("name_asc");
   await axeClean(page);
   await shot(page, "shell-desktop");
 
-  await page.getByRole("button", { name: "Hide filters" }).click();
+  // The Filters button hides and shows the panel; the choice is remembered.
+  const toggle = page.getByRole("button", { name: /^Filters/ });
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await toggle.click();
   await expect(filters).toHaveCount(0);
   await page.reload();
-  await expect(page.getByRole("button", { name: "Show filters" })).toBeVisible();
-  await page.getByRole("button", { name: "Show filters" }).click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
   await expect(filters).toBeVisible();
 
   // Selection actions sit in the summary bar beside the count.
@@ -88,9 +91,9 @@ test("W4.1 People search: dense table, availability icons, row reveal through th
   await expect(table.locator("tbody tr")).toHaveCount(25);
   // Every row says what's on file with named icons; values are never in the page.
   const first = table.locator("tbody tr").first();
-  const onFile = first.getByRole("list", { name: "On file" });
-  await expect(onFile.getByRole("img")).toHaveCount(4);
-  for (const name of await onFile.getByRole("img").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")!))) expect(name).toMatch(/^(No .+ on file|.+ on file.*)$/);
+  // Email and phone columns: on file or not, named (never a value).
+  await expect(first.getByRole("img")).toHaveCount(2);
+  for (const name of await first.getByRole("img").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")!))) expect(name).toMatch(/^(No .+ on file|.+ on file.*)$/);
   expect(await page.content()).not.toMatch(/[\w.+-]+@[\w-]+\.example\b(?![\w.-]*\/)/);
   // Email status, where shown, is the source's claim.
   const verified = page.getByRole("img", { name: /source reports verified/ });
@@ -108,9 +111,9 @@ test("W4.1 People search: dense table, availability icons, row reveal through th
   await expect(first.getByRole("link").first()).toBeFocused();
   await axeClean(page);
   await shot(page, "people-desktop");
-  await page.getByRole("button", { name: "Hide filters" }).click();
+  await page.getByRole("button", { name: /^Filters/ }).click();
   await shot(page, "people-desktop-wide");
-  await page.getByRole("button", { name: "Show filters" }).click();
+  await page.getByRole("button", { name: /^Filters/ }).click();
 
   // Tablet: the table scrolls sideways inside its box; the page doesn't.
   await page.setViewportSize(SIZES.tablet);
@@ -145,7 +148,8 @@ test("W4.2 Company search: dense table, availability icons, people link, phone c
   await expect(page.getByRole("heading", { level: 1, name: "Find companies" })).toBeVisible();
   const table = page.getByRole("table", { name: "Companies matching the search" });
   await expect(table.locator("tbody tr")).toHaveCount(25);
-  await expect(table.getByRole("columnheader")).toHaveText(["Select all on this page", "Company", "Domain", "Industry", "Employees", "Size", "Headquarters", "People", "On file"].map((h) => new RegExp(h === "Select all on this page" ? "^$" : `^${h}$`)));
+  // Domain sits under the name; Size, Founded, Revenue and Company type are optional columns.
+  await expect(table.getByRole("columnheader")).toHaveText([/^$/, /^Company$/, /^Industry$/, /^Employees$/, /^Headquarters$/, /^People$/, /^On file$/]);
   const first = table.locator("tbody tr").first();
   await expect(first.getByRole("list", { name: "On file" }).getByRole("img")).toHaveCount(4);
   // "People" opens People search filtered by this company.
@@ -192,12 +196,14 @@ test("W4.3 Local business search: same workspace, no reveal or export, empty and
   await expect(page.getByRole("heading", { level: 1, name: "Find local businesses" })).toBeVisible();
   // Synthetic local data is never published to customers: a fresh environment shows the empty state.
   const table = page.getByRole("table", { name: "Businesses matching the search" });
-  await expect(table.getByRole("columnheader")).toHaveText([/^$/, /^Business$/, /^Category$/, /^Emirate$/, /^Status$/, /^On file$/, /^Channels on file$/]);
+  // Area appears when the environment has reference areas.
+  const headers = (await table.getByRole("columnheader").allTextContents()).map((h) => h.trim()).filter((h) => h !== "Area");
+  expect(headers).toEqual(["", "Business", "Category", "Emirate", "Status", "On file", "Channels on file"]);
   await expect(page.getByText("No businesses published yet")).toBeVisible();
   // No reveal or export anywhere on this page (the server has none for local businesses).
   await expect(page.getByRole("button", { name: /Reveal|Export/ })).toHaveCount(0);
   const filters = page.getByRole("complementary", { name: "Filters" });
-  await filters.getByRole("group", { name: "Has" }).getByRole("checkbox", { name: "Phone" }).check();
+  await filters.getByRole("group", { name: "On file" }).getByRole("checkbox", { name: "Phone" }).check();
   await expect(page).toHaveURL(/has=phone/);
   await settled(page);
   await expect(page.getByText("No businesses match")).toBeVisible();

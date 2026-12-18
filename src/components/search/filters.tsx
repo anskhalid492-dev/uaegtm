@@ -3,7 +3,7 @@
 // Filter controls shared by every search screen. They only edit the URL (through the callbacks);
 // the search runs from the URL, so a filtered search can be bookmarked, shared and reloaded.
 
-import { ChevronDown, type LucideIcon } from "lucide-react";
+import { ChevronDown, X, type LucideIcon } from "lucide-react";
 import { useId, useState } from "react";
 import { cx, Icon } from "@/components/ui";
 import type { CountKind } from "@/lib/search/types";
@@ -371,6 +371,55 @@ export function TextFilter({
           {invalid}
         </p>
       )}
+    </FilterGroup>
+  );
+}
+
+/**
+ * Job titles, matched as "any of these" (C-71): type a title and press Enter or comma to add it, up to
+ * `max`. Each added title is a removable tag. Follows the URL (back button, "Clear all").
+ */
+export function TitlesFilter({ title, values, max, onChange, icon, defaultOpen }: { title: string; values: string[]; max: number; onChange: (next: string[]) => void; icon?: LucideIcon; defaultOpen?: boolean }) {
+  const [draft, setDraft] = useState("");
+  const id = useId();
+  const add = (raw = draft) => {
+    const v = raw.trim().replace(/\s+/g, " ");
+    if (!v || v.length > 60 || values.length >= max || values.some((x) => x.toLowerCase() === v.toLowerCase())) return setDraft("");
+    onChange([...values, v]);
+    setDraft("");
+  };
+  return (
+    <FilterGroup title={title} active={values.length} chosen={values.join(", ")} defaultOpen={defaultOpen} icon={icon}>
+      <div className="flex flex-wrap items-center gap-1.5 rounded border border-line-strong bg-white p-1.5 focus-within:border-ink">
+        {values.map((v) => (
+          <span key={v} className="inline-flex h-6 items-center gap-1 rounded-full bg-brand-green-tint ps-2.5 pe-1 text-xs font-semibold text-[#0b5d2e]">
+            {v}
+            <button type="button" aria-label={`Remove ${v}`} onClick={() => onChange(values.filter((x) => x !== v))} className="grid h-4 w-4 place-items-center rounded-full hover:bg-white/70">
+              <Icon icon={X} className="h-3 w-3" />
+            </button>
+          </span>
+        ))}
+        <label htmlFor={id} className="sr-only">
+          Add a job title
+        </label>
+        <input
+          id={id}
+          value={draft}
+          maxLength={60}
+          disabled={values.length >= max}
+          onChange={(e) => (e.target.value.endsWith(",") ? add(e.target.value.slice(0, -1)) : setDraft(e.target.value))}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              add();
+            }
+          }}
+          onBlur={() => add()}
+          placeholder={values.length >= max ? `Up to ${max} titles` : `Add a title (up to ${max})`}
+          className="h-7 min-w-24 flex-1 bg-transparent px-1 text-sm outline-none placeholder:text-muted disabled:cursor-not-allowed"
+        />
+      </div>
+      <p className="text-xs text-muted">Matches any of these titles.</p>
     </FilterGroup>
   );
 }

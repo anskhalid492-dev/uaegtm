@@ -131,7 +131,7 @@ test("Habibi on Home: CEOs in Dubai, refinement, chips, unsupported and failing 
   await expect(chips).toContainText("C-suite");
   await expect(chips).toContainText("Dubai");
   // The real count from the existing search (synthetic data), never one from the model.
-  await expect(results.locator('p[aria-live="polite"]')).toHaveText(/^(about )?\d[\d,]*\+? (person|people)$/);
+  await expect(results.locator('p[aria-live="polite"]')).toHaveText(/^(about )?\d[\d,]*\+? (person|people) (exact|approximate) count$/);
   await expect(results.getByRole("link", { name: "Open in full search" })).toHaveAttribute("href", "/app/people?seniority=c_suite&emirate=AE-DU");
   const log = habibi.getByRole("list", { name: "Conversation with Habibi" });
   await expect(log).toContainText("Find CEOs in Dubai.");

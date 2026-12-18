@@ -2,8 +2,8 @@
 
 // Dense results table for the search workspace (W4.1). Full width, compact rows, one line per cell
 // (long text is cut with the full value in a tooltip), the selection and name columns stay in view
-// while the table scrolls sideways, and per-page selection like the W0 table. Search results arrive
-// sorted by name from the service, so no column sorts on its own.
+// while the table scrolls sideways, the header stays in view while it scrolls down (C-75), and
+// per-page selection like the W0 table. Order comes from the search service (the toolbar's sort).
 
 import { useEffect, useRef } from "react";
 import { cx, EmptyState, Skeleton } from "@/components/ui";
@@ -52,13 +52,13 @@ export function ResultsTable<T>({
 
   return (
     // `relative` keeps visually hidden text inside the scroll box; focusable so keyboards can scroll it.
-    <div className="relative overflow-x-auto rounded border border-line focus-visible:outline-2 focus-visible:outline-brand-green" role="region" aria-label={caption} tabIndex={0}>
-      <table className="w-full border-separate border-spacing-0 text-sm" aria-busy={loading}>
+    <div className="relative max-h-[calc(100vh-12rem)] min-h-40 overflow-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-green" role="region" aria-label={caption} tabIndex={0}>
+      <table className="w-full border-separate border-spacing-0 text-[13.5px]" aria-busy={loading}>
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr>
             {selection && (
-              <th scope="col" className={cx(stickyBox, "border-b border-line-strong bg-surface px-3 py-2 text-start")}>
+              <th scope="col" className={cx(stickyBox, "top-0 z-[3] border-b border-line bg-[#fafbfa] px-3 py-2.5 text-start")}>
                 <input
                   ref={headerBox}
                   type="checkbox"
@@ -76,9 +76,9 @@ export function ResultsTable<T>({
                 scope="col"
                 style={c.width ? { minWidth: c.width } : undefined}
                 className={cx(
-                  "border-b border-line-strong bg-surface px-3 py-2 text-xs font-medium whitespace-nowrap text-muted",
+                  "sticky top-0 z-[2] border-b border-line bg-[#fafbfa] px-2.5 py-2.5 text-[12.5px] font-semibold whitespace-nowrap text-[#3c4340]",
                   c.align === "right" ? "text-end" : "text-start",
-                  i === 0 && cx(stickyName, "border-e border-e-line"),
+                  i === 0 && cx(stickyName, "z-[3] border-e border-e-line"),
                 )}
               >
                 {c.header}
@@ -97,7 +97,7 @@ export function ResultsTable<T>({
             rows.map((row) => {
               const k = rowKey(row);
               const on = selection?.selected.has(k) ?? false;
-              const bg = on ? "bg-brand-green-tint" : "bg-white group-hover:bg-surface";
+              const bg = on ? "bg-[#f2f8f4]" : "bg-white group-hover:bg-[#fafcfb]";
               return (
                 <tr key={k} className={cx("group", loading && "opacity-60")}>
                   {selection && (
@@ -121,8 +121,8 @@ export function ResultsTable<T>({
                       key={c.key}
                       style={c.width ? { minWidth: c.width } : undefined}
                       className={cx(
-                        "border-b border-line px-3 py-2 align-middle",
-                        c.wrap ? "" : "max-w-72 truncate whitespace-nowrap",
+                        "border-b border-line px-2.5 py-2 align-middle",
+                        c.wrap ? "" : "max-w-60 truncate whitespace-nowrap",
                         c.align === "right" && "text-end tabular-nums",
                         i === 0 ? cx(stickyName, bg, "border-e border-e-line") : bg,
                       )}

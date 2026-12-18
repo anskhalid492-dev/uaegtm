@@ -216,7 +216,7 @@ export function BulkReveal({ workspaceId, kind, refs, onDone }: { workspaceId: s
  * the same preview → quote → confirm dialog as everywhere else; fields not on file are disabled here
  * and never charged by the server anyway.
  */
-export function RowReveal({ workspaceId, kind, refId, name, email, phone }: { workspaceId: string; kind: Kind; refId: string; name: string; email: boolean; phone: boolean }) {
+export function RowReveal({ workspaceId, kind, refId, name, email, phone, onDone }: { workspaceId: string; kind: Kind; refId: string; name: string; email: boolean; phone: boolean; /** After a reveal (e.g. refresh the row's status). */ onDone?: () => void }) {
   const router = useRouter();
   const { toast } = useToast();
   const [fields, setFields] = useState<string[]>([]);
@@ -257,6 +257,7 @@ export function RowReveal({ workspaceId, kind, refId, name, email, phone }: { wo
           setOpen(false);
           toast({ title: resultText(r), body: `Open ${name}'s profile to see the details.` });
           router.refresh();
+          onDone?.();
         }}
       />
     </>

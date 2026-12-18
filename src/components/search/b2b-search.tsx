@@ -5,27 +5,32 @@
 // per page (C-66). Bulk actions reuse the existing list, reveal and export flows, which quote first
 // and are checked again on the server.
 
+import { Briefcase, Building2, CalendarDays, CircleCheck, Gauge, Globe, Landmark, Mail, MapPin, Network, Phone, Tag, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { BulkBar } from "@/components/app/bulk-bar";
 import { ExportButton } from "@/components/b2b/export";
 import { AddToList, type ListOption } from "@/components/lists/list-controls";
-import { FilterChip, Notice } from "@/components/ui";
+import { FilterChip, Icon, Notice } from "@/components/ui";
 import { BulkReveal, RowReveal } from "@/components/b2b/reveal";
-import { AvailabilityIcons, COMPANY_AVAILABILITY, PEOPLE_AVAILABILITY } from "./availability";
+import { AvailabilityIcons, COMPANY_AVAILABILITY } from "./availability";
 import { ResultCard, ResultCards } from "./result-cards";
 import { Cell, ResultsTable, type ResultColumn } from "./results-table";
 import { FUNCTIONS, SENIORITY, SIZE_BANDS } from "@/lib/b2b/labels";
 import type { CompanyHit, PersonHit } from "@/lib/search/b2b-types";
-import { companyQueryFromParams, formatRange, list, normalizeDomain, parseRange, peopleQueryFromParams, toggleFacet } from "@/lib/search/url-state";
+import { companyQueryFromParams, formatRange, list, MAX_TITLES, normalizeDomain, parseRange, peopleQueryFromParams, perPage, sortOf, titlesOf, toggleFacet } from "@/lib/search/url-state";
 import { countLabel, rangeLabel } from "./count-label";
-import { FacetFilter, FlagFilter, RangeFilter, rankOptions, TextFilter, type FacetOption } from "./filters";
+import { FacetFilter, FlagFilter, RangeFilter, rankOptions, TextFilter, TitlesFilter, type FacetOption } from "./filters";
 import { SearchFrame } from "./search-frame";
-import { PAGE_SIZE, useSearch } from "./use-search";
+import { ColumnsMenu, HabibiResearch, PerPageSelect, SavedSearchesMenu, SaveSearchButton, SortSelect, useColumns, type SearchProduct } from "./toolbar";
+import { useRecordStatus } from "./use-record-status";
+import { useSearch } from "./use-search";
 import { useUrlFilters } from "./use-url-filters";
 
 type Option = { id: string; label: string };
 type Facet = {
+  icon?: LucideIcon;
   key: string;
   facet: string;
   title: string;
@@ -33,6 +38,7 @@ type Facet = {
   label?: (v: string) => string;
 };
 type Range = {
+  icon?: LucideIcon;
   key: string;
   title: string;
   hint?: string;
@@ -41,12 +47,19 @@ type Range = {
   unit?: string;
 };
 
-const PEOPLE_HAS = [
-  { id: "email", label: "Email on file" },
+// People "has" flags, in two groups. work_email: a business email by the C-54 domain rule (unknown
+// types are never counted as business); email_reported_verified: the source's own claim, never ours.
+const PEOPLE_EMAIL: Option[] = [
+  { id: "work_email", label: "Business email" },
+  { id: "email", label: "Any email on file" },
+  { id: "email_reported_verified", label: "Source reports email verified" },
+];
+const PEOPLE_CONTACT: Option[] = [
   { id: "direct_phone", label: "Direct phone on file" },
   { id: "linkedin", label: "LinkedIn" },
   { id: "company_phone", label: "Company phone" },
-] as const;
+];
+const PEOPLE_HAS = [...PEOPLE_EMAIL, ...PEOPLE_CONTACT];
 const COMPANY_HAS = [
   { id: "website", label: "Website" },
   { id: "linkedin", label: "LinkedIn" },
@@ -76,7 +89,10 @@ export function B2BSearch({
   banner,
   embedded = false,
   headerEnd,
+  habibi = false,
 }: {
+  /** Habibi is switched on (offers "Research with Habibi"; never on the embedded Home search). */
+  habibi?: boolean;
   /** Inside Habibi on Home (see SearchFrame). */
   embedded?: boolean;
   headerEnd?: React.ReactNode;
@@ -100,34 +116,39 @@ export function B2BSearch({
   const facets: Facet[] = people
     ? [
         {
+          icon: Gauge,
           key: "seniority",
           facet: "seniority",
           title: "Seniority",
           fixed: SENIORITY,
         },
         {
+          icon: Network,
           key: "function",
           facet: "function",
           title: "Job function",
           fixed: FUNCTIONS,
         },
-        { key: "emirate", facet: "emirate", title: "Emirate", fixed: emirates },
+        { icon: MapPin, key: "emirate", facet: "emirate", title: "Person location", fixed: emirates },
         {
+          icon: Users,
+          key: "size",
+          facet: "size_band",
+          title: "Company size",
+          fixed: SIZE_BANDS,
+        },
+        {
+          icon: Tag,
           key: "industry",
           facet: "industry",
           title: "Company industry",
           fixed: null,
           label: capital,
         },
-        {
-          key: "size",
-          facet: "size_band",
-          title: "Company size",
-          fixed: SIZE_BANDS,
-        },
       ]
     : [
         {
+          icon: Tag,
           key: "industry",
           facet: "industry",
           title: "Industry",
@@ -135,18 +156,21 @@ export function B2BSearch({
           label: capital,
         },
         {
+          icon: Users,
           key: "size",
           facet: "size_band",
           title: "Company size",
           fixed: SIZE_BANDS,
         },
         {
+          icon: MapPin,
           key: "emirate",
           facet: "emirate",
           title: "HQ emirate",
           fixed: emirates,
         },
         {
+          icon: Globe,
           key: "country",
           facet: "country",
           title: "HQ country",
@@ -155,15 +179,26 @@ export function B2BSearch({
         },
       ];
   const ranges: Range[] = people
-    ? []
+    ? [
+        {
+          icon: Building2,
+          key: "employees",
+          title: "Company headcount",
+          hint: "Exact employee counts from the company record; people at companies without one are left out.",
+          limits: [0, 10_000_000],
+          placeholder: ["e.g. 50", "e.g. 1000"],
+        },
+      ]
     : [
         {
+          icon: Building2,
           key: "employees",
           title: "Employees",
           limits: [0, 10_000_000],
           placeholder: ["e.g. 10", "e.g. 500"],
         },
         {
+          icon: Landmark,
           key: "revenue",
           title: "Annual revenue",
           hint: "As reported by the source. The currency isn't stated, so compare like with like.",
@@ -171,6 +206,7 @@ export function B2BSearch({
           placeholder: ["Min", "Max"],
         },
         {
+          icon: CalendarDays,
           key: "founded",
           title: "Founded",
           limits: [1800, year],
@@ -180,8 +216,10 @@ export function B2BSearch({
   const hasOptions: readonly Option[] = people ? PEOPLE_HAS : COMPANY_HAS;
   const flagIds = hasOptions.map((o) => o.id);
 
+  const sort = sortOf(current);
+  const per = perPage(current);
   const query = useMemo(
-    () => (people ? peopleQueryFromParams(current, flagIds) : companyQueryFromParams(current, flagIds)) as Record<string, unknown>,
+    () => ({ ...(people ? peopleQueryFromParams(current, flagIds) : companyQueryFromParams(current, flagIds)), ...(sort ? { sort } : {}) }) as Record<string, unknown>,
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the query is fully described by the URL
     [search, people],
   );
@@ -190,6 +228,7 @@ export function B2BSearch({
     base: { workspaceId, product },
     query,
     facets: facets.map((f) => f.facet),
+    limit: per,
   });
 
   // Selection belongs to the page on screen: a new page or a new search clears it.
@@ -237,31 +276,55 @@ export function B2BSearch({
   }
   const domain = people ? "" : normalizeDomain(current.get("domain") ?? "");
   if (domain) chips.push(<FilterChip key="domain" label="Domain" value={domain} onRemove={() => set("domain", "")} />);
+  const titles = people ? (titlesOf(current) ?? []) : [];
+  for (const t of titles) chips.push(<FilterChip key={`title-${t}`} label="Job title" value={t} onRemove={() => set("title", titles.filter((x) => x !== t).join(","))} />);
   const has = list(current.get("has")).filter((h) => flagIds.includes(h));
   for (const h of has) chips.push(<FilterChip key={`has-${h}`} label="Has" value={hasOptions.find((o) => o.id === h)!.label} onRemove={() => set("has", has.filter((x) => x !== h).join(","))} />);
   const companyFilter = people ? current.get("company") : null;
   if (companyFilter) chips.push(<FilterChip key="company" label="Company" value={companyName ?? "selected company"} onRemove={() => set("company", "")} />);
 
-  const panel = (
+  const facetFilter = (f: Facet, open = false) => (
+    <FacetFilter
+      key={f.key}
+      icon={f.icon}
+      defaultOpen={open}
+      title={f.title}
+      options={optionsFor(f)}
+      include={list(current.get(f.key))}
+      exclude={list(current.get(`${f.key}_not`))}
+      onChange={(v, mode) => go(toggleFacet(search, f.key, v, mode))}
+      emptyText={s.counts ? "No values for this search." : "Loading values…"}
+    />
+  );
+  const rangeFilter = (r: Range) => {
+    const v = parseRange(current.get(r.key));
+    return <RangeFilter key={r.key} icon={r.icon} title={r.title} hint={r.hint} min={v?.min} max={v?.max} limits={r.limits} placeholder={r.placeholder} onApply={(lo, hi) => set(r.key, formatRange(lo, hi))} />;
+  };
+  const flagGroup = (title: string, icon: LucideIcon, options: Option[]) => (
+    <FlagFilter
+      key={title}
+      title={title}
+      icon={icon}
+      options={options}
+      selected={has.filter((h) => options.some((o) => o.id === h))}
+      onChange={(next) => set("has", [...has.filter((h) => !options.some((o) => o.id === h)), ...next].join(","))}
+    />
+  );
+  const panel = people ? (
     <>
-      {facets.map((f, i) => (
-        <FacetFilter
-          key={f.key}
-          defaultOpen={i < 3}
-          title={f.title}
-          options={optionsFor(f)}
-          include={list(current.get(f.key))}
-          exclude={list(current.get(`${f.key}_not`))}
-          onChange={(v, mode) => go(toggleFacet(search, f.key, v, mode))}
-          emptyText={s.counts ? "No values for this search." : "Loading values…"}
-        />
-      ))}
-      {ranges.map((r) => {
-        const v = parseRange(current.get(r.key));
-        return <RangeFilter key={r.key} title={r.title} hint={r.hint} min={v?.min} max={v?.max} limits={r.limits} placeholder={r.placeholder} onApply={(lo, hi) => set(r.key, formatRange(lo, hi))} />;
-      })}
-      {!people && <TextFilter title="Domain" value={domain} placeholder="example.com" normalize={normalizeDomain} invalid="Enter a domain like example.com." onApply={(v) => set("domain", v)} />}
-      <FlagFilter defaultOpen title="Has" options={[...hasOptions]} selected={has} onChange={(next) => set("has", next.join(","))} />
+      <TitlesFilter title="Job titles" icon={Briefcase} values={titles} max={MAX_TITLES} defaultOpen onChange={(next) => set("title", next.join(","))} />
+      {facets.slice(0, 4).map((f, i) => facetFilter(f, i === 0))}
+      {ranges.map(rangeFilter)}
+      {facets.slice(4).map((f) => facetFilter(f))}
+      {flagGroup("Email", Mail, PEOPLE_EMAIL)}
+      {flagGroup("Contact details", Phone, PEOPLE_CONTACT)}
+    </>
+  ) : (
+    <>
+      {facets.map((f, i) => facetFilter(f, i < 2))}
+      {ranges.map(rangeFilter)}
+      <TextFilter title="Domain" icon={Globe} value={domain} placeholder="example.com" normalize={normalizeDomain} invalid="Enter a domain like example.com." onApply={(v) => set("domain", v)} />
+      <FlagFilter defaultOpen title="On file" icon={CircleCheck} options={[...hasOptions]} selected={has} onChange={(next) => set("has", next.join(","))} />
     </>
   );
 
@@ -269,18 +332,28 @@ export function B2BSearch({
   const seniority = (v: string | null) => (v ? (SENIORITY.find((o) => o.id === v)?.label ?? v) : "—");
   const fn = (v: string | null) => (v ? (FUNCTIONS.find((o) => o.id === v)?.label ?? v) : "—");
   const location = (emirate: string | null, c: string | null) => emirateName(emirate) ?? (c ? country(c) : "—");
-  const personFlags = (h: PersonHit) => {
-    const items = PEOPLE_AVAILABILITY(h.flags);
-    // The source's own email status, labelled as the source's claim, never as our verification.
-    if (h.flags.includes("email_reported_verified")) items[0] = { ...items[0], label: "email (source reports verified)" };
-    return items;
-  };
   const canReveal = access.reveals && can.reveal;
-  const nameLink = (href: string, label: string) => (
-    <Link href={href} className="font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink" title={label}>
-      {label}
-    </Link>
-  );
+
+  const items = s.page?.items ?? [];
+  const kind = people ? "people" : "companies";
+  // Workspace status of the rows on screen: lists that hold them, fields already unlocked here.
+  const { status, refresh } = useRecordStatus(workspaceId, items.map((h) => `b2b:${h.id}`), !embedded);
+
+  const nameLink = (href: string, label: string, id: string) => {
+    const inLists = status[`b2b:${id}`]?.lists ?? [];
+    return (
+      <span className="flex min-w-0 items-center gap-1.5">
+        <Link href={href} className="truncate font-semibold text-ink hover:underline" title={label}>
+          {label}
+        </Link>
+        {inLists.length > 0 && (
+          <span className="shrink-0 rounded-full bg-[#eaf1f8] px-1.5 text-[11px] font-semibold text-[#36506a]" title={`In ${inLists.map((l) => l.name).join(", ")}`}>
+            {inLists.length === 1 ? "1 list" : `${inLists.length} lists`}
+          </span>
+        )}
+      </span>
+    );
+  };
   const companyLink = (id: string | null, label: string | null) =>
     id ? (
       <Link href={`/app/companies/${id}`} className="hover:underline" title={label ?? undefined}>
@@ -289,17 +362,50 @@ export function B2BSearch({
     ) : (
       <Cell title={label}>{label ?? "—"}</Cell>
     );
+  /** Email or phone: on file or not, and "revealed" once this workspace has unlocked it. */
+  const mark = (on: boolean, what: string, icon: LucideIcon, unlocked: boolean) => (
+    <span role="img" aria-label={on ? `${what[0].toUpperCase()}${what.slice(1)} on file${unlocked ? ", revealed" : ""}` : `No ${what} on file`} title={on ? `${what[0].toUpperCase()}${what.slice(1)} on file${unlocked ? " (revealed)" : ""}` : `No ${what} on file`} className={on ? "text-brand-green" : "text-[#c5cbc8]"}>
+      <Icon icon={icon} className="h-4 w-4" />
+    </span>
+  );
+  const contactAction = (id: string, name: string, email: boolean, phone: boolean, href: string) => {
+    const c = status[`b2b:${id}`]?.contact ?? null;
+    const lockedEmail = email && c?.email !== "unlocked";
+    const lockedPhone = phone && c?.phone !== "unlocked";
+    if ((email || phone) && c && !lockedEmail && !lockedPhone)
+      return (
+        <Link href={href} className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-brand-green-hover hover:underline">
+          <Icon icon={CircleCheck} className="h-3.5 w-3.5" />
+          Revealed
+        </Link>
+      );
+    return <RowReveal workspaceId={workspaceId} kind={kind} refId={`b2b:${id}`} name={name} email={lockedEmail} phone={lockedPhone} onDone={refresh} />;
+  };
+
+  const peopleOptional = [
+    { key: "seniority", label: "Seniority" },
+    { key: "function", label: "Job function" },
+    { key: "department", label: "Department" },
+  ];
+  const companyOptional = [
+    { key: "size", label: "Size" },
+    { key: "founded", label: "Founded" },
+    { key: "revenue", label: "Annual revenue" },
+    { key: "type", label: "Company type" },
+  ];
+  const [shown, setShown] = useColumns(kind as SearchProduct, []);
   const peopleColumns: ResultColumn<PersonHit>[] = [
-    { key: "name", header: "Name", width: "12rem", render: (h) => nameLink(`/app/people/${h.id}`, h.name) },
-    { key: "title", header: "Job title", width: "14rem", render: (h) => <Cell title={h.title}>{h.title ?? "—"}</Cell> },
-    { key: "company", header: "Company", width: "12rem", render: (h) => companyLink(h.companyId, h.companyName) },
-    { key: "seniority", header: "Seniority", render: (h) => seniority(h.seniority) },
-    { key: "function", header: "Function", render: (h) => fn(h.function) },
+    { key: "name", header: "Name", width: "11rem", render: (h) => nameLink(`/app/people/${h.id}`, h.name, h.id) },
+    { key: "title", header: "Job title", width: "12rem", render: (h) => <Cell title={h.title}>{h.title ?? "—"}</Cell> },
+    { key: "company", header: "Company", width: "11rem", render: (h) => companyLink(h.companyId, h.companyName) },
+    { key: "headcount", header: "Headcount", align: "right", render: (h) => (h.companyEmployees !== null ? h.companyEmployees.toLocaleString("en-US") : "—") },
     { key: "location", header: "Location", render: (h) => location(h.emirate, h.country) },
-    { key: "flags", header: "On file", render: (h) => <AvailabilityIcons items={personFlags(h)} /> },
-    ...(canReveal
-      ? [{ key: "actions", header: "Contact", render: (h: PersonHit) => <RowReveal workspaceId={workspaceId} kind="people" refId={`b2b:${h.id}`} name={h.name} email={h.flags.includes("email")} phone={h.flags.includes("direct_phone")} /> }]
-      : []),
+    ...(shown.has("seniority") ? [{ key: "seniority", header: "Seniority", render: (h: PersonHit) => seniority(h.seniority) }] : []),
+    ...(shown.has("function") ? [{ key: "function", header: "Job function", render: (h: PersonHit) => fn(h.function) }] : []),
+    ...(shown.has("department") ? [{ key: "department", header: "Department", render: (h: PersonHit) => <Cell title={h.department}>{h.department ?? "—"}</Cell> }] : []),
+    { key: "email", header: "Email", render: (h) => mark(h.flags.includes("email"), h.flags.includes("email_reported_verified") ? "email (source reports verified)" : "email", Mail, status[`b2b:${h.id}`]?.contact?.email === "unlocked") },
+    { key: "phone", header: "Phone", render: (h) => mark(h.flags.includes("direct_phone"), "direct phone", Phone, status[`b2b:${h.id}`]?.contact?.phone === "unlocked") },
+    ...(canReveal ? [{ key: "actions", header: "Contact", render: (h: PersonHit) => contactAction(h.id, h.name, h.flags.includes("email"), h.flags.includes("direct_phone"), `/app/people/${h.id}`) }] : []),
   ];
   const personCard = (h: PersonHit) => (
     <ResultCard
@@ -307,12 +413,18 @@ export function B2BSearch({
       selected={selected.has(h.id)}
       onSelect={(on) => toggleOne(h.id, on)}
       selectLabel={`Select ${h.name}`}
-      title={nameLink(`/app/people/${h.id}`, h.name)}
-      lines={[h.title ?? null, [h.companyName, location(h.emirate, h.country)].filter((x) => x && x !== "—").join(" · ") || null]}
+      title={nameLink(`/app/people/${h.id}`, h.name, h.id)}
+      lines={[
+        [h.title, h.companyName].filter(Boolean).join(" · ") || null,
+        [h.companyEmployees !== null ? `${h.companyEmployees.toLocaleString("en-US")} employees` : null, location(h.emirate, h.country)].filter((x) => x && x !== "—").join(" · ") || null,
+      ]}
       footer={
         <>
-          <AvailabilityIcons items={personFlags(h)} />
-          {canReveal && <RowReveal workspaceId={workspaceId} kind="people" refId={`b2b:${h.id}`} name={h.name} email={h.flags.includes("email")} phone={h.flags.includes("direct_phone")} />}
+          <span className="flex items-center gap-3">
+            {mark(h.flags.includes("email"), "email", Mail, status[`b2b:${h.id}`]?.contact?.email === "unlocked")}
+            {mark(h.flags.includes("direct_phone"), "direct phone", Phone, status[`b2b:${h.id}`]?.contact?.phone === "unlocked")}
+          </span>
+          {canReveal && contactAction(h.id, h.name, h.flags.includes("email"), h.flags.includes("direct_phone"), `/app/people/${h.id}`)}
         </>
       }
     />
@@ -327,17 +439,24 @@ export function B2BSearch({
     ) : (
       "0"
     );
-  const companyReveal = (h: CompanyHit) => <RowReveal workspaceId={workspaceId} kind="companies" refId={`b2b:${h.id}`} name={h.name} email={h.flags.includes("generic_email")} phone={h.flags.includes("phone")} />;
+  const companyNameCell = (h: CompanyHit) => (
+    <span className="block min-w-0">
+      {nameLink(`/app/companies/${h.id}`, h.name, h.id)}
+      {h.domain && <span className="block truncate text-[11.5px] text-muted">{h.domain}</span>}
+    </span>
+  );
   const companyColumns: ResultColumn<CompanyHit>[] = [
-    { key: "name", header: "Company", width: "13rem", render: (h) => nameLink(`/app/companies/${h.id}`, h.name) },
-    { key: "domain", header: "Domain", render: (h) => <Cell title={h.domain}>{h.domain ?? "—"}</Cell> },
-    { key: "industry", header: "Industry", width: "10rem", render: (h) => <Cell title={h.industry ? capital(h.industry) : null}>{h.industry ? capital(h.industry) : "—"}</Cell> },
+    { key: "name", header: "Company", width: "13rem", render: companyNameCell },
+    { key: "industry", header: "Industry", width: "9rem", render: (h) => <Cell title={h.industry ? capital(h.industry) : null}>{h.industry ? capital(h.industry) : "—"}</Cell> },
     { key: "employees", header: "Employees", align: "right", render: (h) => (h.employees !== null ? h.employees.toLocaleString("en-US") : "—") },
-    { key: "size", header: "Size", render: (h) => size(h.sizeBand) },
+    ...(shown.has("size") ? [{ key: "size", header: "Size", render: (h: CompanyHit) => size(h.sizeBand) }] : []),
+    ...(shown.has("founded") ? [{ key: "founded", header: "Founded", align: "right" as const, render: (h: CompanyHit) => (h.foundedYear !== null ? String(h.foundedYear) : "—") }] : []),
+    ...(shown.has("revenue") ? [{ key: "revenue", header: "Annual revenue", align: "right" as const, render: (h: CompanyHit) => (h.annualRevenue !== null ? h.annualRevenue.toLocaleString("en-US") : "—") }] : []),
+    ...(shown.has("type") ? [{ key: "type", header: "Company type", render: (h: CompanyHit) => <Cell title={h.companyType}>{h.companyType ? capital(h.companyType) : "—"}</Cell> }] : []),
     { key: "hq", header: "Headquarters", render: (h) => location(h.hqEmirate, h.hqCountry) },
     { key: "people", header: "People", align: "right", render: peopleAt },
     { key: "flags", header: "On file", render: (h) => <AvailabilityIcons items={companyFlags(h)} /> },
-    ...(canReveal ? [{ key: "actions", header: "Contact", render: companyReveal }] : []),
+    ...(canReveal ? [{ key: "actions", header: "Contact", render: (h: CompanyHit) => contactAction(h.id, h.name, h.flags.includes("generic_email"), h.flags.includes("phone"), `/app/companies/${h.id}`) }] : []),
   ];
   const companyCard = (h: CompanyHit) => (
     <ResultCard
@@ -345,7 +464,7 @@ export function B2BSearch({
       selected={selected.has(h.id)}
       onSelect={(on) => toggleOne(h.id, on)}
       selectLabel={`Select ${h.name}`}
-      title={nameLink(`/app/companies/${h.id}`, h.name)}
+      title={nameLink(`/app/companies/${h.id}`, h.name, h.id)}
       lines={[[h.domain, h.industry ? capital(h.industry) : null].filter(Boolean).join(" · ") || null, [h.employees !== null ? `${h.employees.toLocaleString("en-US")} employees` : null, location(h.hqEmirate, h.hqCountry)].filter((x) => x && x !== "—").join(" · ") || null]}
       footer={
         <>
@@ -358,18 +477,44 @@ export function B2BSearch({
             ) : (
               <span className="text-muted">No people yet</span>
             )}
-            {canReveal && companyReveal(h)}
+            {canReveal && contactAction(h.id, h.name, h.flags.includes("generic_email"), h.flags.includes("phone"), `/app/companies/${h.id}`)}
           </span>
         </>
       }
     />
   );
 
-  const items = s.page?.items ?? [];
-  const start = (s.pageNumber - 1) * PAGE_SIZE + 1;
+  const start = (s.pageNumber - 1) * per + 1;
   const filtered = chips.length > 0 || !!q;
   const refs = [...selected].map((id) => `b2b:${id}`);
-  const kind = people ? "people" : "companies";
+  const total = s.counts?.total ?? null;
+  const pages = total && total.kind === "exact" ? Math.max(1, Math.ceil(total.value / per)) : null;
+  const range = rangeLabel(start, items.length, total, !!(s.page?.partial && s.hasNext));
+  const router = useRouter();
+  const searchProduct: SearchProduct = people ? "people" : "companies";
+  const PATH: Record<SearchProduct, string> = { people: "/app/people", companies: "/app/companies", local: "/app/search" };
+  const applySaved = (params: string, savedSort: string | null) => {
+    const p = new URLSearchParams(params);
+    if (savedSort) p.set("sort", savedSort);
+    go(p.toString());
+  };
+  const applyHabibi = (to: SearchProduct, params: string) => {
+    const p = new URLSearchParams(params);
+    if (to === searchProduct) {
+      // Keep this page's sort and page size; Habibi only sets filters.
+      for (const k of ["sort", "per"]) {
+        const v = current.get(k);
+        if (v) p.set(k, v);
+      }
+      go(p.toString());
+    } else router.push(`${PATH[to]}${p.toString() ? `?${p}` : ""}`);
+  };
+  const filterParams = (() => {
+    const p = new URLSearchParams(search);
+    p.delete("sort");
+    p.delete("per");
+    return p.toString();
+  })();
 
   return (
     <SearchFrame
@@ -385,6 +530,7 @@ export function B2BSearch({
         )
       }
       title={people ? "Find people" : "Find companies"}
+      icon={people ? Users : Building2}
       description={
         people
           ? "Published UAE professionals. Contact details stay masked until your workspace reveals them."
@@ -394,7 +540,7 @@ export function B2BSearch({
       embedded={embedded}
       headerEnd={headerEnd}
       label={`Search ${noun}`}
-      placeholder={people ? "Name or job title" : "Company name or domain"}
+      placeholder={people ? "Search people by name or job title" : "Search companies by name or domain"}
       text={text}
       onText={setText}
       pending={s.loading}
@@ -402,13 +548,28 @@ export function B2BSearch({
       chips={chips}
       activeFilters={chips.length}
       onClearAll={clearFilters}
+      savedMenu={!embedded && <SavedSearchesMenu workspaceId={workspaceId} product={searchProduct} onApply={applySaved} />}
+      tools={
+        !embedded && (
+          <>
+            {habibi && <HabibiResearch workspaceId={workspaceId} product={searchProduct} params={filterParams} onApply={applyHabibi} />}
+            <SaveSearchButton workspaceId={workspaceId} product={searchProduct} params={filterParams} sort={sort} />
+            <SortSelect product={searchProduct} value={sort} onChange={(v) => set("sort", v === "name_asc" ? "" : v)} />
+          </>
+        )
+      }
+      resultsEnd={!embedded && <ColumnsMenu options={people ? peopleOptional : companyOptional} shown={shown} onChange={setShown} />}
+      perPage={!embedded && <PerPageSelect value={per} onChange={(n) => set("per", n === 25 ? "" : String(n))} />}
+      onResetSort={() => set("sort", "")}
       summary={
         s.loading && !s.page ? (
           "Searching…"
         ) : s.counts ? (
           <>
-            <strong className="font-semibold text-ink tabular-nums">{countLabel(s.counts.total)}</strong>{" "}
+            <strong className="text-[15px] font-semibold text-ink tabular-nums">{countLabel(s.counts.total)}</strong>{" "}
             {s.counts.total.kind === "exact" && s.counts.total.value === 1 ? (people ? "person" : "company") : noun}
+            {" "}
+            <span className="ms-1 text-xs">{s.counts.total.kind === "exact" ? "exact count" : "approximate count"}</span>
           </>
         ) : s.countsProblem ? (
           "Counts are busy right now; the results below are complete."
@@ -430,10 +591,21 @@ export function B2BSearch({
               onDone={(m) => {
                 setSelected(new Set());
                 setNotice(m);
+                refresh();
               }}
             />
             {access.exports && can.export && <ExportButton workspaceId={workspaceId} kind={kind} refs={refs} label={`Export ${selected.size}`} />}
-            {access.reveals && can.reveal && <BulkReveal workspaceId={workspaceId} kind={kind} refs={refs} onDone={() => setSelected(new Set())} />}
+            {access.reveals && can.reveal && (
+              <BulkReveal
+                workspaceId={workspaceId}
+                kind={kind}
+                refs={refs}
+                onDone={() => {
+                  setSelected(new Set());
+                  refresh();
+                }}
+              />
+            )}
           </BulkBar>
         ) : undefined
       }
@@ -454,7 +626,7 @@ export function B2BSearch({
         )
       }
       pagination={{
-        summary: rangeLabel(start, items.length, s.counts?.total ?? null, !!(s.page?.partial && s.hasNext)),
+        summary: range ? (pages ? `Page ${s.pageNumber.toLocaleString("en-US")} of ${pages.toLocaleString("en-US")} · ${range}` : range) : "",
         previous: { enabled: s.hasPrevious && !s.loading, onClick: s.previous },
         next: { enabled: s.hasNext && !s.loading, onClick: s.next },
       }}

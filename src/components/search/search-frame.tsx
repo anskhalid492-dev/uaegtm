@@ -1,14 +1,16 @@
 "use client";
 
-// The search workspace every search screen shares (W4.0, replacing the W2 frame): a title row, a
-// toolbar (filters toggle, keywords, the sort the service uses), a collapsible filter sidebar, the
-// active filters as chips, a summary bar with the count and the actions for the selected rows, the
-// results (a dense table; readable cards on phones when the page gives them), and Previous / Next.
+// The search workspace every search screen shares (C-75, founder-approved preview 2026-12-18,
+// replacing the W4.0 frame): a title with its icon, one toolbar (saved searches, filters, keywords,
+// Habibi, save search, sort and table settings, each only where that page supports it), a filter
+// panel with the active filters as removable chips, and a results card: count, column settings, the
+// actions for the selected rows, a dense table with a sticky header (cards on phones), and paging.
 // It holds no data of its own: the page passes in what the search service returned.
 
-import { ArrowDownAZ, ChevronLeft, ChevronRight, PanelLeftClose, PanelLeftOpen, SlidersHorizontal } from "lucide-react";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { ChevronLeft, ChevronRight, ListFilter, type LucideIcon } from "lucide-react";
+import { useState, useSyncExternalStore } from "react";
 import { Button, cx, Drawer, Icon, Notice, SearchInput } from "@/components/ui";
+import { toolClass } from "./toolbar";
 import type { SearchProblem } from "./use-search";
 
 const PROBLEM_TITLE: Record<SearchProblem["kind"], string> = {
@@ -16,6 +18,7 @@ const PROBLEM_TITLE: Record<SearchProblem["kind"], string> = {
   busy: "Search is busy",
   unavailable: "Search is temporarily unavailable",
   invalid: "Check the search",
+  sort: "This sort order isn't available for this search",
 };
 
 const HIDE_KEY = "uaegtm.search.filtersHidden";
@@ -45,14 +48,18 @@ const subscribe = (l: () => void) => {
 // The server (and the first browser render) always shows the filters; the saved choice applies after.
 const snapshot = () => memory ?? (memory = readHidden());
 
+const media = (q: string) => ({
+  subscribe: (l: () => void) => {
+    const mq = window.matchMedia(q);
+    mq.addEventListener("change", l);
+    return () => mq.removeEventListener("change", l);
+  },
+  get: () => window.matchMedia(q).matches,
+});
 // Phones get cards, wider screens the table: only one is rendered (the server renders the table).
-const PHONE = "(max-width: 767.98px)";
-const onResize = (l: () => void) => {
-  const mq = window.matchMedia(PHONE);
-  mq.addEventListener("change", l);
-  return () => mq.removeEventListener("change", l);
-};
-const isPhone = () => window.matchMedia(PHONE).matches;
+const PHONE = media("(max-width: 767.98px)");
+// The filter panel sits beside the results from 1024px; below that it opens in a drawer.
+const DESKTOP = media("(min-width: 1024px)");
 
 export type PageNav = {
   summary: string;
@@ -63,6 +70,7 @@ export type PageNav = {
 export function SearchFrame({
   title,
   description,
+  icon,
   headerEnd,
   banner,
   label,
@@ -79,20 +87,26 @@ export function SearchFrame({
   problem,
   countdown,
   onRetry,
+  onResetSort,
   notes,
   children,
   cards,
   pagination,
+  savedMenu,
+  tools,
+  resultsEnd,
+  perPage,
   embedded = false,
 }: {
   /**
-   * Shown inside another page (Habibi on Home): a bordered section with an h2 instead of a full-width
-   * page with an h1, and filters edited in the drawer at every width.
+   * Shown inside another page (Habibi on Home): a bordered section with an h2 instead of a full page
+   * with an h1, filters edited in the drawer at every width, and no page-level tools.
    */
   embedded?: boolean;
   /** The page title ("Find people"). */
   title: string;
   description?: React.ReactNode;
+  icon?: LucideIcon;
   /** Notices or links beside the title. */
   headerEnd?: React.ReactNode;
   /** A notice under the toolbar that applies to the whole page (e.g. reveals switched off). */
@@ -110,11 +124,13 @@ export function SearchFrame({
   onClearAll: () => void;
   /** Result count (announced politely). */
   summary: React.ReactNode;
-  /** Actions for the selected rows; shown in the summary bar when rows are selected. */
+  /** Actions for the selected rows; shown under the results header when rows are selected. */
   selection?: React.ReactNode;
   problem: SearchProblem | null;
   countdown: number;
   onRetry: () => void;
+  /** Offered when the chosen sort order can't be used for this search. */
+  onResetSort?: () => void;
   /** Notes about the results from the service (sampled keywords, withheld records). */
   notes?: React.ReactNode;
   /** The results table. */
@@ -122,124 +138,143 @@ export function SearchFrame({
   /** The same results as cards, shown instead of the table below 768px. */
   cards?: React.ReactNode;
   pagination?: PageNav;
+  /** Toolbar, before the filters button: saved searches. */
+  savedMenu?: React.ReactNode;
+  /** Toolbar, after the keywords: Habibi, save search, sort. */
+  tools?: React.ReactNode;
+  /** Results header, at the end: column settings. */
+  resultsEnd?: React.ReactNode;
+  /** Footer, before the page range: rows per page. */
+  perPage?: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const hidden = useSyncExternalStore(subscribe, snapshot, () => false);
-  const phone = useSyncExternalStore(onResize, isPhone, () => false);
-  // The drawer is for small screens only: close it if the window grows past the breakpoint.
-  useEffect(() => {
-    if (!open || embedded) return;
-    const mq = window.matchMedia("(min-width: 1024px)");
-    const close = () => mq.matches && setOpen(false);
-    mq.addEventListener("change", close);
-    return () => mq.removeEventListener("change", close);
-  }, [open, embedded]);
-  const toggle = () => writeHidden(!hidden);
+  const phone = useSyncExternalStore(PHONE.subscribe, PHONE.get, () => false);
+  const desktop = useSyncExternalStore(DESKTOP.subscribe, DESKTOP.get, () => true);
+  // The drawer is for small screens only: it isn't shown once the window grows past the breakpoint.
+  const drawerOpen = open && (embedded || !desktop);
   const Heading = embedded ? "h2" : "h1";
-  const count = activeFilters > 0 ? ` (${activeFilters})` : "";
+  const panelBeside = !embedded && desktop && !hidden;
   const showPager = pagination && (pagination.previous.enabled || pagination.next.enabled || pagination.summary);
+  const onFilters = () => (embedded || !desktop ? setOpen(true) : writeHidden(!hidden));
+
+  const chipGroup = activeFilters > 0 && (
+    <div role="group" aria-label="Active filters" className="flex flex-wrap items-center gap-1.5">
+      {chips}
+    </div>
+  );
+  const clearAll = activeFilters > 0 && (
+    <button type="button" onClick={onClearAll} className="rounded px-1 text-[13px] font-semibold text-brand-green hover:underline">
+      Clear all ({activeFilters})
+    </button>
+  );
 
   return (
-    // Bleeds to the edges of the main area: a search is a full-width workspace, not a card on a page.
-    <section aria-label={title} className={embedded ? "flex flex-col rounded border border-line bg-white" : "-mx-4 -my-6 flex min-h-[calc(100vh-3.5rem)] flex-col sm:-mx-5 sm:-my-8 lg:-mx-10"}>
-      <div className="border-b border-line px-4 pt-5 pb-3 sm:px-5 lg:px-6">
+    <section aria-label={title} className={embedded ? "flex flex-col rounded-xl border border-line bg-white" : "-mx-4 -my-6 px-4 py-5 sm:-mx-5 sm:-my-8 sm:px-5 lg:-mx-10 lg:px-6"}>
+      <div className={embedded ? "border-b border-line px-4 pt-4 pb-3" : ""}>
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
-          <div className="min-w-0">
-            <Heading className={embedded ? "text-base font-semibold" : "text-xl font-semibold tracking-tight"}>{title}</Heading>
-            {description && <p className="mt-0.5 max-w-3xl text-sm text-muted">{description}</p>}
+          <div className="flex min-w-0 items-center gap-3.5">
+            {icon && !embedded && (
+              <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-brand-green-tint text-brand-green sm:h-12 sm:w-12">
+                <Icon icon={icon} className="h-6 w-6" />
+              </span>
+            )}
+            <div className="min-w-0">
+              <Heading className={embedded ? "text-base font-semibold" : "text-[22px] font-semibold leading-tight tracking-tight sm:text-[26px]"}>{title}</Heading>
+              {description && <p className="mt-0.5 max-w-3xl text-[13px] text-muted sm:text-sm">{description}</p>}
+            </div>
           </div>
           {headerEnd}
         </div>
-        <form
-          className="mt-3 flex flex-wrap items-center gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            onText(text.trim());
-          }}
-        >
-          {!embedded && (
-          <Button type="button" variant="secondary" size="sm" className="max-lg:hidden" onClick={toggle} aria-controls="search-filters" aria-expanded={!hidden}>
-            <Icon icon={hidden ? PanelLeftOpen : PanelLeftClose} />
-            {hidden ? "Show filters" : "Hide filters"}
-            {activeFilters > 0 && <span className="rounded-full bg-brand-green-tint px-1.5 text-xs font-semibold text-brand-green-hover tabular-nums">{activeFilters}</span>}
-          </Button>
-          )}
-          <Button type="button" variant="secondary" size="sm" className={embedded ? undefined : "lg:hidden"} onClick={() => setOpen(true)} aria-haspopup="dialog">
-            <Icon icon={SlidersHorizontal} />
-            Filters{count}
-          </Button>
-          <SearchInput label={label} value={text} onChange={onText} placeholder={placeholder} pending={pending} className="min-w-48 flex-1 sm:max-w-sm" />
-          <span className="ms-auto inline-flex items-center gap-1.5 text-xs text-muted" title="The search service returns results in name order.">
-            <Icon icon={ArrowDownAZ} />
-            Sorted by name
-          </span>
-        </form>
+        {/* A plain row, not a form: the Habibi box and dialogs open from here and have their own forms. */}
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          {savedMenu}
+          <button type="button" className={toolClass} onClick={onFilters} aria-controls={panelBeside ? "search-filters" : undefined} aria-expanded={embedded || !desktop ? open : !hidden} aria-haspopup={embedded || !desktop ? "dialog" : undefined}>
+            <Icon icon={ListFilter} className="h-4 w-4 text-[#4a524e]" />
+            Filters{activeFilters > 0 && <span className="text-brand-green"> ({activeFilters})</span>}
+          </button>
+          <SearchInput label={label} value={text} onChange={onText} placeholder={placeholder} pending={pending} className="order-first min-w-40 flex-[1_1_100%] sm:order-none sm:flex-[1_1_12rem] rounded-lg" />
+          {tools}
+        </div>
         {banner && <div className="mt-3">{banner}</div>}
       </div>
 
-      <div className="flex min-h-0 flex-1">
-        {!hidden && !embedded && (
-          <aside id="search-filters" aria-label="Filters" className="hidden w-72 shrink-0 border-e border-line bg-white lg:block">
-            <div className="sticky top-14 flex max-h-[calc(100vh-3.5rem)] flex-col">
-              <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
-                <h2 className="text-sm font-semibold">Filters</h2>
-                {activeFilters > 0 && (
-                  <button type="button" onClick={onClearAll} className="rounded px-1.5 py-0.5 text-xs font-medium text-muted hover:bg-surface hover:text-ink">
-                    Clear all ({activeFilters})
-                  </button>
-                )}
+      <div className={cx("mt-3 flex items-start gap-3", embedded && "mt-0 p-3")}>
+        {panelBeside && (
+          <aside id="search-filters" aria-label="Filters" className="sticky top-3 w-[260px] shrink-0 overflow-hidden rounded-xl border border-line bg-white">
+            <div className="flex max-h-[calc(100vh-1.5rem)] flex-col">
+              <div className="flex items-center justify-between px-4 pt-3 pb-2">
+                <h2 className="text-[15px] font-semibold">Filters</h2>
+                {clearAll}
               </div>
-              <div className="min-h-0 flex-1 overflow-y-auto">{panel}</div>
+              {activeFilters > 0 && (
+                <div className="border-b border-line px-4 pb-3">
+                  <p className="mb-1.5 text-xs font-semibold text-muted">Active filters</p>
+                  {chipGroup}
+                </div>
+              )}
+              <div className="min-h-0 flex-1 overflow-y-auto border-t border-line">{panel}</div>
             </div>
           </aside>
         )}
 
-        <div className="flex min-w-0 flex-1 flex-col">
-          {activeFilters > 0 && (
-            <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2 sm:px-5 lg:px-6" role="group" aria-label="Active filters">
-              {chips}
-              <button type="button" onClick={onClearAll} className="rounded px-1.5 text-xs font-medium text-muted underline-offset-2 hover:text-ink hover:underline">
-                Clear filters
-              </button>
+        <div className="min-w-0 flex-1 overflow-hidden rounded-xl border border-line bg-white">
+          {!panelBeside && activeFilters > 0 && (
+            <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
+              {chipGroup}
+              {clearAll}
             </div>
           )}
-
-          <div className={cx("sticky top-14 z-10 flex min-h-12 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-4 py-2 sm:px-5 lg:top-14 lg:px-6", selection ? "bg-surface" : "bg-white")}>
+          <div className="flex min-h-12 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-4 py-2">
             <p className="text-sm text-muted" aria-live="polite">
               {summary}
             </p>
-            {selection}
+            {resultsEnd && <div className="ms-auto">{resultsEnd}</div>}
           </div>
+          {selection && <div className="flex flex-wrap items-center gap-2 border-b border-[#cfe5d7] bg-[#f2f8f4] px-4 py-2">{selection}</div>}
 
-          <div className="flex-1 space-y-3 px-4 py-3 sm:px-5 lg:px-6">
+          <div className="space-y-3">
             {problem && (
-              <Notice tone={problem.kind === "invalid" ? "error" : "warn"} title={PROBLEM_TITLE[problem.kind]}>
-                <p>{problem.message}</p>
-                {problem.kind !== "invalid" && (
-                  <p className="mt-2">
-                    <Button size="sm" variant="secondary" disabled={countdown > 0} onClick={onRetry}>
-                      {countdown > 0 ? `Try again in ${countdown} s` : "Try again"}
-                    </Button>
-                  </p>
-                )}
-              </Notice>
+              <div className="p-4">
+                <Notice tone={problem.kind === "invalid" ? "error" : "warn"} title={PROBLEM_TITLE[problem.kind]}>
+                  <p>{problem.message}</p>
+                  {problem.kind === "sort" && onResetSort ? (
+                    <p className="mt-2">
+                      <Button size="sm" variant="secondary" onClick={onResetSort}>
+                        Sort by name instead
+                      </Button>
+                    </p>
+                  ) : (
+                    problem.kind !== "invalid" && (
+                      <p className="mt-2">
+                        <Button size="sm" variant="secondary" disabled={countdown > 0} onClick={onRetry}>
+                          {countdown > 0 ? `Try again in ${countdown} s` : "Try again"}
+                        </Button>
+                      </p>
+                    )
+                  )}
+                </Notice>
+              </div>
             )}
-            {!problem && notes}
+            {!problem && notes && <div className="space-y-2 px-4 pt-3 empty:hidden">{notes}</div>}
             {!problem && (cards && phone ? cards : children)}
           </div>
 
           {!problem && showPager && (
-            <nav aria-label="Pagination" className="sticky bottom-0 z-10 flex items-center gap-3 border-t border-line bg-white px-4 py-2 text-sm sm:px-5 lg:px-6">
-              <PageButton label="Previous" icon={ChevronLeft} nav={pagination.previous} />
+            <nav aria-label="Pagination" className="flex flex-wrap items-center gap-3 border-t border-line px-4 py-2.5 text-[13px]">
+              {perPage}
               <span className="text-muted tabular-nums">{pagination.summary}</span>
-              <PageButton label="Next" icon={ChevronRight} nav={pagination.next} after />
+              <span className="ms-auto flex items-center gap-1.5">
+                <PageButton label="Previous" icon={ChevronLeft} nav={pagination.previous} />
+                <PageButton label="Next" icon={ChevronRight} nav={pagination.next} after />
+              </span>
             </nav>
           )}
         </div>
       </div>
 
       <Drawer
-        open={open}
+        open={drawerOpen}
         title="Filters"
         side="start"
         onClose={() => setOpen(false)}
@@ -247,7 +282,7 @@ export function SearchFrame({
           <div className="flex items-center justify-between gap-2">
             {activeFilters > 0 ? (
               <Button variant="quiet" onClick={onClearAll}>
-                Clear filters
+                Clear all
               </Button>
             ) : (
               <span />
@@ -256,7 +291,7 @@ export function SearchFrame({
           </div>
         }
       >
-        {open && <div className="-mx-4">{panel}</div>}
+        {drawerOpen && <div className="-mx-4">{panel}</div>}
       </Drawer>
     </section>
   );
@@ -268,7 +303,7 @@ function PageButton({ label, icon, nav, after = false }: { label: string; icon: 
       type="button"
       onClick={nav.onClick}
       disabled={!nav.enabled}
-      className="inline-flex h-8 items-center gap-1 rounded border border-line-strong bg-white px-2.5 text-sm font-medium text-ink hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
+      className="inline-flex h-8 items-center gap-1 rounded-lg border border-line bg-white px-2.5 text-[13px] font-semibold text-ink hover:border-line-strong disabled:cursor-not-allowed disabled:opacity-40"
     >
       {!after && <Icon icon={icon} />}
       {label}

@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { FeatureState } from "@/components/app/feature-state";
 import { B2BSearch } from "@/components/search/b2b-search";
 import { dataAccessFor } from "@/lib/access/server";
+import { getAiSettings, habibiEnabled } from "@/lib/ai/settings";
 import { listLists } from "@/lib/lists/service";
 import { can } from "@/lib/workspaces/authz";
 import { requireActiveWorkspacePage } from "@/lib/workspaces/server";
@@ -13,16 +14,18 @@ export const metadata: Metadata = { title: "Companies · UAEGTM" };
 export default async function CompaniesPage() {
   const { core, context, actor } = await requireActiveWorkspacePage();
   // Emirates come from the core database (never hardcoded); lists are the ones this person can add to.
-  const [emirates, lists, access] = await Promise.all([
+  const [emirates, lists, access, ai] = await Promise.all([
     core.prepare("SELECT code AS id, name_en AS label FROM emirates ORDER BY sort_order").all<{ id: string; label: string }>(),
     listLists(core, actor, context.workspace.id, "companies"),
     dataAccessFor(core),
+    getAiSettings(core),
   ]);
   return (
     <Suspense>
       <B2BSearch
         banner={!access.reveals || !access.exports ? <FeatureState kind="access_off" access={access} /> : undefined}
         product="companies"
+        habibi={habibiEnabled(ai)}
         workspaceId={context.workspace.id}
         access={access}
         can={{
