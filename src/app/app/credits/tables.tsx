@@ -4,7 +4,7 @@
 // to the fields shown here, so internal reasons, admin identities and campaign notes never reach the
 // browser (not even in the page source).
 
-import { DataTable, StatusBadge } from "@/components/ui";
+import { DataTable, StatusBadge, Tabs } from "@/components/ui";
 
 const n = (v: number) => v.toLocaleString("en-US");
 const signed = (v: number) => (v > 0 ? `+${n(v)}` : v < 0 ? `−${n(-v)}` : "0");
@@ -14,18 +14,44 @@ export type AllocationView = { id: string; received: string; receivedSort: strin
 export type TransactionView = { id: string; when: string; what: string; detail: string | null; product: string | null; by: string; credits: number; reserved: boolean; balance: number };
 
 export function ExpirationsList({ rows }: { rows: ExpirationView[] }) {
-  if (!rows.length) return <p className="px-4 py-5 text-sm text-muted">Nothing expires in the next 60 days.</p>;
   return (
-    <ul className="divide-y divide-line text-sm">
-      {rows.map((r) => (
-        <li key={r.id} className="flex justify-between gap-3 px-4 py-2.5">
-          <span>
-            {n(r.credits)} credits <span className="text-muted">· {r.type}</span>
-          </span>
-          <span className="text-muted">{r.expires}</span>
-        </li>
-      ))}
-    </ul>
+    <table className="mt-2.5 w-full border-collapse text-[13.5px]">
+      <thead>
+        <tr className="border-b border-line text-xs text-muted">
+          <th scope="col" className="py-1.5 text-start font-semibold">
+            Credits
+          </th>
+          <th scope="col" className="py-1.5 text-end font-semibold">
+            Expires (UAE)
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.id} className="border-b border-line last:border-b-0">
+            <td className="py-2 pe-3 tabular-nums">
+              {n(r.credits)} <span className="text-muted">· {r.type}</span>
+            </td>
+            <td className="py-2 text-end">{r.expires}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/** Owners and admins: credits received and transactions as two tabs (both rendered on the server). */
+export function CreditTabs({ initial, received, transactions }: { initial: "received" | "transactions"; received: React.ReactNode; transactions: React.ReactNode }) {
+  return (
+    <Tabs
+      label="Credit history"
+      defaultValue={initial}
+      className="[&_[role=tab]]:h-10 [&_[role=tab]]:px-3.5 [&_[role=tab]]:font-semibold [&_[role=tab][aria-selected=true]]:text-[#0b5d2e] [&>[role=tabpanel]]:bg-white [&>[role=tabpanel]]:pt-0 [&>[role=tabpanel]]:overflow-hidden [&>[role=tabpanel]]:rounded-b [&>[role=tabpanel]]:border [&>[role=tabpanel]]:border-t-0 [&>[role=tabpanel]]:border-line"
+      tabs={[
+        { id: "received", label: "Credits received", content: received },
+        { id: "transactions", label: "Transactions", content: transactions },
+      ]}
+    />
   );
 }
 

@@ -35,8 +35,9 @@ test("empty states, then an admin grant shows up for the customer", async ({ bro
   await expect(owner.getByRole("link", { name: /^0 credits available/ })).toBeVisible();
   await owner.getByRole("link", { name: "Credits & usage" }).click();
   await expect(owner.getByRole("heading", { name: "Credits & usage" })).toBeVisible();
-  await expect(owner.getByText("No credits yet")).toBeVisible();
-  await expect(owner.getByText("Nothing expires in the next 60 days.")).toBeVisible();
+  await expect(owner.getByText("No upcoming expirations")).toBeVisible();
+  await expect(owner.getByText("No usage yet")).toBeVisible();
+  await expect(owner.getByText("No credits received yet")).toBeVisible();
   await expect(owner.getByRole("button", { name: /buy|upgrade|purchase/i })).toHaveCount(0);
   await axeClean(owner);
 
@@ -71,9 +72,9 @@ test("empty states, then an admin grant shows up for the customer", async ({ bro
 
   await owner.reload();
   await expect(owner.getByRole("link", { name: /^200 credits available/ })).toBeVisible();
-  await expect(owner.getByRole("heading", { name: "Credits received" })).toBeVisible();
+  await expect(owner.getByRole("tab", { name: "Credits received" })).toHaveAttribute("aria-selected", "true");
   await expect(owner.getByRole("cell", { name: "Promotional" })).toBeVisible();
-  await expect(owner.getByRole("heading", { name: "Upcoming expirations" })).toBeVisible();
+  await expect(owner.getByRole("heading", { name: "Expiring soon" })).toBeVisible();
   await expect(owner.getByText("Launch partner offer")).toHaveCount(0); // internal reasons stay internal
   // ...not even in the page source: no admin reason, admin email or campaign note reaches the browser (W2.9).
   const source = await owner.content();
@@ -81,12 +82,14 @@ test("empty states, then an admin grant shows up for the customer", async ({ bro
   expect(source).not.toContain("support@munchreach.com");
   expect(source).not.toContain("GITEX 2026");
   expect(source).not.toContain("Duplicate grant correction");
+  // Transactions (second tab) can be narrowed by type (in the URL) and cleared.
+  await owner.getByRole("tab", { name: "Transactions" }).click();
   await expect(owner.getByRole("cell", { name: "UAEGTM" }).first()).toBeVisible();
-  // Transactions can be narrowed by type (in the URL) and cleared.
   await owner.getByLabel("Type").selectOption("grant");
   await owner.getByRole("button", { name: "Show" }).click();
   await expect(owner).toHaveURL(/type=grant/);
   await expect(owner.getByRole("cell", { name: "Credits received" }).first()).toBeVisible();
+  await expect(owner.getByRole("tab", { name: "Transactions" })).toHaveAttribute("aria-selected", "true");
   await owner.getByRole("link", { name: "Clear" }).click();
   await expect(owner).not.toHaveURL(/type=/);
   await axeClean(owner);
@@ -112,7 +115,7 @@ test("members see the shared balance and only their own usage", async ({ browser
   await member.getByRole("link", { name: "Credits & usage" }).click();
   await expect(member.getByText("Used by you")).toBeVisible();
   await expect(member.getByRole("heading", { name: "Usage by team member" })).toHaveCount(0);
-  await expect(member.getByRole("heading", { name: "Credits received" })).toHaveCount(0);
+  await expect(member.getByRole("tab", { name: "Credits received" })).toHaveCount(0);
   await expect(member.getByRole("heading", { name: "Your transactions" })).toBeVisible();
   await owner.goto("/app/credits");
   await expect(owner.getByRole("heading", { name: "Usage by team member" })).toBeVisible();
