@@ -170,7 +170,7 @@ export function SearchFrame({
   );
 
   return (
-    <section aria-label={title} className={embedded ? "flex flex-col rounded-xl border border-line bg-white" : "-mx-4 -my-6 px-4 py-5 sm:-mx-5 sm:-my-8 sm:px-5 lg:-mx-10 lg:px-6"}>
+    <section aria-label={title} className={embedded ? "flex flex-col rounded-xl border border-line bg-white" : "-mx-4 -my-6 px-4 py-5 sm:-mx-5 sm:-my-8 sm:px-5 lg:-mx-10 lg:flex lg:h-screen lg:flex-col lg:px-6"}>
       <div className={embedded ? "border-b border-line px-4 pt-4 pb-3" : ""}>
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
           <div className="flex min-w-0 items-center gap-3.5">
@@ -199,10 +199,10 @@ export function SearchFrame({
         {banner && <div className="mt-3">{banner}</div>}
       </div>
 
-      <div className={cx("mt-3 flex items-start gap-3", embedded && "mt-0 p-3")}>
+      <div className={cx("mt-3 flex items-start gap-3", embedded ? "mt-0 p-3" : "lg:min-h-0 lg:flex-1 lg:items-stretch")}>
         {panelBeside && (
-          <aside id="search-filters" aria-label="Filters" className="sticky top-3 w-[260px] shrink-0 overflow-hidden rounded-xl border border-line bg-white">
-            <div className="flex max-h-[calc(100vh-1.5rem)] flex-col">
+          <aside id="search-filters" aria-label="Filters" className="sticky top-3 w-[272px] shrink-0 self-stretch overflow-hidden rounded-xl border border-line bg-white">
+            <div className="flex h-full max-h-[calc(100vh-1.5rem)] flex-col">
               <div className="flex items-center justify-between px-4 pt-3 pb-2">
                 <h2 className="text-[15px] font-semibold">Filters</h2>
                 {clearAll}
@@ -218,14 +218,15 @@ export function SearchFrame({
           </aside>
         )}
 
-        <div className="min-w-0 flex-1 overflow-hidden rounded-xl border border-line bg-white">
+        {/* The results fill the rest of the width and run to the bottom of the window; paging stays at their foot. */}
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-white">
           {!panelBeside && activeFilters > 0 && (
             <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
               {chipGroup}
               {clearAll}
             </div>
           )}
-          <div className="flex min-h-12 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-4 py-2">
+          <div className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-4 py-1.5">
             <p className="text-sm text-muted" aria-live="polite">
               {summary}
             </p>
@@ -233,7 +234,7 @@ export function SearchFrame({
           </div>
           {selection && <div className="flex flex-wrap items-center gap-2 border-b border-[#cfe5d7] bg-[#f2f8f4] px-4 py-2">{selection}</div>}
 
-          <div className="space-y-3">
+          <div className="min-h-0 flex-1 space-y-3 overflow-auto">
             {problem && (
               <div className="p-4">
                 <Notice tone={problem.kind === "invalid" ? "error" : "warn"} title={PROBLEM_TITLE[problem.kind]}>
@@ -261,12 +262,14 @@ export function SearchFrame({
           </div>
 
           {!problem && showPager && (
-            <nav aria-label="Pagination" className="flex flex-wrap items-center gap-3 border-t border-line px-4 py-2.5 text-[13px]">
-              {perPage}
+            <nav aria-label="Pagination" className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line px-4 py-2 text-[13px]">
               <span className="text-muted tabular-nums">{pagination.summary}</span>
-              <span className="ms-auto flex items-center gap-1.5">
+              <span className="ms-auto flex items-center gap-3">
+                {perPage}
+                <span className="flex items-center gap-1.5">
                 <PageButton label="Previous" icon={ChevronLeft} nav={pagination.previous} />
                 <PageButton label="Next" icon={ChevronRight} nav={pagination.next} after />
+                </span>
               </span>
             </nav>
           )}

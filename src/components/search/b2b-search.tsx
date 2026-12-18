@@ -19,8 +19,8 @@ import { ResultCard, ResultCards } from "./result-cards";
 import { Cell, ResultsTable, type ResultColumn } from "./results-table";
 import { FUNCTIONS, SENIORITY, SIZE_BANDS } from "@/lib/b2b/labels";
 import type { CompanyHit, PersonHit } from "@/lib/search/b2b-types";
-import { companyQueryFromParams, formatRange, list, MAX_TITLES, normalizeDomain, parseRange, peopleQueryFromParams, perPage, sortOf, titlesOf, toggleFacet } from "@/lib/search/url-state";
-import { countLabel, rangeLabel } from "./count-label";
+import { companyQueryFromParams, formatRange, list, MAX_TITLES, normalizeDomain, PAGE_SIZES, parseRange, peopleQueryFromParams, perPage, sortOf, titlesOf, toggleFacet } from "@/lib/search/url-state";
+import { countLabel, pageSummary, rangeLabel } from "./count-label";
 import { FacetFilter, FlagFilter, RangeFilter, rankOptions, TextFilter, TitlesFilter, type FacetOption } from "./filters";
 import { SearchFrame } from "./search-frame";
 import { ColumnsMenu, HabibiResearch, PerPageSelect, SavedSearchesMenu, SaveSearchButton, SortSelect, useColumns, type SearchProduct } from "./toolbar";
@@ -559,7 +559,7 @@ export function B2BSearch({
         )
       }
       resultsEnd={!embedded && <ColumnsMenu options={people ? peopleOptional : companyOptional} shown={shown} onChange={setShown} />}
-      perPage={!embedded && <PerPageSelect value={per} onChange={(n) => set("per", n === 25 ? "" : String(n))} />}
+      perPage={!embedded && <PerPageSelect value={per} onChange={(n) => set("per", n === PAGE_SIZES[0] ? "" : String(n))} />}
       onResetSort={() => set("sort", "")}
       summary={
         s.loading && !s.page ? (
@@ -626,7 +626,7 @@ export function B2BSearch({
         )
       }
       pagination={{
-        summary: range ? (pages ? `Page ${s.pageNumber.toLocaleString("en-US")} of ${pages.toLocaleString("en-US")} · ${range}` : range) : "",
+        summary: pageSummary(range, s.pageNumber, pages),
         previous: { enabled: s.hasPrevious && !s.loading, onClick: s.previous },
         next: { enabled: s.hasNext && !s.loading, onClick: s.next },
       }}

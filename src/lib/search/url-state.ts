@@ -9,7 +9,7 @@
 //   has=email,linkedin          "has" flags (all must be on file)
 //   title=ceo,founder           job titles, any of them (People, up to 5; same key as saved searches)
 //   sort=employees_desc         a sort order from sorts.ts (the server checks it)
-//   per=50                      results per page: 25, 50 or 100
+//   per=50                      results per page: 10 (default), 25, 50 or 100
 import type { CompanyQuery, PeopleQuery, Range } from "./b2b-types";
 import type { IncludeExclude } from "./types";
 
@@ -85,8 +85,8 @@ export function titlesOf(p: Params): string[] | undefined {
   return out.length ? out : undefined;
 }
 
-export const PAGE_SIZES = [25, 50, 100] as const;
-/** Results per page from the URL; anything else is the default (25). */
+export const PAGE_SIZES = [10, 25, 50, 100] as const;
+/** Results per page from the URL; anything else is the default (10, founder 2026-12-18). */
 export const perPage = (p: Params): number => {
   const n = Number(p.get("per"));
   return (PAGE_SIZES as readonly number[]).includes(n) ? n : PAGE_SIZES[0];

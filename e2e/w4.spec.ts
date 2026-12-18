@@ -88,7 +88,7 @@ test("W4.1 People search: dense table, availability icons, row reveal through th
   await page.goto("/app/people");
   await settled(page);
   const table = page.getByRole("table", { name: "People matching the search" });
-  await expect(table.locator("tbody tr")).toHaveCount(25);
+  await expect(table.locator("tbody tr")).toHaveCount(10);
   // Every row says what's on file with named icons; values are never in the page.
   const first = table.locator("tbody tr").first();
   // Email and phone columns: on file or not, named (never a value).
@@ -130,7 +130,7 @@ test("W4.1 People search: dense table, availability icons, row reveal through th
   await settled(page);
   await expect(table).toBeHidden();
   const cards = page.getByRole("list", { name: "People matching the search" });
-  await expect(cards.getByRole("listitem").filter({ has: page.getByRole("checkbox") })).toHaveCount(25);
+  await expect(cards.getByRole("listitem").filter({ has: page.getByRole("checkbox") })).toHaveCount(10);
   await cards.getByRole("checkbox").first().check();
   await expect(page.getByRole("region", { name: "Selected records" })).toContainText("1 selected on this page");
   await noSideScroll(page);
@@ -147,7 +147,7 @@ test("W4.2 Company search: dense table, availability icons, people link, phone c
   await settled(page);
   await expect(page.getByRole("heading", { level: 1, name: "Find companies" })).toBeVisible();
   const table = page.getByRole("table", { name: "Companies matching the search" });
-  await expect(table.locator("tbody tr")).toHaveCount(25);
+  await expect(table.locator("tbody tr")).toHaveCount(10);
   // Domain sits under the name; Size, Founded, Revenue and Company type are optional columns.
   await expect(table.getByRole("columnheader")).toHaveText([/^$/, /^Company$/, /^Industry$/, /^Employees$/, /^Headquarters$/, /^People$/, /^On file$/]);
   const first = table.locator("tbody tr").first();
@@ -181,7 +181,7 @@ test("W4.2 Company search: dense table, availability icons, people link, phone c
   await settled(page);
   await expect(table).toBeHidden();
   const cards = page.getByRole("list", { name: "Companies matching the search" });
-  await expect(cards.getByRole("checkbox")).toHaveCount(25);
+  await expect(cards.getByRole("checkbox")).toHaveCount(10);
   await noSideScroll(page);
   await axeClean(page);
   await shot(page, "companies-mobile");
@@ -198,16 +198,17 @@ test("W4.3 Local business search: same workspace, no reveal or export, empty and
   const table = page.getByRole("table", { name: "Businesses matching the search" });
   // Area appears when the environment has reference areas.
   const headers = (await table.getByRole("columnheader").allTextContents()).map((h) => h.trim()).filter((h) => h !== "Area");
-  expect(headers).toEqual(["", "Business", "Category", "Emirate", "Status", "On file", "Channels on file"]);
+  expect(headers).toEqual(["", "Business", "Category", "Emirate", "Website", "Contact channels"]);
   await expect(page.getByText("No businesses published yet")).toBeVisible();
   // No reveal or export anywhere on this page (the server has none for local businesses).
   await expect(page.getByRole("button", { name: /Reveal|Export/ })).toHaveCount(0);
   const filters = page.getByRole("complementary", { name: "Filters" });
-  await filters.getByRole("group", { name: "On file" }).getByRole("checkbox", { name: "Phone" }).check();
+  await filters.getByRole("group", { name: "Contact availability" }).getByRole("checkbox", { name: "Phone" }).check();
   await expect(page).toHaveURL(/has=phone/);
   await settled(page);
   await expect(page.getByText("No businesses match")).toBeVisible();
-  await filters.getByRole("button", { name: "Show all 13 channels" }).click();
+  await filters.getByRole("group", { name: "Online presence" }).getByRole("button", { name: /^Online presence/ }).click();
+  await expect(filters.getByRole("checkbox", { name: "Instagram" })).toBeVisible();
   await expect(filters.getByRole("checkbox", { name: "Telegram" })).toBeVisible();
   await axeClean(page);
   await shot(page, "local-desktop");
@@ -298,7 +299,7 @@ test("W4.6 remaining pages in the same visual language: home, lists, exports, cr
       ["/app", /^Welcome back, Pam!$/],
       ["/app/lists", /^Lists$/],
       ["/app/exports", /^Exports$/],
-      ["/app/credits", /^Credits & usage$/],
+      ["/app/credits", /^Credits & Usage$/],
       ["/app/settings/team", /^Team$/],
       ["/app/settings", /^Workspace settings$/],
     ] as const) {

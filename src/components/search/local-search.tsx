@@ -9,14 +9,14 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { BulkBar } from "@/components/app/bulk-bar";
 import { AddToList, type ListOption } from "@/components/lists/list-controls";
-import { CircleCheck, Globe, Mail, Map as MapIcon, MapPin, Phone, Store, Tag } from "lucide-react";
-import { FilterChip, Notice, StatusBadge } from "@/components/ui";
+import { Globe, Mail, Map as MapIcon, MapPin, MessageCircle, Phone, Store, Tag } from "lucide-react";
+import { FilterChip, Icon, Notice, StatusBadge } from "@/components/ui";
 import { AvailabilityIcons } from "./availability";
 import { ResultCard, ResultCards } from "./result-cards";
 import { Cell, ResultsTable, type ResultColumn } from "./results-table";
-import { list, perPage, toggleFacet } from "@/lib/search/url-state";
+import { list, PAGE_SIZES, perPage, toggleFacet } from "@/lib/search/url-state";
 import type { LocalHit } from "@/lib/search/types";
-import { countLabel, rangeLabel } from "./count-label";
+import { countLabel, pageSummary, rangeLabel } from "./count-label";
 import { FacetFilter, FlagFilter, rankOptions } from "./filters";
 import { SearchFrame } from "./search-frame";
 import { ColumnsMenu, HabibiResearch, PerPageSelect, SavedSearchesMenu, SaveSearchButton, SortSelect, useColumns, type SearchProduct } from "./toolbar";
@@ -42,7 +42,9 @@ const HAS: Option[] = [
   { id: "snapchat", label: "Snapchat" },
   { id: "telegram", label: "Telegram" },
 ];
-const MAIN_HAS = ["website", "email", "phone", "whatsapp", "instagram"];
+// Two filter groups (founder reference, 2026-12-18): ways to reach the business, and where it is online.
+const CONTACT_HAS = ["phone", "email", "whatsapp", "telegram"];
+const ONLINE_HAS = ["website", "instagram", "facebook", "linkedin", "x", "youtube", "tiktok", "pinterest", "snapchat"];
 
 export function LocalSearch({
   workspaceId,
@@ -129,9 +131,20 @@ export function LocalSearch({
   }
   for (const h of has) chips.push(<FilterChip key={`has-${h}`} label="Has" value={name(HAS, h)} onRemove={() => set("has", has.filter((x) => x !== h).join(","))} />);
 
-  // The main facts first, the rest after "Show all" (FacetFilter-style), so the panel stays short.
-  const [allHas, setAllHas] = useState(false);
-  const hasOptions = allHas ? HAS : HAS.filter((o) => MAIN_HAS.includes(o.id) || has.includes(o.id));
+  const flagGroup = (title: string, icon: typeof Phone, ids: string[], open = false) => {
+    const options = HAS.filter((o) => ids.includes(o.id));
+    return (
+      <FlagFilter
+        key={title}
+        defaultOpen={open}
+        title={title}
+        icon={icon}
+        options={options}
+        selected={has.filter((h) => ids.includes(h))}
+        onChange={(next) => set("has", [...has.filter((h) => !ids.includes(h)), ...next].join(","))}
+      />
+    );
+  };
   const panel = (
     <>
       {facets.map((f, i) => (
@@ -146,12 +159,8 @@ export function LocalSearch({
           onChange={(v, mode) => go(toggleFacet(search, f.key, v, mode))}
         />
       ))}
-      <FlagFilter defaultOpen title="On file" icon={CircleCheck} options={hasOptions} selected={has} onChange={(next) => set("has", next.join(","))} />
-      <div className="px-4 py-2">
-        <button type="button" onClick={() => setAllHas((a) => !a)} className="text-xs font-medium text-brand-green hover:underline">
-          {allHas ? "Show fewer channels" : `Show all ${HAS.length} channels`}
-        </button>
-      </div>
+      {flagGroup("Contact availability", Phone, CONTACT_HAS, true)}
+      {flagGroup("Online presence", Globe, ONLINE_HAS)}
     </>
   );
 
@@ -187,15 +196,48 @@ export function LocalSearch({
       </span>
     );
   };
-  const [shown, setShown] = useColumns("local", ["channels"]);
+  const [shown, setShown] = useColumns("local", []);
+  const has1 = (h: LocalHit, id: string) => h.flags.includes(id as never);
+  // Website: whether one is on file (the address itself is a contact detail and is never listed here).
+  const website = (h: LocalHit) =>
+    has1(h, "website") ? (
+      <span className="inline-flex items-center gap-1.5 text-[#0b5d2e]">
+        <Icon icon={Globe} className="h-4 w-4" />
+        On file
+      </span>
+    ) : (
+      <span className="text-muted">—</span>
+    );
+  // Contact channels: phone, email and WhatsApp as named icons, then how many other channels are on file.
+  const contactChannels = (h: LocalHit) => {
+    const others = HAS.filter((o) => !["phone", "email", "whatsapp", "website"].includes(o.id) && has1(h, o.id));
+    return (
+      <span className="flex items-center gap-2">
+        <AvailabilityIcons
+          label="Contact channels"
+          items={[
+            { key: "phone", label: "phone", icon: Phone, on: has1(h, "phone") },
+            { key: "email", label: "email", icon: Mail, on: has1(h, "email") },
+            { key: "whatsapp", label: "WhatsApp", icon: MessageCircle, on: has1(h, "whatsapp") },
+          ]}
+        />
+        {others.length > 0 && (
+          <span className="text-xs text-muted" title={others.map((o) => o.label).join(", ")}>
+            +{others.length} more
+          </span>
+        )}
+      </span>
+    );
+  };
   const columns: ResultColumn<LocalHit>[] = [
     { key: "name", header: "Business", width: "14rem", render: businessLink },
     { key: "category", header: "Category", width: "10rem", render: (h) => <Cell title={name(categories, h.primaryNodeId)}>{name(categories, h.primaryNodeId)}</Cell> },
     { key: "emirate", header: "Emirate", render: (h) => name(emirates, h.emirateCode) },
     ...(places.length ? [{ key: "area", header: "Area", render: (h: LocalHit) => <Cell title={area(h.placeId)}>{area(h.placeId)}</Cell> }] : []),
-    { key: "status", header: "Status", render: (h) => <StatusBadge tone={status(h.businessStatus).tone}>{status(h.businessStatus).label}</StatusBadge> },
-    { key: "main", header: "On file", render: (h) => <AvailabilityIcons items={[{ key: "phone", label: "phone", icon: Phone, on: h.flags.includes("phone" as never) }, { key: "website", label: "website", icon: Globe, on: h.flags.includes("website" as never) }, { key: "email", label: "email", icon: Mail, on: h.flags.includes("email" as never) }]} /> },
-    ...(shown.has("channels") ? [{ key: "channels", header: "Channels on file", width: "14rem", render: channels }] : []),
+    { key: "website", header: "Website", render: website },
+    { key: "contact", header: "Contact channels", render: contactChannels },
+    ...(shown.has("status") ? [{ key: "status", header: "Status", render: (h: LocalHit) => <StatusBadge tone={status(h.businessStatus).tone}>{status(h.businessStatus).label}</StatusBadge> }] : []),
+    ...(shown.has("channels") ? [{ key: "channels", header: "All channels on file", width: "14rem", render: channels }] : []),
   ];
   const card = (h: LocalHit) => (
     <ResultCard
@@ -257,8 +299,11 @@ export function LocalSearch({
           </>
         )
       }
-      resultsEnd={!embedded && <ColumnsMenu options={[{ key: "channels", label: "Channels on file" }]} shown={shown} onChange={setShown} />}
-      perPage={!embedded && <PerPageSelect value={per} onChange={(n) => set("per", n === 25 ? "" : String(n))} />}
+      resultsEnd={!embedded && <ColumnsMenu options={[
+              { key: "status", label: "Status" },
+              { key: "channels", label: "All channels on file" },
+            ]} shown={shown} onChange={setShown} />}
+      perPage={!embedded && <PerPageSelect value={per} onChange={(n) => set("per", n === PAGE_SIZES[0] ? "" : String(n))} />}
       description="Published UAE businesses by name, category, emirate and what they have on file. Contact details are never shown here."
       label="Search local businesses"
       placeholder="Search businesses by name or category"
@@ -320,7 +365,7 @@ export function LocalSearch({
         )
       }
       pagination={{
-        summary: range ? (pages ? `Page ${s.pageNumber.toLocaleString("en-US")} of ${pages.toLocaleString("en-US")} · ${range}` : range) : "",
+        summary: pageSummary(range, s.pageNumber, pages),
         previous: { enabled: s.hasPrevious && !s.loading, onClick: s.previous },
         next: { enabled: s.hasNext && !s.loading, onClick: s.next },
       }}

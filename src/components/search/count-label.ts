@@ -14,3 +14,9 @@ export function rangeLabel(start: number, shown: number, total: Count | null, st
   const range = `${start.toLocaleString("en-US")}–${(start + shown - 1).toLocaleString("en-US")}`;
   return `${range}${total ? ` of ${countLabel(total)}` : ""}${stoppedEarly ? " (this page stopped early to stay fast)" : ""}`;
 }
+
+/** The pager's words: "Showing 1–10 of 342 · Page 1 of 35" (the page count only when the total is exact). */
+export function pageSummary(range: string, page: number, pages: number | null): string {
+  if (!range) return "";
+  return `Showing ${range}${pages ? ` · Page ${page.toLocaleString("en-US")} of ${pages.toLocaleString("en-US")}` : ""}`;
+}

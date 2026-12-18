@@ -52,13 +52,13 @@ export function ResultsTable<T>({
 
   return (
     // `relative` keeps visually hidden text inside the scroll box; focusable so keyboards can scroll it.
-    <div className="relative max-h-[calc(100vh-12rem)] min-h-40 overflow-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-green" role="region" aria-label={caption} tabIndex={0}>
-      <table className="w-full border-separate border-spacing-0 text-[13.5px]" aria-busy={loading}>
+    <div className="relative max-h-[calc(100vh-13rem)] min-h-40 overflow-auto lg:max-h-none lg:overflow-visible focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-green" role="region" aria-label={caption} tabIndex={0}>
+      <table className="w-full border-separate border-spacing-0 text-[13px]" aria-busy={loading}>
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr>
             {selection && (
-              <th scope="col" className={cx(stickyBox, "top-0 z-[3] border-b border-line bg-[#fafbfa] px-3 py-2.5 text-start")}>
+              <th scope="col" className={cx(stickyBox, "top-0 z-[3] border-b border-line bg-[#fafbfa] px-3 py-2 text-start")}>
                 <input
                   ref={headerBox}
                   type="checkbox"
@@ -76,7 +76,7 @@ export function ResultsTable<T>({
                 scope="col"
                 style={c.width ? { minWidth: c.width } : undefined}
                 className={cx(
-                  "sticky top-0 z-[2] border-b border-line bg-[#fafbfa] px-2.5 py-2.5 text-[12.5px] font-semibold whitespace-nowrap text-[#3c4340]",
+                  "sticky top-0 z-[2] border-b border-line bg-[#fafbfa] px-2.5 py-2 text-[12px] font-semibold whitespace-nowrap text-[#3c4340]",
                   c.align === "right" ? "text-end" : "text-start",
                   i === 0 && cx(stickyName, "z-[3] border-e border-e-line"),
                 )}
@@ -101,7 +101,7 @@ export function ResultsTable<T>({
               return (
                 <tr key={k} className={cx("group", loading && "opacity-60")}>
                   {selection && (
-                    <td className={cx(stickyBox, bg, "border-b border-line px-3 py-2 align-middle")}>
+                    <td className={cx(stickyBox, bg, "border-b border-line px-3 py-1.5 align-middle")}>
                       <input
                         type="checkbox"
                         aria-label={selection.label(row)}
@@ -121,7 +121,7 @@ export function ResultsTable<T>({
                       key={c.key}
                       style={c.width ? { minWidth: c.width } : undefined}
                       className={cx(
-                        "border-b border-line px-2.5 py-2 align-middle",
+                        "h-10 border-b border-line px-2.5 py-1.5 align-middle",
                         c.wrap ? "" : "max-w-60 truncate whitespace-nowrap",
                         c.align === "right" && "text-end tabular-nums",
                         i === 0 ? cx(stickyName, bg, "border-e border-e-line") : bg,

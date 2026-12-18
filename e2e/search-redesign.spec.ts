@@ -43,7 +43,7 @@ test("Search redesign: toolbar, new filters, sort, page size, columns, saved sea
   await expect(page).toHaveURL(/per=50/);
   await settled(page);
   await expect(rows).toHaveCount(50);
-  await expect(page.getByRole("navigation", { name: "Pagination" })).toContainText(/^.*Page 1 of \d+ · 1–50 of /);
+  await expect(page.getByRole("navigation", { name: "Pagination" })).toContainText(/Showing 1–50 of [\d,]+ · Page 1 of \d+/);
 
   // Job titles: any of them, as removable chips; the URL carries them.
   const filters = page.getByRole("complementary", { name: "Filters" });

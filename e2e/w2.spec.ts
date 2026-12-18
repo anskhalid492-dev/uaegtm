@@ -174,7 +174,7 @@ test("W2.7 local businesses: shared search frame, URL filters, no reveal or expo
   await filters.getByRole("group", { name: "Emirate" }).getByRole("button", { name: "Exclude Dubai" }).click();
   await expect(page).toHaveURL(/emirate_not=/);
   await expect(chips.getByText("Exclude Emirate: Dubai")).toBeVisible();
-  await filters.getByRole("group", { name: "On file" }).getByRole("checkbox", { name: "WhatsApp" }).check();
+  await filters.getByRole("group", { name: "Contact availability" }).getByRole("checkbox", { name: "WhatsApp" }).check();
   await expect(page).toHaveURL(/has=whatsapp/);
   await page.waitForLoadState("networkidle");
   await expect(page.getByText("No businesses match")).toBeVisible();
