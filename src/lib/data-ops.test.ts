@@ -83,6 +83,7 @@ describe("migrations", () => {
       "reference_sources", // 0013
       "restore_drills",
       "review_items", // 0013
+      "saved_searches", // C-71 (0023)
       "session",
       "source_field_classes", // 0013
       "suppression_events", // 0011
