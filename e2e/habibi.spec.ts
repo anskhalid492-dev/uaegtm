@@ -110,7 +110,6 @@ test("Habibi on Home: CEOs in Dubai, refinement, chips, unsupported and failing 
   await page.goto("/app");
   const habibi = page.getByRole("main");
   await expect(habibi.getByRole("heading", { level: 1, name: "Welcome back, Hiba!" })).toBeVisible();
-  await expect(habibi.getByText("Your messages are processed by OpenAI.", { exact: false })).toBeVisible();
   const suggestions = habibi.getByRole("list", { name: "Suggestions" });
   for (const s of ["Dubai business leads", "Abu Dhabi companies", "UAE decision makers", "Sharjah businesses", "UAE tech companies", "Hospitality & tourism leads"]) await expect(suggestions.getByRole("button", { name: new RegExp(`^${s.replace(/[&]/g, "\\&")}:`) })).toBeVisible();
   await expect(habibi.getByRole("group", { name: "Search type" }).getByRole("button")).toHaveCount(3);
@@ -123,6 +122,8 @@ test("Habibi on Home: CEOs in Dubai, refinement, chips, unsupported and failing 
   await habibi.getByLabel("Message Habibi").press("Enter");
   const workspaceId = (JSON.parse((await req).postData() ?? "{}") as { workspaceId: string }).workspaceId;
   await expect(page).toHaveURL(/\/app\?seniority=c_suite&emirate=AE-DU$/);
+  // The provider is named once a conversation starts, outside the hero.
+  await expect(habibi.getByText("Habibi uses OpenAI to turn your messages into filters.", { exact: false })).toBeVisible();
   const results = page.getByRole("region", { name: "Find people" });
   await expect(results.getByRole("heading", { level: 2, name: "Find people" })).toBeVisible();
   const chips = results.getByRole("group", { name: "Active filters" });
@@ -229,10 +230,10 @@ test("Habibi providers: Gemini works, a switched-off provider means Habibi is of
   await newCustomer(page, "habibi.gemini@example.com", "Gina Gemini", "Habibi Gemini Co");
   await page.goto("/app");
   const habibi = page.getByRole("main");
-  await expect(habibi.getByText("Your messages are processed by Google Gemini.", { exact: false })).toBeVisible();
   await habibi.getByLabel("Message Habibi").fill("Find marketing managers in Abu Dhabi.");
   await habibi.getByLabel("Message Habibi").press("Enter");
   await expect(page).toHaveURL(/seniority=manager&function=marketing&emirate=AE-AZ$/);
+  await expect(habibi.getByText("Habibi uses Google Gemini", { exact: false })).toBeVisible();
 
   // Daily limit per person (admin-set).
   await panel(admin, "Daily message limits").getByLabel("Per person per day").fill("1");

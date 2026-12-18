@@ -44,9 +44,10 @@ test("Home: concept layout with real activity, at every size, accessible", async
   const types = main.getByRole("group", { name: "Search type" });
   await types.getByRole("button", { name: "Companies" }).click();
   await expect(types.getByRole("button", { name: "Companies" })).toHaveAttribute("aria-pressed", "true");
-  await expect(types.getByText("Habibi searches only this type.")).toBeVisible();
   await types.getByRole("button", { name: "Companies" }).click();
-  await expect(types.getByText("Auto: Habibi picks the right search.")).toBeVisible();
+  await expect(types.getByRole("button", { name: "Companies" })).toHaveAttribute("aria-pressed", "false");
+  // The hero carries no explanatory paragraphs (founder, 2026-12-18).
+  await expect(main.getByText(/Auto: Habibi|turns your request|Find the right business contacts/)).toHaveCount(0);
 
   // Keyboard: the search box is reachable and labelled; quick links and banner go to real pages.
   await main.getByLabel("Message Habibi").focus();

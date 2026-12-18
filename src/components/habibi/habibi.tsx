@@ -153,7 +153,7 @@ export function Habibi(props: HabibiProps) {
         <div className="relative grid gap-6 p-5 sm:p-6 md:grid-cols-[150px_minmax(0,1fr)] lg:p-7 xl:grid-cols-[150px_minmax(0,1fr)_280px] xl:gap-5">
           <img src="/home/habibi-mascot.webp" alt="Habibi, your UAE sales research assistant" width={253} height={370} className="hidden self-end md:-mb-6 md:block md:w-[150px] lg:-mb-7" />
           <div className="min-w-0">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center justify-center gap-3 text-center">
               <img src="/home/habibi-mascot.webp" alt="" aria-hidden width={253} height={370} className="h-14 w-14 shrink-0 rounded border border-[#dceee3] bg-white object-cover object-top md:hidden" />
               <h1 id="habibi-title" className="text-[28px] font-semibold leading-9 tracking-tight sm:text-[34px] sm:leading-[42px]">
                 Welcome back
@@ -165,7 +165,6 @@ export function Habibi(props: HabibiProps) {
                 !
               </h1>
             </div>
-            <p className="mt-2 max-w-xl text-[15px] leading-6 text-ink sm:text-base">Find the right business contacts in the UAE with the help of Habibi, your UAE sales research assistant.</p>
 
             {!provider ? (
               <div className="mt-5">
@@ -177,7 +176,7 @@ export function Habibi(props: HabibiProps) {
             ) : (
               <>
                 <form
-                  className="mt-5 flex items-center gap-3 rounded border border-line-strong bg-white py-1.5 ps-4 pe-1.5 shadow-[0_1px_2px_rgb(23_23_23/0.05),0_10px_24px_-14px_rgb(23_23_23/0.35)] focus-within:border-brand-green"
+                  className="mx-auto mt-6 flex w-full max-w-2xl items-center gap-3 rounded border border-line-strong bg-white py-1.5 ps-4 pe-1.5 shadow-[0_1px_2px_rgb(23_23_23/0.05),0_10px_24px_-14px_rgb(23_23_23/0.35)] focus-within:border-brand-green"
                   onSubmit={(e) => {
                     e.preventDefault();
                     void send(text);
@@ -192,7 +191,7 @@ export function Habibi(props: HabibiProps) {
                     maxLength={500}
                     value={text}
                     onChange={(e) => setText(e.target.value)}
-                    placeholder={talking ? "Refine: e.g. only Abu Dhabi, or add directors" : "Ask Habibi anything… e.g. CEOs in Dubai, marketing managers…"}
+                    placeholder={talking ? "Refine, e.g. only Abu Dhabi" : "Ask Habibi, e.g. CEOs in Dubai"}
                     className="h-11 min-w-0 flex-1 bg-transparent text-[15px] text-ink placeholder:text-muted focus:outline-none sm:text-base"
                     disabled={busy}
                     autoComplete="off"
@@ -201,7 +200,7 @@ export function Habibi(props: HabibiProps) {
                     {busy ? <Spinner /> : <Icon icon={ArrowRight} className="h-5 w-5" />}
                   </button>
                 </form>
-                <div role="group" aria-label="Search type" className="mt-3 flex flex-wrap items-center gap-2">
+                <div role="group" aria-label="Search type" className="mt-3 flex flex-wrap items-center justify-center gap-2">
                   {SCOPES.map((s) => {
                     const on = pinned === s.id;
                     return (
@@ -220,11 +219,7 @@ export function Habibi(props: HabibiProps) {
                       </button>
                     );
                   })}
-                  <span className="w-full text-xs text-muted">{pinned ? "Habibi searches only this type." : "Auto: Habibi picks the right search."}</span>
                 </div>
-                <p className="mt-3 max-w-xl text-xs text-muted">
-                  Habibi turns your request into search filters. Your messages are processed by {provider}. Habibi never sees contact details, reveals them or spends credits; this conversation is kept only in this browser tab.
-                </p>
               </>
             )}
             {!talking && busy && (
@@ -241,7 +236,10 @@ export function Habibi(props: HabibiProps) {
       {talking && (
         <section aria-label="Conversation with Habibi" className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold">Your conversation with Habibi</h2>
+            <div>
+              <h2 className="text-lg font-semibold">Your conversation with Habibi</h2>
+              {provider && <p className="text-xs text-muted">Habibi uses {provider} to turn your messages into filters. It never sees contact details or spends credits.</p>}
+            </div>
             <Button variant="secondary" size="sm" onClick={reset} disabled={busy}>
               <Icon icon={RotateCcw} />
               New conversation
