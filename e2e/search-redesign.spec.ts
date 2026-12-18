@@ -38,6 +38,15 @@ test("Search redesign: toolbar, new filters, sort, page size, columns, saved sea
   await axeClean(page);
   await shot(page, "people-desktop");
 
+  // Each filter list has its own small keyword search.
+  const seniority = page.getByRole("complementary", { name: "Filters" }).getByRole("group", { name: "Seniority" });
+  await seniority.getByLabel("Search seniority").fill("dir");
+  await expect(seniority.getByRole("checkbox")).toHaveCount(1);
+  await expect(seniority.getByRole("checkbox", { name: /^Director/ })).toBeVisible();
+  await seniority.getByLabel("Search seniority").fill("zzz");
+  await expect(seniority.getByText(/No seniority matches .zzz.\./)).toBeVisible();
+  await seniority.getByLabel("Search seniority").fill("");
+
   // Page size and "Page N of M".
   await main.getByLabel("Rows per page").selectOption("50");
   await expect(page).toHaveURL(/per=50/);

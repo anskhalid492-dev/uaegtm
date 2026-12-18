@@ -222,7 +222,6 @@ export function HabibiResearch({ workspaceId, product, params, onApply }: { work
             </button>
           </div>
           {reply && <p className={cx("mt-2 text-sm", reply.error ? "text-danger" : "text-ink")}>{reply.text}</p>}
-          <p className="mt-2 text-xs text-muted">Habibi turns your request into filters on this page. It never reveals, exports or spends credits.</p>
         </form>
       )}
     </Popover>

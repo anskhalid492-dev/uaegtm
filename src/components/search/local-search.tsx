@@ -304,7 +304,6 @@ export function LocalSearch({
               { key: "channels", label: "All channels on file" },
             ]} shown={shown} onChange={setShown} />}
       perPage={!embedded && <PerPageSelect value={per} onChange={(n) => set("per", n === PAGE_SIZES[0] ? "" : String(n))} />}
-      description="Published UAE businesses by name, category, emirate and what they have on file. Contact details are never shown here."
       label="Search local businesses"
       placeholder="Search businesses by name or category"
       text={text}

@@ -531,11 +531,6 @@ export function B2BSearch({
       }
       title={people ? "Find people" : "Find companies"}
       icon={people ? Users : Building2}
-      description={
-        people
-          ? "Published UAE professionals. Contact details stay masked until your workspace reveals them."
-          : "Published companies with UAE presence: industry, size, headcount, revenue, founding year and headquarters."
-      }
       banner={banner}
       embedded={embedded}
       headerEnd={headerEnd}

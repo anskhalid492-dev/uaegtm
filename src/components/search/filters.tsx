@@ -3,7 +3,7 @@
 // Filter controls shared by every search screen. They only edit the URL (through the callbacks);
 // the search runs from the URL, so a filtered search can be bookmarked, shared and reloaded.
 
-import { ChevronDown, X, type LucideIcon } from "lucide-react";
+import { ChevronDown, Search, X, type LucideIcon } from "lucide-react";
 import { useId, useState } from "react";
 import { cx, Icon } from "@/components/ui";
 import type { CountKind } from "@/lib/search/types";
@@ -116,16 +116,37 @@ export function FacetFilter({
   icon?: LucideIcon;
 }) {
   const [all, setAll] = useState(false);
+  // A small search inside the group finds a value by keyword (in the values this list holds).
+  const [find, setFind] = useState("");
+  const findId = useId();
   // Chosen values stay visible even when they aren't among the first few.
   const chosen = new Set([...include, ...exclude]);
   const known = new Set(options.map((o) => o.id));
   const rows: FacetOption[] = [...options, ...[...chosen].filter((v) => !known.has(v)).map((v) => ({ id: v, label: v }))];
-  const visible = all ? rows : rows.filter((o, i) => i < SHOW || chosen.has(o.id));
+  const q = find.trim().toLowerCase();
+  const visible = q ? rows.filter((o) => o.label.toLowerCase().includes(q)) : all ? rows : rows.filter((o, i) => i < SHOW || chosen.has(o.id));
   const name = (v: string) => rows.find((o) => o.id === v)?.label ?? v;
   const summary = [...include.map(name), ...exclude.map((v) => `not ${name(v)}`)].join(", ");
   return (
     <FilterGroup title={title} active={chosen.size} chosen={summary} defaultOpen={defaultOpen} icon={icon}>
       {rows.length === 0 && <p className="text-xs text-muted">{emptyText}</p>}
+      {rows.length > 3 && (
+        <div className="relative mb-1">
+          <Icon icon={Search} className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
+          <label htmlFor={findId} className="sr-only">
+            Search {title.toLowerCase()}
+          </label>
+          <input
+            id={findId}
+            type="search"
+            value={find}
+            onChange={(e) => setFind(e.target.value)}
+            placeholder={`Search ${title.toLowerCase()}…`}
+            className="h-8 w-full rounded border border-line-strong bg-white ps-8 pe-2 text-[13px] outline-none placeholder:text-muted focus:border-brand-green [&::-webkit-search-cancel-button]:hidden"
+          />
+        </div>
+      )}
+      {q && visible.length === 0 && <p className="text-xs text-muted">No {title.toLowerCase()} matches &ldquo;{find.trim()}&rdquo;.</p>}
       {visible.map((o) => {
         const inc = include.includes(o.id);
         const exc = exclude.includes(o.id);
@@ -150,7 +171,7 @@ export function FacetFilter({
           </div>
         );
       })}
-      {rows.length > SHOW && (
+      {!q && rows.length > SHOW && (
         <button type="button" onClick={() => setAll((a) => !a)} className="text-xs font-medium text-brand-green hover:underline">
           {all ? "Show fewer" : `Show all ${rows.length}`}
         </button>
