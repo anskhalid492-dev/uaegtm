@@ -237,7 +237,7 @@ export async function research(ctx: ToolCtx, name: string): Promise<ToolAnswer> 
   fact("Annual revenue (AED)", c.annualRevenue, (x: number) => n(x));
   fact("Company type", c.companyType);
   facts.push({ label: "People in UAEGTM", value: n(c.people) });
-  const onFile = c.flags.map((x) => FLAG_LABELS[x] ?? x);
+  const onFile = c.flags.map((x) => (FLAG_LABELS[x] ?? x).replace(" on file", ""));
   return {
     reply: `Here's what UAEGTM has on ${c.name}. ${missing.length ? `Not on file: ${missing.join(", ")}.` : "Every summary field is on file."} This comes from our records only; nothing is looked up elsewhere.`,
     cards: [{ kind: "research", company: { name: c.name, href: `/app/companies/${c.id}`, facts, onFile }, missing }],
@@ -273,7 +273,7 @@ export async function lookalike(ctx: ToolCtx, name: string): Promise<ToolAnswer>
   const params = p.toString();
   const d = await distribution(ctx, "companies", params, false);
   return {
-    reply: `Companies like ${c.name}, matched on the attributes in its record (a rule-based match, not a trained model): ${countText(d.total)} companies, ${c.name} included.${missing.length ? ` Its record has no ${missing.join(" or ")}, so those weren't used.` : ""}`,
+    reply: `Companies like ${c.name}, matched on the attributes in its record (a rule-based match, not a trained model): ${countText(d.total)} ${d.total.value === 1 ? "company" : "companies"}, ${c.name} included.${missing.length ? ` Its record has no ${missing.join(" or ")}, so those weren't used.` : ""}`,
     cards: [{ kind: "lookalike", company: { name: c.name, href: `/app/companies/${c.id}` }, exact, approximate, missing, total: d.total }],
     params,
     product: "companies",
@@ -548,7 +548,7 @@ export async function gaps(ctx: ToolCtx, product: Product, params: string, asked
       }),
     );
   return {
-    reply: `In this search (${countText(base.total)} ${NOUN[product]}): ${missing.length ? missing.map((m) => `${n(m.count.value)} ${m.label.toLowerCase()}`).join(", ") : "missing counts aren't exact here, so I haven't shown them"}.${unknown.length ? ` Not in UAEGTM: ${unknown.join(", ")}.` : ""}`,
+    reply: `In this search (${countText(base.total)} ${NOUN[product]}): ${base.total.value === 0 ? "no records, so there's nothing missing to count" : missing.length ? missing.map((m) => `${n(m.count.value)} ${m.label.toLowerCase()}`).join(", ") : "missing counts aren't exact here, so I haven't shown them"}.${unknown.length ? ` Not in UAEGTM: ${unknown.join(", ")}.` : ""}`,
     cards: [{ kind: "gaps", product, rows, missing }],
   };
 }
