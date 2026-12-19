@@ -70,6 +70,8 @@ beforeAll(async () => {
   });
   proxy = await getPlatformProxy({ configPath: cfg, persist: { path: join(dir, "state", "v3") } });
   db = (proxy.env as { DB: unknown }).DB as Db;
+  // The original test packs, hidden by core/0029; these tests check payment logic with them.
+  await db.prepare("UPDATE billing_packs SET active = 1 WHERE id IN ('pack_100', 'pack_500', 'pack_1000')").run();
   for (const a of await listPricedActions(db)) {
     const r = await changePrice(db, ADMIN, a.key, { credits: 1, description: "Test value (billing D1)", enabled: true, isTest: true, effectiveAt: "", reason: "Enable for D1 test" });
     if (!r.ok) throw new Error(r.message);

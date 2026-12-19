@@ -20,6 +20,11 @@ const pick = <T extends string>(v: unknown, allowed: readonly T[]) => (typeof v 
 // (credits.view_team); members see their own usage and transactions. Every row is mapped here, on the
 // server, to the fields the page shows: internal reasons, admin identities and campaign notes stay in
 // the admin panel.
+/** Whole days until a time (0 = later today or already passed). Outside render for purity. */
+function daysUntil(iso: string) {
+  return Math.max(0, Math.ceil((Date.parse(iso) - Date.now()) / 86_400_000));
+}
+
 export default async function CreditsPage({ searchParams }: { searchParams: Promise<{ type?: string; product?: string; before?: string }> }) {
   const sp = await searchParams;
   const { core, actor, context } = await requireActiveWorkspacePage();
@@ -39,6 +44,12 @@ export default async function CreditsPage({ searchParams }: { searchParams: Prom
     team ? listLots(core, ws) : Promise.resolve([]),
     team ? Promise.resolve(null) : core.prepare("SELECT COALESCE(SUM(charged), 0) AS n FROM credit_ledger WHERE workspace_id = ? AND actor_id = ?").bind(ws, actor.userId).first<{ n: number }>(),
   ]);
+  // The seven-day trial (C-86): its balance and time left, from the ledger's trial lot.
+  const trial = await core
+    .prepare("SELECT remaining, granted, expires_at FROM credit_lots WHERE workspace_id = ? AND source = 'trial' AND status = 'active' ORDER BY created_at DESC LIMIT 1")
+    .bind(ws)
+    .first<{ remaining: number; granted: number; expires_at: string | null }>();
+  const trialDays = trial?.expires_at ? daysUntil(trial.expires_at) : null;
 
   const expirations: ExpirationView[] = expiring.map((r) => ({ id: r.id, credits: r.remaining, type: SOURCE_LABELS[r.source], expires: fmt(r.expires_at) }));
   const allocations: AllocationView[] = lots.map((l) => ({
@@ -185,10 +196,22 @@ export default async function CreditsPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="max-w-[1080px] space-y-3">
-      <header className="mb-2 border-b border-line pb-4">
-        <h1 className="text-[24px] font-semibold leading-tight tracking-tight sm:text-[28px]">Credits &amp; Usage</h1>
-        <p className="mt-1 text-sm text-muted sm:text-[14.5px]">Manage your workspace credits, usage and history.</p>
+      <header className="mb-2 flex flex-wrap items-end justify-between gap-3 border-b border-line pb-4">
+        <div>
+          <h1 className="text-[24px] font-semibold leading-tight tracking-tight sm:text-[28px]">Credits &amp; Usage</h1>
+          <p className="mt-1 text-sm text-muted sm:text-[14.5px]">Manage your workspace credits, usage and history.</p>
+        </div>
+        <Link href="/app/pricing" className="inline-flex h-10 items-center rounded-xl bg-forest px-4 text-sm font-semibold text-white hover:bg-forest-hover">
+          Buy credits
+        </Link>
       </header>
+      {trial && (
+        <p role="status" className="rounded-xl border border-mint-line bg-[#f2f8f4] px-4 py-3 text-sm">
+          <strong>Free trial:</strong> {trial.remaining.toLocaleString("en-US")} of {trial.granted.toLocaleString("en-US")} trial credits left
+          {trialDays !== null ? `, ${trialDays === 0 ? "ending today" : `${trialDays} ${trialDays === 1 ? "day" : "days"} left`}` : ""}. Unused trial credits expire when the trial ends; credits you buy don&rsquo;t.{" "}
+          {trialDays !== null && trialDays <= 1 && <Link href="/app/pricing" className="font-semibold text-brand-green hover:underline">Buy credits</Link>}
+        </p>
+      )}
       <div className="grid grid-cols-2 gap-3 pt-2 sm:grid-cols-3">
         {balance("Available", summary.available, Layers, undefined, true)}
         {balance("Reserved", summary.reserved, Lock, "Held for jobs that are running")}

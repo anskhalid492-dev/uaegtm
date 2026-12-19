@@ -6,6 +6,7 @@ const TABS = [
   ["", "Balances"],
   ["transactions", "Transactions"],
   ["pricing", "Prices"],
+  ["packs", "Credit packs"],
   ["reserved", "Reserved"],
   ["failures", "Failures"],
   ["reconciliation", "Reconciliation"],

@@ -31,4 +31,12 @@ describe("billing routes", () => {
     expect(pages.length).toBeGreaterThan(0);
     for (const f of pages) expect([["admin", "(panel)", "billing"], ["app", "settings", "billing"]]).toContainEqual(relative(APP, f).split(/[\\/]/).slice(0, 3));
   });
+
+  // C-86 (founder, 2026-12-19): the Pricing page sells the same one-time packs through the same
+  // checkout action as Settings → Billing; it never grants credits itself.
+  it("the Pricing page buys only through the existing checkout and never grants credits", () => {
+    const src = ["app/pricing/page.tsx", "app/pricing/top-ups.tsx"].map((f) => readFileSync(join(APP, f), "utf8")).join("\n");
+    expect(src).toMatch(/BuyPack/);
+    expect(src).not.toMatch(/grant\(|credit_ledger|credit_lots\s+SET|INSERT INTO/);
+  });
 });

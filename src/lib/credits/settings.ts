@@ -21,10 +21,10 @@ export type CreditPolicies = {
 
 export const DEFAULT_POLICIES: CreditPolicies = {
   sources: {
-    trial: { expiry: { mode: "days", days: 14 }, note: "Starting value" },
+    trial: { expiry: { mode: "days", days: 7 }, note: "Seven-day introductory trial (pay-as-you-go, 2026-12-19)" },
     subscription_monthly: { expiry: { mode: "period_end" }, note: "Expire at the end of the billing month (no rollover yet, D3 open)" },
     subscription_annual: { expiry: { mode: "period_end" }, note: "Given monthly; each month's credits expire at that month's end" },
-    purchase: { expiry: { mode: "days", days: 365 }, note: "Starting value" },
+    purchase: { expiry: { mode: "never" }, note: "Pay once, use whenever (pay-as-you-go, 2026-12-19)" },
     promotional: { expiry: { mode: "days", days: 90 }, note: "Per campaign; can be overridden per grant" },
     referral: { expiry: { mode: "days", days: 90 }, note: "Starting value" },
     admin_grant: { expiry: { mode: "never" }, note: "Set per grant" },
@@ -50,7 +50,7 @@ export type TrialSettings = {
 export const DEFAULT_TRIAL: TrialSettings = {
   enabled: false,
   credits: 25,
-  expiryDays: 14,
+  expiryDays: 7,
   onePerPerson: true,
   onePerDomain: true,
   exemptDomains: ["gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "yahoo.com", "icloud.com", "me.com", "proton.me", "protonmail.com", "aol.com"],

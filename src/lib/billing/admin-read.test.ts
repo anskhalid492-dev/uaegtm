@@ -25,6 +25,8 @@ let ws: string;
 
 async function setup() {
   core = createTestDb("core") as Raw;
+  // The original test packs (100/500/1,000 credits), hidden by core/0029; these tests check payment logic with them.
+  core.raw.prepare("UPDATE billing_packs SET active = 1 WHERE id IN ('pack_100', 'pack_500', 'pack_1000')").run();
   world = newWorld();
   deps = { core, appEnv: "staging", providers: { stripe: fakeProvider(world) } };
   const now = new Date().toISOString();

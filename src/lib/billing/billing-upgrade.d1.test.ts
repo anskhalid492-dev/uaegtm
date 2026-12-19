@@ -77,7 +77,8 @@ describe("0021 on a database with credit history", () => {
       }
       expect(((await db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name LIKE 'billing_%'").first()) as { n: number }).n).toBe(9);
       // Seeded packs and prices are test-only.
-      expect(await db.prepare("SELECT pack_id, amount_minor, currency, is_test FROM billing_prices ORDER BY amount_minor").all()).toMatchObject({
+      expect(await db.prepare("SELECT COUNT(*) AS n FROM billing_prices WHERE is_test <> 1").first()).toEqual({ n: 0 });
+      expect(await db.prepare("SELECT pack_id, amount_minor, currency, is_test FROM billing_prices WHERE pack_id IN ('pack_100', 'pack_500', 'pack_1000') ORDER BY amount_minor").all()).toMatchObject({
         results: [
           { pack_id: "pack_100", amount_minor: 1000, currency: "AED", is_test: 1 },
           { pack_id: "pack_500", amount_minor: 4500, currency: "AED", is_test: 1 },
@@ -88,6 +89,8 @@ describe("0021 on a database with credit history", () => {
       const world = newWorld();
       const deps = { core: db, appEnv: "staging", providers: { stripe: fakeProvider(world) } };
       await saveBilling(db, { enabled: true, providers: { stripe: { enabled: true }, dodo: { enabled: false } }, defaultProvider: "stripe" }, ADMIN);
+      // The original test pack (hidden by core/0029) is switched back on for this check.
+      await db.prepare("UPDATE billing_packs SET active = 1 WHERE id = 'pack_100'").run();
       const c = await startCheckout(deps, { actor: owner }, ws, { packId: "pack_100", idempotencyKey: "upgrade-checkout-0001" }, "https://staging.test");
       if (!c.ok) throw new Error(c.error);
       const s = [...world.sessions.values()][0];

@@ -10,7 +10,7 @@ import { billingGate, getBilling } from "@/lib/billing/settings";
 import { formatMoney } from "@/lib/format";
 import { can } from "@/lib/workspaces/authz";
 import { requireActiveWorkspacePage } from "@/lib/workspaces/server";
-import { BuyPack } from "./buy";
+import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Billing · UAEGTM" };
@@ -58,19 +58,13 @@ export default async function BillingPage() {
       <Panel icon={Package} title="Credit packs" description={canBuy ? "One-time purchases, no subscription." : "Only the workspace owner can buy credits."}>
         {!gate.ok ? (
           <p className="text-sm text-muted">{gate.message}</p>
-        ) : packs.results.length === 0 ? (
-          <p className="text-sm text-muted">No credit packs are on sale right now.</p>
         ) : (
-          <ul className="grid gap-3 sm:grid-cols-3">
-            {packs.results.map((p) => (
-              <li key={p.id} className="flex flex-col rounded-xl border border-line p-4">
-                <p className="font-semibold">{p.name}</p>
-                <p className="mt-1 text-2xl font-semibold tabular-nums">{p.credits.toLocaleString("en-US")} <span className="text-sm font-normal text-muted">credits</span></p>
-                <p className="mt-1 text-sm text-muted">{formatMoney(p.amount_minor, p.currency)} (test price)</p>
-                <div className="mt-auto pt-3">{canBuy && <BuyPack workspaceId={ws} packId={p.id} name={p.name} />}</div>
-              </li>
-            ))}
-          </ul>
+          <p className="text-sm">
+            {packs.results.length.toLocaleString("en-US")} packages and top-ups are on sale.{" "}
+            <Link href="/app/pricing" className="font-semibold text-brand-green hover:underline">
+              See pricing and buy credits
+            </Link>
+          </p>
         )}
       </Panel>
       <Panel icon={Receipt} title="Purchase history">

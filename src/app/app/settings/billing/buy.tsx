@@ -5,16 +5,17 @@ import { act } from "@/components/app/act";
 import { Button } from "@/components/ui";
 
 /** Starts the hosted checkout (server: owner only, gated, rate limited, test mode). One key per click series. */
-export function BuyPack({ workspaceId, packId, name }: { workspaceId: string; packId: string; name: string }) {
+export function BuyPack({ workspaceId, packId, name, label = "Buy", full = false }: { workspaceId: string; packId: string; name: string; label?: string; full?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const key = useRef(crypto.randomUUID().replace(/-/g, ""));
   return (
     <div>
       <Button
-        size="sm"
+        size={full ? "md" : "sm"}
+        className={full ? "w-full" : undefined}
         busy={busy}
-        aria-label={`Buy ${name}`}
+        aria-label={label === "Buy" ? `Buy ${name}` : undefined}
         onClick={async () => {
           setBusy(true);
           setError(null);
@@ -26,7 +27,7 @@ export function BuyPack({ workspaceId, packId, name }: { workspaceId: string; pa
           window.location.assign(r.url as string);
         }}
       >
-        Buy
+        {label}
       </Button>
       {error && <p role="alert" className="mt-2 text-xs font-medium text-danger">{error}</p>}
     </div>
