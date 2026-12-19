@@ -78,7 +78,6 @@ export function AccountMenu(p: { userId: string; name: string; email: string; ro
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
-        aria-label={`Account menu for ${p.name || p.email}`}
         onClick={() => setOpen((o) => !o)}
         onKeyDown={(e) => {
           if (e.key === "ArrowUp") {
@@ -92,6 +91,7 @@ export function AccountMenu(p: { userId: string; name: string; email: string; ro
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold">{p.name || p.email}</span>
           <span className="block truncate text-xs text-muted">{p.email}</span>
+          <span className="sr-only">, account menu</span>
         </span>
         <Icon icon={ChevronsUpDown} className="h-4 w-4 text-muted" />
       </button>

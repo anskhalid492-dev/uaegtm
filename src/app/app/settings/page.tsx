@@ -13,9 +13,11 @@ export const metadata: Metadata = { title: "Workspace settings · UAEGTM" };
 export default async function SettingsPage() {
   const { core, context } = await requireActiveWorkspacePage();
   const ws = context.workspace;
-  const [owners, owner] = await Promise.all([
+  // The logo flag is read here, not in the workspace service, so the service works on any schema version.
+  const [owners, owner, logo] = await Promise.all([
     core.prepare("SELECT COUNT(*) AS n FROM workspace_members WHERE workspace_id = ? AND role = 'owner'").bind(ws.id).first<{ n: number }>(),
     core.prepare(`SELECT u.name, u.email FROM workspace_members m JOIN "user" u ON u.id = m.user_id WHERE m.workspace_id = ? AND m.role = 'owner' ORDER BY m.joined_at LIMIT 1`).bind(ws.id).first<{ name: string; email: string }>(),
+    core.prepare("SELECT logo_key IS NOT NULL AS has FROM workspaces WHERE id = ?").bind(ws.id).first<{ has: number }>(),
   ]);
   const canEdit = can(context.role, "workspace.update");
   return (
@@ -23,7 +25,7 @@ export default async function SettingsPage() {
       <PageHeader title="Workspace settings" description={`Your role in ${ws.name}: ${ROLE_LABELS[context.role]}.`} />
       <Panel title="Workspace">
         <div className="space-y-5">
-          <WorkspaceLogo workspaceId={ws.id} name={ws.name} hasLogo={Boolean(ws.has_logo)} canEdit={canEdit} />
+          <WorkspaceLogo workspaceId={ws.id} name={ws.name} hasLogo={Boolean(logo?.has)} canEdit={canEdit} />
           <DescriptionList
             columns={2}
             items={[

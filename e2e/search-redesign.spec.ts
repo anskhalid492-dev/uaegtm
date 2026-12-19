@@ -34,7 +34,7 @@ test("Search redesign: toolbar, new filters, sort, page size, columns, saved sea
   await expect(main.getByLabel("Sort results")).toHaveValue("name_asc");
   await expect(main.getByRole("button", { name: "Columns" })).toBeVisible();
   await expect(page.getByText(/Create workflow|Sequences|Buying intent|Lead score/i)).toHaveCount(0);
-  await expect(main.getByRole("columnheader")).toHaveText([/^$/, /^Name$/, /^Job title$/, /^Company$/, /^Headcount$/, /^Location$/, /^Email$/, /^Phone$/]);
+  await expect(main.getByRole("columnheader")).toHaveText([/^$/, /^Name$/, /^Job title$/, /^Company$/, /^Headcount$/, /^Location$/, /^Email$/, /^Phone$/, /^Handles$/]);
   await axeClean(page);
   await shot(page, "people-desktop");
 

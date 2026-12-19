@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import { Logo } from "@/components/ui";
 import { getPreferences } from "@/lib/account/preferences";
 import { canCreateWorkspace } from "@/lib/workspaces/access";
-import { can } from "@/lib/workspaces/authz";
 import { pendingForEmail } from "@/lib/workspaces/invitations";
 import { ROLE_LABELS } from "@/lib/workspaces/model";
 import { listMemberships } from "@/lib/workspaces/service";
@@ -56,7 +55,8 @@ export default async function OnboardingPage() {
                   industry: mine.workspace.industry ?? "",
                   companySize: mine.workspace.company_size ?? "",
                   role: ROLE_LABELS[mine.role],
-                  canEdit: can(mine.role, "workspace.update"),
+                  // Only the owner fills in company details at setup; invited admins and members just join.
+                  canEdit: mine.role === "owner",
                 }
               : null
           }

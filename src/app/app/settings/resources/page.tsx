@@ -33,7 +33,7 @@ export default async function ResourcesPage() {
     rows.length === 0 ? (
       <p className="text-sm text-muted">No {what} yet.</p>
     ) : (
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full text-sm">
           <caption className="sr-only">{what}</caption>
           <thead>

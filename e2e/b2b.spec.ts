@@ -448,7 +448,7 @@ test("W2.2 B2B search: every company filter, include and exclude, URL state, pag
 
   // Industry: exclude one value, then include only it.
   const industry = filters.getByRole("group", { name: "Industry" });
-  const firstValue = industry.locator("label").first();
+  const firstValue = industry.locator("label:has(input[type=checkbox])").first();
   const label = (await firstValue.locator("span").first().textContent())!.trim();
   await industry.getByRole("button", { name: `Exclude ${label}` }).click();
   await expect(chips.getByText(`Exclude Industry: ${label}`)).toBeVisible();
@@ -674,6 +674,9 @@ test("W2.4 reveal: quote first, a changed price is asked again, one charge, paus
   const row = page.getByRole("row").filter({ has: page.getByRole("link", { name: companyName, exact: true }) }).first();
   await expect(row).toContainText("+971");
   await expect(row.getByRole("button", { name: `Copy main phone of ${companyName}` })).toBeVisible();
+  // Any other company with a locked field offers a "Reveal" button in its row.
+  await page.goto("/app/companies");
+  await settled(page);
   const anyReveal = page.getByRole("table").getByRole("button", { name: /^Reveal / }).first();
   await anyReveal.click();
   const rowDlg = page.getByRole("dialog", { name: "Reveal contact details" });

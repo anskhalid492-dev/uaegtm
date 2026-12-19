@@ -153,8 +153,8 @@ export function FacetFilter({
           return (
             <div key={o.id} className={cx("group flex min-h-8 items-center gap-1 rounded-md text-sm", inc ? "bg-brand-green-tint" : exc ? "bg-danger-tint/60" : "hover:bg-surface")}>
               {/* The checkbox stays for keyboards and screen readers; the row itself shows the choice. */}
-              <label className={cx("flex min-w-0 flex-1 cursor-pointer items-center gap-2 py-1 ps-2", exc && "text-muted line-through", inc && "font-medium text-[#0b5d2e]")}>
-                <input type="checkbox" className="peer sr-only" checked={inc} onChange={(e) => onChange(o.id, e.target.checked ? "include" : "off")} />
+              <label className={cx("relative flex min-w-0 flex-1 cursor-pointer items-center gap-2 py-1 ps-2", exc && "text-muted line-through", inc && "font-medium text-[#0b5d2e]")}>
+                <input type="checkbox" className="peer absolute inset-0 h-full w-full cursor-pointer appearance-none rounded-md opacity-0" checked={inc} onChange={(e) => onChange(o.id, e.target.checked ? "include" : "off")} />
                 <span className="min-w-0 truncate rounded-sm peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-green" title={o.label}>
                   {o.label}
                 </span>
@@ -209,8 +209,8 @@ export function FlagFilter({
         {options.map((o) => {
           const on = selected.includes(o.id);
           return (
-            <label key={o.id} className={cx("flex min-h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-sm", on ? "bg-brand-green-tint font-medium text-[#0b5d2e]" : "hover:bg-surface")}>
-              <input type="checkbox" className="peer sr-only" checked={on} onChange={(e) => onChange(e.target.checked ? [...selected, o.id] : selected.filter((x) => x !== o.id))} />
+            <label key={o.id} className={cx("relative flex min-h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-sm", on ? "bg-brand-green-tint font-medium text-[#0b5d2e]" : "hover:bg-surface")}>
+              <input type="checkbox" className="peer absolute inset-0 h-full w-full cursor-pointer appearance-none rounded-md opacity-0" checked={on} onChange={(e) => onChange(e.target.checked ? [...selected, o.id] : selected.filter((x) => x !== o.id))} />
               <span className="rounded-sm peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-green">{o.label}</span>
               {on && <Icon icon={Check} className="ms-auto h-3.5 w-3.5 text-brand-green" />}
             </label>

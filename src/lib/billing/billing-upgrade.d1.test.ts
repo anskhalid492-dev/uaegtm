@@ -63,7 +63,18 @@ describe("0021 on a database with credit history", () => {
     apply();
     ({ p, db } = await open());
     try {
-      expect(await snapshot()).toEqual(before);
+      // Later migrations may add columns (e.g. 0025 adds workspaces.logo_key, NULL for old rows):
+      // every value that existed before must be unchanged, and any added column must be empty.
+      const after = await snapshot();
+      for (const t of EXISTING) {
+        const rows = after[t] as Record<string, unknown>[];
+        const old = before[t] as Record<string, unknown>[];
+        expect(rows.length).toBe(old.length);
+        rows.forEach((r, i) => {
+          for (const [k, v] of Object.entries(r)) if (!(k in old[i])) expect(v).toBeNull();
+          expect(Object.fromEntries(Object.keys(old[i]).map((k) => [k, r[k]]))).toEqual(old[i]);
+        });
+      }
       expect(((await db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name LIKE 'billing_%'").first()) as { n: number }).n).toBe(9);
       // Seeded packs and prices are test-only.
       expect(await db.prepare("SELECT pack_id, amount_minor, currency, is_test FROM billing_prices ORDER BY amount_minor").all()).toMatchObject({

@@ -91,15 +91,12 @@ test("W4.1 People search: dense table, availability icons, row reveal through th
   await expect(table.locator("tbody tr")).toHaveCount(50);
   // Every row says what's on file with named icons; values are never in the page.
   const first = table.locator("tbody tr").first();
-  // Email and phone columns: on file or not, named (never a value).
-  await expect(first.getByRole("img")).toHaveCount(2);
-  for (const name of await first.getByRole("img").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")!))) expect(name).toMatch(/^(No .+ on file|.+ on file.*)$/);
+  // Email and phone columns say "On file" or "—" while reveals are off: no icon, never a value.
+  await expect(first.getByRole("cell").nth(6)).toHaveText(/^(On file|—)$/);
+  await expect(first.getByRole("cell").nth(7)).toHaveText(/^(On file|—)$/);
   expect(await page.content()).not.toMatch(/[\w.+-]+@[\w-]+\.example\b(?![\w.-]*\/)/);
-  // Email status, where shown, is the source's claim.
-  const verified = page.getByRole("img", { name: /source reports verified/ });
-  if (await verified.count()) await expect(verified.first()).toHaveAttribute("aria-label", "Email (source reports verified) on file");
   // Reveals are switched off in this environment: no reveal control is offered.
-  await expect(table.getByRole("button", { name: /^Reveal contact details/ })).toHaveCount(0);
+  await expect(table.getByRole("button", { name: /^Reveal / })).toHaveCount(0);
   await expect(page.getByText("Unlocking contact details isn't available yet")).toBeVisible();
   // Keyboard: Tab reaches the first row's checkbox and the name link; Space selects.
   await page.getByRole("checkbox", { name: "Select all on this page" }).focus();
@@ -302,7 +299,7 @@ test("W4.6 remaining pages in the same visual language: home, lists, exports, cr
       ["/app/lists", /^Lists$/],
       ["/app/exports", /^Exports$/],
       ["/app/credits", /^Credits & Usage$/],
-      ["/app/settings/team", /^Team$/],
+      ["/app/settings/team", /^Team & permissions$/],
       ["/app/settings", /^Workspace settings$/],
     ] as const) {
       await page.goto(path);
