@@ -103,13 +103,14 @@ export default async function CustomerLayout({
 
   const sidebar = (
     <>
-      <Link
-        href="/app"
-        aria-label="UAEGTM home"
-        className="hidden self-start lg:block"
-      >
-        <Logo size={17} />
-      </Link>
+      <div className="hidden self-start px-1 pt-0.5 lg:block">
+        <Link href="/app" aria-label="UAEGTM home" className="block rounded-md">
+          <Logo size={21} />
+        </Link>
+        <p className="mt-1.5 ps-0.5 text-[11.5px] font-medium tracking-[0.01em] text-[#5a615e]">
+          UAE business intelligence
+        </p>
+      </div>
       <WorkspaceSwitcher current={current} all={all} canCreate={canCreate} />
       {resolved.kind === "ok" && (
         <nav className="flex flex-col gap-3" aria-label="Workspace">
@@ -167,7 +168,7 @@ export default async function CustomerLayout({
             <NavItem
               tone="app"
               href="/app/settings"
-              exact
+              except={["/app/settings/team"]}
               icon={<Icon icon={Settings} />}
             >
               Settings

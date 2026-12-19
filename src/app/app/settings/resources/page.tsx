@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { Bookmark, Download, List } from "lucide-react";
 import Link from "next/link";
-import { PageHeader, Panel, StatusBadge } from "@/components/ui";
+import { StatusBadge } from "@/components/ui";
+import { SettingsPageHeader as PageHeader, SettingsPanel as Panel } from "@/components/settings/kit";
 import { formatTimeFor } from "@/lib/account/preferences-shared";
 import { getPreferences } from "@/lib/account/preferences";
 import { can } from "@/lib/workspaces/authz";
@@ -66,11 +68,11 @@ export default async function ResourcesPage() {
       </div>
     );
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="space-y-5">
       <PageHeader title="Data & resources" description="Lists and saved searches in this workspace: shared ones, and your private ones." />
-      <Panel title="Lists">{table(lists.results, "lists", (r) => `/app/lists/${r.id}`)}</Panel>
-      <Panel title="Saved searches">{table(searches.results, "saved searches", () => null)}</Panel>
-      <Panel title="Exports and reveals">
+      <Panel icon={List} title="Lists">{table(lists.results, "lists", (r) => `/app/lists/${r.id}`)}</Panel>
+      <Panel icon={Bookmark} title="Saved searches">{table(searches.results, "saved searches", () => null)}</Panel>
+      <Panel icon={Download} title="Exports and reveals">
         <ul className="space-y-1.5 text-sm">
           <li>Owners, admins and members can export and reveal contacts; every export and reveal uses workspace credits and is logged.</li>
           <li>Each member&rsquo;s spending can be turned off or capped in <Link className="font-medium text-brand-green hover:underline" href="/app/settings/credits">Credits &amp; spending</Link>.</li>

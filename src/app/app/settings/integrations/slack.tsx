@@ -1,5 +1,7 @@
 "use client";
 
+import { MessageSquare } from "lucide-react";
+import { SettingsPanel } from "@/components/settings/kit";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { act } from "@/components/app/act";
@@ -34,14 +36,14 @@ export function SlackIntegration({ workspaceId, slack, canManage }: { workspaceI
     router.refresh();
   };
   return (
-    <section className="rounded-xl border border-line p-5" aria-labelledby="slack-h">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="slack-h" className="text-base font-semibold">Slack</h2>
-        {slack.connected ? <StatusBadge tone="ok">Connected</StatusBadge> : <StatusBadge tone="neutral">Not connected</StatusBadge>}
-      </div>
-      <p className="mt-1 text-sm text-muted">Post workspace notifications to a Slack channel through an incoming webhook.</p>
+    <SettingsPanel
+      icon={MessageSquare}
+      title="Slack"
+      description="Post workspace notifications to a Slack channel through an incoming webhook."
+      actions={slack.connected ? <StatusBadge tone="ok">Connected</StatusBadge> : <StatusBadge tone="neutral">Not connected</StatusBadge>}
+    >
       {slack.connected && (
-        <p className="mt-2 text-xs text-muted">
+        <p className="text-xs text-muted">
           Connected {slack.setAt ? formatTimeFor(slack.setAt) : ""}
           {slack.setBy ? ` by ${slack.setBy}` : ""}. {slack.lastOkAt ? `Last message delivered ${formatTimeFor(slack.lastOkAt)}.` : "No message delivered yet."}
         </p>
@@ -87,6 +89,6 @@ export function SlackIntegration({ workspaceId, slack, canManage }: { workspaceI
       ) : (
         <p className="mt-3 text-sm text-muted">Only the workspace owner can connect or change integrations.</p>
       )}
-    </section>
+    </SettingsPanel>
   );
 }

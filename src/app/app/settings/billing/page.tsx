@@ -1,7 +1,9 @@
+import { Package, Receipt } from "lucide-react";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { EmptyState, Notice, PageHeader, Panel, StatusBadge } from "@/components/ui";
+import { EmptyState, Notice, StatusBadge } from "@/components/ui";
+import { SettingsPageHeader as PageHeader, SettingsPanel as Panel } from "@/components/settings/kit";
 import { formatTimeFor } from "@/lib/account/preferences-shared";
 import { getPreferences } from "@/lib/account/preferences";
 import { billingGate, getBilling } from "@/lib/billing/settings";
@@ -50,10 +52,10 @@ export default async function BillingPage() {
   ]);
   const canBuy = can(context.role, "billing.manage");
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="space-y-5">
       <PageHeader title="Billing" description="Buy credit packs for this workspace and see past purchases. Credits are added once the payment is confirmed." />
       <Notice tone="info">Payments are in test mode: test prices only, and no real card is charged.</Notice>
-      <Panel title="Credit packs" description={canBuy ? "One-time purchases, no subscription." : "Only the workspace owner can buy credits."}>
+      <Panel icon={Package} title="Credit packs" description={canBuy ? "One-time purchases, no subscription." : "Only the workspace owner can buy credits."}>
         {!gate.ok ? (
           <p className="text-sm text-muted">{gate.message}</p>
         ) : packs.results.length === 0 ? (
@@ -71,7 +73,7 @@ export default async function BillingPage() {
           </ul>
         )}
       </Panel>
-      <Panel title="Purchase history">
+      <Panel icon={Receipt} title="Purchase history">
         {orders.results.length === 0 ? (
           <EmptyState title="No purchases yet" body="Purchases of credit packs for this workspace appear here." />
         ) : (

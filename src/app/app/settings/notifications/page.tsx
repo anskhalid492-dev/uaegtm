@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { PageHeader } from "@/components/ui";
+import { SettingsPageHeader as PageHeader } from "@/components/settings/kit";
 import { getPreferences } from "@/lib/account/preferences";
 import { requireWorkspacePage } from "@/lib/workspaces/server";
 import { NotificationsForm } from "./form";
@@ -14,7 +14,7 @@ export default async function NotificationsPage() {
   const p = await getPreferences(core, actor.userId);
   const manager = resolved.kind === "ok" && (resolved.context.role === "owner" || resolved.context.role === "admin");
   return (
-    <div className="max-w-2xl">
+    <div className="space-y-5">
       <PageHeader title="Notifications" description={`Emails we send to ${actor.email}. Only you see these settings.`} />
       <NotificationsForm initial={p.notify} manager={manager} />
     </div>

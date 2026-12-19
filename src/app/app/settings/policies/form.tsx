@@ -3,7 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { act } from "@/components/app/act";
-import { Button, Choice, Field, Input, Notice, useToast } from "@/components/ui";
+import { Database, MailCheck } from "lucide-react";
+import { SettingRows, SettingsPanel, ToggleRow } from "@/components/settings/kit";
+import { Button, Field, Input, Notice, useToast } from "@/components/ui";
 
 type V = { inviteDomains: string; exportsAdminsOnly: boolean; revealsAdminsOnly: boolean };
 
@@ -29,18 +31,18 @@ export function PolicyForm({ workspaceId, initial, threshold, canManage, myDomai
         router.refresh();
       }}
     >
-      <fieldset disabled={!canManage} className="space-y-6">
-        <section className="rounded-xl border border-line p-5">
-          <h2 className="text-base font-semibold">Who can be invited</h2>
+      <fieldset disabled={!canManage} className="space-y-5">
+        <SettingsPanel icon={MailCheck} title="Who can be invited">
           <Field label="Allowed email domains" hint={`Comma-separated, e.g. ${myDomain || "company.ae"}. Empty allows any address. Subdomains are included. Existing members aren't affected.`}>
             <Input value={v.inviteDomains} onChange={(e) => setV({ ...v, inviteDomains: e.target.value })} placeholder="Any domain" />
           </Field>
-        </section>
-        <section className="space-y-3 rounded-xl border border-line p-5">
-          <h2 className="text-base font-semibold">Contact data</h2>
-          <Choice label="Only owners and admins can export" description="Members can still search, save lists and see details already unlocked." checked={v.exportsAdminsOnly} onChange={(e) => setV({ ...v, exportsAdminsOnly: e.target.checked })} />
-          <Choice label="Only owners and admins can reveal contact details" description="Stops members spending credits on reveals." checked={v.revealsAdminsOnly} onChange={(e) => setV({ ...v, revealsAdminsOnly: e.target.checked })} />
-        </section>
+        </SettingsPanel>
+        <SettingsPanel icon={Database} title="Contact data">
+          <SettingRows>
+            <ToggleRow label="Only owners and admins can export" description="Members can still search, save lists and see details already unlocked." checked={v.exportsAdminsOnly} onChange={(e) => setV({ ...v, exportsAdminsOnly: e.target.checked })} />
+            <ToggleRow label="Only owners and admins can reveal contact details" description="Stops members spending credits on reveals." checked={v.revealsAdminsOnly} onChange={(e) => setV({ ...v, revealsAdminsOnly: e.target.checked })} />
+          </SettingRows>
+        </SettingsPanel>
       </fieldset>
       {!canManage && <Notice tone="info">Only the workspace owner can change security policies.</Notice>}
       {error && <Notice tone="error">{error}</Notice>}

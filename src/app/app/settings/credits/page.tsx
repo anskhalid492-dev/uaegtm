@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import { BellRing, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { buttonClass, Credits, PageHeader, Panel, StatCard } from "@/components/ui";
+import { buttonClass, Credits, StatCard } from "@/components/ui";
+import { SettingsPageHeader as PageHeader, SettingsPanel as Panel } from "@/components/settings/kit";
 import { creditSummary, memberLimits } from "@/lib/credits/reports";
 import { can } from "@/lib/workspaces/authz";
 import { requireActiveWorkspacePage } from "@/lib/workspaces/server";
@@ -22,18 +24,18 @@ export default async function CreditSettingsPage() {
   const [summary, limits, policy] = await Promise.all([creditSummary(core, ws), seeTeam ? memberLimits(core, ws) : Promise.resolve([]), getPolicy(core, ws)]);
   const canManage = can(context.role, "credits.manage_limits");
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="space-y-5">
       <PageHeader title="Credits & spending" description="The workspace balance and how much each member can spend." actions={<Link href="/app/credits" className={buttonClass({ variant: "secondary", size: "sm" })}>Usage & transactions</Link>} />
       <div className="grid gap-3 sm:grid-cols-3">
         <StatCard label="Available" value={<Credits value={summary.available} />} />
         <StatCard label="Reserved for running jobs" value={<Credits value={summary.reserved} />} />
         <StatCard label="Used to date" value={<Credits value={summary.consumed} />} />
       </div>
-      <Panel title="Low balance alert">
+      <Panel icon={BellRing} title="Low balance alert">
         <LowCreditAlert workspaceId={ws} policy={policy} canManage={can(context.role, "policies.manage")} />
       </Panel>
       {seeTeam ? (
-        <Panel title="Member spending" description={canManage ? "Turn spending off for someone or set a monthly limit (UAE calendar month). Limits are enforced by the database." : "Only the workspace owner can change these."}>
+        <Panel icon={UsersRound} title="Member spending" description={canManage ? "Turn spending off for someone or set a monthly limit (UAE calendar month). Limits are enforced by the database." : "Only the workspace owner can change these."}>
           <MemberLimits workspaceId={ws} rows={limits} canManage={canManage} selfId={actor.userId} />
         </Panel>
       ) : (

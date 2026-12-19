@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { act } from "@/components/app/act";
 import { draftBody, draftErrors, WorkspaceFields, type WorkspaceDraft } from "@/components/app/workspace-fields";
-import { SettingsSection } from "@/components/patterns";
+import { Building2, TriangleAlert } from "lucide-react";
+import { SettingsPanel } from "@/components/settings/kit";
 import { Button, ConfirmDialog, DescriptionList, Field, Input, Notice, useToast } from "@/components/ui";
 import { PRIMARY_USES } from "@/lib/workspaces/model";
 
@@ -48,8 +49,8 @@ export function WorkspaceSettings({ workspace, canEdit, canDelete, canLeave }: {
   }
 
   return (
-    <div className="space-y-8">
-      <SettingsSection title="Workspace details" description={canEdit ? "Shown to your team. The name also appears on invitations." : "Only owners and admins can change these."}>
+    <div className="space-y-6">
+      <SettingsPanel icon={Building2} title="Workspace details" description={canEdit ? "Shown to your team. The name also appears on invitations." : "Only owners and admins can change these."}>
         {canEdit ? (
           <form onSubmit={save} noValidate className="space-y-5">
             <WorkspaceFields value={draft} onChange={(v) => (setDraft(v), Object.keys(errors).length && setErrors(draftErrors(v, false)))} errors={errors} askPrimaryUse={false} />
@@ -70,9 +71,9 @@ export function WorkspaceSettings({ workspace, canEdit, canDelete, canLeave }: {
             ]}
           />
         )}
-      </SettingsSection>
+      </SettingsPanel>
 
-      <SettingsSection title="Leave or delete" description="These can't be undone from the app.">
+      <SettingsPanel tone="danger" icon={TriangleAlert} title="Leave or delete" description="These can't be undone from the app.">
         <div className="space-y-4 text-sm">
           {canLeave ? (
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -93,7 +94,7 @@ export function WorkspaceSettings({ workspace, canEdit, canDelete, canLeave }: {
             </div>
           )}
         </div>
-      </SettingsSection>
+      </SettingsPanel>
 
       <ConfirmDialog open={dialog === "leave"} title={`Leave ${workspace.name}?`} confirmLabel="Leave workspace" busy={busy === "leave_workspace"} onCancel={() => setDialog(null)} onConfirm={() => finish("leave_workspace")}>
         <span className="block space-y-2">

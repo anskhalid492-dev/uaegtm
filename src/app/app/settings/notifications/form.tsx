@@ -1,9 +1,11 @@
 "use client";
 
+import { Mail } from "lucide-react";
+import { SettingRows, SettingsPanel, ToggleRow } from "@/components/settings/kit";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { act } from "@/components/app/act";
-import { Button, Choice, Notice, useToast } from "@/components/ui";
+import { Button, Notice, useToast } from "@/components/ui";
 
 type N = { lowCredits: boolean; team: boolean; purchases: boolean };
 const ITEMS: { key: keyof N; label: string; description: string }[] = [
@@ -34,12 +36,16 @@ export function NotificationsForm({ initial, manager }: { initial: N; manager: b
       }}
     >
       {!manager && <Notice tone="info">These emails go to workspace owners and admins. Your choices are saved and apply if your role changes.</Notice>}
-      <fieldset className="space-y-4 rounded-lg border border-line p-4">
-        <legend className="px-1 text-sm font-semibold">Email me about</legend>
-        {ITEMS.map((i) => (
-          <Choice key={i.key} label={i.label} description={i.description} checked={v[i.key]} onChange={(e) => setV({ ...v, [i.key]: e.target.checked })} />
-        ))}
-      </fieldset>
+      <SettingsPanel icon={Mail} title="Email me about">
+        <fieldset>
+          <legend className="sr-only">Email me about</legend>
+          <SettingRows>
+            {ITEMS.map((i) => (
+              <ToggleRow key={i.key} label={i.label} description={i.description} checked={v[i.key]} onChange={(e) => setV({ ...v, [i.key]: e.target.checked })} />
+            ))}
+          </SettingRows>
+        </fieldset>
+      </SettingsPanel>
       <p className="text-xs text-muted">Sign-in links and invitations are always sent. Owners can also post these updates to Slack in Integrations.</p>
       {error && <Notice tone="error">{error}</Notice>}
       <div className="flex gap-2">

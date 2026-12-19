@@ -1,9 +1,11 @@
 "use client";
 
+import { MailOpen, ShieldCheck, UserPlus, UsersRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { act } from "@/components/app/act";
-import { Button, ConfirmDialog, DataTable, Field, Input, Notice, Panel, Select, StatusBadge, useToast, type Column } from "@/components/ui";
+import { Button, ConfirmDialog, DataTable, Field, Input, Notice, Select, StatusBadge, useToast, type Column } from "@/components/ui";
+import { SettingsPanel as Panel } from "@/components/settings/kit";
 import { ROLE_LABELS, type Role } from "@/lib/workspaces/model";
 
 export type TeamMember = { userId: string; name: string; email: string; role: Role; joinedAt: string; lastActiveAt: string | null; isMe: boolean; roleOptions: Role[]; canRemove: boolean };
@@ -162,7 +164,7 @@ export function TeamManager(p: {
       )}
 
       {p.canInvite && (
-        <Panel title="Invite people" description="They get an email with a link that works once, for 7 days, and only for that address.">
+        <Panel icon={UserPlus} title="Invite people" description="They get an email with a link that works once, for 7 days, and only for that address.">
           <form onSubmit={invite} noValidate className="flex flex-wrap items-start gap-3">
             <Field label="Email" error={emailError} className="min-w-64 flex-1">
               <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.ae" autoComplete="off" maxLength={254} />
@@ -183,11 +185,11 @@ export function TeamManager(p: {
         </Panel>
       )}
 
-      <Panel title={`Members (${p.members.length})`}>
+      <Panel icon={UsersRound} title={`Members (${p.members.length})`}>
         <DataTable caption={`Members of ${p.workspaceName}`} columns={memberCols} rows={p.members} rowKey={(m) => m.userId} empty={{ title: "No members" }} />
       </Panel>
 
-      <Panel title={`Pending invitations (${p.invitations.length})`}>
+      <Panel icon={MailOpen} title={`Pending invitations (${p.invitations.length})`}>
         <DataTable
           caption={`Pending invitations to ${p.workspaceName}`}
           columns={inviteCols}
@@ -197,7 +199,7 @@ export function TeamManager(p: {
         />
       </Panel>
 
-      <Panel title="What each role can do">
+      <Panel icon={ShieldCheck} title="What each role can do">
         <ul className="grid gap-3 text-sm sm:grid-cols-3">
           <li>
             <p className="font-medium">Owner</p>

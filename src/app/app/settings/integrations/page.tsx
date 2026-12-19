@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import { PageHeader } from "@/components/ui";
+import { FileSpreadsheet } from "lucide-react";
+import { SettingsPageHeader as PageHeader, SettingsPanel } from "@/components/settings/kit";
+import { StatusBadge } from "@/components/ui";
 import { can } from "@/lib/workspaces/authz";
 import { getPolicy } from "@/lib/workspaces/policies";
 import { requireActiveWorkspacePage } from "@/lib/workspaces/server";
@@ -12,13 +14,12 @@ export default async function IntegrationsPage() {
   const { core, context } = await requireActiveWorkspacePage();
   const p = await getPolicy(core, context.workspace.id);
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="space-y-5">
       <PageHeader title="Integrations" description="Connect UAEGTM to the tools your team already uses." />
       <SlackIntegration workspaceId={context.workspace.id} slack={p.slack} canManage={can(context.role, "policies.manage")} />
-      <section className="rounded-xl border border-line p-5">
-        <h2 className="text-base font-semibold">CSV export</h2>
-        <p className="mt-1 text-sm text-muted">Built in. Export people and companies from search or a list, ready for any CRM import (HubSpot, Salesforce, Zoho, Pipedrive). Direct CRM connections aren&rsquo;t available yet.</p>
-      </section>
+      <SettingsPanel icon={FileSpreadsheet} title="CSV export" actions={<StatusBadge tone="ok">Built in</StatusBadge>}>
+        <p className="text-sm text-muted">Export people and companies from search or a list, ready for any CRM import (HubSpot, Salesforce, Zoho, Pipedrive). Direct CRM connections aren&rsquo;t available yet.</p>
+      </SettingsPanel>
     </div>
   );
 }

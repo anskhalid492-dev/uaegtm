@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import { DescriptionList, PageHeader, Panel } from "@/components/ui";
+import { IdCard } from "lucide-react";
+import { DescriptionList } from "@/components/ui";
+import { SettingsPageHeader as PageHeader, SettingsPanel as Panel } from "@/components/settings/kit";
 import { formatTimeFor } from "@/lib/account/preferences-shared";
 import { getPreferences } from "@/lib/account/preferences";
 import { can } from "@/lib/workspaces/authz";
@@ -24,9 +26,9 @@ export default async function SettingsPage() {
   ]);
   const canEdit = can(context.role, "workspace.update");
   return (
-    <div className="max-w-4xl space-y-8">
+    <div className="space-y-5">
       <PageHeader title="Workspace settings" description={`Your role in ${ws.name}: ${ROLE_LABELS[context.role]}.`} />
-      <Panel title="Workspace">
+      <Panel icon={IdCard} title="Workspace">
         <div className="space-y-5">
           <WorkspaceLogo workspaceId={ws.id} name={ws.name} hasLogo={Boolean(logo?.has)} canEdit={canEdit} />
           <DescriptionList

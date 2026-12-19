@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { LogIn, MonitorSmartphone } from "lucide-react";
 import { headers } from "next/headers";
-import { DescriptionList, PageHeader, Panel, StatusBadge } from "@/components/ui";
+import { DescriptionList, StatusBadge } from "@/components/ui";
+import { SettingsPageHeader as PageHeader, SettingsPanel as Panel } from "@/components/settings/kit";
 import { getCustomerSession } from "@/lib/auth/session";
 import { formatTimeFor } from "@/lib/account/preferences-shared";
 import { getPreferences } from "@/lib/account/preferences";
@@ -34,9 +36,9 @@ export default async function SecurityPage() {
     .map((s) => ({ id: s.id, current: s.id === session.session.id, device: device(s.userAgent), lastActive: fmt(new Date(s.updatedAt).toISOString()), sortKey: new Date(s.updatedAt).getTime() }))
     .sort((a, b) => Number(b.current) - Number(a.current) || b.sortKey - a.sortKey);
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="space-y-5">
       <PageHeader title="Login & security" description="How you sign in and the devices signed in to your account." actions={<SignOutButton button />} />
-      <Panel title="Sign-in methods">
+      <Panel icon={LogIn} title="Sign-in methods">
         <DescriptionList
           columns={2}
           items={[
@@ -47,7 +49,7 @@ export default async function SecurityPage() {
           ]}
         />
       </Panel>
-      <Panel title="Signed-in devices" description="Sign out anywhere you don't recognise. Sessions end automatically after 30 days without use.">
+      <Panel icon={MonitorSmartphone} title="Signed-in devices" description="Sign out anywhere you don't recognise. Sessions end automatically after 30 days without use.">
         <Sessions rows={rows} />
       </Panel>
     </div>

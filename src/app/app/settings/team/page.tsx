@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { PageHeader, StatCard } from "@/components/ui";
+import { StatCard } from "@/components/ui";
+import { SettingsPageHeader as PageHeader } from "@/components/settings/kit";
 import { can, canChangeRole, canRemove, invitableRoles } from "@/lib/workspaces/authz";
 import { listWorkspaceInvitations } from "@/lib/workspaces/invitations";
 import { ROLES } from "@/lib/workspaces/model";
@@ -44,7 +45,7 @@ export default async function TeamPage() {
     : [];
 
   return (
-    <div className="max-w-5xl">
+    <div>
       <PageHeader title="Team & permissions" description={`People who can use ${ws.name}. Owners manage everything, admins manage people, members use the product.`} />
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatCard label="Members" value={members.length} />

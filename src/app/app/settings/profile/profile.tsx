@@ -4,11 +4,14 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { act } from "@/components/app/act";
-import { Button, ConfirmDialog, Field, Input, Notice, useToast } from "@/components/ui";
+import { Camera, UserRound } from "lucide-react";
+import { SkylineScene } from "@/components/app/skyline-art";
+import { SettingsPanel } from "@/components/settings/kit";
+import { Button, ConfirmDialog, Field, Icon, Input, Notice, useToast } from "@/components/ui";
 
 type Initial = { name: string; email: string; jobTitle: string; phone: string; hasAvatar: boolean };
 
-export function ProfileForm({ userId, initial }: { userId: string; initial: Initial }) {
+export function ProfileForm({ userId, role, initial }: { userId: string; role: string | null; initial: Initial }) {
   const router = useRouter();
   const { toast } = useToast();
   const [v, setV] = useState(initial);
@@ -49,19 +52,26 @@ export function ProfileForm({ userId, initial }: { userId: string; initial: Init
   }
 
   return (
-    <form onSubmit={save} noValidate className="space-y-6">
-      <section aria-labelledby="photo-h" className="flex items-center gap-4 rounded-lg border border-line px-4 py-4">
-        <span className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-full bg-brand-green-tint text-xl font-semibold text-brand-green">
-          {avatar.has ? <img src={`/api/app/images/avatar/${userId}?v=${avatar.n}`} alt="Your profile photo" className="h-full w-full object-cover" /> : (v.name.trim()[0] ?? "?").toUpperCase()}
+    <form onSubmit={save} noValidate className="space-y-5">
+      <section aria-labelledby="photo-h" className="relative isolate flex flex-wrap items-center gap-5 overflow-hidden rounded-2xl border border-mint-line bg-[linear-gradient(100deg,#ffffff_30%,#eef8f2)] px-5 py-5">
+        <SkylineScene className="absolute end-0 bottom-0 -z-10 h-24 w-[420px] max-w-[70%] text-[#8fcfaa] opacity-70" />
+        <span className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-2xl bg-forest text-[28px] font-bold text-white shadow-[0_10px_22px_-14px_rgb(11_107_58/0.9)]">
+          {avatar.has ? <img src={`/api/app/images/avatar/${userId}?v=${avatar.n}`} alt="Your profile photo" className="h-full w-full object-cover" /> : (initial.name.trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join("") || "?").toUpperCase()}
         </span>
-        <div className="min-w-0">
-          <h2 id="photo-h" className="text-sm font-semibold">
+        <div className="min-w-0 flex-1">
+          <p className="flex flex-wrap items-center gap-2">
+            <span className="text-[20px] font-bold tracking-[-0.01em]">{initial.name || initial.email}</span>
+            {role && <span className="rounded-full border border-mint-line bg-white px-2.5 py-0.5 text-[12px] font-semibold text-[#0b5d2e]">{role}</span>}
+          </p>
+          <p className="truncate text-sm text-muted">{initial.email}</p>
+          <h2 id="photo-h" className="sr-only">
             Profile photo
           </h2>
-          <p className="text-xs text-muted">PNG, JPEG or WebP, up to 1 MB. Shown to people in your workspaces.</p>
-          <div className="mt-2 flex gap-2">
+          <p className="mt-1 text-xs text-muted">Photo: PNG, JPEG or WebP, up to 1 MB. Shown to people in your workspaces.</p>
+          <div className="mt-3 flex gap-2">
             <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" aria-label="Profile photo file" tabIndex={-1} className="sr-only" onChange={(e) => void photo(e.target.files?.[0] ?? null)} />
             <Button type="button" size="sm" variant="secondary" busy={busy === "photo"} onClick={() => file.current?.click()}>
+              <Icon icon={Camera} className="h-4 w-4" />
               {avatar.has ? "Change photo" : "Upload photo"}
             </Button>
             {avatar.has && (
@@ -73,6 +83,7 @@ export function ProfileForm({ userId, initial }: { userId: string; initial: Init
           {photoError && <p className="mt-1 text-xs font-medium text-danger">{photoError}</p>}
         </div>
       </section>
+      <SettingsPanel icon={UserRound} title="Account information">
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Full name" required>
           <Input value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} autoComplete="name" maxLength={80} />
@@ -87,8 +98,8 @@ export function ProfileForm({ userId, initial }: { userId: string; initial: Init
           <Input value={v.phone} onChange={(e) => setV({ ...v, phone: e.target.value })} inputMode="tel" autoComplete="tel" maxLength={40} />
         </Field>
       </div>
-      {error && <Notice tone="error">{error}</Notice>}
-      <div className="flex gap-2">
+      {error && <div className="mt-4"><Notice tone="error">{error}</Notice></div>}
+      <div className="mt-5 flex gap-2 border-t border-[#edf0ee] pt-4">
         <Button type="submit" busy={busy === "save"} disabled={!dirty}>
           Save changes
         </Button>
@@ -96,6 +107,7 @@ export function ProfileForm({ userId, initial }: { userId: string; initial: Init
           Cancel
         </Button>
       </div>
+      </SettingsPanel>
       <ConfirmDialog open={confirmRemove} title="Remove your profile photo?" confirmLabel="Remove photo" busy={busy === "photo"} onCancel={() => setConfirmRemove(false)} onConfirm={() => void photo(null, true)}>
         <p>People will see your initial instead.</p>
       </ConfirmDialog>
