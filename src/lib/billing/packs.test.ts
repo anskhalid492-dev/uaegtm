@@ -11,7 +11,7 @@ beforeEach(() => {
 });
 
 describe("pay-as-you-go pack catalog", () => {
-  it("ships the founder's packs: three main (Business best value) and six top-ups, AED test prices; old packs hidden", async () => {
+  it("ships the founder's packs: three main (Business best value) on sale; six distinct top-ups stored but off until approved", async () => {
     const all = await listPacks(core, { activeOnly: true });
     const main = all.filter((p) => p.catalog === "main").map((p) => [p.name, p.credits, p.price?.amountMinor, p.bestValue]);
     expect(main).toEqual([
@@ -19,14 +19,22 @@ describe("pay-as-you-go pack catalog", () => {
       ["Growth", 5000, 24900, false],
       ["Business", 20000, 49900, true],
     ]);
-    expect(all.filter((p) => p.catalog === "topup").map((p) => [p.credits, p.price?.amountMinor])).toEqual([
+    // No top-up is on sale until the founder approves its price (2026-12-20).
+    expect(all.filter((p) => p.catalog === "topup")).toEqual([]);
+    const everything = await listPacks(core);
+    const topups = everything.filter((p) => p.catalog === "topup");
+    expect(topups.filter((p) => ![2000, 5000, 20000].includes(p.credits)).map((p) => [p.credits, p.price?.amountMinor])).toEqual([
       [500, 3500],
       [1000, 5900],
-      [2000, 9900],
-      [5000, 24900],
+      [3000, 15900],
+      [7500, 29900],
       [10000, 34900],
-      [20000, 49900],
+      [15000, 44900],
     ]);
+    // The old top-ups that repeated a main package are kept (orders may point at them) but stay off.
+    expect(topups.filter((p) => [2000, 5000, 20000].includes(p.credits)).every((p) => !p.active)).toBe(true);
+    const mainCredits = new Set(main.map((m) => m[1]));
+    expect(topups.filter((p) => !p.active && !mainCredits.has(p.credits)).length).toBe(6);
     expect(all.every((p) => p.price?.currency === "AED")).toBe(true);
     expect(all.some((p) => p.id === "pack_100")).toBe(false);
     expect(perCredit(all.find((p) => p.name === "Business")!)).toBeCloseTo(2.495);

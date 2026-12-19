@@ -120,3 +120,20 @@ export async function suspiciousTrialActivity(core: Db) {
     .all<{ email_domain: string; attempts: number; denied: number; last_at: string }>();
   return results;
 }
+
+export type TrialUsage = { trials: number; granted: number; available: number; expired: number; other: number };
+
+/** Trial credits across all workspaces, straight from the lots and the ledger's expiry moves. */
+export async function trialUsage(core: Db): Promise<TrialUsage> {
+  const r = await core
+    .prepare(
+      `SELECT COUNT(*) AS trials, COALESCE(SUM(granted), 0) AS granted,
+              COALESCE(SUM(CASE WHEN status = 'active' THEN remaining ELSE 0 END), 0) AS available,
+              (SELECT COALESCE(-SUM(mv.amount), 0) FROM credit_lot_moves mv JOIN credit_ledger e ON e.id = mv.entry_id JOIN credit_lots t ON t.id = mv.lot_id
+                WHERE t.source = 'trial' AND e.type = 'expire') AS expired
+         FROM credit_lots WHERE source = 'trial'`,
+    )
+    .first<{ trials: number; granted: number; available: number; expired: number }>();
+  const v = r ?? { trials: 0, granted: 0, available: 0, expired: 0 };
+  return { ...v, other: Math.max(0, v.granted - v.available - v.expired) };
+}

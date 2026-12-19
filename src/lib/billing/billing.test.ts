@@ -187,6 +187,13 @@ describe("gates, test mode and data minimisation", () => {
     expect(() => core.raw.prepare(`INSERT INTO billing_orders (id, workspace_id, user_id, idempotency_key, pack_id, price_id, provider, credits, amount_minor, currency, mode, environment, status, created_at, updated_at) VALUES ('o', '${ws}', 'u1', 'k', 'pack_100', 'bpr_stripe_100_v1', 'stripe', 100, 1000, 'AED', 'live', 'staging', 'created', 't', 't')`).run()).toThrow(/CHECK/);
   });
 
+  it("top-ups that are switched off can't be bought, whatever the browser sends (2026-12-20)", async () => {
+    for (const packId of ["topup_500", "topup_3000", "topup_7500", "topup_15000", "topup_2000"]) {
+      expect(await startCheckout(deps, { actor: owner }, ws, { packId, idempotencyKey: key() }, "https://x")).toMatchObject({ ok: false, code: "not_found" });
+    }
+    expect(one<{ n: number }>("SELECT COUNT(*) AS n FROM billing_orders").n).toBe(0);
+  });
+
   it("only owners can buy; a double-click reuses the order and session", async () => {
     const k = key();
     const [a, b] = await Promise.all([startCheckout(deps, { actor: owner }, ws, { packId: "pack_100", idempotencyKey: k }, "https://x"), startCheckout(deps, { actor: owner }, ws, { packId: "pack_100", idempotencyKey: k }, "https://x")]);

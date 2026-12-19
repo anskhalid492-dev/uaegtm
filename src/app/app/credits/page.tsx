@@ -20,6 +20,9 @@ const pick = <T extends string>(v: unknown, allowed: readonly T[]) => (typeof v 
 // (credits.view_team); members see their own usage and transactions. Every row is mapped here, on the
 // server, to the fields the page shows: internal reasons, admin identities and campaign notes stay in
 // the admin panel.
+/** The current time, outside render for purity. */
+const nowIso = () => new Date().toISOString();
+
 /** Whole days until a time (0 = later today or already passed). Outside render for purity. */
 function daysUntil(iso: string) {
   return Math.max(0, Math.ceil((Date.parse(iso) - Date.now()) / 86_400_000));
@@ -50,6 +53,17 @@ export default async function CreditsPage({ searchParams }: { searchParams: Prom
     .bind(ws)
     .first<{ remaining: number; granted: number; expires_at: string | null }>();
   const trialDays = trial?.expires_at ? daysUntil(trial.expires_at) : null;
+  // Available credits by kind, from active, unexpired lots (the same rule as the balance itself).
+  const kinds = await core
+    .prepare(
+      `SELECT COALESCE(SUM(CASE WHEN source = 'purchase' THEN remaining END), 0) AS purchased,
+              COALESCE(SUM(CASE WHEN source = 'trial' THEN remaining END), 0) AS trial,
+              COALESCE(SUM(CASE WHEN source NOT IN ('purchase', 'trial') THEN remaining END), 0) AS other,
+              MIN(CASE WHEN source = 'purchase' THEN expires_at END) AS purchase_next
+         FROM credit_lots WHERE workspace_id = ? AND status = 'active' AND (expires_at IS NULL OR expires_at > ?)`,
+    )
+    .bind(ws, nowIso())
+    .first<{ purchased: number; trial: number; other: number; purchase_next: string | null }>();
 
   const expirations: ExpirationView[] = expiring.map((r) => ({ id: r.id, credits: r.remaining, type: SOURCE_LABELS[r.source], expires: fmt(r.expires_at) }));
   const allocations: AllocationView[] = lots.map((l) => ({
@@ -208,7 +222,8 @@ export default async function CreditsPage({ searchParams }: { searchParams: Prom
       {trial && (
         <p role="status" className="rounded-xl border border-mint-line bg-[#f2f8f4] px-4 py-3 text-sm">
           <strong>Free trial:</strong> {trial.remaining.toLocaleString("en-US")} of {trial.granted.toLocaleString("en-US")} trial credits left
-          {trialDays !== null ? `, ${trialDays === 0 ? "ending today" : `${trialDays} ${trialDays === 1 ? "day" : "days"} left`}` : ""}. Unused trial credits expire when the trial ends; credits you buy don&rsquo;t.{" "}
+          {trialDays !== null ? `, ${trialDays === 0 ? "ending today" : `${trialDays} ${trialDays === 1 ? "day" : "days"} left`}` : ""}
+          {trial.expires_at ? ` (expires ${fmt(trial.expires_at)})` : ""}. Unused trial credits expire when the trial ends; credits you buy don&rsquo;t.{" "}
           {trialDays !== null && trialDays <= 1 && <Link href="/app/pricing" className="font-semibold text-brand-green hover:underline">Buy credits</Link>}
         </p>
       )}
@@ -217,6 +232,32 @@ export default async function CreditsPage({ searchParams }: { searchParams: Prom
         {balance("Reserved", summary.reserved, Lock, "Held for jobs that are running")}
         <div className="max-sm:col-span-2">{team ? balance("Used", summary.consumed, ChartColumnIncreasing, "By the whole workspace") : balance("Used by you", mine?.n ?? 0, ChartColumnIncreasing)}</div>
       </div>
+      <section aria-labelledby="by-kind" className="rounded border border-line bg-white px-4 py-3">
+        <h2 id="by-kind" className="text-[13.5px] font-medium text-[#3c4340]">
+          Balance by source
+        </h2>
+        <dl className="mt-2 grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:flex sm:flex-wrap">
+          <div>
+            <dt className="text-muted">Purchased</dt>
+            <dd className="font-semibold tabular-nums">{(kinds?.purchased ?? 0).toLocaleString("en-US")}</dd>
+            <dd className="text-xs text-muted">{kinds?.purchase_next ? `Next expiry ${fmt(kinds.purchase_next)}` : "No expiry"}</dd>
+          </div>
+          {trial && (
+            <div>
+              <dt className="text-muted">Trial</dt>
+              <dd className="font-semibold tabular-nums">{(kinds?.trial ?? 0).toLocaleString("en-US")}</dd>
+              {trial.expires_at && <dd className="text-xs text-muted">Expire {fmt(trial.expires_at)}</dd>}
+            </div>
+          )}
+          {(kinds?.other ?? 0) > 0 && (
+            <div>
+              <dt className="text-muted">Promotional and other</dt>
+              <dd className="font-semibold tabular-nums">{(kinds?.other ?? 0).toLocaleString("en-US")}</dd>
+              <dd className="text-xs text-muted">See allocations for dates</dd>
+            </div>
+          )}
+        </dl>
+      </section>
 
       <div className="grid gap-3 lg:grid-cols-2">
         {section("expiring", "Expiring soon", expirations.length ? <ExpirationsList rows={expirations} /> : emptyRow("No upcoming expirations", true), "Credits that expire in the next 60 days.")}

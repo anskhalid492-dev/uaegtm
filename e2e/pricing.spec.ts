@@ -28,10 +28,8 @@ test("Pricing: packages, top-ups, trial, admin price change", async ({ page, bro
   await expect(packs.nth(2)).toContainText("Best value");
   await expect(packs.nth(2)).toContainText("20,000 credits");
   await expect(packs.nth(2)).toContainText("One-time purchase");
-  const topups = main.getByRole("group", { name: "Choose a top-up" }).getByRole("radio");
-  await expect(topups).toHaveCount(6);
-  await main.getByRole("radio", { name: /10,000\s*credits\s*AED 349/ }).check();
-  await expect(main.getByText(/10,000 credits for AED 349, one-time payment/)).toBeVisible();
+  // Every top-up stays off until the founder approves its price (2026-12-20): none on the page.
+  await expect(main.getByRole("group", { name: "Choose a top-up" })).toHaveCount(0);
   await expect(main.getByRole("region", { name: /day free trial/ })).toBeVisible();
   await axeClean(page);
 
@@ -50,6 +48,28 @@ test("Pricing: packages, top-ups, trial, admin price change", async ({ page, bro
   await expect(admin.getByRole("table").getByRole("row").nth(1)).toBeVisible();
   await expect(admin.getByRole("table")).toContainText("Credit pack price changed");
   await expect(admin.getByRole("table")).toContainText("to: 8900");
+  // Turning one top-up on shows it to customers; turning it off hides it again.
+  const toggleTopup = async (on: boolean) => {
+    await admin.goto("/admin/credits/packs");
+    await admin.getByRole("button", { name: "Change 3,000 credits" }).click();
+    const e = admin.getByRole("dialog", { name: "Change 3,000 credits" });
+    await e.getByLabel("On sale").setChecked(on);
+    await e.getByLabel("Reason").fill(on ? "E2E top-up check" : "Off again after E2E");
+    await e.getByRole("button", { name: "Save" }).click();
+    await expect(admin.getByRole("row", { name: /3,000 credits/ })).toContainText(on ? "On sale" : "Hidden");
+  };
+  await toggleTopup(true);
+  await page.reload();
+  await expect(main.getByRole("group", { name: "Choose a top-up" }).getByRole("radio")).toHaveCount(1);
+  await main.getByRole("radio", { name: /3,000\s*credits\s*AED 159/ }).check();
+  await expect(main.getByText(/3,000 credits for AED 159, one-time payment/)).toBeVisible();
+  await toggleTopup(false);
+  await page.reload();
+  await expect(main.getByRole("group", { name: "Choose a top-up" })).toHaveCount(0);
+  await admin.goto("/admin/credits/packs");
+  await expect(admin.getByRole("heading", { name: "Purchased credit expiry" })).toBeVisible();
+  await expect(admin.getByLabel("Purchased credits")).toHaveValue("never");
+
   // Put it back for the rest of the suite.
   await admin.goto("/admin/credits/packs");
   await admin.getByRole("button", { name: "Change price of Starter" }).click();

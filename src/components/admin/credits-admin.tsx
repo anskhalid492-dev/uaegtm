@@ -778,6 +778,57 @@ export function PoliciesForm({ initial }: { initial: CreditPolicies }) {
   );
 }
 
+/** Admin → Credit packs: expiry of purchased credits. Applies to purchases made after saving; each
+ *  earlier purchase keeps the date it was given when it was bought. Saved through the audited rules. */
+export function PurchaseExpiryForm({ policies }: { policies: CreditPolicies }) {
+  const router = useRouter();
+  const initial = policies.sources.purchase.expiry;
+  const [mode, setMode] = useState<"never" | "days">(initial.mode === "days" ? "days" : "never");
+  const [days, setDays] = useState(initial.mode === "days" ? initial.days : 365);
+  const [open, setOpen] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const next = { ...policies, sources: { ...policies.sources, purchase: { ...policies.sources.purchase, expiry: mode === "days" ? { mode: "days" as const, days } : { mode: "never" as const } } } };
+  const changed = JSON.stringify(next.sources.purchase.expiry) !== JSON.stringify(initial);
+  return (
+    <>
+      <Panel title="Purchased credit expiry" description="For purchases made after you save. Credits already bought keep the expiry they were given.">
+        <div className="grid items-end gap-4 p-4 sm:grid-cols-[1fr_8rem_auto]">
+          <Field label="Purchased credits">
+            <Select value={mode} onChange={(e) => setMode(e.target.value as "never" | "days")}>
+              <option value="never">Never expire</option>
+              <option value="days">Expire after a number of days</option>
+            </Select>
+          </Field>
+          {mode === "days" ? (
+            <Field label="Days">
+              <Input inputMode="numeric" value={String(days)} onChange={(e) => setDays(Number(e.target.value.replace(/\D/g, "")) || 1)} />
+            </Field>
+          ) : (
+            <span />
+          )}
+          <Button variant="primary" disabled={!changed} onClick={() => setOpen(true)}>
+            Save expiry
+          </Button>
+        </div>
+        {msg && (
+          <div className="px-4 pb-4">
+            <Notice tone="success">{msg}</Notice>
+          </div>
+        )}
+      </Panel>
+      <ReasonDialog
+        open={open}
+        title="Change purchased credit expiry?"
+        confirmLabel="Save"
+        body="Applies to purchases made from now on. Existing balances and their dates don't change."
+        onClose={() => setOpen(false)}
+        onDone={() => (setOpen(false), setMsg("Purchased credit expiry saved."), router.refresh())}
+        build={() => ({ action: "save_policies", policies: next })}
+      />
+    </>
+  );
+}
+
 export function TrialSettingsForm({ initial }: { initial: TrialSettings }) {
   const router = useRouter();
   const [t, setT] = useState(initial);
@@ -797,6 +848,12 @@ export function TrialSettingsForm({ initial }: { initial: TrialSettings }) {
             <Field label="Trial length (days)">
               <Input inputMode="numeric" value={String(t.expiryDays)} onChange={(e) => setT({ ...t, expiryDays: Number(e.target.value.replace(/\D/g, "")) || 1 })} />
             </Field>
+          </div>
+          <div className="rounded-md border border-line bg-surface px-3 py-2.5 text-sm">
+            <p className="font-medium">Expiry policy</p>
+            <p className="text-muted">
+              Trial credits expire {t.expiryDays} {t.expiryDays === 1 ? "day" : "days"} after they&rsquo;re granted. Unused credits are removed by an expiry entry in the ledger, never silently, and the customer sees the end date on Credits &amp; usage. Purchased credits are never touched.
+            </p>
           </div>
           <Choice label="One trial per person" checked={t.onePerPerson} onChange={(e) => setT({ ...t, onePerPerson: e.target.checked })} />
           <Choice label="One trial per company email domain" checked={t.onePerDomain} onChange={(e) => setT({ ...t, onePerDomain: e.target.checked })} />
