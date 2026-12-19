@@ -18,6 +18,8 @@ import { decryptValue, type ContactKeys, type ContactKind } from "@/lib/identity
 import { REAL_DATA_PROCESSING_APPROVED } from "@/lib/normalize/batch";
 import { checkSubjects, guardStatement, type PrivacyCtx, type Subject } from "@/lib/privacy/suppression";
 import { sourceRefForms } from "@/lib/sources/key";
+import { cachedStatuses, passes, verifyEmails, type VerifyDeps } from "@/lib/verification/service";
+import { EV_LABELS, type EvDisplay, type EvStatus } from "@/lib/verification/types";
 
 export type RevealField = "email" | "phone";
 export const REVEAL_FIELDS: RevealField[] = ["email", "phone"];
@@ -29,7 +31,16 @@ const ROLES: Record<"contact" | "company", Record<RevealField, string[]>> = {
 export const REF = /^b2b:(ct|co)_[a-f0-9]{24}$/;
 const j = (v: unknown) => JSON.stringify(v);
 
-export type RevealDeps = { core: Db; b2b: Db; identity: Db; contactKeys: ContactKeys; privacy: PrivacyCtx; appEnv: string | undefined };
+export type RevealDeps = {
+  core: Db;
+  b2b: Db;
+  identity: Db;
+  contactKeys: ContactKeys;
+  privacy: PrivacyCtx;
+  appEnv: string | undefined;
+  /** Email verification (C-80): present only when an admin switched it on. */
+  verify?: VerifyDeps | null;
+};
 
 /** "j•••@example.com" / "+971 5• ••• ••12": enough to recognise, never enough to use. */
 export function mask(kind: ContactKind, value: string): string {
@@ -145,8 +156,28 @@ export function port(deps: RevealDeps, ts: Target[]): PrivacyPort {
   };
 }
 
-export type RevealLine = { ref: string; field: RevealField; state: "unlocked" | "new" | "unavailable" };
-export type RevealPreview = { quote: Quote; lines: RevealLine[]; selected: number; unavailableRecords: number };
+export type RevealLine = { ref: string; field: RevealField; state: "unlocked" | "new" | "unavailable" | "failed_verification"; verification?: EvStatus };
+export type RevealPreview = { quote: Quote; lines: RevealLine[]; selected: number; unavailableRecords: number; verification: { enabled: boolean; failed: number } };
+
+/**
+ * Emails this workspace hasn't unlocked yet whose cached (unexpired) verification fails the policy:
+ * they're left out of the quote and never charged. Only the cache is read here (no provider call).
+ */
+async function cachedFailures(deps: RevealDeps, ts: Target[], have: Set<string>): Promise<Map<string, EvStatus>> {
+  const v = deps.verify;
+  if (!v) return new Map();
+  const newEmails = ts.filter((t) => t.kind === "email" && !have.has(`${refKey(cpRef(t))}|${t.kind}`));
+  const cached = await cachedStatuses(deps.core, v.keys, newEmails.map((t) => t.value), v.now?.() ?? new Date());
+  const out = new Map<string, EvStatus>();
+  for (const t of newEmails) {
+    const s = cached.get(t.value);
+    if (s && !passes(s, v.settings)) out.set(t.cpId, s);
+  }
+  return out;
+}
+
+const withoutCps = <T extends { recordId: string }>(items: T[], cps: Set<string>) => items.filter((i) => !cps.has(i.recordId));
+const listStatuses = (m: Map<string, EvStatus>) => [...new Set(m.values())].map((s) => EV_LABELS[s].toLowerCase()).join(", ");
 
 /** Validated selection: owner refs and fields. */
 function parse(raw: unknown, max: number): { refs: string[]; fields: RevealField[] } | CreditFail {
@@ -175,12 +206,19 @@ export async function previewReveal(deps: RevealDeps, workspaceId: string, raw: 
   const p = await prepare(deps, raw);
   if ("ok" in p) return p;
   if (!p.items.length) return creditFail("invalid", "Nothing to reveal: no selected record has these details on file.");
-  const q = await quoteUnlock(deps.core, workspaceId, p.items, p.privacy);
-  if (!q.ok) return q;
   const have = await entitledFields(deps.core, workspaceId, p.items, p.privacy);
-  const blocked = await p.privacy.check(p.items);
-  const lines: RevealLine[] = p.ts.map((t) => ({ ref: t.ref, field: t.field, state: blocked.get(refKey(cpRef(t))) === "all" ? "unavailable" : have.has(`${refKey(cpRef(t))}|${t.kind}`) ? "unlocked" : "new" }));
-  return { ok: true, preview: { quote: q.quote, lines, selected: p.sel.refs.length, unavailableRecords: [...p.own.values()].filter((o) => !o.available).length } };
+  const failed = await cachedFailures(deps, p.ts, have);
+  const items = withoutCps(p.items, new Set(failed.keys()));
+  if (!items.length) return creditFail("verification_failed", `This email can't be revealed: verification found it ${listStatuses(failed)}. Nothing is charged.`, 409);
+  const q = await quoteUnlock(deps.core, workspaceId, items, p.privacy);
+  if (!q.ok) return q;
+  const blocked = await p.privacy.check(items);
+  const lines: RevealLine[] = p.ts.map((t) => {
+    const f = failed.get(t.cpId);
+    if (f) return { ref: t.ref, field: t.field, state: "failed_verification", verification: f };
+    return { ref: t.ref, field: t.field, state: blocked.get(refKey(cpRef(t))) === "all" ? "unavailable" : have.has(`${refKey(cpRef(t))}|${t.kind}`) ? "unlocked" : "new" };
+  });
+  return { ok: true, preview: { quote: q.quote, lines, selected: p.sel.refs.length, unavailableRecords: [...p.own.values()].filter((o) => !o.available).length, verification: { enabled: !!deps.verify, failed: failed.size } } };
 }
 
 /** Confirms a previewed reveal. Charges at most what was previewed; repeats with the same key charge once. */
@@ -188,10 +226,42 @@ export async function confirmReveal(deps: RevealDeps, workspaceId: string, actor
   if (typeof idempotencyKey !== "string" || !/^[A-Za-z0-9_-]{16,80}$/.test(idempotencyKey)) return creditFail("invalid", "Invalid request.");
   const p = await prepare(deps, raw);
   if ("ok" in p) return p;
-  return confirmUnlock(deps.core, { type: "customer", id: actorId }, workspaceId, p.items, token, `reveal:${idempotencyKey}`, p.privacy);
+  if (!deps.verify) return confirmUnlock(deps.core, { type: "customer", id: actorId }, workspaceId, p.items, token, `reveal:${idempotencyKey}`, p.privacy);
+
+  // Email verification (C-80): every email this workspace hasn't unlocked yet is verified BEFORE the
+  // charge. Failing emails are left out (never charged); a provider problem stops everything (nothing
+  // revealed, nothing charged, nothing marked verified). Verification never authorises a reveal by
+  // itself: permissions, credits, limits and privacy are still checked by confirmUnlock.
+  const have = await entitledFields(deps.core, workspaceId, p.items, p.privacy);
+  const newEmails = p.ts.filter((t) => t.kind === "email" && !have.has(`${refKey(cpRef(t))}|${t.kind}`));
+  if (newEmails.length) {
+    // Don't spend a provider call on a reveal that can't be paid for.
+    const pre = await quoteUnlock(deps.core, workspaceId, p.items, p.privacy);
+    if (pre.ok && !pre.quote.enough) return confirmUnlock(deps.core, { type: "customer", id: actorId }, workspaceId, p.items, token, `reveal:${idempotencyKey}`, p.privacy);
+  }
+  const v = newEmails.length ? await verifyEmails(deps.verify, workspaceId, newEmails.map((t) => t.value)) : { ok: true as const, verdicts: new Map() };
+  if (!v.ok)
+    return creditFail(
+      "verification_unavailable",
+      v.error === "rate_limited" || v.error === "busy" ? "Email verification is busy. Nothing was charged. Try again in a minute." : "We couldn't verify this email right now. Nothing was revealed or charged. Try again in a minute.",
+      409,
+    );
+  const failed = new Map<string, EvStatus>();
+  for (const t of newEmails) {
+    const verdict = v.verdicts.get(t.value);
+    if (verdict && !verdict.passes) failed.set(t.cpId, verdict.status);
+  }
+  const items = withoutCps(p.items, new Set(failed.keys()));
+  if (!items.length) return creditFail("verification_failed", `This email can't be revealed: verification found it ${listStatuses(failed)}. Nothing was charged.`, 409);
+  const r = await confirmUnlock(deps.core, { type: "customer", id: actorId }, workspaceId, items, token, `reveal:${idempotencyKey}`, p.privacy);
+  // Newly failed emails change the quote: show the new cost (without them); nothing was charged.
+  if (!r.ok && r.code === "quote_changed" && failed.size)
+    return { ...r, code: "verification_excluded" as const, message: `${failed.size === 1 ? "1 email" : `${failed.size} emails`} failed verification (${listStatuses(failed)}) and ${failed.size === 1 ? "was" : "were"} left out. Nothing was charged. Check the new cost and confirm again.` };
+  return r;
 }
 
-export type FieldView = { field: RevealField; state: "unlocked"; value: string } | { field: RevealField; state: "locked"; masked: string };
+/** verification: UAEGTM's own check (cached, unexpired), unlocked emails only; "unverified" when we haven't checked. Never shown before a reveal. */
+export type FieldView = { field: RevealField; state: "unlocked"; value: string; verification?: EvDisplay } | { field: RevealField; state: "locked"; masked: string; verification?: EvDisplay };
 
 /**
  * What a profile shows for each contact field: the full value only where this workspace unlocked
@@ -205,7 +275,10 @@ export async function contactFieldViews(deps: RevealDeps, workspaceId: string, r
   const privacy = port(deps, ts);
   const blocked = await privacy.check(ts.map(cpRef));
   const have = await entitledFields(deps.core, workspaceId, ts.map(cpRef), privacy);
+  const emails = ts.filter((t) => t.kind === "email").map((t) => t.value);
+  const checked = emails.length ? await cachedStatuses(deps.core, deps.privacy.keys, emails) : new Map<string, EvStatus>();
+  const ver = (t: Target): { verification?: EvDisplay } => (t.kind === "email" ? { verification: checked.get(t.value) ?? "unverified" } : {});
   return ts
     .filter((t) => blocked.get(refKey(cpRef(t))) !== "all")
-    .map((t) => (have.has(`${refKey(cpRef(t))}|${t.kind}`) ? { field: t.field, state: "unlocked" as const, value: t.value } : { field: t.field, state: "locked" as const, masked: mask(t.kind, t.value) }));
+    .map((t) => (have.has(`${refKey(cpRef(t))}|${t.kind}`) ? { field: t.field, state: "unlocked" as const, value: t.value, ...ver(t) } : { field: t.field, state: "locked" as const, masked: mask(t.kind, t.value) }));
 }

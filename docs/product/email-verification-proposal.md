@@ -1,6 +1,6 @@
 # Email verification on reveal: technical proposal
 
-**Status:** Proposed. Awaiting the founder's approval. Nothing is built yet. (2026-12-18)
+**Status:** Confirmed and built on staging (C-80, founder 2026-12-19: "Add our own email verification, we will add the API in our backend"). Instead of one hard-coded provider, the adapter is configured in Admin → Email verification from the provider's documentation (address, method, key placement, status field, value mapping); unmapped values are Unknown, never Valid. Exports don't verify emails yet (follow-up).
 
 ## 1. What exists today
 

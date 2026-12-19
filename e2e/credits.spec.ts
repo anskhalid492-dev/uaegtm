@@ -135,7 +135,8 @@ test("prices change as versions with history; allocation rules and trials need r
   await expect(row.getByText("Free", { exact: true })).toBeVisible();
   await expect(row.getByText("Enabled", { exact: true })).toBeVisible();
   await row.getByRole("button", { name: "History" }).click();
-  await expect(page.getByRole("dialog").getByText(/v2: Free/)).toBeVisible();
+  // Earlier tests may have added versions (e.g. the email verification test): the newest is Free, the first 1 credit.
+  await expect(page.getByRole("dialog").getByText(/v\d+: Free/).first()).toBeVisible();
   await expect(page.getByRole("dialog").getByText(/v1: 1 credits/)).toBeVisible();
   await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
   await axeClean(page);

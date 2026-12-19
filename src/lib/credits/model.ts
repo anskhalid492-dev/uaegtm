@@ -55,7 +55,10 @@ export type CreditErrorCode =
   | "quote_changed"
   | "forbidden"
   | "rate_limited"
-  | "expired";
+  | "expired"
+  | "verification_failed"
+  | "verification_unavailable"
+  | "verification_excluded";
 
 export type CreditFail = { ok: false; code: CreditErrorCode; message: string; status: number; detail?: Record<string, unknown> };
 export const creditFail = (code: CreditErrorCode, message: string, status = 400, detail?: Record<string, unknown>): CreditFail => ({ ok: false, code, message, status, detail });

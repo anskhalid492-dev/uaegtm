@@ -692,6 +692,125 @@ test("W2.4 reveal: quote first, a changed price is asked again, one charge, paus
   await expect(admin.getByText("Saved. Changes apply to the next request.")).toBeVisible();
 });
 
+// C-80: email verification before the reveal charge. Mock provider only (local e2e): the address of
+// the mock decides its answer, so no real provider is ever called.
+test("email verification: configured by an admin, verified before any charge, failures never charged", async ({ page, browser }) => {
+  test.setTimeout(240_000);
+  await newCustomer(page, "verify@b2b.example", "Vera Verify", "B2B Verify Test");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const admin = await (await browser.newContext()).newPage();
+  await adminSignIn(admin);
+  const setEmailPrice = async (credits: string, enabled: boolean) => {
+    await admin.goto("/admin/credits/pricing");
+    const row = admin.getByRole("row", { name: /Business email reveal/ });
+    await row.getByRole("button", { name: "Change" }).click();
+    const d = admin.getByRole("dialog");
+    await d.getByLabel(/Credits per field/).fill(credits);
+    const on = d.getByLabel(/Enabled|Price is on/);
+    if ((await on.count()) && (await on.isChecked()) !== enabled) await on.click();
+    await d.getByLabel("Reason").fill(`E2E verification price ${credits} (test value)`);
+    await d.getByRole("button", { name: "Save new version" }).click();
+    await expect(d).toHaveCount(0);
+  };
+  await admin.goto("/admin/credits?q=B2B%20Verify%20Test");
+  await admin.getByRole("link", { name: "B2B Verify Test", exact: true }).click();
+  await admin.getByLabel("Credits", { exact: true }).fill("10");
+  await admin.getByRole("button", { name: "Grant credits" }).click();
+  const gd = admin.getByRole("dialog");
+  await gd.getByLabel("Reason").fill("E2E verification test");
+  await gd.getByRole("button", { name: "Grant credits" }).click();
+  await expect(gd).toHaveCount(0);
+  await admin.goto("/admin/data-access");
+  await admin.getByLabel("Reveals on").check();
+  await admin.getByRole("button", { name: "Save settings" }).click();
+  await expect(admin.getByText("Saved. Changes apply to the next request.")).toBeVisible();
+  await setEmailPrice("1", true);
+
+  // Admin → Email verification: provider settings, mapping, key (write-only), test, policy.
+  await admin.goto("/admin/email-verification");
+  await expect(admin.getByRole("heading", { name: "Email verification", level: 1 })).toBeVisible();
+  const setEndpoint = async (mode: string) => {
+    await admin.getByLabel("API address").fill(`https://verify.mock.test/v1/${mode}`);
+    await admin.getByRole("button", { name: "Save provider settings" }).click();
+    await expect(admin.getByText("Provider settings saved.")).toBeVisible();
+  };
+  await admin.getByLabel("Provider name").fill("Mock verifier");
+  for (const [value, status] of [["valid", "valid"], ["invalid", "invalid"], ["disposable", "disposable"], ["catch_all", "catch_all"]]) {
+    await admin.getByRole("button", { name: "Add a value" }).click();
+    const i = await admin.getByLabel(/^Provider value \d+$/).count();
+    await admin.getByLabel(`Provider value ${i}`).fill(value);
+    await admin.getByLabel(`UAEGTM status for value ${i}`).selectOption(status);
+  }
+  await setEndpoint("valid");
+  // Switching on before a key exists is refused on the server.
+  await admin.getByLabel("Verify every email before it's revealed").check();
+  await admin.getByRole("button", { name: "Save policy" }).click();
+  await expect(admin.getByText(/before switching verification on/)).toBeVisible();
+  await admin.getByLabel("API key").fill("mock-test-key-123456");
+  await admin.getByRole("button", { name: "Save key" }).click();
+  await expect(admin.getByText("Key saved.")).toBeVisible();
+  // The key never comes back to the browser.
+  expect(await admin.content()).not.toContain("mock-test-key-123456");
+  const settingsJson = await admin.evaluate(async () => (await fetch("/api/admin/email-verification")).text());
+  expect(settingsJson).not.toContain("mock-test-key-123456");
+  expect(settingsJson).not.toMatch(/"enc"/);
+  await admin.getByLabel("Test email address").fill("valid@provider-test.example");
+  await admin.getByRole("button", { name: "Test connection" }).click();
+  await expect(admin.getByText(/Connected\. The provider answered "Verified"/)).toBeVisible();
+  await admin.getByRole("button", { name: "Save policy" }).click();
+  await expect(admin.getByText("Policy saved.")).toBeVisible();
+  await expect(admin.getByText("On: every email reveal is verified")).toBeVisible();
+  await axe(admin);
+
+  // Customer: a valid email is verified, revealed, charged once and labelled Verified.
+  const balance = page.getByRole("link", { name: /^[0-9,]+ credits? available/ });
+  await page.goto("/app/people?has=email");
+  await settled(page);
+  const revealEmail = page.getByRole("table").getByRole("button", { name: /^Reveal email of / });
+  await revealEmail.first().click();
+  let dlg = page.getByRole("dialog", { name: "Reveal contact details" });
+  await expect(dlg).toContainText(/Emails are verified before they.re revealed/);
+  await dlg.getByRole("button", { name: "Confirm and use credits" }).click();
+  await expect(dlg).toHaveCount(0);
+  await expect(balance).toContainText("9");
+  await expect(page.getByRole("table").getByText("Verified").first()).toBeVisible();
+
+  // An invalid email: blocked with the reason, nothing charged.
+  await setEndpoint("invalid");
+  await revealEmail.first().click();
+  dlg = page.getByRole("dialog", { name: "Reveal contact details" });
+  await dlg.getByRole("button", { name: "Confirm and use credits" }).click();
+  await expect(dlg.getByText(/verification found it invalid\. Nothing was charged/)).toBeVisible();
+  await dlg.getByRole("button", { name: "Cancel" }).click();
+  await page.reload();
+  await expect(balance).toContainText("9");
+
+  // The provider failing: nothing revealed or charged, a retry message.
+  await setEndpoint("500");
+  await revealEmail.nth(1).click();
+  dlg = page.getByRole("dialog", { name: "Reveal contact details" });
+  await dlg.getByRole("button", { name: "Confirm and use credits" }).click();
+  await expect(dlg.getByText(/couldn't verify this email right now\. Nothing was revealed or charged/)).toBeVisible();
+  await dlg.getByRole("button", { name: "Cancel" }).click();
+  await page.reload();
+  await expect(balance).toContainText("9");
+
+  // Usage shows up for the admin.
+  await admin.goto("/admin/email-verification");
+  await expect(admin.getByText("Verification requests")).toBeVisible();
+
+  // Back to the state the other tests expect (email reveal price disabled again).
+  await setEmailPrice("1", false);
+  await admin.goto("/admin/email-verification");
+  await admin.getByLabel("Verify every email before it's revealed").uncheck();
+  await admin.getByRole("button", { name: "Save policy" }).click();
+  await expect(admin.getByText("Policy saved.")).toBeVisible();
+  await admin.goto("/admin/data-access");
+  await admin.getByLabel("Reveals on").uncheck();
+  await admin.getByRole("button", { name: "Save settings" }).click();
+  await expect(admin.getByText("Saved. Changes apply to the next request.")).toBeVisible();
+});
+
 // W2.5: lists on W0: new list dialog, sortable lists table with "Saved" lists, a list's records with
 // per-page selection, bulk remove and single remove, record count against the limit.
 test("W2.5 lists: create a private list, add from search, select and remove, saved lists first", async ({ page }) => {

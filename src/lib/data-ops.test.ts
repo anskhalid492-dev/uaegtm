@@ -65,6 +65,8 @@ describe("migrations", () => {
       "customer_profiles",
       "data_sources",
       "dataset_checks", // 0013
+      "email_verification_events", // 0026
+      "email_verifications", // 0026
       "emirates",
       "export_downloads", // 0019
       "exports", // 0019

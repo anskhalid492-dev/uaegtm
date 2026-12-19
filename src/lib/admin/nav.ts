@@ -2,7 +2,8 @@
 // open a page that says so and nothing else.
 
 import {
-  Activity, BadgeCheck, Ban, BotMessageSquare, Building2, ClipboardCheck, Coins, CreditCard, Database, FileSearch, FolderInput, GitMerge, Globe, HardDrive, KeyRound, LayoutDashboard, ListChecks, Mail, MapPin, Network, Palette, Receipt, RefreshCw, Rocket, ScrollText, Settings, ShieldCheck, SlidersHorizontal, Store, Tags, Users, UserSquare, Workflow,
+  MailCheck,
+  Activity, BadgeCheck, Ban, BotMessageSquare, Building2, ClipboardCheck, Coins, CreditCard, Database, FileSearch, FolderInput, GitMerge, HardDrive, KeyRound, LayoutDashboard, ListChecks, Mail, MapPin, Network, Palette, Receipt, RefreshCw, Rocket, ScrollText, Settings, ShieldCheck, SlidersHorizontal, Store, Tags, Users, UserSquare, Workflow,
   type LucideIcon,
 } from "lucide-react";
 
@@ -93,7 +94,7 @@ export const ADMIN_NAV: NavSection[] = [
       { label: "AI integrations", slug: "ai-integrations", status: "available", icon: BotMessageSquare, purpose: "OpenAI and Google Gemini for Habibi: keys, models, connection tests, the active provider and daily message limits." },
       { label: "Backup management", slug: "backups", status: "available", icon: HardDrive, purpose: "Scheduled database backups, history, retention and restores." },
       { label: "Security", slug: "security", status: "planned", phase: "Not scheduled", icon: KeyRound, purpose: "Admin access, sessions and security review results (one admin level for now, C-67)." },
-      { label: "API configuration", slug: "api-config", status: "planned", phase: "Not scheduled", icon: Globe, purpose: "Third-party API connections such as email verification." },
+      { label: "Email verification", slug: "email-verification", status: "available", icon: MailCheck, purpose: "The email verification provider: API settings, encrypted key, response mapping, reveal policy, connection test and usage." },
       { label: "System emails", slug: "system-emails", status: "planned", phase: "Not scheduled", icon: Mail, purpose: "Transactional email templates and delivery status." },
       { label: "Design system", slug: "design-system", status: "available", icon: Palette, purpose: "Colours, type and components used across the product, with their rules." },
     ],

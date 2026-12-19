@@ -393,6 +393,7 @@ export function B2BSearch({
       onFile={onFile}
       unlocked={status[`b2b:${id}`]?.contact?.[field] === "unlocked"}
       value={values[`b2b:${id}`]?.[field]}
+      status={field === "email" && values[`b2b:${id}`]?.email ? values[`b2b:${id}`]?.emailStatus : undefined}
       canReveal={canReveal}
       onDone={refresh}
     />

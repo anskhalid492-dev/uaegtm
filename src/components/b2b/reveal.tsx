@@ -9,12 +9,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { act } from "@/components/app/act";
 import { type CreditQuoteData } from "@/components/app/credit-quote";
-import { LockKeyhole, Mail, Phone } from "lucide-react";
+import { BadgeCheck, LockKeyhole, Mail, Phone } from "lucide-react";
 import { Button, ConfirmDialog, CopyValue, Icon, Menu, Notice, StatusBadge, useToast } from "@/components/ui";
+import { EV_LABELS, type EvDisplay, type EvStatus } from "@/lib/verification/types";
 
 type Quote = CreditQuoteData & { records: number; unavailable: number; restrictedFields: number };
-type Preview = { quote: Quote; selected: number; unavailableRecords: number; lines: { ref: string; field: string; state: string }[] };
-export type FieldView = { field: "email" | "phone"; state: "unlocked"; value: string } | { field: "email" | "phone"; state: "locked"; masked: string };
+type Preview = { quote: Quote; selected: number; unavailableRecords: number; lines: { ref: string; field: string; state: string; verification?: string }[]; verification?: { enabled: boolean; failed: number } };
+export type FieldView = { field: "email" | "phone"; state: "unlocked"; value: string; verification?: EvDisplay } | { field: "email" | "phone"; state: "locked"; masked: string };
 type Kind = "people" | "companies";
 
 const n = (x: number) => x.toLocaleString("en-US");
@@ -27,7 +28,8 @@ export const REVEAL_LABELS: Record<Kind, { email: string; phone: string }> = {
 
 /** Problems the server can answer with, in the dialog. The server's message is shown as written. */
 function problemTone(code: string | undefined): "info" | "warn" | "error" {
-  if (code === "quote_changed") return "info";
+  if (code === "quote_changed" || code === "verification_excluded") return "info";
+  if (code === "verification_failed" || code === "verification_unavailable") return "warn";
   if (code === "insufficient_credits" || code === "spending_blocked" || code === "member_limit_reached" || code === "member_spending_disabled" || code === "action_disabled") return "warn";
   return "error";
 }
@@ -89,6 +91,12 @@ export function RevealConfirm({ workspaceId, refs, fields, open, nonce, onClose,
         {!q && !err && <p className="text-sm text-muted">Calculating the cost…</p>}
         {err && <Notice tone={problemTone(err.code)}>{err.code === "quote_changed" ? "The cost changed since you reviewed it. Nothing was charged. The new cost is below: confirm again if it's still right." : err.message}</Notice>}
         {q && preview && <RevealSummary quote={q} selected={preview.selected} unavailable={preview.unavailableRecords + q.restrictedFields} fields={fields} />}
+        {preview?.verification?.failed ? (
+          <Notice tone="info">
+            {preview.verification.failed === 1 ? "1 email" : `${n(preview.verification.failed)} emails`} failed verification ({[...new Set(preview.lines.filter((l) => l.state === "failed_verification").map((l) => EV_LABELS[(l.verification ?? "unknown") as EvStatus].toLowerCase()))].join(", ")}) and {preview.verification.failed === 1 ? "isn't" : "aren't"} included. Never charged.
+          </Notice>
+        ) : null}
+        {preview?.verification?.enabled && fields.includes("email") && <p className="text-xs text-muted">Emails are verified before they&rsquo;re revealed. If an email fails, it isn&rsquo;t revealed and you aren&rsquo;t charged for it.</p>}
       </div>
     </ConfirmDialog>
   );
@@ -178,7 +186,10 @@ export function ContactFields({ workspaceId, refId, views, enabled, labels }: { 
               {labels[v.field] ?? v.field}
             </span>
             {v.state === "unlocked" ? (
-              <CopyValue value={v.value} label={`Copy ${(labels[v.field] ?? v.field).toLowerCase()}`} />
+              <span className="flex items-center gap-2">
+                <CopyValue value={v.value} label={`Copy ${(labels[v.field] ?? v.field).toLowerCase()}`} />
+                {v.verification && <VerificationBadge status={v.verification} />}
+              </span>
             ) : (
               <span className="flex items-center gap-2">
                 <span className="font-mono text-muted">{v.masked}</span>
@@ -320,6 +331,20 @@ export function RowReveal({ workspaceId, kind, refId, name, email, phone, onDone
 }
 
 /**
+ * UAEGTM's own verification of a revealed email (C-80). "Verified" only for our own valid result;
+ * a source's claim is never shown as Verified.
+ */
+export function VerificationBadge({ status }: { status: EvDisplay }) {
+  const tone = status === "valid" ? "text-brand-green-hover bg-brand-green-tint" : status === "unverified" || status === "unknown" ? "text-muted bg-surface" : "text-[#8a4b00] bg-[#fff1dc]";
+  return (
+    <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${tone}`} title={status === "valid" ? "Verified by UAEGTM's email check" : status === "unverified" ? "Not checked by UAEGTM yet" : `UAEGTM's email check: ${EV_LABELS[status]}`}>
+      {status === "valid" && <Icon icon={BadgeCheck} size={12} />}
+      {EV_LABELS[status]}
+    </span>
+  );
+}
+
+/**
  * One contact field in a results row (email or phone): the value once this workspace has unlocked it,
  * a small "Reveal" button while it's locked, or "—" when nothing is on file. Revealing goes through
  * the same preview → quote → confirm dialog (server-side pricing, idempotency key, suppression).
@@ -332,9 +357,12 @@ export function FieldReveal({
   onFile,
   unlocked,
   value,
+  status,
   canReveal,
   onDone,
 }: {
+  /** UAEGTM's verification of the revealed email, when there is one. */
+  status?: EvDisplay;
   workspaceId: string;
   refId: string;
   field: "email" | "phone";
@@ -358,6 +386,7 @@ export function FieldReveal({
           {value}
         </span>
         <CopyValue value={value} label={`Copy ${what}`} iconOnly />
+        {status && <VerificationBadge status={status} />}
       </span>
     );
   if (unlocked) return <span className="text-[12.5px] font-medium text-brand-green-hover">Revealed</span>;
@@ -395,7 +424,7 @@ export function FieldReveal({
 
 /** Full values of already unlocked fields for the rows on screen (server checks membership and privacy). */
 export function useContactValues(workspaceId: string, refs: string[], enabled: boolean) {
-  const [values, setValues] = useState<Record<string, { email?: string; phone?: string }>>({});
+  const [values, setValues] = useState<Record<string, { email?: string; phone?: string; emailStatus?: EvDisplay }>>({});
   const sig = refs.join(",");
   useEffect(() => {
     if (!enabled || refs.length === 0) return;

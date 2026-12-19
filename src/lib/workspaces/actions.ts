@@ -216,11 +216,15 @@ export async function runAction(core: Db, actor: Actor, raw: unknown, deps: Acti
       const refs = Array.isArray(b.refs) ? [...new Set(b.refs.filter((r): r is string => typeof r === "string" && REVEAL_REF.test(r)))] : [];
       if (refs.length === 0 || refs.length > 100) return fail(400, "Choose between 1 and 100 records.");
       const rd = await deps.revealDeps();
-      const values: Record<string, { email?: string; phone?: string }> = {};
+      const values: Record<string, { email?: string; phone?: string; emailStatus?: string }> = {};
       try {
         const views = await Promise.all(refs.map((r) => contactFieldViews(rd, ws, r)));
         refs.forEach((r, i) => {
-          for (const v of views[i]) if (v.state === "unlocked") (values[r] ??= {})[v.field] = v.value;
+          for (const v of views[i])
+            if (v.state === "unlocked") {
+              (values[r] ??= {})[v.field] = v.value;
+              if (v.field === "email" && v.verification) values[r].emailStatus = v.verification;
+            }
         });
       } catch {
         return fail(409, "Contact details are temporarily unavailable. Try again shortly.");
