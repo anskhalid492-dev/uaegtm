@@ -13,6 +13,7 @@
 // - After the window the identifier list is deleted (expireExports, 15-minute cron) and downloads are
 //   refused; a new export is free for fields already unlocked.
 
+import { actionAllowed, getPolicy, policyMessage } from "@/lib/workspaces/policies";
 import { gate, getAccess } from "@/lib/access/settings";
 import { creditFail, type CreditFail } from "@/lib/credits/model";
 import {
@@ -335,6 +336,8 @@ async function prepare(
       a.error,
       a.status,
     );
+  // Security policy (C-81): the workspace may limit exports to owners and admins.
+  if (!actionAllowed(await getPolicy(deps.core, ws), a.context.role, "export")) return creditFail("forbidden", policyMessage("export"), 403);
   const settings = await getAccess(deps.core);
   const g = gate("exports", settings, deps.appEnv);
   if (!g.ok) return creditFail("action_disabled", g.message, 403);
@@ -476,6 +479,8 @@ export async function confirmExport(
       a.error,
       a.status,
     );
+  // Security policy (C-81): the workspace may limit exports to owners and admins.
+  if (!actionAllowed(await getPolicy(deps.core, ws), a.context.role, "export")) return creditFail("forbidden", policyMessage("export"), 403);
   const byKey = () =>
     deps.core
       .prepare(
@@ -619,6 +624,8 @@ export async function listExports(
       a.error,
       a.status,
     );
+  // Security policy (C-81): the workspace may limit exports to owners and admins.
+  if (!actionAllowed(await getPolicy(core, ws), a.context.role, "export")) return creditFail("forbidden", policyMessage("export"), 403);
   const { results } = await core
     .prepare(
       `SELECT e.*, (SELECT COUNT(*) FROM export_downloads d WHERE d.export_id = e.id) AS downloads,
@@ -788,6 +795,8 @@ export async function startDownload(
     "exports.create",
   );
   if (!a.ok) return creditFail("not_found", "Export not found.", 404);
+  // Security policy (C-81): the workspace may limit exports to owners and admins.
+  if (!actionAllowed(await getPolicy(deps.core, row.workspace_id), a.context.role, "export")) return creditFail("forbidden", policyMessage("export"), 403);
   const settings = await getAccess(deps.core);
   const g = gate("exports", settings, deps.appEnv);
   if (!g.ok) return creditFail("action_disabled", g.message, 403);

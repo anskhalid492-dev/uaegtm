@@ -2,6 +2,7 @@
 // access from UAEGTM admins). Single use, 7 days, rate-limited, and accepted only by a signed-in
 // customer whose verified email is the invited address. Launch controls still apply to sign-in.
 
+import { getPolicy, inviteAllowed } from "./policies";
 import { auditStatement } from "@/lib/audit/log";
 import { newId, nowIso, type Db } from "@/lib/db/types";
 import { normalizeEmail } from "@/lib/launch/controls";
@@ -50,6 +51,9 @@ export async function inviteToWorkspace(core: Db, actor: Actor, workspaceId: str
   const email = normalizeEmail(rawEmail);
   if (!EMAIL.test(email) || email.length > 254) return fail(400, "Enter a valid email address.");
   if (!invitableRoles(a.context.role).includes(role)) return fail(403, "Your role can't invite people with this role.");
+  // Security policy (C-81): invitations only to the workspace's allowed email domains.
+  const policy = await getPolicy(core, workspaceId);
+  if (!inviteAllowed(policy, email)) return fail(403, `This workspace only allows invitations to ${policy.inviteDomains.map((d) => `@${d}`).join(", ")} addresses.`);
   await expireInvitations(core);
   const limits = await getLimits(core);
   const c = await core
@@ -189,6 +193,8 @@ export async function acceptInvitation(core: Db, actor: Actor, ref: { token: str
     return { ok: true, workspaceId: null };
   }
   if (inv.workspace_status !== "active") return fail(403, "This workspace isn't available.");
+  // A domain policy added after the invitation was sent still applies.
+  if (!inviteAllowed(await getPolicy(core, inv.workspace_id!), inv.email)) return fail(403, "This workspace now only accepts people from its approved email domains. Ask for a new invitation.");
   if (await getMembership(core, actor.userId, inv.workspace_id!)) {
     await core.prepare("UPDATE invitations SET status = 'accepted', accepted_at = ?, accepted_by = ? WHERE id = ? AND status = 'pending'").bind(at, actor.userId, inv.id).run();
     return { ok: true, workspaceId: inv.workspace_id };

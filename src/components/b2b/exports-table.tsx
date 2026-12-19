@@ -36,7 +36,7 @@ export function ExportsTable({
   const [open, setOpen] = useState<ExportRowView | null>(null);
   const contents = (r: ExportRowView) => `${n(r.records)} ${r.kind}${r.fields.length ? ` with ${r.fields.map((f) => FIELDS[r.kind][f]).join(" and ")}` : ""}`;
   const columns: Column<ExportRowView>[] = [
-    { key: "created", header: "Created (UAE)", render: (r) => r.created },
+    { key: "created", header: "Created", render: (r) => r.created },
     {
       key: "what",
       header: "Contents",
@@ -122,8 +122,8 @@ export function ExportsTable({
                 { term: "Contents", value: contents(open) },
                 { term: "Left out (no longer available)", value: n(open.excluded) },
                 { term: "Credits charged", value: n(open.credits) },
-                { term: "Created (UAE)", value: open.created },
-                { term: open.expired ? "Free re-download ended (UAE)" : "Free re-download until (UAE)", value: open.validUntil },
+                { term: "Created", value: open.created },
+                { term: open.expired ? "Free re-download ended" : "Free re-download until", value: open.validUntil },
                 { term: "Downloads started", value: n(open.downloads) },
                 { term: "Last download", value: open.lastOutcome ? (OUTCOME[open.lastOutcome]?.label ?? open.lastOutcome) : "Not yet" },
               ]}

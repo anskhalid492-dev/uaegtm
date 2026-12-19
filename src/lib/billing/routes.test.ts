@@ -23,10 +23,12 @@ describe("billing routes", () => {
     }
   });
 
-  it("nothing else under /api/billing; billing pages only in the admin panel (W3.6, C-67), none for customers", () => {
+  // C-81 (founder, 2026-12-19) replaces C-67's "no customer billing page": customers get exactly one,
+  // Settings → Billing, which only uses the existing checkout action (owner only, gated, test mode).
+  it("nothing else under /api/billing; billing pages only in the admin panel and Settings → Billing", () => {
     expect(readdirSync(join(APP, "api/billing"))).toEqual(["webhooks"]);
     const pages = walk(APP).filter((f) => /page\.tsx$/.test(f) && /billing/i.test(relative(APP, f)));
     expect(pages.length).toBeGreaterThan(0);
-    for (const f of pages) expect(relative(APP, f).split(/[\\/]/).slice(0, 3)).toEqual(["admin", "(panel)", "billing"]);
+    for (const f of pages) expect([["admin", "(panel)", "billing"], ["app", "settings", "billing"]]).toContainEqual(relative(APP, f).split(/[\\/]/).slice(0, 3));
   });
 });

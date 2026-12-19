@@ -32,6 +32,7 @@ import {
 import { requireWorkspacePage } from "@/lib/workspaces/server";
 import { SkylineArt } from "@/components/app/skyline-art";
 import { getPreferences } from "@/lib/account/preferences";
+import { TimePrefsProvider } from "@/components/app/time-prefs";
 import { AccountMenu, Avatar } from "./account-menu";
 
 export const dynamic = "force-dynamic";
@@ -190,47 +191,57 @@ export default async function CustomerLayout({
   );
 
   return (
-    <AppShell
-      sidebar={sidebar}
-      brand={
-        <Link href="/app" aria-label="UAEGTM home" className="inline-flex">
-          <Logo size={15} />
-        </Link>
-      }
-      topBarEnd={
-        <div className="flex items-center gap-2">
-          {creditsPill}
-          <Link href="/app/settings/profile" className="hidden h-10 items-center gap-2 rounded-lg pe-2 ps-1 text-sm font-semibold hover:bg-surface sm:flex">
-            <Avatar userId={actor.userId} name={session.user.name || session.user.email} hasAvatar={prefs.hasAvatar} size={32} />
-            <span className="max-w-32 truncate max-lg:sr-only">
-              <span className="sr-only">Account: </span>
-              {session.user.name?.trim().split(/\s+/)[0]}
-            </span>
+    <TimePrefsProvider value={prefs.time}>
+      <AppShell
+        sidebar={sidebar}
+        brand={
+          <Link href="/app" aria-label="UAEGTM home" className="inline-flex">
+            <Logo size={15} />
           </Link>
-        </div>
-      }
-    >
-      {resolved.kind === "suspended" ? (
-        <FeatureState
-          kind="suspended"
-          workspace={resolved.workspace.name}
-          contact={contact}
-        >
-          {all.some((w) => !w.suspended)
-            ? "You can switch to another workspace from the menu."
-            : null}
-        </FeatureState>
-      ) : (
-        <>
-          {credits?.spendingBlocked && (
-            <div className="mb-6">
-              <FeatureState kind="spending_blocked" contact={contact} />
-            </div>
-          )}
-          {children}
-        </>
-      )}
-    </AppShell>
+        }
+        topBarEnd={
+          <div className="flex items-center gap-2">
+            {creditsPill}
+            <Link
+              href="/app/settings/profile"
+              className="hidden h-10 items-center gap-2 rounded-lg pe-2 ps-1 text-sm font-semibold hover:bg-surface sm:flex"
+            >
+              <Avatar
+                userId={actor.userId}
+                name={session.user.name || session.user.email}
+                hasAvatar={prefs.hasAvatar}
+                size={32}
+              />
+              <span className="max-w-32 truncate max-lg:sr-only">
+                <span className="sr-only">Account: </span>
+                {session.user.name?.trim().split(/\s+/)[0]}
+              </span>
+            </Link>
+          </div>
+        }
+      >
+        {resolved.kind === "suspended" ? (
+          <FeatureState
+            kind="suspended"
+            workspace={resolved.workspace.name}
+            contact={contact}
+          >
+            {all.some((w) => !w.suspended)
+              ? "You can switch to another workspace from the menu."
+              : null}
+          </FeatureState>
+        ) : (
+          <>
+            {credits?.spendingBlocked && (
+              <div className="mb-6">
+                <FeatureState kind="spending_blocked" contact={contact} />
+              </div>
+            )}
+            {children}
+          </>
+        )}
+      </AppShell>
+    </TimePrefsProvider>
   );
 }
 

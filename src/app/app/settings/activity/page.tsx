@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { buttonClass, EmptyState, PageHeader } from "@/components/ui";
-import { formatUaeTime } from "@/lib/format";
+import { formatTimeFor } from "@/lib/account/preferences-shared";
+import { getPreferences } from "@/lib/account/preferences";
 import { can } from "@/lib/workspaces/authz";
 import { requireActiveWorkspacePage } from "@/lib/workspaces/server";
 
@@ -28,10 +29,16 @@ const LABELS: Record<string, string> = {
   "member.role_changed": "Changed the role of",
   "ownership.transferred": "Transferred ownership to",
   "credits.member_limit_changed": "Changed the spending limit of",
+  "workspace.policy_changed": "Changed the security policies",
+  "integration.slack_connected": "Connected Slack",
+  "integration.slack_updated": "Changed the Slack notifications",
+  "integration.slack_disconnected": "Disconnected Slack",
 };
 
 export default async function ActivityPage({ searchParams }: { searchParams: Promise<{ before?: string }> }) {
-  const { core, context } = await requireActiveWorkspacePage();
+  const { core, context, actor } = await requireActiveWorkspacePage();
+  const timePrefs = (await getPreferences(core, actor.userId)).time;
+  const fmt = (iso: string | null | undefined) => formatTimeFor(iso, timePrefs);
   if (!can(context.role, "workspace.update")) notFound();
   const before = (await searchParams).before;
   const cursor = before && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(before) ? before : null;
@@ -47,7 +54,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
   const more = results.length > PAGE;
   return (
     <div className="max-w-4xl space-y-6">
-      <PageHeader title="Activity log" description="Who changed what in this workspace: members, invitations, roles and settings. Times are UAE time." />
+      <PageHeader title="Activity log" description="Who changed what in this workspace: members, invitations, roles and settings." />
       {rows.length === 0 ? (
         <EmptyState title="No activity yet" body="Changes to members, invitations and settings will appear here." />
       ) : (
@@ -63,7 +70,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
                   <span className="font-medium">{who}</span> {label.charAt(0).toLowerCase() + label.slice(1)}
                   {showTarget && <span className="font-medium"> {whom}</span>}
                 </span>
-                <time dateTime={r.created_at} className="text-xs text-muted">{formatUaeTime(r.created_at)}</time>
+                <time dateTime={r.created_at} className="text-xs text-muted">{fmt(r.created_at)}</time>
               </li>
             );
           })}

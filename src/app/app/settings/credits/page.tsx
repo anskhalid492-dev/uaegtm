@@ -5,6 +5,8 @@ import { buttonClass, Credits, PageHeader, Panel, StatCard } from "@/components/
 import { creditSummary, memberLimits } from "@/lib/credits/reports";
 import { can } from "@/lib/workspaces/authz";
 import { requireActiveWorkspacePage } from "@/lib/workspaces/server";
+import { getPolicy } from "@/lib/workspaces/policies";
+import { LowCreditAlert } from "./alert";
 import { MemberLimits } from "./member-limits";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +19,7 @@ export default async function CreditSettingsPage() {
   const ws = context.workspace.id;
   if (!can(context.role, "credits.view")) notFound();
   const seeTeam = can(context.role, "credits.view_team");
-  const [summary, limits] = await Promise.all([creditSummary(core, ws), seeTeam ? memberLimits(core, ws) : Promise.resolve([])]);
+  const [summary, limits, policy] = await Promise.all([creditSummary(core, ws), seeTeam ? memberLimits(core, ws) : Promise.resolve([]), getPolicy(core, ws)]);
   const canManage = can(context.role, "credits.manage_limits");
   return (
     <div className="max-w-4xl space-y-6">
@@ -27,6 +29,9 @@ export default async function CreditSettingsPage() {
         <StatCard label="Reserved for running jobs" value={<Credits value={summary.reserved} />} />
         <StatCard label="Used to date" value={<Credits value={summary.consumed} />} />
       </div>
+      <Panel title="Low balance alert">
+        <LowCreditAlert workspaceId={ws} policy={policy} canManage={can(context.role, "policies.manage")} />
+      </Panel>
       {seeTeam ? (
         <Panel title="Member spending" description={canManage ? "Turn spending off for someone or set a monthly limit (UAE calendar month). Limits are enforced by the database." : "Only the workspace owner can change these."}>
           <MemberLimits workspaceId={ws} rows={limits} canManage={canManage} selfId={actor.userId} />

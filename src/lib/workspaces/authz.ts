@@ -22,6 +22,7 @@ export const PERMISSIONS = [
   "lists.manage",
   "exports.create",
   "api_keys.manage",
+  "policies.manage", // security policies and integrations (C-81): owners only
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 

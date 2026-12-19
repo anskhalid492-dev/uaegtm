@@ -8,7 +8,7 @@ export type SessionRow = { id: string; current: boolean; device: string; lastAct
 
 const columns: Column<SessionRow>[] = [
   { key: "device", header: "Device", render: (r) => <span className="font-medium">{r.device}</span> },
-  { key: "last", header: "Last active (UAE)", sortValue: (r) => r.sortKey, render: (r) => r.lastActive },
+  { key: "last", header: "Last active", sortValue: (r) => r.sortKey, render: (r) => r.lastActive },
   { key: "state", header: "", render: (r) => (r.current ? <StatusBadge tone="ok">This device</StatusBadge> : null) },
 ];
 

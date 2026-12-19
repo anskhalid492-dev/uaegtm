@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { DescriptionList, PageHeader, Panel } from "@/components/ui";
-import { formatUaeTime } from "@/lib/format";
+import { formatTimeFor } from "@/lib/account/preferences-shared";
+import { getPreferences } from "@/lib/account/preferences";
 import { can } from "@/lib/workspaces/authz";
 import { ROLE_LABELS } from "@/lib/workspaces/model";
 import { requireActiveWorkspacePage } from "@/lib/workspaces/server";
@@ -11,7 +12,9 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Workspace settings · UAEGTM" };
 
 export default async function SettingsPage() {
-  const { core, context } = await requireActiveWorkspacePage();
+  const { core, context, actor } = await requireActiveWorkspacePage();
+  const timePrefs = (await getPreferences(core, actor.userId)).time;
+  const fmt = (iso: string | null | undefined) => formatTimeFor(iso, timePrefs);
   const ws = context.workspace;
   // The logo flag is read here, not in the workspace service, so the service works on any schema version.
   const [owners, owner, logo] = await Promise.all([
@@ -31,7 +34,7 @@ export default async function SettingsPage() {
             items={[
               { term: "Workspace ID", value: <code className="font-mono text-[13px]">{ws.id}</code> },
               { term: "Owner", value: owner ? `${owner.name || owner.email}` : "—" },
-              { term: "Created (UAE)", value: formatUaeTime(ws.created_at) },
+              { term: "Created", value: fmt(ws.created_at) },
               { term: "Your role", value: ROLE_LABELS[context.role] },
             ]}
           />

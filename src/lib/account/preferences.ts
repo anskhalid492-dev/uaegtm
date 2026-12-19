@@ -8,7 +8,7 @@ import type { Db } from "@/lib/db/types";
 import { fail, type Fail } from "@/lib/workspaces/model";
 import { setFullName } from "@/lib/workspaces/service";
 
-import { ALL_UAE, DEFAULT_SEARCHES, OBJECTIVES, PAGE_SIZE_CHOICES, type DefaultSearch, type Objective } from "./preferences-shared";
+import { ALL_UAE, DATE_FORMATS, DEFAULT_SEARCHES, DEFAULT_TIME, OBJECTIVES, PAGE_SIZE_CHOICES, TIMEZONES, type DateFormat, type DefaultSearch, type Objective, type TimeFormat, type TimePrefs, type Timezone } from "./preferences-shared";
 export { ALL_UAE, DEFAULT_SEARCHES, OBJECTIVES, PAGE_SIZE_CHOICES, type DefaultSearch, type Objective } from "./preferences-shared";
 
 export const ONBOARDING_STEPS = 5;
@@ -24,6 +24,8 @@ export type Preferences = {
   targetEmirates: string[];
   onboardingStep: number;
   onboardingCompletedAt: string | null;
+  notify: { lowCredits: boolean; team: boolean; purchases: boolean };
+  time: TimePrefs;
 };
 
 type Row = {
@@ -36,6 +38,12 @@ type Row = {
   target_emirates: string | null;
   onboarding_step: number;
   onboarding_completed_at: string | null;
+  notify_low_credits: number;
+  notify_team: number;
+  notify_purchases: number;
+  timezone: string | null;
+  date_format: string | null;
+  time_format: string | null;
 };
 
 const now = () => new Date().toISOString();
@@ -50,7 +58,7 @@ const arr = (v: string | null): string[] => {
 
 export async function getPreferences(core: Db, userId: string): Promise<Preferences> {
   const r = await core
-    .prepare("SELECT job_title, phone, avatar_key, default_search, page_size, objectives, target_emirates, onboarding_step, onboarding_completed_at FROM user_preferences WHERE user_id = ?")
+    .prepare("SELECT job_title, phone, avatar_key, default_search, page_size, objectives, target_emirates, onboarding_step, onboarding_completed_at, notify_low_credits, notify_team, notify_purchases, timezone, date_format, time_format FROM user_preferences WHERE user_id = ?")
     .bind(userId)
     .first<Row>();
   return {
@@ -63,7 +71,30 @@ export async function getPreferences(core: Db, userId: string): Promise<Preferen
     targetEmirates: arr(r?.target_emirates ?? null),
     onboardingStep: r?.onboarding_step ?? 1,
     onboardingCompletedAt: r?.onboarding_completed_at ?? null,
+    // Notifications are on unless the person switched them off.
+    notify: { lowCredits: r ? r.notify_low_credits !== 0 : true, team: r ? r.notify_team !== 0 : true, purchases: r ? r.notify_purchases !== 0 : true },
+    time: {
+      timezone: TIMEZONES.some(([z]) => z === r?.timezone) ? (r!.timezone as Timezone) : DEFAULT_TIME.timezone,
+      dateFormat: r?.date_format && r.date_format in DATE_FORMATS ? (r.date_format as DateFormat) : DEFAULT_TIME.dateFormat,
+      timeFormat: r?.time_format === "12h" ? "12h" : "24h",
+    },
   };
+}
+
+/** Notification choices (C-81): each switch is used by the notification job, nothing else. */
+export async function updateNotifications(core: Db, userId: string, b: { lowCredits: unknown; team: unknown; purchases: unknown }): Promise<{ ok: true } | Fail> {
+  if (typeof b.lowCredits !== "boolean" || typeof b.team !== "boolean" || typeof b.purchases !== "boolean") return fail(400, "Invalid request.");
+  await write(core, userId, { notify_low_credits: b.lowCredits ? 1 : 0, notify_team: b.team ? 1 : 0, notify_purchases: b.purchases ? 1 : 0 });
+  return { ok: true };
+}
+
+/** Time zone and date/time format for how this person sees times (C-81). */
+export async function updateTimePrefs(core: Db, userId: string, b: { timezone: unknown; dateFormat: unknown; timeFormat: unknown }): Promise<{ ok: true } | Fail> {
+  if (!TIMEZONES.some(([z]) => z === b.timezone)) return fail(400, "Choose a time zone from the list.");
+  if (typeof b.dateFormat !== "string" || !(b.dateFormat in DATE_FORMATS)) return fail(400, "Choose a date format.");
+  if (b.timeFormat !== "24h" && b.timeFormat !== "12h") return fail(400, "Choose 24-hour or 12-hour time.");
+  await write(core, userId, { timezone: b.timezone as string, date_format: b.dateFormat, time_format: b.timeFormat as TimeFormat });
+  return { ok: true };
 }
 
 export async function avatarKeyOf(core: Db, userId: string): Promise<string | null> {
@@ -72,7 +103,7 @@ export async function avatarKeyOf(core: Db, userId: string): Promise<string | nu
 }
 
 /** Writes some columns of the caller's own row (created on first write). Column names are fixed here, never from input. */
-async function write(core: Db, userId: string, cols: Partial<Record<"job_title" | "phone" | "avatar_key" | "default_search" | "page_size" | "objectives" | "target_emirates", string | number | null>>, step?: number) {
+async function write(core: Db, userId: string, cols: Partial<Record<"job_title" | "phone" | "avatar_key" | "default_search" | "page_size" | "objectives" | "target_emirates" | "notify_low_credits" | "notify_team" | "notify_purchases" | "timezone" | "date_format" | "time_format", string | number | null>>, step?: number) {
   const at = now();
   const keys = Object.keys(cols) as (keyof typeof cols)[];
   const values = keys.map((k) => cols[k] ?? null);

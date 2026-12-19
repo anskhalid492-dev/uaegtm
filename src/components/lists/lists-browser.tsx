@@ -11,7 +11,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { act } from "@/components/app/act";
 import { Button, ConfirmDialog, cx, Dialog, Field, Icon, Input, Menu, Notice, Select, useToast } from "@/components/ui";
-import { formatUaeTime } from "@/lib/format";
+import { useTimeFormat } from "@/components/app/time-prefs";
 
 export type ListCard = { id: string; name: string; kind: "people" | "companies" | "businesses"; shared: boolean; saved: boolean; mine: boolean; canManage: boolean; items: number; updatedAt: string };
 type Kind = ListCard["kind"];
@@ -88,6 +88,7 @@ function Box({ checked, label, onChange, disabled }: { checked: boolean | "mixed
 export function ListsBrowser({ workspaceId, lists, newList }: { workspaceId: string; lists: ListCard[]; newList: React.ReactNode }) {
   const router = useRouter();
   const { toast } = useToast();
+  const fmtTime = useTimeFormat();
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("updated_desc");
@@ -190,7 +191,7 @@ export function ListsBrowser({ workspaceId, lists, newList }: { workspaceId: str
         <TypeBadge kind={l.kind} />
         <span className="tabular-nums">{l.items.toLocaleString("en-US")} records</span>
         <Who l={l} />
-        <span>Updated {formatUaeTime(l.updatedAt)}</span>
+        <span>Updated {fmtTime(l.updatedAt)}</span>
       </div>
     </div>
   );
@@ -309,7 +310,7 @@ export function ListsBrowser({ workspaceId, lists, newList }: { workspaceId: str
                       <th scope="col" className="px-3 py-3 text-start font-semibold">Type</th>
                       <th scope="col" className="px-3 py-3 text-end font-semibold">Records</th>
                       <th scope="col" className="px-3 py-3 text-start font-semibold">Shared with</th>
-                      <th scope="col" className="hidden px-3 py-3 text-start font-semibold lg:table-cell">Updated (UAE)</th>
+                      <th scope="col" className="hidden px-3 py-3 text-start font-semibold lg:table-cell">Updated</th>
                       <th scope="col" className="w-14 px-3 py-3">
                         <span className="sr-only">Actions</span>
                       </th>
@@ -329,7 +330,7 @@ export function ListsBrowser({ workspaceId, lists, newList }: { workspaceId: str
                         <td className="whitespace-nowrap px-3 py-3">
                           <Who l={l} />
                         </td>
-                        <td className="hidden whitespace-nowrap px-3 py-3 text-muted lg:table-cell">{formatUaeTime(l.updatedAt)}</td>
+                        <td className="hidden whitespace-nowrap px-3 py-3 text-muted lg:table-cell">{fmtTime(l.updatedAt)}</td>
                         <td className="px-3 py-2 text-end">{actions(l)}</td>
                       </tr>
                     ))}

@@ -2,6 +2,8 @@
 // The route handles the session, same-origin and launch controls; this module validates the body
 // and calls the service, which re-checks membership, role and workspace status every time.
 
+import type { PrivacyKeyEnv } from "@/lib/privacy/keys";
+import { actionAllowed, connectSlack, disconnectSlack, getPolicy, policyMessage, testSlack, updatePolicy, type Poster } from "./policies";
 import { createSavedSearch, deleteSavedSearch, listSavedSearches, renameSavedSearch, setSavedSearchVisibility, updateSavedSearch, type SavedSearchProduct } from "@/lib/searches/saved";
 import type { Db } from "@/lib/db/types";
 import type { LaunchControls } from "@/lib/launch/controls";
@@ -9,7 +11,7 @@ import { maybeGrantTrial } from "@/lib/credits/trials";
 import type { BillingDeps } from "@/lib/billing/core";
 import { startCheckout, type Limiter } from "@/lib/billing/orders";
 import { canCreateWorkspace } from "./access";
-import { completeOnboarding, saveOnboardingStep, updatePreferences, updateProfile } from "@/lib/account/preferences";
+import { completeOnboarding, saveOnboardingStep, updateNotifications, updatePreferences, updateProfile, updateTimePrefs } from "@/lib/account/preferences";
 import { memberLimitStatement, memberLimitValid } from "@/lib/credits/ledger";
 import { confirmExport, previewExport } from "@/lib/b2b/exports";
 import { confirmReveal, contactFieldViews, previewReveal, REF as REVEAL_REF, type RevealDeps } from "@/lib/b2b/reveals";
@@ -44,6 +46,8 @@ export type ActionDeps = {
   revealDeps?: () => Promise<RevealDeps>;
   /** Billing (Phase 4.1, test mode only): providers from Worker secrets and the request origin. */
   billing?: () => Promise<{ deps: BillingDeps & { checkoutLimiter?: Limiter }; origin: string }>;
+  /** Integrations (C-81): the Worker secrets that encrypt a Slack address, and the HTTP client. */
+  integrations?: () => Promise<{ env: PrivacyKeyEnv; fetcher?: Poster }>;
 };
 
 export type ActionResult = { ok: true; [k: string]: unknown } | Fail;
@@ -73,6 +77,20 @@ export async function runAction(core: Db, actor: Actor, raw: unknown, deps: Acti
     // ---------- personal profile, preferences and first-time setup (core/0025) ----------
     case "profile.update":
       return updateProfile(core, actor.userId, { fullName: b.fullName, jobTitle: b.jobTitle, phone: b.phone });
+    case "notifications.update":
+      return updateNotifications(core, actor.userId, { lowCredits: b.lowCredits, team: b.team, purchases: b.purchases });
+    case "time.update":
+      return updateTimePrefs(core, actor.userId, { timezone: b.timezone, dateFormat: b.dateFormat, timeFormat: b.timeFormat });
+    case "policy.update":
+      return updatePolicy(core, actor, ws, { inviteDomains: b.inviteDomains, exportsAdminsOnly: b.exportsAdminsOnly, revealsAdminsOnly: b.revealsAdminsOnly, lowCreditThreshold: b.lowCreditThreshold });
+    case "slack.connect":
+    case "slack.test": {
+      if (!deps.integrations) return fail(400, "Integrations aren't available here.");
+      const { env, fetcher } = await deps.integrations();
+      return b.action === "slack.connect" ? connectSlack(core, env, actor, ws, b.url, b.events) : testSlack(core, env, actor, ws, fetcher);
+    }
+    case "slack.disconnect":
+      return disconnectSlack(core, actor, ws);
     case "preferences.update":
       return updatePreferences(core, actor.userId, { defaultSearch: b.defaultSearch, pageSize: b.pageSize, targetEmirates: b.targetEmirates });
     case "onboarding.save":
@@ -199,6 +217,8 @@ export async function runAction(core: Db, actor: Actor, raw: unknown, deps: Acti
     case "reveal.confirm": {
       const a = await authorize(core, actor, ws, "credits.use");
       if (!a.ok) return a;
+      // Security policy (C-81): the workspace may limit reveals to owners and admins.
+      if (!actionAllowed(await getPolicy(core, ws), a.context.role, "reveal")) return fail(403, policyMessage("reveal"));
       if (!deps.revealDeps) return fail(400, "Reveals aren't available here.");
       const rd = await deps.revealDeps();
       const sel = { refs: b.refs, fields: b.fields };

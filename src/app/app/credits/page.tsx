@@ -4,7 +4,8 @@ import { ChartColumnIncreasing, Check, Layers, Lock, type LucideIcon } from "luc
 import { Button, Credits, cx, Field, Icon, Select } from "@/components/ui";
 import { ENTRY_LABELS, PRODUCT_LABELS, PRODUCTS, SOURCE_LABELS, type EntryType, type Product } from "@/lib/credits/model";
 import { creditSummary, listEntries, listLots, upcomingExpirations, usageByMember, usageByProduct } from "@/lib/credits/reports";
-import { formatUaeTime } from "@/lib/format";
+import { formatTimeFor } from "@/lib/account/preferences-shared";
+import { getPreferences } from "@/lib/account/preferences";
 import { can } from "@/lib/workspaces/authz";
 import { requireActiveWorkspacePage } from "@/lib/workspaces/server";
 import { AllocationsTable, CreditTabs, ExpirationsList, TransactionsTable, type AllocationView, type ExpirationView, type TransactionView } from "./tables";
@@ -22,6 +23,8 @@ const pick = <T extends string>(v: unknown, allowed: readonly T[]) => (typeof v 
 export default async function CreditsPage({ searchParams }: { searchParams: Promise<{ type?: string; product?: string; before?: string }> }) {
   const sp = await searchParams;
   const { core, actor, context } = await requireActiveWorkspacePage();
+  const timePrefs = (await getPreferences(core, actor.userId)).time;
+  const fmt = (iso: string | null | undefined) => formatTimeFor(iso, timePrefs);
   const ws = context.workspace.id;
   const team = can(context.role, "credits.view_team");
   const type = pick(sp.type, TYPES);
@@ -37,22 +40,22 @@ export default async function CreditsPage({ searchParams }: { searchParams: Prom
     team ? Promise.resolve(null) : core.prepare("SELECT COALESCE(SUM(charged), 0) AS n FROM credit_ledger WHERE workspace_id = ? AND actor_id = ?").bind(ws, actor.userId).first<{ n: number }>(),
   ]);
 
-  const expirations: ExpirationView[] = expiring.map((r) => ({ id: r.id, credits: r.remaining, type: SOURCE_LABELS[r.source], expires: formatUaeTime(r.expires_at) }));
+  const expirations: ExpirationView[] = expiring.map((r) => ({ id: r.id, credits: r.remaining, type: SOURCE_LABELS[r.source], expires: fmt(r.expires_at) }));
   const allocations: AllocationView[] = lots.map((l) => ({
     id: l.id,
-    received: formatUaeTime(l.created_at),
+    received: fmt(l.created_at),
     receivedSort: l.created_at,
     type: SOURCE_LABELS[l.source],
     granted: l.granted,
     left: l.remaining,
-    expires: l.expires_at ? formatUaeTime(l.expires_at) : "Never",
+    expires: l.expires_at ? fmt(l.expires_at) : "Never",
     expiresSort: l.expires_at ?? "9999",
     active: l.status === "active",
     status: l.status === "active" ? "Active" : l.status === "expired" ? "Expired" : "Closed",
   }));
   const transactions: TransactionView[] = entries.rows.map((e) => ({
     id: e.id,
-    when: formatUaeTime(e.created_at),
+    when: fmt(e.created_at),
     what: ENTRY_LABELS[e.type],
     detail: e.action_name,
     product: e.product ? PRODUCT_LABELS[e.product] : null,

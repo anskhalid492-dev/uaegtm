@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader, Panel, StatusBadge } from "@/components/ui";
-import { formatUaeTime } from "@/lib/format";
+import { formatTimeFor } from "@/lib/account/preferences-shared";
+import { getPreferences } from "@/lib/account/preferences";
 import { can } from "@/lib/workspaces/authz";
 import { requireActiveWorkspacePage } from "@/lib/workspaces/server";
 
@@ -15,6 +16,8 @@ const KIND: Record<string, string> = { people: "People", companies: "Companies",
 // Read-only overview; a person sees shared items and their own private ones, never someone else's.
 export default async function ResourcesPage() {
   const { core, context, actor } = await requireActiveWorkspacePage();
+  const timePrefs = (await getPreferences(core, actor.userId)).time;
+  const fmt = (iso: string | null | undefined) => formatTimeFor(iso, timePrefs);
   const ws = context.workspace.id;
   const [lists, searches] = await Promise.all([
     core
@@ -54,7 +57,7 @@ export default async function ResourcesPage() {
                   <td className="py-2.5 pr-3">{KIND[r.kind] ?? r.kind}</td>
                   <td className="py-2.5 pr-3"><StatusBadge tone={r.visibility === "workspace" ? "ok" : "neutral"}>{r.visibility === "workspace" ? "Shared with workspace" : "Only you"}</StatusBadge></td>
                   <td className="py-2.5 pr-3">{r.mine ? "You" : r.owner || "A member"}</td>
-                  <td className="py-2.5 whitespace-nowrap text-muted">{formatUaeTime(r.updated_at)}</td>
+                  <td className="py-2.5 whitespace-nowrap text-muted">{fmt(r.updated_at)}</td>
                 </tr>
               );
             })}

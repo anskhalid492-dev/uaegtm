@@ -22,7 +22,7 @@ export function ExpirationsList({ rows }: { rows: ExpirationView[] }) {
             Credits
           </th>
           <th scope="col" className="py-1.5 text-end font-semibold">
-            Expires (UAE)
+            Expires
           </th>
         </tr>
       </thead>
@@ -63,11 +63,11 @@ export function AllocationsTable({ rows }: { rows: AllocationView[] }) {
       rowKey={(r) => r.id}
       empty={{ title: "No credits received yet" }}
       columns={[
-        { key: "at", header: "Received (UAE)", sortValue: (r) => r.receivedSort, render: (r) => r.received },
+        { key: "at", header: "Received", sortValue: (r) => r.receivedSort, render: (r) => r.received },
         { key: "source", header: "Type", render: (r) => r.type },
         { key: "granted", header: "Credits", align: "right", render: (r) => n(r.granted) },
         { key: "remaining", header: "Left", align: "right", render: (r) => n(r.left) },
-        { key: "expires", header: "Expires (UAE)", sortValue: (r) => r.expiresSort, render: (r) => r.expires },
+        { key: "expires", header: "Expires", sortValue: (r) => r.expiresSort, render: (r) => r.expires },
         { key: "status", header: "Status", render: (r) => <StatusBadge tone={r.active ? "ok" : "neutral"}>{r.status}</StatusBadge> },
       ]}
     />
@@ -82,7 +82,7 @@ export function TransactionsTable({ rows }: { rows: TransactionView[] }) {
       rowKey={(r) => r.id}
       empty={{ title: "No transactions yet", body: "Credits received and used will be listed here." }}
       columns={[
-        { key: "at", header: "When (UAE)", render: (r) => r.when },
+        { key: "at", header: "When", render: (r) => r.when },
         { key: "what", header: "What", render: (r) => <span>{r.what}{r.detail && <span className="text-muted"> · {r.detail}</span>}</span> },
         { key: "product", header: "Product", render: (r) => r.product ?? "—" },
         { key: "by", header: "By", render: (r) => r.by },

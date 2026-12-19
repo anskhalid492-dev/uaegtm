@@ -80,6 +80,7 @@ describe("migrations", () => {
       "list_items", // 0018
       "lists", // 0018
       "mapping_templates",
+      "notification_log", // 0027
       "privacy_guard", // 0011
       "rateLimit",
       "reference_sources", // 0013
@@ -100,6 +101,7 @@ describe("migrations", () => {
       "verification",
       "workspace_events",
       "workspace_members",
+      "workspace_policies", // 0027
       "workspaces",
     ]);
     const { results: em } = await db.prepare("SELECT code, name_en FROM emirates ORDER BY sort_order").all<{ code: string; name_en: string }>();

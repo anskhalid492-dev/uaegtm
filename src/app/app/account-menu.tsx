@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- private, authenticated avatar served by our own route */
 
-import { ChevronsUpDown, CircleUser, LifeBuoy, LogOut, Settings, SlidersHorizontal, UsersRound } from "lucide-react";
+import { BookOpen, ChevronsUpDown, CircleUser, LifeBuoy, LogOut, Settings, SlidersHorizontal, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
@@ -39,6 +39,7 @@ export function AccountMenu(p: { userId: string; name: string; email: string; ro
     { label: "Account settings", href: "/app/settings/preferences", icon: SlidersHorizontal },
     { label: "Workspace settings", href: "/app/settings", icon: Settings },
     ...(p.canTeam ? [{ label: "Manage team", href: "/app/settings/team", icon: UsersRound }] : []),
+    { label: "Documentation", href: "/app/help", icon: BookOpen },
     { label: "Help & support", href: `mailto:${p.contactEmail}`, icon: LifeBuoy },
     { label: "Sign out", icon: LogOut, onSelect: () => void signOut() },
   ];

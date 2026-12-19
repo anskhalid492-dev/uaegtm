@@ -13,6 +13,7 @@ import { journalPending, replayJournal, type JournalStore } from "./src/lib/priv
 import { getPolicies } from "./src/lib/credits/settings";
 import type { Db } from "./src/lib/db/types";
 import { handleJobBatch } from "./src/lib/jobs/consumer";
+import { runNotifications, type NotifyEnv } from "./src/lib/notifications/job";
 import type { JobMessage } from "./src/lib/jobs/types";
 import { withSecurityHeaders } from "./src/lib/security-headers";
 import type { BackupParams } from "./src/workflows/backup-workflow";
@@ -61,6 +62,13 @@ export default {
           reconcileBilling(billingDeps(env as unknown as BillingEnv))
             .then((r) => (r.events || r.orders) && console.log("billing reconciliation", r))
             .catch((e) => console.error("billing reconciliation failed", { error: String(e) })),
+        );
+      // Notifications (C-81): low balance, team changes and purchases, by email (production only) and Slack.
+      if (db)
+        ctx.waitUntil(
+          runNotifications({ core: db, env: env as unknown as NotifyEnv })
+            .then((r) => (r.lowCredits || r.team || r.purchases) && console.log("notifications", r))
+            .catch((e) => console.error("notifications failed", { error: String(e) })),
         );
       // Privacy (ADR-0008): re-apply any suppression the database is missing (e.g. after a restore).
       const files = (env as unknown as { FILES?: JournalStore }).FILES;

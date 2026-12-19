@@ -7,7 +7,8 @@ import { ExportsTable } from "@/components/b2b/exports-table";
 import { Icon, Notice } from "@/components/ui";
 import { dataAccessFor } from "@/lib/access/server";
 import { listExports } from "@/lib/b2b/exports";
-import { formatUaeTime } from "@/lib/format";
+import { formatTimeFor } from "@/lib/account/preferences-shared";
+import { getPreferences } from "@/lib/account/preferences";
 import { requireActiveWorkspacePage } from "@/lib/workspaces/server";
 
 export const dynamic = "force-dynamic";
@@ -33,6 +34,8 @@ function CsvFile() {
 // for free for 7 days (C-57). Layout from the founder-approved preview (2026-12-18).
 export default async function ExportsPage() {
   const { core, context, actor } = await requireActiveWorkspacePage();
+  const timePrefs = (await getPreferences(core, actor.userId)).time;
+  const fmt = (iso: string | null | undefined) => formatTimeFor(iso, timePrefs);
   const [r, access] = await Promise.all([listExports(core, actor, context.workspace.id), dataAccessFor(core)]);
   const now = new Date().toISOString();
   return (
@@ -84,8 +87,8 @@ export default async function ExportsPage() {
               records: e.records,
               excluded: e.excluded,
               credits: e.credits,
-              created: formatUaeTime(e.createdAt),
-              validUntil: formatUaeTime(e.validUntil),
+              created: fmt(e.createdAt),
+              validUntil: fmt(e.validUntil),
               expired: e.status === "expired" || e.validUntil <= now,
               downloads: e.downloads,
               lastOutcome: e.lastOutcome,
