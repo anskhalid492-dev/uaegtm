@@ -104,6 +104,7 @@ describe("migrations", () => {
       "workspace_events",
       "workspace_members",
       "workspace_policies", // 0027
+      "workspace_preferences", // onboarding v2 (0030)
       "workspaces",
     ]);
     const { results: em } = await db.prepare("SELECT code, name_en FROM emirates ORDER BY sort_order").all<{ code: string; name_en: string }>();

@@ -30,7 +30,8 @@ test("onboarding, invitation by email, and accepting it with the invited address
   await owner.goto(await requestLink(owner, "owner@acme.example"));
   await expect(owner).toHaveURL(/\/onboarding$/);
   await axeClean(owner);
-  // Five steps; required fields are explained, optional ones never block.
+  // Five steps (onboarding v2); required fields are explained, optional ones never block.
+  await expect(owner.getByLabel("Work email")).toHaveValue("owner@acme.example");
   await owner.getByRole("button", { name: "Continue" }).click();
   await expect(owner.getByText("Enter your full name.")).toBeVisible();
   await owner.getByLabel("Full name").fill("Omar Owner");
@@ -38,30 +39,36 @@ test("onboarding, invitation by email, and accepting it with the invited address
   await owner.getByRole("button", { name: "Continue" }).click();
   await owner.getByRole("button", { name: "Continue" }).click();
   await expect(owner.getByText("Enter a workspace name of 2 to 80 characters.")).toBeVisible();
+  await expect(owner.getByText("Choose an industry.")).toBeVisible();
+  await expect(owner.getByText("Choose your role in the company.")).toBeVisible();
   await owner.getByLabel("Workspace name").fill("Acme Trading");
-  await owner.getByLabel("Website").fill("acme.ae");
+  await owner.getByLabel("Company website").fill("acme.ae");
+  await owner.getByLabel("Industry").selectOption("Logistics and supply chain");
+  await owner.getByLabel("Your role in the company").selectOption("Founder or owner");
   await owner.getByRole("button", { name: "Continue" }).click();
   // Leaving and coming back resumes at the first unfinished step, with saved answers kept.
   await owner.reload();
-  await expect(owner.getByRole("heading", { level: 1, name: "What are you looking to achieve?" })).toBeVisible();
-  await owner.getByText("Generate B2B leads").click();
-  await owner.getByText("Find decision-makers").click();
+  await expect(owner.getByRole("heading", { level: 1, name: "Choose your target market" })).toBeVisible();
   await owner.getByRole("button", { name: "Continue" }).click();
-  // "All UAE" and single emirates exclude each other.
-  await owner.getByText("Dubai", { exact: true }).click();
-  await owner.getByText("All UAE").click();
-  await expect(owner.getByRole("checkbox", { name: "Dubai" })).not.toBeChecked();
-  await owner.getByText("Abu Dhabi", { exact: true }).click();
-  await expect(owner.getByRole("checkbox", { name: "All UAE" })).not.toBeChecked();
+  await expect(owner.getByText("Choose All UAE or at least one emirate.")).toBeVisible();
+  await owner.getByRole("radio", { name: /Select emirates/ }).check();
+  await owner.getByRole("checkbox", { name: "Dubai" }).check();
+  await owner.getByRole("radio", { name: /All UAE/ }).check();
+  await expect(owner.getByRole("checkbox", { name: "Dubai" })).toHaveCount(0);
+  await owner.getByRole("radio", { name: /Select emirates/ }).check();
+  await owner.getByRole("checkbox", { name: "Abu Dhabi" }).check();
+  await owner.getByRole("button", { name: "Continue" }).click();
+  await expect(owner.getByRole("heading", { level: 1, name: "Your preferences" })).toBeVisible();
   await owner.getByRole("button", { name: "Back" }).click();
-  await expect(owner.getByRole("checkbox", { name: "Generate B2B leads" })).toBeChecked(); // kept when going back
+  await expect(owner.getByRole("checkbox", { name: "Abu Dhabi" })).toBeChecked(); // kept when going back
   await owner.getByRole("button", { name: "Continue" }).click();
   await owner.getByRole("button", { name: "Continue" }).click();
-  await expect(owner.getByRole("heading", { level: 1, name: "Who are you looking for?" })).toBeVisible();
-  await expect(owner.getByText("Find CEOs in Dubai.")).toBeVisible();
+  await expect(owner.getByRole("heading", { level: 1, name: "You’re all set!" })).toBeVisible();
+  await expect(owner.getByText("Account configured")).toBeVisible();
+  await expect(owner.getByText(/free introductory credits/)).toHaveCount(0); // trials are off: nothing claimed
   await axeClean(owner);
   if (process.env.E2E_SCREENSHOTS) await owner.screenshot({ path: "test-results/onboarding.png", fullPage: true });
-  await owner.getByRole("button", { name: "Finish setup" }).click();
+  await owner.getByRole("button", { name: "Go to Dashboard" }).click();
   await expect(owner.getByRole("heading", { name: "Welcome back, Omar!" })).toBeVisible();
   await expect(owner.getByRole("button", { name: /Acme Trading/ })).toBeVisible(); // switcher
 

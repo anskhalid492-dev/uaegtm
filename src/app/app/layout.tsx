@@ -56,9 +56,9 @@ export default async function CustomerLayout({
   const { session, core, actor, controls, resolved } =
     await requireWorkspacePage();
   if (!session.user.name?.trim()) redirect("/onboarding");
-  // First-time setup must be finished (it resumes where the person stopped).
+  // First-time setup must be finished or skipped (it resumes where the person stopped).
   const prefs = await getPreferences(core, actor.userId);
-  if (!prefs.onboardingCompletedAt) redirect("/onboarding");
+  if (!prefs.onboardingCompletedAt && !prefs.onboardingSkippedAt) redirect("/onboarding");
 
   // Workspace logos (set in Settings → General) show in the switcher; the image route checks membership.
   const ids = resolved.all.map((m) => m.workspace.id);

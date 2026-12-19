@@ -12,7 +12,9 @@ import { maybeGrantTrial } from "@/lib/credits/trials";
 import type { BillingDeps } from "@/lib/billing/core";
 import { startCheckout, type Limiter } from "@/lib/billing/orders";
 import { canCreateWorkspace } from "./access";
-import { completeOnboarding, saveOnboardingStep, updateNotifications, updatePreferences, updateProfile, updateTimePrefs } from "@/lib/account/preferences";
+import { savePreferencesStep, saveProfileStep, saveWorkspaceStep } from "@/lib/onboarding/service";
+import { saveWorkspacePreferences } from "./preferences";
+import { completeOnboarding, skipOnboarding, updateNotifications, updatePreferences, updateProfile, updateTimePrefs } from "@/lib/account/preferences";
 import { memberLimitStatement, memberLimitValid } from "@/lib/credits/ledger";
 import { confirmExport, previewExport } from "@/lib/b2b/exports";
 import { confirmReveal, contactFieldViews, previewReveal, REF as REVEAL_REF, type RevealDeps } from "@/lib/b2b/reveals";
@@ -23,7 +25,6 @@ import {
   authorize,
   changeRole,
   eventStatement,
-  listMemberships,
   createWorkspace,
   deleteWorkspace,
   getMembership,
@@ -93,25 +94,20 @@ export async function runAction(core: Db, actor: Actor, raw: unknown, deps: Acti
     case "slack.disconnect":
       return disconnectSlack(core, actor, ws);
     case "preferences.update":
-      return updatePreferences(core, actor.userId, { defaultSearch: b.defaultSearch, pageSize: b.pageSize, targetEmirates: b.targetEmirates });
-    case "onboarding.save":
-      return saveOnboardingStep(core, actor.userId, Number(b.step), b);
-    case "onboarding.workspace": {
-      // Never a second workspace: someone who already belongs to one (created earlier, or joined by
-      // invitation) just moves on. Otherwise the same creation path as everywhere else.
-      const existing = await listMemberships(core, actor.userId);
-      if (existing.length) {
-        await saveOnboardingStep(core, actor.userId, 2, {});
-        return { ok: true, workspaceId: existing[0].workspace.id, existing: true };
-      }
-      if (!(await canCreateWorkspace(core, deps.controls, actor.email))) return fail(403, "Creating workspaces needs an invitation during the private beta.");
-      const input = validateWorkspaceInput(b.workspace, { requirePrimaryUse: false });
-      if ("ok" in input) return input;
-      const r = await createWorkspace(core, actor, input);
-      if (!r.ok) return r;
-      await saveOnboardingStep(core, actor.userId, 2, {});
-      return { ok: true, workspaceId: r.workspace.id };
-    }
+      return updatePreferences(core, actor.userId, { defaultSearch: b.defaultSearch, pageSize: b.pageSize });
+    // ---------- first-time setup v2 (src/lib/onboarding) ----------
+    case "onboarding.profile":
+      return saveProfileStep(core, actor, b);
+    case "onboarding.workspace":
+      return saveWorkspaceStep(core, actor, b, deps.controls);
+    case "onboarding.market":
+      return savePreferencesStep(core, actor, 3, b);
+    case "onboarding.preferences":
+      return savePreferencesStep(core, actor, 4, b);
+    case "onboarding.skip":
+      return skipOnboarding(core, actor.userId);
+    case "workspace_preferences.update":
+      return saveWorkspacePreferences(core, actor, ws, { targetEmirates: b.targetEmirates, businessTypes: b.businessTypes, contactLevels: b.contactLevels, keywords: b.keywords });
     case "onboarding.complete":
       return completeOnboarding(core, actor.userId);
     // ---------- member spending limits (owners; credits.manage_limits) ----------

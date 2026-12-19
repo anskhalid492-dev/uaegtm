@@ -8,7 +8,7 @@ import type { Db } from "@/lib/db/types";
 import { fail, type Fail } from "@/lib/workspaces/model";
 import { setFullName } from "@/lib/workspaces/service";
 
-import { ALL_UAE, DATE_FORMATS, DEFAULT_SEARCHES, DEFAULT_TIME, OBJECTIVES, PAGE_SIZE_CHOICES, TIMEZONES, type DateFormat, type DefaultSearch, type Objective, type TimeFormat, type TimePrefs, type Timezone } from "./preferences-shared";
+import { DATE_FORMATS, DEFAULT_SEARCHES, DEFAULT_TIME, OBJECTIVES, PAGE_SIZE_CHOICES, TIMEZONES, type DateFormat, type DefaultSearch, type Objective, type TimeFormat, type TimePrefs, type Timezone } from "./preferences-shared";
 export { ALL_UAE, DEFAULT_SEARCHES, OBJECTIVES, PAGE_SIZE_CHOICES, type DefaultSearch, type Objective } from "./preferences-shared";
 
 export const ONBOARDING_STEPS = 5;
@@ -24,6 +24,10 @@ export type Preferences = {
   targetEmirates: string[];
   onboardingStep: number;
   onboardingCompletedAt: string | null;
+  /** Set when the person chose "Skip onboarding"; the app opens, and setup can be finished later. */
+  onboardingSkippedAt: string | null;
+  /** What they do at their company (onboarding step 2). Personal. */
+  companyRole: string | null;
   notify: { lowCredits: boolean; team: boolean; purchases: boolean };
   time: TimePrefs;
 };
@@ -38,6 +42,8 @@ type Row = {
   target_emirates: string | null;
   onboarding_step: number;
   onboarding_completed_at: string | null;
+  onboarding_skipped_at: string | null;
+  company_role: string | null;
   notify_low_credits: number;
   notify_team: number;
   notify_purchases: number;
@@ -58,7 +64,7 @@ const arr = (v: string | null): string[] => {
 
 export async function getPreferences(core: Db, userId: string): Promise<Preferences> {
   const r = await core
-    .prepare("SELECT job_title, phone, avatar_key, default_search, page_size, objectives, target_emirates, onboarding_step, onboarding_completed_at, notify_low_credits, notify_team, notify_purchases, timezone, date_format, time_format FROM user_preferences WHERE user_id = ?")
+    .prepare("SELECT job_title, phone, avatar_key, default_search, page_size, objectives, target_emirates, onboarding_step, onboarding_completed_at, onboarding_skipped_at, company_role, notify_low_credits, notify_team, notify_purchases, timezone, date_format, time_format FROM user_preferences WHERE user_id = ?")
     .bind(userId)
     .first<Row>();
   return {
@@ -71,6 +77,8 @@ export async function getPreferences(core: Db, userId: string): Promise<Preferen
     targetEmirates: arr(r?.target_emirates ?? null),
     onboardingStep: r?.onboarding_step ?? 1,
     onboardingCompletedAt: r?.onboarding_completed_at ?? null,
+    onboardingSkippedAt: r?.onboarding_skipped_at ?? null,
+    companyRole: r?.company_role ?? null,
     // Notifications are on unless the person switched them off.
     notify: { lowCredits: r ? r.notify_low_credits !== 0 : true, team: r ? r.notify_team !== 0 : true, purchases: r ? r.notify_purchases !== 0 : true },
     time: {
@@ -103,7 +111,7 @@ export async function avatarKeyOf(core: Db, userId: string): Promise<string | nu
 }
 
 /** Writes some columns of the caller's own row (created on first write). Column names are fixed here, never from input. */
-async function write(core: Db, userId: string, cols: Partial<Record<"job_title" | "phone" | "avatar_key" | "default_search" | "page_size" | "objectives" | "target_emirates" | "notify_low_credits" | "notify_team" | "notify_purchases" | "timezone" | "date_format" | "time_format", string | number | null>>, step?: number) {
+export async function write(core: Db, userId: string, cols: Partial<Record<"company_role" | "job_title" | "phone" | "avatar_key" | "default_search" | "page_size" | "objectives" | "target_emirates" | "notify_low_credits" | "notify_team" | "notify_purchases" | "timezone" | "date_format" | "time_format", string | number | null>>, step?: number) {
   const at = now();
   const keys = Object.keys(cols) as (keyof typeof cols)[];
   const values = keys.map((k) => cols[k] ?? null);
@@ -135,22 +143,6 @@ export function cleanPhone(raw: unknown): string | null | Fail {
   return p?.isValid() ? p.number : fail(400, "Enter a phone number like +971 50 123 4567.");
 }
 
-export function cleanObjectives(raw: unknown): Objective[] | Fail {
-  if (!Array.isArray(raw) || raw.length > Object.keys(OBJECTIVES).length) return fail(400, "Choose from the list.");
-  const set = [...new Set(raw)];
-  return set.every((o) => typeof o === "string" && o in OBJECTIVES) ? (set as Objective[]) : fail(400, "Choose from the list.");
-}
-
-/** "All UAE" and single emirates exclude each other; all UAE wins if both are sent. */
-export function cleanEmirates(raw: unknown, known: string[]): string[] | Fail {
-  if (!Array.isArray(raw) || raw.length > known.length + 1) return fail(400, "Choose from the list.");
-  const set = [...new Set(raw)];
-  if (!set.every((e) => typeof e === "string" && (e === ALL_UAE || known.includes(e)))) return fail(400, "Choose from the list.");
-  return set.includes(ALL_UAE) ? [ALL_UAE] : (set as string[]);
-}
-
-const emirateCodes = async (core: Db) => (await core.prepare("SELECT code FROM emirates").all<{ code: string }>()).results.map((r) => r.code);
-
 // ---------- profile and preferences ----------
 
 export async function updateProfile(core: Db, userId: string, b: { fullName: unknown; jobTitle: unknown; phone: unknown }): Promise<{ ok: true } | Fail> {
@@ -168,14 +160,13 @@ export async function updateProfile(core: Db, userId: string, b: { fullName: unk
   return { ok: true };
 }
 
-export async function updatePreferences(core: Db, userId: string, b: { defaultSearch: unknown; pageSize: unknown; targetEmirates: unknown }): Promise<{ ok: true } | Fail> {
+/** Personal search defaults. Target markets now live on the workspace (core/0030); the old personal value is kept, unused. */
+export async function updatePreferences(core: Db, userId: string, b: { defaultSearch: unknown; pageSize: unknown }): Promise<{ ok: true } | Fail> {
   const ds = b.defaultSearch === null || b.defaultSearch === "" ? null : (DEFAULT_SEARCHES as readonly unknown[]).includes(b.defaultSearch) ? (b.defaultSearch as DefaultSearch) : undefined;
   if (ds === undefined) return fail(400, "Choose a search page.");
   const ps = b.pageSize === null || b.pageSize === "" ? null : (PAGE_SIZE_CHOICES as readonly unknown[]).includes(Number(b.pageSize)) ? Number(b.pageSize) : undefined;
   if (ps === undefined) return fail(400, "Choose 10, 25, 50 or 100 rows.");
-  const em = cleanEmirates(b.targetEmirates ?? [], await emirateCodes(core));
-  if (!Array.isArray(em)) return em;
-  await write(core, userId, { default_search: ds, page_size: ps, target_emirates: em.length ? JSON.stringify(em) : null });
+  await write(core, userId, { default_search: ds, page_size: ps });
   return { ok: true };
 }
 
@@ -183,34 +174,10 @@ export async function setAvatarKey(core: Db, userId: string, key: string | null)
   await write(core, userId, { avatar_key: key });
 }
 
-// ---------- first-time setup (5 steps) ----------
+// ---------- first-time setup (onboarding v2; the steps live in src/lib/onboarding) ----------
 
-/** Saves one step's answers and moves the resume point forward (never back). Workspace facts (step 2) go through the workspace service. */
-export async function saveOnboardingStep(core: Db, userId: string, step: number, b: Record<string, unknown>): Promise<{ ok: true } | Fail> {
-  if (step === 1) {
-    const r = await updateProfile(core, userId, { fullName: b.fullName, jobTitle: b.jobTitle, phone: undefined });
-    if (!r.ok) return r;
-    await write(core, userId, {}, 2);
-    return { ok: true };
-  }
-  if (step === 2) {
-    await write(core, userId, {}, 3);
-    return { ok: true };
-  }
-  if (step === 3) {
-    const o = b.skip ? [] : cleanObjectives(b.objectives);
-    if (!Array.isArray(o)) return o;
-    await write(core, userId, { objectives: o.length ? JSON.stringify(o) : null }, 4);
-    return { ok: true };
-  }
-  if (step === 4) {
-    const e = b.skip ? [] : cleanEmirates(b.targetEmirates, await emirateCodes(core));
-    if (!Array.isArray(e)) return e;
-    await write(core, userId, { target_emirates: e.length ? JSON.stringify(e) : null }, 5);
-    return { ok: true };
-  }
-  return fail(400, "Unknown step.");
-}
+/** Moves the resume point forward (never back). */
+export const advanceOnboarding = (core: Db, userId: string, step: number) => write(core, userId, {}, Math.min(Math.max(step, 1), ONBOARDING_STEPS));
 
 /** Finishing needs a name and a workspace (created or joined in step 2). */
 export async function completeOnboarding(core: Db, userId: string): Promise<{ ok: true } | Fail> {
@@ -224,6 +191,24 @@ export async function completeOnboarding(core: Db, userId: string): Promise<{ ok
   await core
     .prepare(
       "INSERT INTO user_preferences (user_id, onboarding_step, onboarding_completed_at, created_at, updated_at) VALUES (?, 5, ?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET onboarding_step = 5, onboarding_completed_at = coalesce(user_preferences.onboarding_completed_at, excluded.onboarding_completed_at), updated_at = excluded.updated_at",
+    )
+    .bind(userId, at, at, at)
+    .run();
+  return { ok: true };
+}
+
+/** "Skip onboarding": the app opens and everything saved so far stays. Needs a name and a workspace. */
+export async function skipOnboarding(core: Db, userId: string): Promise<{ ok: true } | Fail> {
+  const ready = await core
+    .prepare(`SELECT (SELECT length(trim(name)) >= 2 FROM "user" WHERE id = ?1) AS named, (SELECT COUNT(*) FROM workspace_members m JOIN workspaces w ON w.id = m.workspace_id WHERE m.user_id = ?1 AND w.status <> 'deleted') AS spaces`)
+    .bind(userId)
+    .first<{ named: number; spaces: number }>();
+  if (!ready?.spaces) return fail(400, "Set up your workspace first. You can skip the rest after that.");
+  if (!ready.named) return fail(400, "Enter your full name first.");
+  const at = now();
+  await core
+    .prepare(
+      "INSERT INTO user_preferences (user_id, onboarding_step, onboarding_skipped_at, created_at, updated_at) VALUES (?, 1, ?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET onboarding_skipped_at = coalesce(user_preferences.onboarding_skipped_at, excluded.onboarding_skipped_at), updated_at = excluded.updated_at",
     )
     .bind(userId, at, at, at)
     .run();

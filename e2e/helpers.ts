@@ -56,26 +56,29 @@ export async function requestLink(page: Page, email: string, from = "/sign-in") 
   return outboxLink(email);
 }
 
-/** First sign-in: lands on onboarding; fills in the name and creates a workspace. */
-/** Five-step first-time setup: name, then create a workspace, skip goals and markets, meet Habibi, finish. */
+/** First sign-in: the five-step setup (onboarding v2): profile, create a workspace, All UAE, no preferences, finish. */
 export async function onboard(page: Page, name: string, workspace: string) {
   await expect(page).toHaveURL(/\/onboarding$/);
   await page.getByLabel("Full name").fill(name);
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Where do you work?" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Set up your workspace" })).toBeVisible();
   await page.getByLabel("Workspace name").fill(workspace);
+  await page.getByLabel("Industry").selectOption("Professional services");
+  await page.getByLabel("Your role in the company").selectOption("Sales");
   await page.getByRole("button", { name: "Continue" }).click();
-  await finishSetupFromGoals(page, name);
+  await finishSetupFromMarket(page, name);
 }
 
-/** Steps 3–5: skip goals and markets, then finish; lands on Home. */
-export async function finishSetupFromGoals(page: Page, name: string) {
-  await expect(page.getByRole("heading", { level: 1, name: "What are you looking to achieve?" })).toBeVisible();
-  await page.getByRole("button", { name: "Skip" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Where do you want to find businesses?" })).toBeVisible();
-  await page.getByRole("button", { name: "Skip" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Who are you looking for?" })).toBeVisible();
-  await page.getByRole("button", { name: "Finish setup" }).click();
+/** Steps 3–5: All UAE (when this person may set it), no preferences, then Go to Dashboard; lands on Home. */
+export async function finishSetupFromMarket(page: Page, name: string) {
+  await expect(page.getByRole("heading", { level: 1, name: "Choose your target market" })).toBeVisible();
+  const all = page.getByRole("radio", { name: /All UAE/ });
+  if (await all.isEnabled()) await all.check();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Your preferences" })).toBeVisible();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "You’re all set!" })).toBeVisible();
+  await page.getByRole("button", { name: "Go to Dashboard" }).click();
   await expect(page).toHaveURL(/\/app$/);
   await expect(page.getByRole("heading", { level: 1, name: `Welcome back, ${name.split(" ")[0]}!` })).toBeVisible();
 }
@@ -85,11 +88,13 @@ export async function setupAsInvited(page: Page, name: string, how: "join" | "jo
   await expect(page).toHaveURL(/\/onboarding$/);
   await page.getByLabel("Full name").fill(name);
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Where do you work?" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Set up your workspace" })).toBeVisible();
   await expect(page.getByLabel("Workspace name")).toHaveCount(0); // never a second workspace
   if (how === "join") await page.getByRole("button", { name: "Join workspace" }).click();
-  else await page.getByRole("button", { name: "Continue" }).click();
-  await finishSetupFromGoals(page, name);
+  await expect(page.getByText(/You’re in /)).toBeVisible();
+  await page.getByLabel("Your role in the company").selectOption("Sales");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await finishSetupFromMarket(page, name);
 }
 
 /** Signs a new customer in and completes onboarding. */

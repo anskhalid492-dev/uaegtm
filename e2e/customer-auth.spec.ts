@@ -22,7 +22,7 @@ test("a magic link signs in once, and a customer session never opens the admin p
   const link = await requestLink(page, "First.Customer@Example.com");
   await page.goto(link);
   await expect(page).toHaveURL(/\/onboarding$/);
-  await expect(page.getByText("first.customer@example.com")).toBeVisible();
+  await expect(page.getByLabel("Work email")).toHaveValue("first.customer@example.com");
   await onboard(page, "First Customer", "First Trading");
 
   const cookies = await page.context().cookies();

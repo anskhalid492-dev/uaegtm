@@ -1,29 +1,26 @@
 "use client";
 
-import { Check } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { act } from "@/components/app/act";
-import { Button, cx, Field, Icon, Notice, Select, useToast } from "@/components/ui";
-import { ALL_UAE, DATE_FORMATS, DEFAULT_SEARCH_LABELS, DEFAULT_SEARCHES, formatTimeFor, PAGE_SIZE_CHOICES, TIMEZONES, type TimePrefs } from "@/lib/account/preferences-shared";
+import { Button, Field, Notice, Select, useToast } from "@/components/ui";
+import { DATE_FORMATS, DEFAULT_SEARCH_LABELS, DEFAULT_SEARCHES, formatTimeFor, PAGE_SIZE_CHOICES, TIMEZONES, type TimePrefs } from "@/lib/account/preferences-shared";
 
-type V = { defaultSearch: string; pageSize: string; targetEmirates: string[] };
+type V = { defaultSearch: string; pageSize: string };
 
-export function PreferencesForm({ initial, emirates }: { initial: V; emirates: { id: string; label: string }[] }) {
+export function PreferencesForm({ initial }: { initial: V }) {
   const router = useRouter();
   const { toast } = useToast();
   const [v, setV] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const dirty = JSON.stringify(v) !== JSON.stringify(initial);
-  const toggle = (id: string) =>
-    setV((s) => ({ ...s, targetEmirates: id === ALL_UAE ? (s.targetEmirates.includes(ALL_UAE) ? [] : [ALL_UAE]) : s.targetEmirates.includes(id) ? s.targetEmirates.filter((x) => x !== id) : [...s.targetEmirates.filter((x) => x !== ALL_UAE), id] }));
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
-    const r = await act({ action: "preferences.update", defaultSearch: v.defaultSearch || null, pageSize: v.pageSize || null, targetEmirates: v.targetEmirates });
+    const r = await act({ action: "preferences.update", defaultSearch: v.defaultSearch || null, pageSize: v.pageSize || null });
     setBusy(false);
     if (!r.ok) return setError(r.error);
     toast({ title: "Preferences saved" });
@@ -54,22 +51,6 @@ export function PreferencesForm({ initial, emirates }: { initial: V; emirates: {
           </Select>
         </Field>
       </div>
-      <fieldset>
-        <legend className="text-sm font-medium">Emirates you focus on</legend>
-        <p className="text-xs text-muted">Shapes Habibi&rsquo;s examples only; you can always search everywhere.</p>
-        <div className="mt-2.5 flex flex-wrap gap-2">
-          {[{ id: ALL_UAE, label: "All UAE" }, ...emirates].map((e) => {
-            const on = v.targetEmirates.includes(e.id);
-            return (
-              <label key={e.id} className={cx("inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border px-3 text-sm font-medium", on ? "border-brand-green bg-brand-green-tint text-[#0b5d2e]" : "border-line-strong hover:border-[#9aa39f]")}>
-                <input type="checkbox" className="sr-only" checked={on} onChange={() => toggle(e.id)} />
-                {on && <Icon icon={Check} className="h-3.5 w-3.5 text-brand-green" />}
-                {e.label}
-              </label>
-            );
-          })}
-        </div>
-      </fieldset>
       {error && <Notice tone="error">{error}</Notice>}
       <div className="flex gap-2">
         <Button type="submit" busy={busy} disabled={!dirty}>
