@@ -8,12 +8,14 @@ import { cx, Notice, Spinner } from "@/components/ui";
 import { act } from "./act";
 import { SkylineArt } from "./skyline-art";
 
-export type SwitcherWorkspace = { id: string; name: string; initials: string; role: string; suspended: boolean };
+/** `logo`: the workspace logo's address when one is set (members only), else null for initials. */
+export type SwitcherWorkspace = { id: string; name: string; initials: string; role: string; suspended: boolean; logo?: string | null };
 
-export function WorkspaceAvatar({ initials, className }: { initials: string; className?: string }) {
+export function WorkspaceAvatar({ initials, logo, className }: { initials: string; logo?: string | null; className?: string }) {
   return (
-    <span aria-hidden className={cx("inline-flex h-7 w-7 shrink-0 items-center justify-center rounded bg-ink text-xs font-semibold text-white", className)}>
-      {initials}
+    <span aria-hidden className={cx("inline-flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded bg-ink text-xs font-semibold text-white", logo && "bg-white ring-1 ring-line", className)}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- a private, member-only image route; next/image can't proxy it */}
+      {logo ? <img src={logo} alt="" className="h-full w-full object-cover" /> : initials}
     </span>
   );
 }
@@ -60,7 +62,7 @@ export function WorkspaceSwitcher({ current, all, canCreate }: { current: Switch
         className="relative flex w-full items-center gap-3 overflow-hidden rounded-lg border border-[#dceee3] bg-[linear-gradient(100deg,#fff_40%,#f2f8f4)] p-3 text-start hover:border-[#b9d8c5] focus-visible:outline-2 focus-visible:outline-brand-green"
       >
         <SkylineArt className="absolute bottom-0 end-9 h-10 w-28 text-[#7cc29a] opacity-70" />
-        <WorkspaceAvatar initials={current.initials} className="relative h-10 w-10 rounded-md bg-[#0b5d2e] text-sm" />
+        <WorkspaceAvatar initials={current.initials} logo={current.logo} className="relative h-10 w-10 rounded-md bg-[#0b5d2e] text-sm" />
         <span className="relative min-w-0 flex-1">
           <span className="block truncate text-[15px] font-semibold leading-tight">{current.name}</span>
           <span className="block text-[13px] text-muted">{current.role}</span>
@@ -83,7 +85,7 @@ export function WorkspaceSwitcher({ current, all, canCreate }: { current: Switch
                   onClick={() => switchTo(w.id)}
                   className="flex w-full items-center gap-2.5 px-3 py-1.5 text-start text-sm hover:bg-surface disabled:cursor-default disabled:hover:bg-transparent"
                 >
-                  <WorkspaceAvatar initials={w.initials} className="h-6 w-6 text-[10px]" />
+                  <WorkspaceAvatar initials={w.initials} logo={w.logo} className="h-6 w-6 text-[10px]" />
                   <span className="min-w-0 flex-1 truncate">{w.name}</span>
                   {busy === w.id ? <Spinner /> : w.id === current.id ? <span className="text-xs text-brand-green-hover">Current</span> : w.suspended ? <span className="text-xs text-muted">Suspended</span> : null}
                 </button>

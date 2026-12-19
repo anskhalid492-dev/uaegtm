@@ -2,6 +2,8 @@
 // no logos, records or counts are invented. A monogram is the name's first letter (never a logo), and
 // colours come from a stable hash of the text, so the same name or industry always looks the same.
 
+import { FLAG_CODES } from "./flag-codes";
+
 const TONES = [
   { bg: "#e5f3ea", fg: "#0b5d2e" }, // forest
   { bg: "#e8effa", fg: "#1f4f8f" }, // blue
@@ -51,35 +53,37 @@ export function IndustryPill({ label }: { label: string }) {
   );
 }
 
-/** The UAE flag, drawn (emoji flags don't show on every system). */
-export function UaeFlag() {
+/** A country's flag from public/flags, or its code in a small box when there is no drawing for it. */
+export function Flag({ code }: { code: string }) {
+  const c = code.toUpperCase();
+  if (FLAG_CODES.has(c))
+    // eslint-disable-next-line @next/next/no-img-element -- a 20px static SVG; next/image adds nothing here
+    return <img src={`/flags/${c}.svg`} alt="" width={20} height={14} loading="lazy" decoding="async" className="h-[14px] w-5 shrink-0 rounded-[2px] object-cover ring-1 ring-black/10" />;
   return (
-    <svg aria-hidden width="20" height="14" viewBox="0 0 20 14" className="shrink-0 overflow-hidden rounded-[2px] ring-1 ring-black/10">
-      <rect width="20" height="14" fill="#fff" />
-      <rect width="20" height="4.67" fill="#00732f" />
-      <rect y="9.33" width="20" height="4.67" fill="#000" />
-      <rect width="5.5" height="14" fill="#ff0000" />
-    </svg>
+    <span aria-hidden className="grid h-[14px] w-5 shrink-0 place-items-center rounded-[2px] bg-[#eef1ef] text-[8.5px] font-bold tracking-wide text-[#4a524e] ring-1 ring-black/5">
+      {c.slice(0, 2)}
+    </span>
   );
 }
 
-/**
- * Where a record is: the emirate (with the UAE flag) when known, otherwise the country (with its
- * two-letter code, since only the UAE flag is drawn), otherwise "—".
- */
+/** A place name with its country's flag (profile pages). */
+export function FlagLabel({ label, code }: { label: string; code: string | null }) {
+  return (
+    <span className="inline-flex items-center gap-2">
+      {code && <Flag code={code} />}
+      {label}
+    </span>
+  );
+}
+
+/** Where a record is: the emirate (UAE flag) when known, otherwise the country with its flag, otherwise "—". */
 export function Place({ emirate, countryCode, countryName }: { emirate: string | null; countryCode: string | null; countryName: string | null }) {
-  const uae = emirate !== null || countryCode?.toUpperCase() === "AE";
+  const code = emirate !== null ? "AE" : countryCode;
   const label = emirate ?? countryName;
   if (!label) return <span className="text-muted">—</span>;
   return (
     <span className="flex min-w-0 items-center gap-2" title={label}>
-      {uae ? (
-        <UaeFlag />
-      ) : countryCode ? (
-        <span aria-hidden className="grid h-[14px] w-5 shrink-0 place-items-center rounded-[2px] bg-[#eef1ef] text-[8.5px] font-bold tracking-wide text-[#4a524e] ring-1 ring-black/5">
-          {countryCode.toUpperCase().slice(0, 2)}
-        </span>
-      ) : null}
+      {code && <Flag code={code} />}
       <span className="truncate">{label}</span>
     </span>
   );

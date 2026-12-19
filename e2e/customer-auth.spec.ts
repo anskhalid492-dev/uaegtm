@@ -89,15 +89,12 @@ test("works on a phone: sign-in, home and account fit the screen and stay access
   await onboard(page, "Mobile User", "Mobile Co");
   expect(await noSideScroll()).toBe(true);
   // Account and sign-out are reachable on a phone, not only on desktop.
-  // Below 1024px the navigation lives in a drawer behind the menu button (W0 app shell).
-  await page.getByRole("button", { name: "Open navigation" }).click();
-  await page.getByRole("dialog", { name: "Navigation" }).getByRole("button", { name: /account menu$/ }).click();
+  // The account menu sits on the avatar in the top bar at every size (sidebar footer removed, 2026-12-19).
+  await page.getByRole("banner").getByRole("button", { name: /account menu$/ }).click();
   await page.getByRole("menuitem", { name: "My account" }).click();
   await expect(page).toHaveURL(/\/app\/settings\/profile$/);
-  await expect(page.getByRole("dialog", { name: "Navigation" })).toBeHidden();
   expect(await noSideScroll()).toBe(true);
-  await page.getByRole("button", { name: "Open navigation" }).click();
-  await page.getByRole("dialog", { name: "Navigation" }).getByRole("button", { name: /account menu$/ }).click();
+  await page.getByRole("banner").getByRole("button", { name: /account menu$/ }).click();
   await expect(page.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");

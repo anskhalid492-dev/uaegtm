@@ -39,12 +39,13 @@ import { AccountMenu, Avatar } from "./account-menu";
 
 export const dynamic = "force-dynamic";
 
-const toSwitcher = (w: Workspace, role: Role): SwitcherWorkspace => ({
+const toSwitcher = (w: Workspace, role: Role, logos: Map<string, string>): SwitcherWorkspace => ({
   id: w.id,
   name: w.name,
   initials: initials(w.name),
   role: ROLE_LABELS[role],
   suspended: w.status !== "active",
+  logo: logos.has(w.id) ? `/api/app/images/logo/${w.id}?v=${encodeURIComponent(logos.get(w.id)!)}` : null,
 });
 
 export default async function CustomerLayout({
@@ -59,14 +60,21 @@ export default async function CustomerLayout({
   const prefs = await getPreferences(core, actor.userId);
   if (!prefs.onboardingCompletedAt) redirect("/onboarding");
 
-  const all = resolved.all.map((m) => toSwitcher(m.workspace, m.role));
+  // Workspace logos (set in Settings → General) show in the switcher; the image route checks membership.
+  const ids = resolved.all.map((m) => m.workspace.id);
+  const logoRows = ids.length
+    ? await core.prepare(`SELECT id, updated_at FROM workspaces WHERE logo_key IS NOT NULL AND id IN (${ids.map(() => "?").join(",")})`).bind(...ids).all<{ id: string; updated_at: string }>()
+    : { results: [] };
+  const logos = new Map(logoRows.results.map((r) => [r.id, r.updated_at]));
+  const all = resolved.all.map((m) => toSwitcher(m.workspace, m.role, logos));
   const current =
     resolved.kind === "ok"
-      ? toSwitcher(resolved.context.workspace, resolved.context.role)
+      ? toSwitcher(resolved.context.workspace, resolved.context.role, logos)
       : toSwitcher(
           resolved.workspace,
           resolved.all.find((m) => m.workspace.id === resolved.workspace.id)!
             .role,
+          logos,
         );
   const canCreate = await canCreateWorkspace(core, controls, actor.email);
   const role = resolved.kind === "ok" ? resolved.context.role : null;
@@ -105,14 +113,9 @@ export default async function CustomerLayout({
 
   const sidebar = (
     <>
-      <div className="hidden self-start px-1 pt-0.5 lg:block">
-        <Link href="/app" aria-label="UAEGTM home" className="block rounded-md">
-          <Logo size={21} />
-        </Link>
-        <p className="mt-1.5 ps-0.5 text-[11.5px] font-medium tracking-[0.01em] text-[#5a615e]">
-          UAE business intelligence
-        </p>
-      </div>
+      <Link href="/app" aria-label="UAEGTM home" className="hidden self-start rounded-md px-1 pt-0.5 lg:block">
+        <Logo size={21} />
+      </Link>
       <WorkspaceSwitcher current={current} all={all} canCreate={canCreate} />
       {resolved.kind === "ok" && (
         <nav className="flex flex-col gap-3" aria-label="Workspace">
@@ -179,17 +182,6 @@ export default async function CustomerLayout({
         </nav>
       )}
       <SkylineArt className="mt-auto h-14 w-full shrink-0 text-[#9fd3b4]" />
-      <div className="-mx-4 -mt-5 border-t border-line px-2 pb-3 pt-2">
-        <AccountMenu
-          userId={actor.userId}
-          name={session.user.name ?? ""}
-          email={session.user.email}
-          role={role ? ROLE_LABELS[role] : null}
-          hasAvatar={prefs.hasAvatar}
-          canTeam={Boolean(role && can(role, "members.view"))}
-          contactEmail={supportEmail}
-        />
-      </div>
     </>
   );
 
@@ -205,21 +197,15 @@ export default async function CustomerLayout({
         topBarEnd={
           <div className="flex items-center gap-2">
             {creditsPill}
-            <Link
-              href="/app/settings/profile"
-              className="hidden h-10 items-center gap-2 rounded-lg pe-2 ps-1 text-sm font-semibold hover:bg-surface sm:flex"
-            >
-              <Avatar
-                userId={actor.userId}
-                name={session.user.name || session.user.email}
-                hasAvatar={prefs.hasAvatar}
-                size={32}
-              />
-              <span className="max-w-32 truncate max-lg:sr-only">
-                <span className="sr-only">Account: </span>
-                {session.user.name?.trim().split(/\s+/)[0]}
-              </span>
-            </Link>
+            <AccountMenu
+              userId={actor.userId}
+              name={session.user.name ?? ""}
+              email={session.user.email}
+              role={role ? ROLE_LABELS[role] : null}
+              hasAvatar={prefs.hasAvatar}
+              canTeam={Boolean(role && can(role, "members.view"))}
+              contactEmail={supportEmail}
+            />
           </div>
         }
       >

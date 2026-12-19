@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { FeatureState } from "@/components/app/feature-state";
 import { RecordHeader } from "@/components/app/record-header";
 import { ContactPanelFields } from "@/components/b2b/contact-panel";
+import { FlagLabel } from "@/components/search/cells";
 import { capital, Facts, OnFileList, PeopleList, placeLabel } from "@/components/b2b/profile-parts";
 import { SaveButton } from "@/components/lists/list-controls";
 import { ProfileLists } from "@/components/lists/profile-lists";
@@ -48,6 +49,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
   const [emirateRows, lists] = await Promise.all([core.prepare("SELECT code, name_en FROM emirates").all<{ code: string; name_en: string }>(), listContext(core, actor, ws, ref)]);
   const emirates = new Map(emirateRows.results.map((e) => [e.code, e.name_en]));
   const hq = placeLabel([c.hq.city, c.hq.emirate ? emirates.get(c.hq.emirate) : null, c.hq.country]);
+  const hqFlag = c.hq.emirate ? "AE" : c.hq.country;
 
   return (
     <DetailLayout
@@ -56,7 +58,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
           <StatCard label="Employees" value={c.employees !== null ? c.employees.toLocaleString("en-US") : c.sizeBand ? c.sizeBand : NR} />
           <StatCard label="People in UAEGTM" value={c.peopleTotal.toLocaleString("en-US")} hint="Published contacts at this company" />
           <StatCard label="Founded" value={c.foundedYear ? String(c.foundedYear) : NR} />
-          <StatCard label="Headquarters" value={hq ? <span className="text-base">{hq}</span> : NR} />
+          <StatCard label="Headquarters" value={hq ? <span className="text-base"><FlagLabel label={hq} code={hqFlag} /></span> : NR} />
         </>
       }
       header={
@@ -86,7 +88,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ id: st
                 ["Annual revenue", c.annualRevenue !== null ? `${c.annualRevenue.toLocaleString("en-US")} (as reported; currency not stated)` : null],
                 ["Founded", c.foundedYear],
                 ["Type", c.companyType],
-                ["Headquarters", hq || null],
+                ["Headquarters", hq ? <FlagLabel label={hq} code={hqFlag} /> : null],
                 ["Address", c.hq.address],
               ]}
             />

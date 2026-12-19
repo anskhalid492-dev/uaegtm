@@ -3,6 +3,7 @@ import Link from "next/link";
 import { FeatureState } from "@/components/app/feature-state";
 import { RecordHeader } from "@/components/app/record-header";
 import { ContactPanelFields } from "@/components/b2b/contact-panel";
+import { FlagLabel } from "@/components/search/cells";
 import { capital, DerivedValue, Facts, functionLabel, OnFileList, PeopleList, placeLabel, seenDate, seniorityLabel } from "@/components/b2b/profile-parts";
 import { SaveButton } from "@/components/lists/list-controls";
 import { ProfileLists } from "@/components/lists/profile-lists";
@@ -30,6 +31,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const [emirateRows, lists] = await Promise.all([core.prepare("SELECT code, name_en FROM emirates").all<{ code: string; name_en: string }>(), listContext(core, actor, ws, ref)]);
   const emirates = new Map(emirateRows.results.map((e) => [e.code, e.name_en]));
   const place = placeLabel([p.city, p.emirate ? emirates.get(p.emirate) : null, p.country]);
+  const placeFlag = p.emirate ? "AE" : p.country;
 
   return (
     <DetailLayout
@@ -70,7 +72,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                   ["Domain", p.company.domain],
                   ["Industry", p.company.industry ? capital(p.company.industry) : null],
                   ["Size", p.company.sizeBand ? `${p.company.sizeBand} employees` : null],
-                  ["Headquarters", p.company.hqEmirate ? (emirates.get(p.company.hqEmirate) ?? p.company.hqEmirate) : p.company.hqCountry ? placeLabel([p.company.hqCountry]) : null],
+                  ["Headquarters", p.company.hqEmirate ? <FlagLabel label={emirates.get(p.company.hqEmirate) ?? p.company.hqEmirate} code="AE" /> : p.company.hqCountry ? <FlagLabel label={placeLabel([p.company.hqCountry])} code={p.company.hqCountry} /> : null],
                 ]}
               />
             </Panel>
@@ -113,7 +115,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
             ["Seniority", <DerivedValue key="s" d={p.seniority} label={seniorityLabel(p.seniority.value)} />],
             ["Job function", <DerivedValue key="f" d={p.function} label={functionLabel(p.function.value)} />],
             ["Department", p.department ? capital(p.department) : null],
-            ["Location", place || null],
+            ["Location", place ? <FlagLabel label={place} code={placeFlag} /> : null],
             ["Seen in this role since", `${seenDate(p.roleSeenFrom)} (first seen in our data)`],
             ["Last seen in our data", seenDate(p.lastSeenAt)],
           ]}
