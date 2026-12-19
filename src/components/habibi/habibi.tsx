@@ -8,7 +8,7 @@
 import { ArrowRight, Building2, ExternalLink, MapPin, RotateCcw, Sparkles, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { B2BSearch } from "@/components/search/b2b-search";
 import { LocalSearch } from "@/components/search/local-search";
 import { Button, cx, Icon, Notice, Spinner } from "@/components/ui";
@@ -86,7 +86,12 @@ export function Habibi(props: HabibiProps) {
   // Search type: none chosen = Auto (Habibi decides); a chosen one is sent as the product to search.
   const [pinned, setPinned] = useState<Product | null>(props.defaultScope ?? null);
   const product = convo.product;
+  // The URL updates just after an answer; a message sent in between must still carry the new filters.
+  const pending = useRef<string | null>(null);
   const current = params.toString();
+  useEffect(() => {
+    pending.current = null;
+  }, [current]);
   const talking = convo.messages.length > 0;
 
   async function send(raw: string) {
@@ -109,7 +114,7 @@ export function Habibi(props: HabibiProps) {
           workspaceId,
           message: switching ? `${message} (search ${pinned === "local" ? "local businesses" : pinned})` : message,
           product: pinned ?? product,
-          params: switching ? "" : current,
+          params: switching ? "" : (pending.current ?? current),
           // Only the words of the conversation: never the cards, which hold UAEGTM's data.
           turns: before.filter((m) => !m.tone).map((m) => ({ role: m.role, text: m.text })),
           // Ids of the records ticked on screen, for "add the selected…" and export preparation.
@@ -130,13 +135,17 @@ export function Habibi(props: HabibiProps) {
     }
     setBusy(false);
     saveConversation(workspaceId, { product: next?.product ?? product, messages: [...before, mine, reply] });
-    if (next) router.replace(next.params ? `${pathname}?${next.params}` : pathname, { scroll: false });
+    if (next) {
+      pending.current = next.params;
+      router.replace(next.params ? `${pathname}?${next.params}` : pathname, { scroll: false });
+    }
     document.getElementById("habibi-input")?.focus();
   }
 
   /** A suggestion or segment the customer clicked: apply it and note it in the conversation. */
   function apply(to: Product, next: string, note: string) {
     saveConversation(workspaceId, { product: to, messages: [...convo.messages, { id: id(), role: "habibi", tone: "note", text: note }] });
+    pending.current = next;
     router.replace(next ? `${pathname}?${next}` : pathname, { scroll: false });
   }
   const cardActions = { workspaceId, apply, send: (m: string) => void send(m), busy };

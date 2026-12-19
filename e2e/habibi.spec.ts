@@ -254,18 +254,21 @@ test("Habibi research assistant: multi-condition, suggestions, comparison, gaps,
   // Suggestions are optional (from the real results; none when there are no results): nothing changes until one is clicked.
   await habibi.getByRole("button", { name: "New conversation" }).click();
   await ask("Find CEOs in Dubai");
+  await expect(page).toHaveURL(/seniority=c_suite&emirate=AE-DU/);
   const url = page.url();
   const sugg = last().getByLabel("Suggested filters").getByRole("button").first();
   await expect(sugg).toBeVisible();
   expect(page.url()).toBe(url);
   await sugg.click();
   await expect(log).toContainText("Added:");
-  expect(page.url()).not.toBe(url);
+  await expect(page).not.toHaveURL(url);
   await shot(page, "research-search", true);
 
   // Comparison with real counts; different emirates can't overlap.
   await habibi.getByRole("button", { name: "New conversation" }).click();
   await ask("Find CEOs in Dubai");
+  // The filters reach the URL just after the answer; the next message must carry them.
+  await expect(page).toHaveURL(/seniority=c_suite&emirate=AE-DU/);
   await ask("Compare this with Abu Dhabi");
   const seg = last();
   await expect(seg.getByLabel("Segment A")).toBeVisible();
@@ -319,6 +322,7 @@ test("Habibi lists and export preparation: proposed, confirmed, no duplicates, n
   await ask("Create a people list called Dubai CFO prospects");
   await expect(last()).toContainText("already have");
   await ask("Find managers");
+  await expect(page).toHaveURL(/seniority=manager/);
   const results = page.getByRole("region", { name: "Find people" });
   const boxes = results.getByRole("table").locator("tbody").getByRole("checkbox");
   for (let i = 0; i < 3; i++) await boxes.nth(i).check();
