@@ -169,7 +169,7 @@ function RevealSummary({ quote: q, selected, unavailable, fields }: { quote: Quo
 const resultText = (r: { unlocked: number; charged: number }) => `Revealed ${n(r.unlocked)} ${r.unlocked === 1 ? "detail" : "details"}${r.charged ? ` for ${n(r.charged)} ${r.charged === 1 ? "credit" : "credits"}` : ""}.`;
 
 /** A profile's contact fields: masked until unlocked (by the server), then the value with a copy button. */
-export function ContactFields({ workspaceId, refId, views, enabled, labels }: { workspaceId: string; refId: string; views: FieldView[]; enabled: boolean; labels: Record<string, string> }) {
+export function ContactFields({ workspaceId, refId, views, enabled, labels, costs = {} }: { workspaceId: string; refId: string; views: FieldView[]; enabled: boolean; labels: Record<string, string>; costs?: Partial<Record<string, number>> }) {
   const FIELD_ICON = { email: Mail, phone: Phone } as const;
   const router = useRouter();
   const { toast } = useToast();
@@ -178,39 +178,53 @@ export function ContactFields({ workspaceId, refId, views, enabled, labels }: { 
   return (
     <div className="space-y-2">
       {views.length === 0 && <p className="text-sm text-muted">No email or phone on file.</p>}
-      <ul className="divide-y divide-line text-sm">
-        {views.map((v) => (
-          <li key={v.field} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-            <span className="flex items-center gap-2 text-muted">
-              <Icon icon={FIELD_ICON[v.field]} />
-              {labels[v.field] ?? v.field}
-            </span>
-            {v.state === "unlocked" ? (
-              <span className="flex items-center gap-2">
-                <CopyValue value={v.value} label={`Copy ${(labels[v.field] ?? v.field).toLowerCase()}`} />
-                {v.verification && <VerificationBadge status={v.verification} />}
+      <ul className="space-y-2 text-sm">
+        {views.map((v) => {
+          const label = labels[v.field] ?? v.field;
+          const cost = costs[v.field];
+          return (
+            <li key={v.field} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-line bg-white px-3 py-2.5">
+              <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#e9f5ee] text-forest">
+                <Icon icon={FIELD_ICON[v.field]} className="h-[18px] w-[18px]" />
               </span>
-            ) : (
-              <span className="flex items-center gap-2">
-                <span className="font-mono text-muted">{v.masked}</span>
-                {enabled ? (
-                  <Button
-                    size="sm"
-                    variant="secondary"
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold text-ink">{label}</span>
+                  {v.state === "locked" && cost !== undefined && (
+                    <span className="rounded-full bg-[#e3f1e8] px-2 py-0.5 text-[11.5px] font-semibold text-[#0b5d2e]">
+                      {cost} {cost === 1 ? "credit" : "credits"}
+                    </span>
+                  )}
+                  {v.state === "unlocked" && v.verification && <VerificationBadge status={v.verification} />}
+                </span>
+                {v.state === "unlocked" ? (
+                  <span className="mt-0.5 block">
+                    <CopyValue value={v.value} label={`Copy ${label.toLowerCase()}`} />
+                  </span>
+                ) : (
+                  <span className="mt-0.5 block font-mono text-[12.5px] text-muted">{v.masked}</span>
+                )}
+              </span>
+              {v.state === "locked" &&
+                (enabled ? (
+                  <button
+                    type="button"
                     onClick={() => {
                       setField(v.field);
                       setNonce((x) => x + 1);
                     }}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-forest px-3.5 text-[13px] font-semibold text-white hover:bg-forest-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-green"
+                    aria-label={`Reveal ${label.toLowerCase()}`}
                   >
+                    <Icon icon={LockKeyhole} className="h-3.5 w-3.5" />
                     Reveal
-                  </Button>
+                  </button>
                 ) : (
                   <StatusBadge tone="neutral">Locked</StatusBadge>
-                )}
-              </span>
-            )}
-          </li>
-        ))}
+                ))}
+            </li>
+          );
+        })}
       </ul>
       <RevealConfirm
         workspaceId={workspaceId}

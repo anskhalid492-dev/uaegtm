@@ -106,7 +106,7 @@ test("synthetic B2B: publish as preview, search, open profiles, save and build a
   await axe(page);
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
-  await page.getByLabel("List").selectOption("new");
+  await page.getByLabel("List", { exact: true }).selectOption("new");
   await page.getByLabel("New list name").fill("Dubai targets");
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByText("Added 1.")).toBeVisible();
@@ -132,7 +132,7 @@ test("synthetic B2B: publish as preview, search, open profiles, save and build a
   await page.locator("tbody tr").nth(1).getByRole("checkbox").check();
   await page.locator("tbody tr").nth(2).getByRole("checkbox").check();
   await expect(page.getByText("2 selected")).toBeVisible();
-  await page.getByLabel("List").selectOption({ label: "Dubai targets" });
+  await page.getByLabel("List", { exact: true }).selectOption({ label: "Dubai targets" });
   await page.getByRole("button", { name: "Add 2" }).click();
   await expect(page.getByText("Added 2.")).toBeVisible();
 
@@ -841,7 +841,7 @@ test("W2.5 lists: create a private list, add from search, select and remove, sav
   await page.goto("/app/people");
   await settled(page);
   for (const i of [0, 1, 2]) await page.locator("tbody tr").nth(i).getByRole("checkbox").check();
-  await page.getByLabel("List").selectOption({ label: "Private prospects" });
+  await page.getByLabel("List", { exact: true }).selectOption({ label: "Private prospects" });
   await page.getByRole("button", { name: "Add 3" }).click();
   await expect(page.getByText("Added 3.")).toBeVisible();
   await page.locator("tbody tr").first().getByRole("link").first().click();

@@ -234,9 +234,11 @@ test("W4.4 Contact profile: contact details first, masked until revealed, compan
   await row.getByRole("link").first().click();
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
   const main = page.getByRole("main");
-  // Contact details come first in the main column, before the profile facts.
+  // Contact details come first in the main column, before the professional details (About).
   const headings = await main.getByRole("heading", { level: 2 }).allTextContents();
-  expect(headings.indexOf("Contact details")).toBeLessThan(headings.indexOf("Profile"));
+  const about = headings.findIndex((h) => h.startsWith("About "));
+  expect(about).toBeGreaterThan(0);
+  expect(headings.indexOf("Contact details")).toBeLessThan(about);
   expect(headings.indexOf("Contact details")).toBeGreaterThanOrEqual(0);
   const contact = page.locator("section", { has: page.getByRole("heading", { name: "Contact details" }) });
   await expect(contact).toContainText("nothing is charged until you confirm");

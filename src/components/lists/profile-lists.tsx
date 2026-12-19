@@ -1,12 +1,13 @@
 // A profile's lists panel: which of your lists hold this record, and adding it to another.
 // Saving (the per-person "Saved" list) sits in the record header.
 import Link from "next/link";
-import { Panel } from "@/components/ui";
+import { Layers } from "lucide-react";
+import { SettingsPanel } from "@/components/settings/kit";
 import { AddToList, type ListOption } from "./list-controls";
 
 export function ProfileLists({ workspaceId, refId, kind, inLists, options }: { workspaceId: string; refId: string; kind: "people" | "companies" | "businesses"; inLists: ListOption[]; options: ListOption[] }) {
   return (
-    <Panel title="Lists">
+    <SettingsPanel icon={Layers} title="Lists">
       <div className="space-y-3 text-sm">
         {inLists.length > 0 ? (
           <p>
@@ -25,6 +26,6 @@ export function ProfileLists({ workspaceId, refId, kind, inLists, options }: { w
         )}
         <AddToList workspaceId={workspaceId} kind={kind} refs={[refId]} lists={options} />
       </div>
-    </Panel>
+    </SettingsPanel>
   );
 }

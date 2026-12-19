@@ -5,20 +5,30 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { gate, getAccess } from "@/lib/access/settings";
 import { revealDepsFor } from "@/lib/b2b/reveal-env";
 import { contactFieldViews, type FieldView } from "@/lib/b2b/reveals";
+import { currentPrice } from "@/lib/credits/prices";
 import type { Db } from "@/lib/db/types";
 import { ContactFields } from "./reveal";
 
-export async function ContactPanelFields({ core, workspaceId, refId, labels, fallback }: { core: Db; workspaceId: string; refId: string; labels: Record<string, string>; fallback: React.ReactNode }) {
-  let views: FieldView[] | null = null;
-  let enabled = false;
+export type ContactState = { views: FieldView[]; enabled: boolean; costs: Partial<Record<"email" | "phone", number>> } | null;
+
+/** The contact fields for a record as this workspace may see them, plus the current price per field. Null = unavailable (fail closed). */
+export async function loadContactState(core: Db, workspaceId: string, refId: string): Promise<ContactState> {
   try {
     const deps = await revealDepsFor(core);
     const { env } = await getCloudflareContext({ async: true });
-    enabled = gate("reveals", await getAccess(core), (env as unknown as { APP_ENV?: string }).APP_ENV).ok;
-    views = await contactFieldViews(deps, workspaceId, refId);
+    const enabled = gate("reveals", await getAccess(core), (env as unknown as { APP_ENV?: string }).APP_ENV).ok;
+    const [views, email, phone] = await Promise.all([contactFieldViews(deps, workspaceId, refId), currentPrice(core, "b2b.email_reveal"), currentPrice(core, "b2b.phone_reveal")]);
+    const costs: Partial<Record<"email" | "phone", number>> = {};
+    if (email?.price.enabled) costs.email = email.price.credits;
+    if (phone?.price.enabled) costs.phone = phone.price.credits;
+    return { views, enabled, costs };
   } catch {
-    views = null;
+    return null;
   }
-  if (!views) return <>{fallback}</>;
-  return <ContactFields workspaceId={workspaceId} refId={refId} views={views} enabled={enabled} labels={labels} />;
+}
+
+export async function ContactPanelFields({ core, workspaceId, refId, labels, fallback, state }: { core: Db; workspaceId: string; refId: string; labels: Record<string, string>; fallback: React.ReactNode; state?: ContactState }) {
+  const s = state === undefined ? await loadContactState(core, workspaceId, refId) : state;
+  if (!s) return <>{fallback}</>;
+  return <ContactFields workspaceId={workspaceId} refId={refId} views={s.views} enabled={s.enabled} labels={labels} costs={s.costs} />;
 }
