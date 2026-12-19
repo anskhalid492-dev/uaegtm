@@ -74,7 +74,7 @@ export function Menu({ label, trigger, items, align = "end", buttonClassName }: 
             setOpen(true);
           }
         }}
-        className={cx("inline-flex h-8 items-center justify-center gap-1 rounded px-2 text-sm text-muted hover:bg-surface hover:text-ink", buttonClassName)}
+        className={cx("inline-flex h-8 items-center justify-center gap-1 rounded px-2 text-sm", buttonClassName?.includes("bg-") ? "rounded-lg" : "text-muted hover:bg-surface hover:text-ink", buttonClassName)}
       >
         {trigger}
       </button>

@@ -59,30 +59,30 @@ export function FilterGroup({
   const [open, setOpen] = useState(defaultOpen || active > 0);
   const id = useId();
   return (
-    <fieldset className="min-w-0 border-b border-line px-4 py-1" onBlur={onBlur}>
+    <fieldset className={cx("min-w-0 border-b border-line px-3 py-0.5", active > 0 && "bg-[linear-gradient(90deg,var(--color-mint),rgb(241_248_244/0))]")} onBlur={onBlur}>
       <legend className="sr-only">{title}</legend>
       <button
         type="button"
         aria-expanded={open}
         aria-controls={`${id}-body`}
         onClick={() => setOpen((o) => !o)}
-        className="flex min-h-10 w-full items-center gap-2 text-start text-sm font-medium text-ink"
+        className={cx("-mx-1 flex min-h-11 w-[calc(100%+0.5rem)] items-center gap-2.5 rounded-lg px-1 text-start text-[14px] font-semibold transition-colors hover:bg-mint motion-reduce:transition-none", active > 0 ? "text-forest" : "text-ink")}
       >
-        {icon && <Icon icon={icon} className="shrink-0 text-muted" />}
+        {icon && <Icon icon={icon} className={cx("h-[18px] w-[18px] shrink-0", active > 0 ? "text-forest" : "text-[#4a524e]")} />}
         <span className="min-w-0 flex-1 truncate">{title}</span>
         {active > 0 && (
-          <span className="rounded-full bg-brand-green-tint px-1.5 text-xs font-semibold text-brand-green-hover tabular-nums" aria-label={`${active} in use`}>
+          <span className="grid h-5 min-w-5 place-items-center rounded-full bg-forest px-1 text-[11.5px] font-bold text-white tabular-nums" aria-label={`${active} in use`}>
             {active}
           </span>
         )}
         <Icon icon={ChevronDown} className={cx("shrink-0 text-muted transition-transform motion-reduce:transition-none", open && "rotate-180")} />
       </button>
       {!open && chosen && (
-        <p className="-mt-1 mb-2 truncate text-xs text-muted" title={chosen}>
+        <p className="-mt-1 mb-2 truncate ps-7 text-xs font-medium text-[#0b5d2e]" title={chosen}>
           {chosen}
         </p>
       )}
-      <div id={`${id}-body`} hidden={!open} className="space-y-1.5 pb-3">
+      <div id={`${id}-body`} hidden={!open} className="space-y-1.5 px-1 pb-3">
         {hint && <p className="text-xs text-muted">{hint}</p>}
         {children}
       </div>
@@ -141,7 +141,7 @@ export function FacetFilter({
             value={find}
             onChange={(e) => setFind(e.target.value)}
             placeholder={`Search ${title.toLowerCase()}…`}
-            className="h-8 w-full rounded border border-line-strong bg-white ps-8 pe-2 text-[13px] outline-none placeholder:text-muted focus:border-brand-green [&::-webkit-search-cancel-button]:hidden"
+            className="h-9 w-full rounded-lg border border-line bg-white ps-8 pe-2 text-[13px] outline-none placeholder:text-muted focus:border-brand-green focus:shadow-[0_0_0_3px_rgb(0_132_61/0.12)] [&::-webkit-search-cancel-button]:hidden"
           />
         </div>
       )}
@@ -151,14 +151,14 @@ export function FacetFilter({
           const inc = include.includes(o.id);
           const exc = exclude.includes(o.id);
           return (
-            <div key={o.id} className={cx("group flex min-h-8 items-center gap-1 rounded-md text-sm", inc ? "bg-brand-green-tint" : exc ? "bg-danger-tint/60" : "hover:bg-surface")}>
+            <div key={o.id} className={cx("group flex min-h-8 items-center gap-1 rounded-md text-sm", inc ? "bg-[#e3f1e8]" : exc ? "bg-danger-tint/60" : "hover:bg-mint")}>
               {/* The checkbox stays for keyboards and screen readers; the row itself shows the choice. */}
               <label className={cx("relative flex min-w-0 flex-1 cursor-pointer items-center gap-2 py-1 ps-2", exc && "text-muted line-through", inc && "font-medium text-[#0b5d2e]")}>
                 <input type="checkbox" className="peer absolute inset-0 h-full w-full cursor-pointer appearance-none rounded-md opacity-0" checked={inc} onChange={(e) => onChange(o.id, e.target.checked ? "include" : "off")} />
                 <span className="min-w-0 truncate rounded-sm peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-green" title={o.label}>
                   {o.label}
                 </span>
-                {inc && <Icon icon={Check} className="h-3.5 w-3.5 shrink-0 text-brand-green" />}
+                {inc && <Icon icon={Check} className="h-3.5 w-3.5 shrink-0 text-forest" />}
                 {o.count && <span className="ms-auto shrink-0 text-xs font-normal text-muted tabular-nums no-underline">{o.count}</span>}
               </label>
               <button
@@ -209,7 +209,7 @@ export function FlagFilter({
         {options.map((o) => {
           const on = selected.includes(o.id);
           return (
-            <label key={o.id} className={cx("relative flex min-h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-sm", on ? "bg-brand-green-tint font-medium text-[#0b5d2e]" : "hover:bg-surface")}>
+            <label key={o.id} className={cx("relative flex min-h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-sm", on ? "bg-[#e3f1e8] font-medium text-[#0b5d2e]" : "hover:bg-mint")}>
               <input type="checkbox" className="peer absolute inset-0 h-full w-full cursor-pointer appearance-none rounded-md opacity-0" checked={on} onChange={(e) => onChange(e.target.checked ? [...selected, o.id] : selected.filter((x) => x !== o.id))} />
               <span className="rounded-sm peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-green">{o.label}</span>
               {on && <Icon icon={Check} className="ms-auto h-3.5 w-3.5 text-brand-green" />}
@@ -221,7 +221,7 @@ export function FlagFilter({
   );
 }
 
-const inputClass = "h-9 w-full min-w-0 rounded border border-line-strong bg-white px-2.5 text-sm focus:border-ink focus:outline-none";
+const inputClass = "h-9 w-full min-w-0 rounded-lg border border-line bg-white px-2.5 text-sm focus:border-brand-green focus:shadow-[0_0_0_3px_rgb(0_132_61/0.12)] focus:outline-none";
 
 /**
  * From / to numbers, applied on Enter or when focus leaves the pair (moving from "from" to "to"

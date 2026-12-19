@@ -299,7 +299,7 @@ export function RowReveal({ workspaceId, kind, refId, name, email, phone, onDone
     <>
       <Menu
         label={`Reveal contact details for ${name}`}
-        buttonClassName="border border-line-strong bg-white text-ink font-medium"
+        buttonClassName="border border-mint-line bg-[#e9f5ee] font-semibold text-[#0b5d2e] hover:border-forest hover:bg-forest hover:text-white"
         trigger={
           <>
             <Icon icon={LockKeyhole} size={14} />
@@ -400,8 +400,9 @@ export function FieldReveal({
           setOpen(true);
           setNonce((x) => x + 1);
         }}
-        className="inline-flex h-7 items-center rounded-md border border-line-strong bg-white px-2.5 text-[12.5px] font-semibold text-ink hover:border-brand-green hover:text-brand-green-hover"
+        className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-mint-line bg-[#e9f5ee] px-2.5 text-[12.5px] font-semibold text-[#0b5d2e] transition-colors hover:border-forest hover:bg-forest hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-green motion-reduce:transition-none"
       >
+        <Icon icon={LockKeyhole} className="h-3.5 w-3.5" />
         Reveal
       </button>
       <RevealConfirm

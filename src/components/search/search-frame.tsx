@@ -10,7 +10,8 @@
 import { ChevronLeft, ChevronRight, ListFilter, type LucideIcon } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import { Button, cx, Drawer, Icon, Notice, SearchInput } from "@/components/ui";
-import { toolClass } from "./toolbar";
+import { HeaderBand } from "@/components/app/skyline-art";
+import { toolClass, toolPrimary } from "./toolbar";
 import type { SearchProblem } from "./use-search";
 
 const PROBLEM_TITLE: Record<SearchProblem["kind"], string> = {
@@ -63,6 +64,8 @@ const DESKTOP = media("(min-width: 1024px)");
 
 export type PageNav = {
   summary: string;
+  /** The page on screen, shown between the page buttons (the summary already reads it out). */
+  current?: number;
   previous: { enabled: boolean; onClick: () => void };
   next: { enabled: boolean; onClick: () => void };
 };
@@ -170,41 +173,52 @@ export function SearchFrame({
   );
 
   return (
-    <section aria-label={title} className={embedded ? "flex flex-col rounded-xl border border-line bg-white" : "-mx-4 -my-6 px-4 py-5 sm:-mx-5 sm:-my-8 sm:px-5 lg:-mx-10 lg:mt-0 lg:flex lg:h-[calc(100vh-3.5rem)] lg:flex-col lg:px-6 lg:pt-0"}>
+    <section aria-label={title} className={embedded ? "flex flex-col rounded-xl border border-line bg-white" : "relative isolate -mx-4 -my-6 px-4 pb-5 sm:-mx-5 sm:-my-8 sm:px-5 lg:-mx-10 lg:mt-0 lg:flex lg:h-[calc(100vh-3.5rem)] lg:flex-col lg:px-6 lg:pt-0"}>
       <div className={embedded ? "border-b border-line px-4 pt-4 pb-3" : ""}>
-        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
-          <div className="flex min-w-0 items-center gap-3.5">
+        {/* The page header runs up behind the credits and account row (it stays above, z-10). */}
+        <div className={embedded ? "flex flex-wrap items-start justify-between gap-x-6 gap-y-2" : "relative -mx-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 pt-5 pb-5 sm:-mx-5 sm:px-5 lg:-mx-6 lg:-mt-14 lg:px-6 lg:pt-[3.9rem] lg:pb-5"}>
+          {!embedded && <HeaderBand className="bottom-0" />}
+          <div className="flex min-w-0 items-center gap-4">
             {icon && !embedded && (
-              <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-brand-green-tint text-brand-green sm:h-12 sm:w-12">
-                <Icon icon={icon} className="h-6 w-6" />
+              <span aria-hidden className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-mint-line bg-white text-forest shadow-[0_8px_20px_-14px_rgb(11_107_58/0.8)] sm:h-14 sm:w-14">
+                <Icon icon={icon} className="h-6 w-6 sm:h-7 sm:w-7" />
               </span>
             )}
             <div className="min-w-0">
-              <Heading className={embedded ? "text-base font-semibold" : "text-[22px] font-semibold leading-tight tracking-tight sm:text-[26px]"}>{title}</Heading>
-              {description && <p className="mt-0.5 max-w-3xl text-[13px] text-muted sm:text-sm">{description}</p>}
+              <Heading className={embedded ? "text-base font-semibold" : "text-[24px] font-bold leading-tight tracking-[-0.02em] text-ink sm:text-[30px]"}>{title}</Heading>
+              {description && <p className="mt-1 max-w-3xl text-[13px] text-muted sm:text-sm">{description}</p>}
             </div>
           </div>
           {headerEnd}
         </div>
         {/* A plain row, not a form: the Habibi box and dialogs open from here and have their own forms. */}
-        <div className="mt-4 flex flex-wrap items-center gap-2">
+        <div className={cx("flex flex-wrap items-center gap-2", embedded ? "mt-4" : "mt-4 lg:mt-5")}>
           {savedMenu}
-          <button type="button" className={toolClass} onClick={onFilters} aria-controls={panelBeside ? "search-filters" : undefined} aria-expanded={embedded || !desktop ? open : !hidden} aria-haspopup={embedded || !desktop ? "dialog" : undefined}>
-            <Icon icon={ListFilter} className="h-4 w-4 text-[#4a524e]" />
-            Filters{activeFilters > 0 && <span className="text-brand-green"> ({activeFilters})</span>}
+          {/* Solid while the panel is beside the results: it shows the panel is open. */}
+          <button type="button" className={panelBeside ? toolPrimary : toolClass} onClick={onFilters} aria-controls={panelBeside ? "search-filters" : undefined} aria-expanded={embedded || !desktop ? open : !hidden} aria-haspopup={embedded || !desktop ? "dialog" : undefined}>
+            <Icon icon={ListFilter} className={cx("h-4 w-4", panelBeside ? "text-white" : "text-[#4a524e]")} />
+            Filters
+            {activeFilters > 0 && (
+              <span className="sr-only"> ({activeFilters})</span>
+            )}
+            {activeFilters > 0 && (
+              <span aria-hidden className={cx("grid h-5 min-w-5 place-items-center rounded-full px-1 text-[11.5px] font-bold tabular-nums", panelBeside ? "bg-white text-forest" : "bg-forest text-white")}>
+                {activeFilters}
+              </span>
+            )}
           </button>
-          <SearchInput label={label} value={text} onChange={onText} placeholder={placeholder} pending={pending} className="order-first min-w-40 flex-[1_1_100%] sm:order-none sm:flex-[1_1_12rem] rounded-lg" />
+          <SearchInput toolbar label={label} value={text} onChange={onText} placeholder={placeholder} pending={pending} className="order-first min-w-40 flex-[1_1_100%] sm:order-none sm:flex-[1_1_12rem]" />
           {tools}
         </div>
-        {banner && <div className="mt-3">{banner}</div>}
+        {banner && <div className="mt-3 [&>*]:rounded-xl">{banner}</div>}
       </div>
 
       <div className={cx("mt-3 flex items-start gap-3", embedded ? "mt-0 p-3" : "lg:min-h-0 lg:flex-1 lg:items-stretch")}>
         {panelBeside && (
-          <aside id="search-filters" aria-label="Filters" className="sticky top-3 w-[272px] shrink-0 self-stretch overflow-hidden rounded-xl border border-line bg-white">
+          <aside id="search-filters" aria-label="Filters" className="sticky top-3 w-[276px] shrink-0 self-stretch overflow-hidden rounded-2xl border border-line bg-white shadow-[0_1px_3px_rgb(16_40_28/0.06)]">
             <div className="flex h-full max-h-[calc(100vh-1.5rem)] flex-col">
-              <div className="flex items-center justify-between px-4 pt-3 pb-2">
-                <h2 className="text-[15px] font-semibold">Filters</h2>
+              <div className="flex items-center justify-between px-4 pt-4 pb-3">
+                <h2 className="text-[17px] font-bold tracking-[-0.01em]">Filters</h2>
                 {clearAll}
               </div>
               {activeFilters > 0 && (
@@ -219,14 +233,14 @@ export function SearchFrame({
         )}
 
         {/* The results fill the rest of the width and run to the bottom of the window; paging stays at their foot. */}
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-white">
+        <div className={cx("flex min-w-0 flex-1 flex-col overflow-hidden border border-line bg-white", embedded ? "rounded-xl" : "rounded-2xl shadow-[0_1px_3px_rgb(16_40_28/0.06)]")}>
           {!panelBeside && activeFilters > 0 && (
             <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
               {chipGroup}
               {clearAll}
             </div>
           )}
-          <div className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-4 py-1.5">
+          <div className="flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-4 py-2 sm:px-5">
             <p className="text-sm text-muted" aria-live="polite">
               {summary}
             </p>
@@ -262,13 +276,18 @@ export function SearchFrame({
           </div>
 
           {!problem && showPager && (
-            <nav aria-label="Pagination" className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line px-4 py-2 text-[13px]">
-              <span className="text-muted tabular-nums">{pagination.summary}</span>
+            <nav aria-label="Pagination" className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line px-4 py-2.5 text-[13px] sm:px-5">
+              <span className="text-[#4a524e] tabular-nums">{pagination.summary}</span>
               <span className="ms-auto flex items-center gap-3">
                 {perPage}
                 <span className="flex items-center gap-1.5">
-                <PageButton label="Previous" icon={ChevronLeft} nav={pagination.previous} />
-                <PageButton label="Next" icon={ChevronRight} nav={pagination.next} after />
+                  <PageButton label="Previous" icon={ChevronLeft} nav={pagination.previous} />
+                  {pagination.current !== undefined && (
+                    <span aria-hidden className="grid h-9 min-w-9 place-items-center rounded-xl bg-forest px-2 text-[13px] font-bold text-white tabular-nums">
+                      {pagination.current}
+                    </span>
+                  )}
+                  <PageButton label="Next" icon={ChevronRight} nav={pagination.next} after />
                 </span>
               </span>
             </nav>
@@ -306,7 +325,7 @@ function PageButton({ label, icon, nav, after = false }: { label: string; icon: 
       type="button"
       onClick={nav.onClick}
       disabled={!nav.enabled}
-      className="inline-flex h-8 items-center gap-1 rounded-lg border border-line bg-white px-2.5 text-[13px] font-semibold text-ink hover:border-line-strong disabled:cursor-not-allowed disabled:opacity-40"
+      className="inline-flex h-9 items-center gap-1 rounded-xl border border-line bg-white px-3 text-[13px] font-semibold text-ink shadow-[0_1px_2px_rgb(16_40_28/0.05)] hover:border-mint-line hover:bg-mint disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line disabled:hover:bg-white"
     >
       {!after && <Icon icon={icon} />}
       {label}

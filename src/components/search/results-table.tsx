@@ -58,7 +58,7 @@ export function ResultsTable<T>({
         <thead>
           <tr>
             {selection && (
-              <th scope="col" className={cx(stickyBox, "top-0 z-[3] border-b border-line bg-[#fafbfa] px-3 py-2 text-start")}>
+              <th scope="col" className={cx(stickyBox, "top-0 z-[3] border-b border-line bg-[#f6faf7] px-3 py-2.5 text-start")}>
                 <input
                   ref={headerBox}
                   type="checkbox"
@@ -76,9 +76,9 @@ export function ResultsTable<T>({
                 scope="col"
                 style={c.width ? { minWidth: c.width } : undefined}
                 className={cx(
-                  "sticky top-0 z-[2] border-b border-line bg-[#fafbfa] px-2.5 py-2 text-[12px] font-semibold whitespace-nowrap text-[#3c4340]",
+                  "sticky top-0 z-[2] border-b border-line bg-[#f6faf7] px-2.5 py-2.5 text-[12.5px] font-semibold whitespace-nowrap text-[#2f3633]",
                   c.align === "right" ? "text-end" : "text-start",
-                  i === 0 && cx(stickyName, "z-[3] border-e border-e-line"),
+                  i === 0 && cx(stickyName, "z-[3]"),
                 )}
               >
                 {c.header}
@@ -97,11 +97,11 @@ export function ResultsTable<T>({
             rows.map((row) => {
               const k = rowKey(row);
               const on = selection?.selected.has(k) ?? false;
-              const bg = on ? "bg-[#f2f8f4]" : "bg-white group-hover:bg-[#fafcfb]";
+              const bg = on ? "bg-[#ecf6f0]" : "bg-white group-hover:bg-mint";
               return (
                 <tr key={k} className={cx("group", loading && "opacity-60")}>
                   {selection && (
-                    <td className={cx(stickyBox, bg, "border-b border-line px-3 py-1.5 align-middle")}>
+                    <td className={cx(stickyBox, bg, "border-b border-[#edf0ee] px-3 py-1.5 align-middle transition-colors motion-reduce:transition-none")}>
                       <input
                         type="checkbox"
                         aria-label={selection.label(row)}
@@ -121,10 +121,10 @@ export function ResultsTable<T>({
                       key={c.key}
                       style={c.width ? { minWidth: c.width } : undefined}
                       className={cx(
-                        "h-10 border-b border-line px-2.5 py-1.5 align-middle",
+                        "h-12 border-b border-[#edf0ee] px-2.5 py-1.5 align-middle transition-colors motion-reduce:transition-none",
                         c.wrap ? "" : "max-w-60 truncate whitespace-nowrap",
                         c.align === "right" && "text-end tabular-nums",
-                        i === 0 ? cx(stickyName, bg, "border-e border-e-line") : bg,
+                        i === 0 ? cx(stickyName, bg) : bg,
                       )}
                     >
                       {c.render(row)}

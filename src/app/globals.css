@@ -14,6 +14,11 @@
   --color-brand-green: #00843d;
   --color-brand-green-hover: #006b31;
   --color-brand-green-tint: #e6f2ea;
+  /* Deep forest green for solid primary actions and the current page (white text 6.9:1). */
+  --color-forest: #0b6b3a;
+  --color-forest-hover: #08572f;
+  --color-mint: #f1f8f4;
+  --color-mint-line: #cfe6d8;
   --color-brand-red: #ff0000;
 
   --color-danger: #b42318;

@@ -21,7 +21,7 @@ const MARKS: Record<Exclude<HandleKey, "website">, { label: string; bg: string; 
 export function HandleMark({ k, size = 20 }: { k: HandleKey; size?: number }) {
   if (k === "website")
     return (
-      <span className="grid place-items-center rounded-[5px] bg-[#e7ebe9] text-[#36443d]" style={{ width: size, height: size }}>
+      <span className="grid place-items-center rounded-full border border-[#c9d1cd] bg-white text-[#2f3633]" style={{ width: size, height: size }}>
         <Icon icon={Globe} size={Math.round(size * 0.68)} />
       </span>
     );

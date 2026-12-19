@@ -16,10 +16,14 @@ import { BOUNDED_SORT_MAX, SORTS } from "@/lib/search/sorts";
 import { PAGE_SIZES } from "@/lib/search/url-state";
 
 export type SearchProduct = "people" | "companies" | "local";
-export const toolClass = "inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border border-line-strong bg-white px-3 text-[13.5px] font-semibold text-ink hover:border-[#9aa39f] focus-visible:outline-2 focus-visible:outline-brand-green";
+const toolBase = "inline-flex h-10 shrink-0 items-center gap-2 rounded-xl border px-3.5 text-[13.5px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-green motion-reduce:transition-none";
+/** A toolbar button: white with a soft lift, mint on hover. */
+export const toolClass = `${toolBase} border-line bg-white text-ink shadow-[0_1px_2px_rgb(16_40_28/0.06)] hover:border-mint-line hover:bg-mint`;
+/** The solid forest-green look for the toolbar's main action (Habibi) and an open filter panel. */
+export const toolPrimary = `${toolBase} border-forest bg-forest text-white shadow-[0_6px_16px_-10px_rgb(11_107_58/0.9)] hover:border-forest-hover hover:bg-forest-hover`;
 
 /** A button with a panel under it. Esc or a click outside closes it; focus returns to the button on Esc. */
-function Popover({ label, button, className, panelClass, children, align = "start", onOpen }: { label: string; button: React.ReactNode; className?: string; panelClass?: string; children: (close: () => void) => React.ReactNode; align?: "start" | "end"; onOpen?: () => void }) {
+function Popover({ label, button, primary = false, panelClass, children, align = "start", onOpen }: { label: string; button: React.ReactNode; primary?: boolean; panelClass?: string; children: (close: () => void) => React.ReactNode; align?: "start" | "end"; onOpen?: () => void }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
@@ -45,7 +49,7 @@ function Popover({ label, button, className, panelClass, children, align = "star
       <button ref={btn} type="button" aria-expanded={open} aria-controls={id} onClick={() => {
           if (!open) onOpen?.();
           setOpen(!open);
-        }} className={cx(toolClass, className)} aria-label={label}>
+        }} className={primary ? toolPrimary : toolClass}>
         {button}
       </button>
       {open && (
@@ -195,11 +199,11 @@ export function HabibiResearch({ workspaceId, product, params, onApply }: { work
   return (
     <Popover
       label="Research with Habibi"
-      className="border-[#8cc5a3] bg-[#f2f8f4] text-[#0b5d2e] hover:border-brand-green"
+      primary
       panelClass="w-[min(26rem,calc(100vw-2rem))] border-[#8cc5a3] p-3"
       button={
         <>
-          <Icon icon={Sparkles} className="h-4 w-4 text-brand-green" />
+          <Icon icon={Sparkles} className="h-4 w-4" />
           <span className="max-sm:sr-only">Research with Habibi</span>
         </>
       }

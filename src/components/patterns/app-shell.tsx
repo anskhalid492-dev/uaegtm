@@ -44,7 +44,7 @@ export function AppShell({ sidebar, brand, topBarEnd, children }: { sidebar: Rea
         <div className="flex min-h-full flex-col gap-5">{sidebar}</div>
       </Drawer>
       <div className="flex min-w-0 flex-1 flex-col">
-        {topBarEnd && <div className="hidden h-14 shrink-0 items-center justify-end px-10 lg:flex">{topBarEnd}</div>}
+        {topBarEnd && <div className="relative z-10 hidden h-14 shrink-0 items-center justify-end px-10 lg:flex">{topBarEnd}</div>}
         <main className="min-w-0 flex-1 px-4 py-6 sm:px-5 sm:py-8 lg:px-10 lg:pt-0">{children}</main>
       </div>
     </div>

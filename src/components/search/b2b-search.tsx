@@ -12,9 +12,10 @@ import { useEffect, useMemo, useState } from "react";
 import { BulkBar } from "@/components/app/bulk-bar";
 import { ExportButton } from "@/components/b2b/export";
 import { AddToList, type ListOption } from "@/components/lists/list-controls";
-import { FilterChip, Icon, Notice } from "@/components/ui";
+import { cx, FilterChip, Icon, Notice } from "@/components/ui";
 import { BulkReveal, FieldReveal, RowReveal, useContactValues } from "@/components/b2b/reveal";
 import { Handles, type HandleKey } from "./handles";
+import { IndustryPill, Monogram, Place } from "./cells";
 import { publishSelection } from "./selection-store";
 import { AvailabilityIcons, COMPANY_AVAILABILITY } from "./availability";
 import { ResultCard, ResultCards } from "./result-cards";
@@ -344,6 +345,7 @@ export function B2BSearch({
   const seniority = (v: string | null) => (v ? (SENIORITY.find((o) => o.id === v)?.label ?? v) : "—");
   const fn = (v: string | null) => (v ? (FUNCTIONS.find((o) => o.id === v)?.label ?? v) : "—");
   const location = (emirate: string | null, c: string | null) => emirateName(emirate) ?? (c ? country(c) : "—");
+  const place = (emirate: string | null, c: string | null) => <Place emirate={emirateName(emirate)} countryCode={c} countryName={c ? country(c) : null} />;
   const canReveal = access.reveals && can.reveal;
 
   const items = s.page?.items ?? [];
@@ -429,7 +431,7 @@ export function B2BSearch({
     { key: "title", header: "Job title", width: "12rem", render: (h) => <Cell title={h.title}>{h.title ?? "—"}</Cell> },
     { key: "company", header: "Company", width: "11rem", render: (h) => companyLink(h.companyId, h.companyName) },
     { key: "headcount", header: "Headcount", align: "right", render: (h) => (h.companyEmployees !== null ? h.companyEmployees.toLocaleString("en-US") : "—") },
-    { key: "location", header: "Location", render: (h) => location(h.emirate, h.country) },
+    { key: "location", header: "Location", width: "8rem", render: (h) => place(h.emirate, h.country) },
     ...(shown.has("seniority") ? [{ key: "seniority", header: "Seniority", render: (h: PersonHit) => seniority(h.seniority) }] : []),
     ...(shown.has("function") ? [{ key: "function", header: "Job function", render: (h: PersonHit) => fn(h.function) }] : []),
     ...(shown.has("department") ? [{ key: "department", header: "Department", render: (h: PersonHit) => <Cell title={h.department}>{h.department ?? "—"}</Cell> }] : []),
@@ -470,20 +472,23 @@ export function B2BSearch({
       "0"
     );
   const companyNameCell = (h: CompanyHit) => (
-    <span className="block min-w-0">
-      {nameLink(`/app/companies/${h.id}`, h.name, h.id)}
-      {h.domain && <span className="block truncate text-[11.5px] text-muted">{h.domain}</span>}
+    <span className="flex min-w-0 items-center gap-2.5">
+      <Monogram name={h.name} />
+      <span className="block min-w-0">
+        {nameLink(`/app/companies/${h.id}`, h.name, h.id)}
+        {h.domain && <span className="block truncate text-[12px] text-muted">{h.domain}</span>}
+      </span>
     </span>
   );
   const companyColumns: ResultColumn<CompanyHit>[] = [
-    { key: "name", header: "Company", width: "13rem", render: companyNameCell },
-    { key: "industry", header: "Industry", width: "9rem", render: (h) => <Cell title={h.industry ? capital(h.industry) : null}>{h.industry ? capital(h.industry) : "—"}</Cell> },
+    { key: "name", header: "Company", width: "14rem", render: companyNameCell },
+    { key: "industry", header: "Industry", width: "9rem", render: (h) => (h.industry ? <IndustryPill label={capital(h.industry)} /> : <span className="text-muted">—</span>) },
     { key: "employees", header: "Employees", align: "right", render: (h) => (h.employees !== null ? h.employees.toLocaleString("en-US") : "—") },
     ...(shown.has("size") ? [{ key: "size", header: "Size", render: (h: CompanyHit) => size(h.sizeBand) }] : []),
     ...(shown.has("founded") ? [{ key: "founded", header: "Founded", align: "right" as const, render: (h: CompanyHit) => (h.foundedYear !== null ? String(h.foundedYear) : "—") }] : []),
     ...(shown.has("revenue") ? [{ key: "revenue", header: "Annual revenue", align: "right" as const, render: (h: CompanyHit) => (h.annualRevenue !== null ? h.annualRevenue.toLocaleString("en-US") : "—") }] : []),
     ...(shown.has("type") ? [{ key: "type", header: "Company type", render: (h: CompanyHit) => <Cell title={h.companyType}>{h.companyType ? capital(h.companyType) : "—"}</Cell> }] : []),
-    { key: "hq", header: "Headquarters", render: (h) => location(h.hqEmirate, h.hqCountry) },
+    { key: "hq", header: "Headquarters", width: "9rem", render: (h) => place(h.hqEmirate, h.hqCountry) },
     { key: "people", header: "People", align: "right", render: peopleAt },
     { key: "email", header: "Email", render: (h) => fieldCell(h.id, "email", `general email of ${h.name}`, h.flags.includes("generic_email")) },
     { key: "phone", header: "Phone", render: (h) => fieldCell(h.id, "phone", `main phone of ${h.name}`, h.flags.includes("phone")) },
@@ -592,10 +597,9 @@ export function B2BSearch({
           "Searching…"
         ) : s.counts ? (
           <>
-            <strong className="text-[15px] font-semibold text-ink tabular-nums">{countLabel(s.counts.total)}</strong>{" "}
-            {s.counts.total.kind === "exact" && s.counts.total.value === 1 ? (people ? "person" : "company") : noun}
-            {" "}
-            <span className="ms-1 text-xs">{s.counts.total.kind === "exact" ? "exact count" : "approximate count"}</span>
+            <strong className="text-[18px] font-bold tracking-[-0.01em] text-ink tabular-nums">{countLabel(s.counts.total)}</strong>{" "}
+            <span className="text-[15px] font-semibold text-ink">{s.counts.total.kind === "exact" && s.counts.total.value === 1 ? (people ? "person" : "company") : noun}</span>{" "}
+            <span className={cx("ms-1.5 inline-block rounded-full px-2 py-0.5 align-[2px] text-[11.5px] font-semibold", s.counts.total.kind === "exact" ? "bg-[#e3f1e8] text-[#0b5d2e]" : "bg-warn-tint text-warn")}>{s.counts.total.kind === "exact" ? "exact count" : "approximate count"}</span>
           </>
         ) : s.countsProblem ? (
           "Counts are busy right now; the results below are complete."
@@ -653,6 +657,7 @@ export function B2BSearch({
       }
       pagination={{
         summary: pageSummary(range, s.pageNumber, pages),
+        current: s.page ? s.pageNumber : undefined,
         previous: { enabled: s.hasPrevious && !s.loading, onClick: s.previous },
         next: { enabled: s.hasNext && !s.loading, onClick: s.next },
       }}

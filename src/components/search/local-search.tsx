@@ -354,6 +354,7 @@ export function LocalSearch({
       }
       pagination={{
         summary: pageSummary(range, s.pageNumber, pages),
+        current: s.page ? s.pageNumber : undefined,
         previous: { enabled: s.hasPrevious && !s.loading, onClick: s.previous },
         next: { enabled: s.hasNext && !s.loading, onClick: s.next },
       }}
