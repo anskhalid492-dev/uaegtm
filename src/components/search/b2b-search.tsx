@@ -8,13 +8,14 @@
 import { AtSign, Briefcase, Building2, CalendarDays, CircleCheck, Gauge, Globe, Landmark, Mail, MapPin, Network, Phone, Tag, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { BulkBar } from "@/components/app/bulk-bar";
 import { ExportButton } from "@/components/b2b/export";
 import { AddToList, type ListOption } from "@/components/lists/list-controls";
 import { FilterChip, Icon, Notice } from "@/components/ui";
 import { BulkReveal, FieldReveal, RowReveal, useContactValues } from "@/components/b2b/reveal";
 import { Handles, type HandleKey } from "./handles";
+import { publishSelection } from "./selection-store";
 import { AvailabilityIcons, COMPANY_AVAILABILITY } from "./availability";
 import { ResultCard, ResultCards } from "./result-cards";
 import { Cell, ResultsTable, type ResultColumn } from "./results-table";
@@ -241,6 +242,7 @@ export function B2BSearch({
 
   // Selection belongs to the page on screen: a new page or a new search clears it.
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  useEffect(() => publishSelection([...selected].map((id) => `b2b:${id}`)), [selected]);
   const [notice, setNotice] = useState<string | null>(null);
   const toggleOne = (id: string, on: boolean) => {
     const next = new Set(selected);

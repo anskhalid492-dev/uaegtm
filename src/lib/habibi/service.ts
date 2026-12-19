@@ -8,12 +8,15 @@ import { decryptKey, getAiSettings, type AiSettings } from "@/lib/ai/settings";
 import type { Db } from "@/lib/db/types";
 import type { PrivacyKeyEnv } from "@/lib/privacy/keys";
 import { currentParams, MAX_MESSAGE, MAX_TURNS, PRODUCTS, responseSchema, systemPrompt, userPrompt, validate, type Interpretation, type Product, type Turn, type Vocabulary } from "./interpret";
+import { analyzeList, compare, explainSearch, exportPrep, gaps, lookalike, proposeAdd, proposeCreate, proposeRename, research, showLists, type Card, type ToolCtx } from "./tools";
 
 export type CounterKv = { get(key: string): Promise<string | null>; put(key: string, value: string, opts?: { expirationTtl?: number }): Promise<void> };
 
-export type HabibiRequest = { workspaceId: string; message: string; product: Product | null; params: string; turns: Turn[] };
+export type HabibiRequest = { workspaceId: string; message: string; product: Product | null; params: string; turns: Turn[]; selected: string[] };
+/** What the browser gets: the reply, the filters to apply (when `apply`), and cards built from real data. */
+export type HabibiAnswer = { action: Interpretation["action"]; apply: boolean; product: Product; reply: string; params: string; ignored: string[]; cards: Card[] };
 export type HabibiOutcome =
-  | { ok: true; result: Interpretation; cached: boolean }
+  | { ok: true; result: Interpretation; cached: boolean; answer?: HabibiAnswer }
   | { ok: false; status: number; error: "invalid" | "not_configured" | "limit_user" | "limit_workspace" | "busy" | AiFailure; message: string };
 
 const MESSAGES: Record<AiFailure, string> = {
@@ -41,7 +44,9 @@ export function parseRequest(body: unknown): HabibiRequest | null {
         .slice(-MAX_TURNS)
         .map((t) => ({ role: t.role, text: t.text.slice(0, MAX_MESSAGE) }))
     : [];
-  return { workspaceId: b.workspaceId, message, product, params: currentParams(product, params), turns };
+  // Selected records on the customer's screen (only ids; used to propose "add to list" and to count an export).
+  const selected = Array.isArray(b.selected) ? [...new Set(b.selected.filter((r): r is string => typeof r === "string" && /^(b2b:(ct|co)_|local:loc_)[a-z0-9]{6,40}$/.test(r)))].slice(0, 500) : [];
+  return { workspaceId: b.workspaceId, message, product, params: currentParams(product, params), turns, selected };
 }
 
 /** Calendar day in the UAE (Asia/Dubai, UTC+4, no daylight saving). */
@@ -74,7 +79,46 @@ export type HabibiDeps = {
   timeoutMs?: number;
   now?: () => number;
   settings?: AiSettings;
+  /** The server-side tools, under this customer's session and workspace (C-79). Absent = filters only. */
+  tools?: () => Promise<ToolCtx>;
 };
+
+/**
+ * Runs the task the customer asked for with the server's own tools, and writes the answer from their
+ * results (never from the model's wording). Filters change only for a search, a lookalike, a
+ * comparison or a gaps report; research, lists and exports leave the search as it is.
+ */
+export async function runTask(r: Interpretation, req: HabibiRequest, ctx: ToolCtx): Promise<HabibiAnswer> {
+  const base = { action: r.action, product: r.product, params: r.params, ignored: r.ignored };
+  const keep = { ...base, apply: false, product: req.product ?? r.product, params: req.params };
+  if (r.action !== "search" && r.task === "none") return { ...keep, reply: r.reply, cards: [] };
+  switch (r.task) {
+    case "lookalike": {
+      const a = await lookalike(ctx, r.target);
+      return a.params ? { ...base, apply: true, product: "companies", params: a.params, reply: a.reply, cards: a.cards } : { ...keep, reply: a.reply, cards: a.cards };
+    }
+    case "research":
+      return { ...keep, ...(await research(ctx, r.target)) };
+    case "list_analyze":
+      return { ...keep, ...(await analyzeList(ctx, r.target)) };
+    case "list_show":
+      return { ...keep, ...(await showLists(ctx)) };
+    case "list_create":
+      return { ...keep, ...(await proposeCreate(ctx, r.newName || r.target, r.product)) };
+    case "list_rename":
+      return { ...keep, ...(await proposeRename(ctx, r.target, r.newName)) };
+    case "list_add_selected":
+      return { ...keep, ...(await proposeAdd(ctx, r.target, req.selected)) };
+    case "export_prep":
+      return { ...keep, ...(await exportPrep(ctx, r.product, r.params, req.selected, r.target)) };
+    case "compare":
+      return { ...base, apply: true, ...(await compare(ctx, r.product, r.params, r.compareParams)) };
+    case "gaps":
+      return { ...base, apply: true, ...(await gaps(ctx, r.product, r.params, r.fields)) };
+    default:
+      return { ...base, apply: true, ...(await explainSearch(ctx, r.product, r.params, r.ignored)) };
+  }
+}
 
 export async function interpret(req: HabibiRequest, d: HabibiDeps): Promise<HabibiOutcome> {
   const now = d.now?.() ?? Date.now();
@@ -90,7 +134,7 @@ export async function interpret(req: HabibiRequest, d: HabibiDeps): Promise<Habi
   const user = userPrompt({ product: req.product, params: req.params }, req.turns, req.message);
   const key = await digest(`${provider}|${cfg.model}|${system}|${user}`);
   const hit = cache.get(key);
-  if (hit && now - hit.at < CACHE_MS) return { ok: true, result: hit.result, cached: true };
+  if (hit && now - hit.at < CACHE_MS) return finish(hit.result, true);
 
   const recent = (bursts.get(d.userId) ?? []).filter((t) => now - t < BURST.windowMs);
   if (recent.length >= BURST.max) return { ok: false, status: 429, error: "busy", message: "That's a lot of messages at once. Wait a few seconds and try again." };
@@ -116,5 +160,15 @@ export async function interpret(req: HabibiRequest, d: HabibiDeps): Promise<Habi
   if (!result) return { ok: false, status: 422, error: "malformed", message: MESSAGES.malformed };
   if (cache.size > 500) cache.clear();
   cache.set(key, { at: now, result });
-  return { ok: true, result, cached: false };
+  return finish(result, false);
+
+  // The tools run on every answer (cached or not): their data can change between two identical questions.
+  async function finish(result: Interpretation, cached: boolean): Promise<HabibiOutcome> {
+    if (!d.tools) return { ok: true, result, cached };
+    try {
+      return { ok: true, result, cached, answer: await runTask(result, req, await d.tools()) };
+    } catch {
+      return { ok: false, status: 503, error: "unavailable", message: "Habibi understood you, but UAEGTM's data couldn't be read just now. Try again in a moment." };
+    }
+  }
 }

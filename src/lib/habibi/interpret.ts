@@ -30,6 +30,14 @@ const PRODUCT_FACETS: Record<Product, readonly Facet[]> = {
 const PRODUCT_FLAGS: Record<Product, readonly string[]> = { people: PEOPLE_FLAGS, companies: COMPANY_FLAGS, local: LOCAL_FLAGS };
 const ALL_FLAGS = [...new Set([...PEOPLE_FLAGS, ...COMPANY_FLAGS, ...LOCAL_FLAGS])];
 
+/**
+ * What else the customer asked for, beyond filters (C-79). The model only names the task and its
+ * arguments (a company or list name as the customer typed it); the server runs the task with its own
+ * validated tools, on its own data, under the customer's permissions (src/lib/habibi/tools.ts).
+ */
+export const TASKS = ["none", "lookalike", "research", "list_analyze", "list_create", "list_rename", "list_add_selected", "list_show", "compare", "gaps", "export_prep"] as const;
+export type Task = (typeof TASKS)[number];
+
 export const MAX_MESSAGE = 500;
 export const MAX_TURNS = 6;
 const MAX_VALUES = 12;
@@ -48,6 +56,14 @@ export type Proposal = {
   founded_min: number | null;
   founded_max: number | null;
   unsupported: string[];
+  task: Task;
+  target: string;
+  new_name: string;
+  titles: string[];
+  compare_include: Record<Facet, string[]>;
+  compare_employees_min: number | null;
+  compare_employees_max: number | null;
+  fields: string[];
 };
 
 // ---------- what the provider must answer with ----------
@@ -73,8 +89,16 @@ export function responseSchema(): Record<string, unknown> {
       founded_min: nullableInt,
       founded_max: nullableInt,
       unsupported: strArr(),
+      task: { type: "string", enum: [...TASKS] },
+      target: { type: "string" },
+      new_name: { type: "string" },
+      titles: strArr(),
+      compare_include: facetObj(),
+      compare_employees_min: nullableInt,
+      compare_employees_max: nullableInt,
+      fields: strArr(),
     },
-    required: ["action", "product", "reply", "keywords", "include", "exclude", "has", "employees_min", "employees_max", "founded_min", "founded_max", "unsupported"],
+    required: ["action", "product", "reply", "keywords", "include", "exclude", "has", "employees_min", "employees_max", "founded_min", "founded_max", "unsupported", "task", "target", "new_name", "titles", "compare_include", "compare_employees_min", "compare_employees_max", "fields"],
     additionalProperties: false,
   };
 }
@@ -86,7 +110,7 @@ export function systemPrompt(v: Vocabulary): string {
     "You are Habibi, the search assistant of UAEGTM, a UAE B2B data platform. You turn a user's request into filters for one of three existing searches. You never see or invent records, counts, names, emails or phone numbers. Reply in plain, friendly English, in one or two short sentences, and never claim how many results there are.",
     "Return the COMPLETE filter state after the user's latest message: keep earlier filters unless the user changes or removes them; start fresh only when they ask for something unrelated.",
     "Searches:",
-    "- people: decision-makers. Filters: keywords (matched against the person's name and job title; EVERY word must match, so use at most one title phrase, e.g. 'marketing manager'), seniority, function, emirate, industry (of their company), size (company size band), has.",
+    "- people: decision-makers. Filters: titles (job titles, ANY of up to 5 short phrases, e.g. ['cfo','chief financial officer']; use for specific roles like CFO or marketing director), keywords (name or job title, every word must match; prefer titles), seniority, function, emirate, industry (of their company), size (company size band), employees_min/max (their company's exact headcount), has.",
     "- companies: Filters: keywords (company name or domain), emirate (headquarters), industry, size, employees_min/max, founded_min/max (year), has.",
     "- local: local businesses (shops, restaurants, gyms, clinics…). Filters: keywords (name or category), emirate, category, has.",
     `Allowed seniority ids: ${ids(SENIORITY)}.`,
@@ -97,6 +121,7 @@ export function systemPrompt(v: Vocabulary): string {
     `Allowed local category ids: ${v.categories.length ? ids(v.categories) : "none available"}.`,
     `Allowed has values: people: ${PEOPLE_FLAGS.join(", ")}; companies: ${COMPANY_FLAGS.join(", ")}; local: ${LOCAL_FLAGS.join(", ")}.`,
     "Rules: use only the ids and values listed above; leave a list empty rather than guess. Prefer seniority/function over keywords for roles (CEO, founder, managing director = c_suite or founder/owner; several different titles = seniority and function, not keywords). 'IT' means function information_technology for people, and the closest allowed industry for companies. Use include for wanted values and exclude for 'not'/'except'. Put anything you cannot express with these filters in unsupported (short phrases) and say so in reply, suggesting the closest thing you can do.",
+    "task: what else the user wants, besides filters (default none). lookalike = companies similar to a named company (target = that name as typed; set product companies, leave filters empty: the server builds them from the company's record). research = a summary of a named company (target = name). list_analyze = analyse one of the user's saved lists (target = list name as typed, or empty for 'this list'). list_create = create a list (new_name). list_rename = rename a list (target = current name, new_name). list_add_selected = add the records the user selected to a list (target = list name). list_show = show the user's lists. compare = compare the current/requested segment (the filters) with a second one: compare_include holds ONLY the facets that differ in the second segment (e.g. emirate ['AE-AZ']), compare_employees_* a different headcount range. gaps = what data is missing or can't be filtered; fields = the fields asked about in a few words (e.g. 'revenue', 'verified email', 'website'). export_prep = the user wants to export or download. For any task other than none, keep the current filters unless the user changes them, and keep reply short: the server writes the answer from real data. Never invent names, numbers or company facts.",
     "action: search when the filters express the request; clarify when it is too vague to search (ask one short question, keep the current filters); unsupported when nothing in it can be searched (explain and suggest an alternative). The search cannot sort by anything but name and cannot search by revenue in words, technologies, funding, hiring or news.",
   ].join("\n");
 }
@@ -120,6 +145,13 @@ export type Interpretation = {
   params: string;
   /** Things the user asked for that weren't applied (unsupported, or values the search doesn't accept). */
   ignored: string[];
+  task: Task;
+  /** A company or list name exactly as the customer typed it (resolved by the server, never trusted). */
+  target: string;
+  newName: string;
+  fields: string[];
+  /** compare: the second segment's URL query (the first one's filters with the differences applied). */
+  compareParams: string;
 };
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -147,6 +179,9 @@ export function validate(raw: unknown, v: Vocabulary): Interpretation | null {
   if (!has || !unsupported) return null;
   const p = product as Product;
   const ignored = unsupported.map((u) => cleanText(u, 80)).filter(Boolean);
+  const task: Task = TASKS.includes(raw.task as Task) ? (raw.task as Task) : "none";
+  const titles = strs(raw.titles) ?? [];
+  const fieldsAsked = (strs(raw.fields) ?? []).map((f) => cleanText(f, 40)).filter(Boolean).slice(0, 8);
 
   const allowed: Record<Facet, Map<string, string>> = {
     seniority: new Map(SENIORITY.map((o) => [o.id, o.label])),
@@ -159,21 +194,29 @@ export function validate(raw: unknown, v: Vocabulary): Interpretation | null {
   const params = new URLSearchParams();
   const keywords = cleanText(raw.keywords, 80).replace(/[^\p{L}\p{N}\s.&'-]/gu, "").trim();
   if (keywords) params.set("q", keywords);
+  const titleList = [...new Set(titles.map((t) => cleanText(t, 60).replace(/[^\p{L}\p{N}\s.&'-]/gu, "").trim().toLowerCase()).filter(Boolean))].slice(0, 5);
+  if (titleList.length) {
+    if (p === "people") params.set("title", titleList.join(","));
+    else ignored.push("job titles (people only)");
+  }
 
+  const keepFor = (f: Facet, vals: string[], note = true) => {
+    const used = PRODUCT_FACETS[p].includes(f);
+    const out: string[] = [];
+    for (const val of vals.slice(0, MAX_VALUES)) {
+      if (!used) {
+        if (note) ignored.push(`${f} filter (not available for ${p === "local" ? "local businesses" : p})`);
+      } else if (!allowed[f].has(val)) {
+        if (note) ignored.push(`${f} "${cleanText(val, 40)}"`);
+      } else if (!out.includes(val)) out.push(val);
+    }
+    return out;
+  };
   for (const f of FACETS) {
     const inc = strs(raw.include[f]);
     const exc = strs(raw.exclude[f]);
     if (!inc || !exc) return null;
-    const used = PRODUCT_FACETS[p].includes(f);
-    const keep = (vals: string[]) => {
-      const out: string[] = [];
-      for (const val of vals.slice(0, MAX_VALUES)) {
-        if (!used) ignored.push(`${f} filter (not available for ${p === "local" ? "local businesses" : p})`);
-        else if (!allowed[f].has(val)) ignored.push(`${f} "${cleanText(val, 40)}"`);
-        else if (!out.includes(val)) out.push(val);
-      }
-      return out;
-    };
+    const keep = (vals: string[]) => keepFor(f, vals);
     const i = keep(inc);
     const e = keep(exc).filter((x) => !i.includes(x));
     if (i.length) params.set(f, i.join(","));
@@ -192,7 +235,7 @@ export function validate(raw: unknown, v: Vocabulary): Interpretation | null {
     const ok = (x: unknown) => x === null || (typeof x === "number" && Number.isInteger(x) && x >= limits[0] && x <= limits[1]);
     if (!ok(lo) || !ok(hi)) return void ignored.push(`${key} range`);
     if (lo === null && hi === null) return;
-    if (p !== "companies") return void ignored.push(`${key} range (companies only)`);
+    if (p === "local" || (key === "founded" && p !== "companies")) return void ignored.push(`${key} range (${key === "founded" ? "companies" : "people and companies"} only)`);
     let [a, b] = [lo as number | null, hi as number | null];
     if (a !== null && b !== null && a > b) [a, b] = [b, a];
     params.set(key, `${a ?? ""}-${b ?? ""}`);
@@ -200,8 +243,42 @@ export function validate(raw: unknown, v: Vocabulary): Interpretation | null {
   range("employees", raw.employees_min, raw.employees_max, [0, 10_000_000]);
   range("founded", raw.founded_min, raw.founded_max, [1800, new Date().getUTCFullYear()]);
 
+  // compare: segment B = segment A with the facets that differ replaced (validated the same way).
+  let compareParams = "";
+  if (task === "compare") {
+    const b = new URLSearchParams(params);
+    const ci = isObj(raw.compare_include) ? raw.compare_include : {};
+    let changed = false;
+    for (const f of FACETS) {
+      const vals = keepFor(f, strs(ci[f]) ?? [], false);
+      if (vals.length) {
+        b.set(f, vals.join(","));
+        b.delete(`${f}_not`);
+        changed = true;
+      }
+    }
+    const ok = (x: unknown) => x === null || x === undefined || (typeof x === "number" && Number.isInteger(x) && x >= 0 && x <= 10_000_000);
+    const lo = raw.compare_employees_min, hi = raw.compare_employees_max;
+    if (p !== "local" && ok(lo) && ok(hi) && (typeof lo === "number" || typeof hi === "number")) {
+      b.set("employees", `${typeof lo === "number" ? lo : ""}-${typeof hi === "number" ? hi : ""}`);
+      changed = true;
+    }
+    compareParams = changed ? b.toString() : "";
+  }
+
   const reply = cleanText(raw.reply, 400) || (action === "search" ? "Here's what I found." : "Could you tell me a bit more?");
-  return { action, product: p, reply, params: action === "unsupported" ? "" : params.toString(), ignored: [...new Set(ignored)].slice(0, 10) };
+  return {
+    action,
+    product: p,
+    reply,
+    params: action === "unsupported" ? "" : params.toString(),
+    ignored: [...new Set(ignored)].slice(0, 10),
+    task: action === "unsupported" ? "none" : task,
+    target: typeof raw.target === "string" ? cleanText(raw.target, 80) : "",
+    newName: typeof raw.new_name === "string" ? cleanText(raw.new_name, 80) : "",
+    fields: fieldsAsked,
+    compareParams,
+  };
 }
 
 /** The current filters, reduced to what the given search reads (anything else in the URL is dropped). */
@@ -218,6 +295,12 @@ export function currentParams(product: Product | null, raw: string): string {
     }
   const has = list(p.get("has")).filter((h) => PRODUCT_FLAGS[product].includes(h));
   if (has.length) out.set("has", has.join(","));
+  if (product === "people") {
+    const titles = list(p.get("title")).slice(0, 5);
+    if (titles.length) out.set("title", titles.join(","));
+    const r = parseRange(p.get("employees"));
+    if (r) out.set("employees", `${r.min ?? ""}-${r.max ?? ""}`);
+  }
   if (product === "companies")
     for (const k of ["employees", "founded"]) {
       const r = parseRange(p.get(k));

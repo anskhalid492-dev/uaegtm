@@ -12,6 +12,8 @@ import { useState } from "react";
 import { B2BSearch } from "@/components/search/b2b-search";
 import { LocalSearch } from "@/components/search/local-search";
 import { Button, cx, Icon, Notice, Spinner } from "@/components/ui";
+import { currentSelection } from "@/components/search/selection-store";
+import { HabibiCard } from "./cards";
 import { saveConversation, useConversation, type Message, type Product } from "./store";
 
 type Option = { id: string; label: string };
@@ -108,15 +110,20 @@ export function Habibi(props: HabibiProps) {
           message: switching ? `${message} (search ${pinned === "local" ? "local businesses" : pinned})` : message,
           product: pinned ?? product,
           params: switching ? "" : current,
+          // Only the words of the conversation: never the cards, which hold UAEGTM's data.
           turns: before.filter((m) => !m.tone).map((m) => ({ role: m.role, text: m.text })),
+          // Ids of the records ticked on screen, for "add the selected…" and export preparation.
+          selected: currentSelection(),
         }),
       });
-      const data = (await res.json().catch(() => ({}))) as { action?: string; product?: Product; reply?: string; params?: string; ignored?: string[]; message?: string };
+      const data = (await res.json().catch(() => ({}))) as { action?: string; apply?: boolean; product?: Product; reply?: string; params?: string; ignored?: string[]; cards?: Message["cards"]; message?: string };
       if (!res.ok || !data.product) reply = { id: id(), role: "habibi", tone: "error", text: data.message ?? "Habibi couldn't answer just now. Try again, or use the search pages." };
       else {
-        reply = { id: id(), role: "habibi", text: data.reply ?? "", ignored: data.ignored?.length ? data.ignored : undefined };
-        // Only a search changes the filters; a question back or an unsupported request leaves them as they are.
-        if (data.action === "search") next = { product: data.product, params: data.params ?? "" };
+        const cardsShowIgnored = data.cards?.some((c) => c.kind === "applied");
+        reply = { id: id(), role: "habibi", text: data.reply ?? "", ignored: data.ignored?.length && !cardsShowIgnored ? data.ignored : undefined, cards: data.cards?.length ? data.cards : undefined };
+        // Filters change only when the server says so (a search, lookalike, comparison or gaps
+        // report); research, lists and export preparation leave the current search as it is.
+        if (data.apply ?? data.action === "search") next = { product: data.product, params: data.params ?? "" };
       }
     } catch {
       reply = { id: id(), role: "habibi", tone: "error", text: "You seem to be offline. Your filters are unchanged; try again when you're connected." };
@@ -126,6 +133,13 @@ export function Habibi(props: HabibiProps) {
     if (next) router.replace(next.params ? `${pathname}?${next.params}` : pathname, { scroll: false });
     document.getElementById("habibi-input")?.focus();
   }
+
+  /** A suggestion or segment the customer clicked: apply it and note it in the conversation. */
+  function apply(to: Product, next: string, note: string) {
+    saveConversation(workspaceId, { product: to, messages: [...convo.messages, { id: id(), role: "habibi", tone: "note", text: note }] });
+    router.replace(next ? `${pathname}?${next}` : pathname, { scroll: false });
+  }
+  const cardActions = { workspaceId, apply, send: (m: string) => void send(m), busy };
 
   function reset() {
     saveConversation(workspaceId, { product: null, messages: [] });
@@ -271,7 +285,7 @@ export function Habibi(props: HabibiProps) {
                   </p>
                 </li>
               ) : (
-                <li key={m.id} className="flex max-w-[85%] gap-3">
+                <li key={m.id} className={cx("flex gap-3", m.cards ? "max-w-[min(100%,46rem)]" : "max-w-[85%]")}>
                   <img src="/home/habibi-hero.webp" alt="" aria-hidden width={378} height={630} className="h-8 w-8 shrink-0 rounded-full border border-line bg-brand-green-tint object-cover object-[50%_8%]" />
                   <div className="min-w-0 text-[15px] leading-6">
                     <span className="sr-only">Habibi: </span>
@@ -279,8 +293,15 @@ export function Habibi(props: HabibiProps) {
                       <Notice tone="warn">{m.text}</Notice>
                     ) : (
                       <>
-                        <p>{m.text}</p>
+                        <p className={m.tone === "note" ? "text-sm text-muted" : undefined}>{m.text}</p>
                         {m.ignored && <p className="mt-1 text-xs text-muted">Not applied: {m.ignored.join("; ")}.</p>}
+                        {m.cards && (
+                          <div className="mt-2.5 space-y-2.5">
+                            {m.cards.map((c, i) => (
+                              <HabibiCard key={i} card={c} a={cardActions} />
+                            ))}
+                          </div>
+                        )}
                       </>
                     )}
                   </div>

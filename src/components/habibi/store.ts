@@ -4,9 +4,10 @@
 // survives moving between pages but ends with the tab. Never sent anywhere to be stored. Browser
 // storage can be unavailable or throw, so every access is guarded.
 import { useSyncExternalStore } from "react";
+import type { Card } from "@/lib/habibi/tools";
 
 export type Product = "people" | "companies" | "local";
-export type Message = { id: string; role: "user" | "habibi"; text: string; ignored?: string[]; tone?: "error" | "note" };
+export type Message = { id: string; role: "user" | "habibi"; text: string; ignored?: string[]; tone?: "error" | "note"; cards?: Card[] };
 export type Conversation = { product: Product | null; messages: Message[] };
 
 const EMPTY: Conversation = { product: null, messages: [] };

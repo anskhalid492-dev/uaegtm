@@ -6,12 +6,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { BulkBar } from "@/components/app/bulk-bar";
 import { AddToList, type ListOption } from "@/components/lists/list-controls";
 import { Globe, Map as MapIcon, MapPin, Phone, Store, Tag } from "lucide-react";
 import { FilterChip, Icon, Notice, StatusBadge } from "@/components/ui";
 import { Handles, type HandleKey } from "./handles";
+import { publishSelection } from "./selection-store";
 import { ResultCard, ResultCards } from "./result-cards";
 import { Cell, ResultsTable, type ResultColumn } from "./results-table";
 import { list, DEFAULT_PAGE_SIZE, perPage, toggleFacet } from "@/lib/search/url-state";
@@ -117,6 +118,7 @@ export function LocalSearch({
   });
 
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  useEffect(() => publishSelection([...selected].map((id) => `local:${id}`)), [selected]);
   const [notice, setNotice] = useState<string | null>(null);
   const [shownPage, setShownPage] = useState(s.page);
   if (s.page !== shownPage) {

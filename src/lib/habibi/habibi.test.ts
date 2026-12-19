@@ -132,11 +132,36 @@ describe("interpretation: strict validation", () => {
     expect(u).toContain("LATEST_MESSAGE: only Dubai");
   });
   it("reduces the current URL to what the search reads", () => {
-    expect(currentParams("people", "seniority=c_suite&category=x&has=email,phone&employees=1-5&tab=1")).toBe("seniority=c_suite&has=email");
+    // People read the employer's headcount and job titles too (C-79).
+    expect(currentParams("people", "seniority=c_suite&category=x&has=email,phone&employees=1-5&tab=1&title=cfo")).toBe("seniority=c_suite&has=email&title=cfo&employees=1-5");
     expect(currentParams("companies", "employees=10-&has=website")).toBe("has=website&employees=10-");
     expect(currentParams(null, "seniority=c_suite")).toBe("");
   });
+  it("multi-condition: titles (OR), location and headcount for people", () => {
+    const r = validate(proposal({ titles: ["CFO", "Chief Financial Officer", "cfo"], include: { seniority: [], function: [], emirate: ["AE-DU"], industry: [], size: [], category: [] }, employees_min: 100 }), vocab);
+    expect(r).toMatchObject({ task: "none", ignored: [] });
+    expect(new URLSearchParams(r!.params).get("title")).toBe("cfo,chief financial officer");
+    expect(new URLSearchParams(r!.params).get("employees")).toBe("100-");
+    expect(new URLSearchParams(r!.params).get("emirate")).toBe("AE-DU");
+    // titles are people only, founded is companies only: reported, never applied silently.
+    const c = validate(proposal({ product: "local", titles: ["ceo"], founded_min: 2000 }), vocab);
+    expect(c!.params).toBe("");
+    expect(c!.ignored.join(" ")).toMatch(/job titles/);
+    expect(c!.ignored.join(" ")).toMatch(/founded range/);
+  });
+  it("tasks: names only, validated; compare builds segment B from A with the differences", () => {
+    const facets = (e: string[]) => ({ seniority: [], function: [], emirate: e, industry: [], size: [], category: [] });
+    const r = validate(proposal({ task: "compare", include: facets(["AE-DU"]), compare_include: facets(["AE-AZ", "AE-XX"]), seniority: undefined }), vocab)!;
+    expect(r.task).toBe("compare");
+    expect(new URLSearchParams(r.compareParams).get("emirate")).toBe("AE-AZ");
+    expect(validate(proposal({ task: "drop_tables" }), vocab)!.task).toBe("none");
+    const t = validate(proposal({ task: "research", target: "Careem\u0000 <script>" }), vocab)!;
+    expect(t.target).not.toMatch(/\u0000/);
+    // An unsupported request never runs a task.
+    expect(validate(proposal({ action: "unsupported", task: "list_create", new_name: "x" }), vocab)!.task).toBe("none");
+  });
   it("parses and bounds requests", () => {
+    expect(parseRequest({ workspaceId: "w", message: "hi", selected: ["b2b:ct_abc123", "drop", "local:loc_x1y2z3"] })!.selected).toEqual(["b2b:ct_abc123", "local:loc_x1y2z3"]);
     expect(parseRequest({ workspaceId: "w", message: "" })).toBeNull();
     expect(parseRequest({ workspaceId: "w", message: "x".repeat(501) })).toBeNull();
     const r = parseRequest({ workspaceId: "w", message: " Find   CEOs ", product: "evil", params: "seniority=c_suite", turns: [...Array(20)].map(() => ({ role: "user", text: "y".repeat(900) })).concat([{ role: "system", text: "x" } as never]) });
@@ -154,7 +179,7 @@ function memKv(): CounterKv & { data: Map<string, string> } {
 describe("Habibi service", () => {
   const env = { AI_CONFIG_KEY_1: btoa(String.fromCharCode(...new Uint8Array(32).fill(3))) };
   const admin = { email: "a@example.com" };
-  const req = (message: string, over: Partial<HabibiRequest> = {}): HabibiRequest => ({ workspaceId: "ws_1", message, product: null, params: "", turns: [], ...over });
+  const req = (message: string, over: Partial<HabibiRequest> = {}): HabibiRequest => ({ workspaceId: "ws_1", message, product: null, params: "", turns: [], selected: [], ...over });
   beforeEach(() => resetHabibiMemory());
 
   async function ready(provider: "openai" | "gemini" = "openai") {

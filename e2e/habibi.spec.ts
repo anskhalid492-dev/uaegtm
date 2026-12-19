@@ -135,7 +135,11 @@ test("Habibi on Home: CEOs in Dubai, refinement, chips, unsupported and failing 
   await expect(results.getByRole("link", { name: "Open in full search" })).toHaveAttribute("href", "/app/people?seniority=c_suite&emirate=AE-DU");
   const log = habibi.getByRole("list", { name: "Conversation with Habibi" });
   await expect(log).toContainText("Find CEOs in Dubai.");
-  await expect(log).toContainText("Here are the filters I applied.");
+  // The explanation comes from the filters actually applied and the real count (C-79).
+  await expect(log).toContainText(/Applied 2 filters on people: (about |at least )?\d[\d,]* match/);
+  const applied = log.getByLabel("Applied filters").last();
+  await expect(applied).toContainText("Seniority:");
+  await expect(applied).toContainText("Location:");
 
   // Refine: earlier filters are kept; include and exclude; several titles and places.
   const input = habibi.getByLabel("Message Habibi");
@@ -193,7 +197,7 @@ test("Habibi on Home: CEOs in Dubai, refinement, chips, unsupported and failing 
   // Habibi never returns records, contact values or keys.
   const raw = await call(page, "/api/app/habibi", "POST", { workspaceId, message: "Find CEOs in Dubai", product: null, params: "", turns: [] });
   expect(raw.status).toBe(200);
-  expect(Object.keys(JSON.parse(raw.text)).sort()).toEqual(["action", "ignored", "params", "product", "reply"]);
+  expect(Object.keys(JSON.parse(raw.text)).sort()).toEqual(["action", "apply", "cards", "ignored", "params", "product", "reply"]);
   expect(raw.text).not.toContain(OPENAI_KEY);
 
   // Responsive and accessible with a conversation and results.
@@ -218,6 +222,128 @@ test("Habibi on Home: CEOs in Dubai, refinement, chips, unsupported and failing 
   expect((await call(stranger, "/api/app/habibi", "POST", { workspaceId, message: "Find CEOs" })).status).toBe(403);
   expect((await call(stranger, "/api/app/habibi", "POST", { workspaceId, message: "x".repeat(501) })).status).toBe(400);
   await other.close();
+});
+
+test("Habibi research assistant: multi-condition, suggestions, comparison, gaps, companies, lists and export preparation", async ({ page }) => {
+  test.setTimeout(300_000);
+  // A company name from the published synthetic data (read through the normal Companies search).
+  await newCustomer(page, "habibi.research@example.com", "Rania Research", "Habibi Research Co");
+  await page.setViewportSize(SIZES.desktop);
+  await page.goto("/app/companies");
+  const firstCompany = (await page.getByRole("table").locator("tbody tr").first().getByRole("link").first().textContent())!.trim();
+  await page.goto("/app");
+  const habibi = page.getByRole("main");
+  const input = habibi.getByLabel("Message Habibi");
+  const log = habibi.getByRole("list", { name: "Conversation with Habibi" });
+  const ask = async (m: string) => {
+    const done = page.waitForResponse((r) => r.url().endsWith("/api/app/habibi"));
+    await input.fill(m);
+    await input.press("Enter");
+    expect((await done).status()).toBe(200);
+  };
+  const last = () => log.locator(":scope > li").last();
+
+  // Multi-condition: job title (OR list), location and the employer's headcount, all applied and explained.
+  await ask("Find CFOs in Dubai at companies with 100+ employees");
+  await expect(page).toHaveURL(/title=cfo/);
+  await expect(page).toHaveURL(/emirate=AE-DU/);
+  await expect(page).toHaveURL(/employees=100-/);
+  const applied = last().getByLabel("Applied filters");
+  await expect(applied).toContainText("Job title:");
+  await expect(applied).toContainText("Company headcount:");
+  // Suggestions are optional (from the real results; none when there are no results): nothing changes until one is clicked.
+  await habibi.getByRole("button", { name: "New conversation" }).click();
+  await ask("Find CEOs in Dubai");
+  const url = page.url();
+  const sugg = last().getByLabel("Suggested filters").getByRole("button").first();
+  await expect(sugg).toBeVisible();
+  expect(page.url()).toBe(url);
+  await sugg.click();
+  await expect(log).toContainText("Added:");
+  expect(page.url()).not.toBe(url);
+  await shot(page, "research-search", true);
+
+  // Comparison with real counts; different emirates can't overlap.
+  await habibi.getByRole("button", { name: "New conversation" }).click();
+  await ask("Find CEOs in Dubai");
+  await ask("Compare this with Abu Dhabi");
+  const seg = last();
+  await expect(seg.getByLabel("Segment A")).toBeVisible();
+  await expect(seg.getByLabel("Segment B")).toContainText("Abu Dhabi");
+  await expect(seg).toContainText("No overlap");
+  await seg.getByRole("button", { name: "Show segment B" }).click();
+  await expect(page).toHaveURL(/emirate=AE-AZ/);
+
+  // Data gaps: missing counts and what can't be filtered.
+  await ask("What is missing? Can I filter by revenue?");
+  await expect(last().getByRole("table", { name: "Fields and whether you can filter by them" })).toBeVisible();
+  await expect(last()).toContainText(/Revenue/);
+
+  // Company research and lookalikes: from UAEGTM's own records, explained, never invented.
+  await ask(`Research ${firstCompany}`);
+  await expect(last().getByRole("link", { name: "Open profile" })).toBeVisible();
+  await expect(last()).toContainText("People in UAEGTM");
+  await ask(`Find companies similar to ${firstCompany}`);
+  await expect(last()).toContainText(`Similar to ${firstCompany}`);
+  await expect(last()).toContainText(/not a trained model/);
+  await expect(page.getByRole("region", { name: "Find companies" })).toBeVisible();
+  await ask("Research Zzyzx Imaginary Holdings");
+  await expect(last()).toContainText(/couldn't find a company/);
+
+  await noSideScroll(page);
+  await shot(page, "research-companies", true);
+});
+
+// A second customer: Habibi allows 12 messages a minute per person, and these are quick.
+test("Habibi lists and export preparation: proposed, confirmed, no duplicates, nothing charged", async ({ page }) => {
+  test.setTimeout(240_000);
+  await newCustomer(page, "habibi.lists@example.com", "Lina Lists", "Habibi Lists Co");
+  await page.setViewportSize(SIZES.desktop);
+  await page.goto("/app");
+  const habibi = page.getByRole("main");
+  const input = habibi.getByLabel("Message Habibi");
+  const log = habibi.getByRole("list", { name: "Conversation with Habibi" });
+  const ask = async (m: string) => {
+    const done = page.waitForResponse((r) => r.url().endsWith("/api/app/habibi"));
+    await input.fill(m);
+    await input.press("Enter");
+    expect((await done).status()).toBe(200);
+  };
+  const last = () => log.locator(":scope > li").last();
+
+  // Lists: proposed, confirmed by the customer, no duplicates; selected records added once.
+  await ask("Create a people list called Dubai CFO prospects");
+  await expect(last()).toContainText("Confirm below");
+  await last().getByRole("button", { name: "Create list" }).click();
+  await expect(last()).toContainText('Created "Dubai CFO prospects".');
+  await ask("Create a people list called Dubai CFO prospects");
+  await expect(last()).toContainText("already have");
+  await ask("Find managers");
+  const results = page.getByRole("region", { name: "Find people" });
+  const boxes = results.getByRole("table").locator("tbody").getByRole("checkbox");
+  for (let i = 0; i < 3; i++) await boxes.nth(i).check();
+  await ask("Add the selected people to my Dubai CFO list");
+  await expect(last()).toContainText("Add 3 selected people");
+  await last().getByRole("button", { name: "Add to list" }).click();
+  await expect(last()).toContainText("Added to");
+  await ask("Add the selected people to my Dubai CFO list");
+  await expect(last()).toContainText("already in");
+  await ask("Show my lists");
+  await expect(last().getByRole("list", { name: "Your lists" })).toContainText("Dubai CFO prospects");
+  await ask("Analyze my Dubai CFO prospects list");
+  await expect(last()).toContainText("3 records");
+  await expect(last().getByRole("table", { name: "Data completeness" })).toBeVisible();
+  await ask("Analyze my Zzyzx list");
+  await expect(last().getByLabel("Choose a list")).toBeVisible();
+
+  // Export preparation: a plan only; nothing exported, revealed or charged.
+  await ask("Export my Dubai CFO prospects list as a CSV");
+  await expect(last()).toContainText("Export plan (nothing exported yet)");
+  await expect(last().getByRole("link", { name: /Open Dubai CFO prospects/ })).toBeVisible();
+  expect(await page.content()).not.toMatch(/[\w.+-]+@[\w-]+\.example\b(?![\w.-]*\/)/);
+  await axeClean(page);
+  await noSideScroll(page);
+  await shot(page, "research-assistant", true);
 });
 
 test("Habibi providers: Gemini works, a switched-off provider means Habibi is off (no fallback), daily limits apply", async ({ browser, page }) => {

@@ -39,23 +39,54 @@ function answer(system: string, user: string): Record<string, unknown> | "garbag
     founded_min: null,
     founded_max: null,
     unsupported: [] as string[],
+    task: "none",
+    target: "",
+    new_name: "",
+    titles: (prev.get("title") ?? "").split(",").filter(Boolean),
+    compare_include: empty(),
+    compare_employees_min: null as number | null,
+    compare_employees_max: null as number | null,
+    fields: [] as string[],
   };
   // Keep the previous state (multi-turn refinement).
   for (const k of Object.keys(out.include) as (keyof ReturnType<typeof empty>)[]) {
     out.include[k] = (prev.get(k) ?? "").split(",").filter(Boolean);
     out.exclude[k] = (prev.get(`${k}_not`) ?? "").split(",").filter(Boolean);
   }
+  const done = (o: typeof out, reply: string) => ({ ...o, reply });
+  const raw = msg.replace(/[.?!]+$/, "").trim();
+  // Tasks (C-79): the mock names them the way the real model is asked to; the server does the rest.
+  let t: RegExpExecArray | null;
+  if ((t = /similar to (.+)$/i.exec(raw))) return done({ ...out, task: "lookalike", target: t[1], product: "companies", keywords: "", include: empty(), exclude: empty(), has: [], titles: [] }, "Looking for similar companies.");
+  if ((t = /^(?:research|summari[sz]e) (.+)$/i.exec(raw))) return done({ ...out, task: "research", target: t[1] }, "Here's what we have.");
+  if ((t = /analy[sz]e (?:my )?(.+?) list$/i.exec(raw))) return done({ ...out, task: "list_analyze", target: t[1] }, "Analysing.");
+  if ((t = /create a (people |compan(?:y|ies) )?list called (.+)$/i.exec(raw))) return done({ ...out, task: "list_create", new_name: t[2], product: t[1]?.startsWith("compan") ? "companies" : t[1] ? "people" : out.product }, "Creating.");
+  if ((t = /rename (?:my )?(.+?) list to (.+)$/i.exec(raw))) return done({ ...out, task: "list_rename", target: t[1], new_name: t[2] }, "Renaming.");
+  if ((t = /add (?:the )?selected .*? to (?:my )?(.+?) list$/i.exec(raw))) return done({ ...out, task: "list_add_selected", target: t[1] }, "Adding.");
+  if (/show (?:me )?my (?:recent )?lists/i.test(raw)) return done({ ...out, task: "list_show" }, "Your lists.");
+  if (/export|csv|download/i.test(raw)) return done({ ...out, task: "export_prep", target: /my (.+?) list/i.exec(raw)?.[1] ?? "" }, "Preparing.");
+  if ((t = /(?:what is missing|what's missing|can i filter by|why can't i filter by|how many .* have no) ?(.*)$/i.exec(raw)) && /missing|filter by|have no/i.test(raw)) return done({ ...out, task: "gaps", fields: t[1] ? [t[1]] : [] }, "Checking.");
+  if ((t = /compare (?:this |it )?with (.+)$/i.exec(raw))) {
+    const ci = empty();
+    for (const [re, code] of EMIRATES) if (re.test(t[1])) ci.emirate = [code];
+    return done({ ...out, task: "compare", compare_include: ci }, "Comparing.");
+  }
   if (/weather|joke|poem|stock price/.test(m)) return { ...out, action: "unsupported", reply: "I can only search people, companies and local businesses in the UAE. Try \"Find CEOs in Dubai\".", unsupported: ["non-search request"] };
   if (/^(hi|hello|help)\b/.test(m)) return { ...out, action: "clarify", reply: "Who are you looking for? For example: CEOs in Dubai, or IT companies in Abu Dhabi." };
-  if (/\bpeople\b|ceo|manager|director|founder|head of/.test(m)) out.product = "people";
-  if (/compan/.test(m)) out.product = "companies";
+  if (/\bpeople\b|ceo|cfo|manager|director|founder|head of/.test(m)) out.product = "people";
+  if (/compan/.test(m) && !/\bpeople\b|ceo|cfo|manager|director|founder|head of/.test(m)) out.product = "companies";
   if (/restaurant|gym|salon|cafe|local business/.test(m)) out.product = "local";
   if (out.product !== state.product) {
     out.include = empty();
     out.exclude = empty();
     out.has = [];
     out.keywords = "";
+    out.titles = [];
+    out.employees_min = null;
   }
+  if (/\bcfos?\b/.test(m)) out.titles = [...new Set([...out.titles, "cfo"])];
+  const atLeast = /(?:at least |more than )?(\d+)\+? employees/.exec(m);
+  if (atLeast) out.employees_min = Number(atLeast[1]) as never;
   if (/\bceos?\b/.test(m)) out.include.seniority = [...new Set([...out.include.seniority, "c_suite"])];
   if (/\bdirectors?\b/.test(m)) out.include.seniority = [...new Set([...out.include.seniority, "director"])];
   if (/\bmanagers?\b/.test(m)) out.include.seniority = [...new Set([...out.include.seniority, "manager"])];
