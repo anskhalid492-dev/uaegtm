@@ -42,7 +42,7 @@ test("W2.0 navigation: grouped sections with icons, current page marked, at ever
   const nav = sidebar.getByRole("navigation", { name: "Workspace" });
   for (const [group, links] of [
     ["Search", ["People", "Companies", "Local businesses"]],
-    ["Your work", ["Lists", "Exports"]],
+    ["Your work", ["Saved lists", "My lists", "Shared with me", "Exports"]],
     ["Workspace", ["Credits & usage", "Team", "Settings"]],
   ] as const) {
     const g = nav.getByRole("group", { name: group });

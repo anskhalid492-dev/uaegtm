@@ -136,7 +136,7 @@ test("synthetic B2B: publish as preview, search, open profiles, save and build a
   await page.getByRole("button", { name: "Add 2" }).click();
   await expect(page.getByText("Added 2.")).toBeVisible();
 
-  await page.getByRole("link", { name: "Lists", exact: true }).click();
+  await page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Saved lists", exact: true }).click();
   await expect(page.getByRole("link", { name: "Saved people" })).toBeVisible();
   await page.getByRole("link", { name: "Dubai targets" }).click();
   await expect(page.getByText("3 of 10,000 records", { exact: false })).toBeVisible();
@@ -825,8 +825,7 @@ test("W2.5 lists: create a private list, add from search, select and remove, sav
   await newCustomer(page, "lists2@b2b.example", "Layla Lists", "B2B Lists Two");
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/app/lists");
-  await expect(page.getByText("No lists yet")).toBeVisible();
-  await expect(page.getByText("0 of 200 lists used", { exact: false })).toBeVisible();
+  await expect(page.getByText("Nothing saved yet")).toBeVisible();
 
   // A private list.
   await page.getByRole("button", { name: "New list" }).click();
@@ -836,7 +835,7 @@ test("W2.5 lists: create a private list, add from search, select and remove, sav
   await axe(page);
   await dlg.getByRole("button", { name: "Create list" }).click();
   await expect(page.getByText('Created "Private prospects"')).toBeVisible();
-  await expect(page.getByRole("row", { name: /Private prospects/ })).toContainText("Only you");
+  await expect(page.getByRole("row", { name: /Private prospects/ })).toContainText("Private");
 
   // Add three people from search, and save one from its profile (makes the "Saved people" list).
   await page.goto("/app/people");
@@ -849,11 +848,11 @@ test("W2.5 lists: create a private list, add from search, select and remove, sav
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
 
-  // Saved lists come first and are marked.
+  // The newest first: the Saved list (made by the last save) is marked as saved records.
   await page.goto("/app/lists");
   const first = page.locator("tbody tr").first();
   await expect(first).toContainText("Saved people");
-  await expect(first).toContainText("Saved");
+  await expect(first).toContainText("Saved records");
   await axe(page);
   if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/w2-lists-desktop.png" });
 

@@ -296,7 +296,7 @@ test("W4.6 remaining pages in the same visual language: home, lists, exports, cr
     await page.setViewportSize(SIZES[size]);
     for (const [path, heading] of [
       ["/app", /^Welcome back, Pam!$/],
-      ["/app/lists", /^Lists$/],
+      ["/app/lists", /^Saved lists$/],
       ["/app/exports", /^Exports$/],
       ["/app/credits", /^Credits & Usage$/],
       ["/app/settings/team", /^Team & permissions$/],

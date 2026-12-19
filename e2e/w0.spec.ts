@@ -192,7 +192,7 @@ test("customer app shell: sidebar on desktop, drawer on tablet and phone", async
     await expect(open).toBeFocused();
     // Choosing a link navigates and closes the drawer.
     await open.click();
-    await nav.getByRole("link", { name: "Lists" }).click();
+    await nav.getByRole("link", { name: "Saved lists", exact: true }).click();
     await expect(page).toHaveURL(/\/app\/lists$/);
     await expect(nav).toBeHidden();
   }

@@ -3,7 +3,7 @@ import { createTestDb } from "@/lib/db/sqlite-d1.testutil";
 import { acceptInvitation, inviteToWorkspace } from "@/lib/workspaces/invitations";
 import type { Actor } from "@/lib/workspaces/model";
 import { createWorkspace } from "@/lib/workspaces/service";
-import { addItems, createList, deleteList, listItems, listLists, membership, removeItems, renameList, setSaved } from "./service";
+import { addItems, createList, deleteList, listItems, listLists, membership, removeItems, renameList, setListVisibility, setSaved } from "./service";
 
 let db: ReturnType<typeof createTestDb>;
 function user(email: string): Actor {
@@ -110,5 +110,33 @@ describe("lists", () => {
     }
     expect(seen.length).toBe(120);
     expect(new Set(seen).size).toBe(120);
+  });
+  it("sharing and making private: creator or admin, never the Saved lists, never across workspaces", async () => {
+    const p = await createList(db, member, ws, { name: "Shortlist", kind: "people", visibility: "private" });
+    if (!p.ok) throw new Error();
+    // Private: the owner (admin) can't even see it, so can't share it.
+    expect(await setListVisibility(db, owner, ws, p.list.id, "workspace")).toMatchObject({ ok: false, status: 404 });
+    expect(await setListVisibility(db, member, ws, p.list.id, "everyone")).toMatchObject({ ok: false, status: 400 });
+    expect(await setListVisibility(db, member, ws, p.list.id, "workspace")).toEqual({ ok: true });
+    const seen = await listLists(db, owner, ws);
+    expect(seen.ok && seen.lists.find((l) => l.id === p.list.id)?.visibility).toBe("workspace");
+    // Another workspace's member gets nothing.
+    expect(await setListVisibility(db, other, ws, p.list.id, "private")).toMatchObject({ ok: false });
+    // An admin may make a shared list private again; it stays visible to its creator only.
+    expect(await setListVisibility(db, owner, ws, p.list.id, "private")).toEqual({ ok: true });
+    const mine = await listLists(db, member, ws);
+    const admin = await listLists(db, owner, ws);
+    expect(mine.ok && mine.lists.some((l) => l.id === p.list.id)).toBe(true);
+    expect(admin.ok && admin.lists.some((l) => l.id === p.list.id)).toBe(false);
+    // A shared list made by someone else: a plain member can't change it.
+    const t = await createList(db, owner, ws, { name: "Team", kind: "companies", visibility: "workspace" });
+    if (!t.ok) throw new Error();
+    expect(await setListVisibility(db, member, ws, t.list.id, "private")).toMatchObject({ ok: false, status: 403 });
+    // The Saved list is always private.
+    await setSaved(db, member, ws, ct(1), true, all);
+    const saved = await listLists(db, member, ws);
+    const sys = saved.ok ? saved.lists.find((l) => l.system === "saved") : undefined;
+    expect(sys).toBeDefined();
+    expect(await setListVisibility(db, member, ws, sys!.id, "workspace")).toMatchObject({ ok: false, status: 400 });
   });
 });

@@ -105,7 +105,7 @@ test("shared states: exports switched off, records not found, an empty workspace
   await page.goto("/app");
   await expect(page.getByRole("region", { name: "Recent activity" }).getByText("No activity yet")).toBeVisible();
   await page.goto("/app/lists");
-  await expect(page.getByText("No lists yet")).toBeVisible();
+  await expect(page.getByText("Nothing saved yet")).toBeVisible();
   await page.goto("/app/exports");
   await expect(page.getByText("No exports yet")).toBeVisible();
   await page.goto("/app/credits");

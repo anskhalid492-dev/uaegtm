@@ -102,6 +102,21 @@ export async function renameList(core: Db, actor: Actor, workspaceId: string, li
   return { ok: true };
 }
 
+/**
+ * Share a list with the workspace or make it private again (Saved lists page, 2026-12-19). Same rule as
+ * rename: its creator, or an owner/admin for a shared list. A private list stays visible to its creator;
+ * the "Saved" lists are always private (also a CHECK in the table). Items and counts don't change.
+ */
+export async function setListVisibility(core: Db, actor: Actor, workspaceId: string, listId: string, visibility: unknown): Promise<{ ok: true } | Fail> {
+  if (visibility !== "private" && visibility !== "workspace") return fail(400, "Choose who can see the list.");
+  const v = await visible(core, actor, workspaceId, listId);
+  if (!v.ok) return v;
+  if (v.row.system) return fail(400, "Your Saved lists are always private.");
+  if (!toList(v.row, actor, v.admin).canManage) return fail(403, "Only the person who made this list, or a workspace admin, can change who sees it.");
+  await core.prepare("UPDATE lists SET visibility = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL").bind(visibility, now(), listId).run();
+  return { ok: true };
+}
+
 export async function deleteList(core: Db, actor: Actor, workspaceId: string, listId: string): Promise<{ ok: true } | Fail> {
   const v = await visible(core, actor, workspaceId, listId);
   if (!v.ok) return v;

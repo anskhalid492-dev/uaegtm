@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
@@ -13,6 +14,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { FeatureState } from "@/components/app/feature-state";
+import { ListsNav } from "@/components/app/lists-nav";
 import {
   WorkspaceSwitcher,
   type SwitcherWorkspace,
@@ -133,9 +135,9 @@ export default async function CustomerLayout({
             </NavItem>
           </NavGroup>
           <NavGroup label="Your work">
-            <NavItem tone="app" href="/app/lists" icon={<Icon icon={List} />}>
-              Lists
-            </NavItem>
+            <Suspense fallback={<NavItem tone="app" href="/app/lists" icon={<Icon icon={List} />}>Lists</NavItem>}>
+              <ListsNav />
+            </Suspense>
             {role && can(role, "exports.create") && (
               <NavItem
                 tone="app"

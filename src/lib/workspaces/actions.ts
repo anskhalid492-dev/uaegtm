@@ -15,7 +15,7 @@ import { completeOnboarding, saveOnboardingStep, updateNotifications, updatePref
 import { memberLimitStatement, memberLimitValid } from "@/lib/credits/ledger";
 import { confirmExport, previewExport } from "@/lib/b2b/exports";
 import { confirmReveal, contactFieldViews, previewReveal, REF as REVEAL_REF, type RevealDeps } from "@/lib/b2b/reveals";
-import { addItems, createList, deleteList, removeItems, renameList, setSaved, type Exists } from "@/lib/lists/service";
+import { addItems, createList, deleteList, removeItems, renameList, setListVisibility, setSaved, type Exists } from "@/lib/lists/service";
 import { acceptInvitation, inviteToWorkspace, resendWorkspaceInvitation, revokeWorkspaceInvitation, type InvitationRow } from "./invitations";
 import { fail, ROLES, type Actor, type Fail, type Role } from "./model";
 import {
@@ -186,6 +186,8 @@ export async function runAction(core: Db, actor: Actor, raw: unknown, deps: Acti
       return createList(core, actor, ws, { name: b.name, kind: b.kind, visibility: b.visibility });
     case "list.rename":
       return renameList(core, actor, ws, id(b.listId), b.name);
+    case "list.set_visibility":
+      return setListVisibility(core, actor, ws, id(b.listId), b.visibility);
     case "list.delete":
       return deleteList(core, actor, ws, id(b.listId));
     case "list.add": {

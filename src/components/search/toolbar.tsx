@@ -135,7 +135,7 @@ export function SaveSearchButton({ workspaceId, product, params, sort }: { works
     setBusy(false);
     if (!r.ok) return setErr(r.error);
     setOpen(false);
-    toast({ title: `Saved "${name.trim()}"` });
+    toast({ title: `Saved "${name.trim()}"`, body: "It's in Saved lists, under Lists." });
   };
   return (
     <>
