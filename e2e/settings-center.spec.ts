@@ -85,7 +85,7 @@ test("workspace: security policies are enforced on the server; Slack connects wi
 });
 
 test("billing and documentation", async ({ page }) => {
-  await newCustomer(page, "owner@billing.example", "Bilal Billing", "Billing Co");
+  await newCustomer(page, "owner@billing.example", "Bilal Billing", "Settings Billing Test");
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/app/settings/billing");
   await expect(page.getByRole("heading", { name: "Billing", level: 1 })).toBeVisible();

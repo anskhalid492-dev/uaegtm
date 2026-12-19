@@ -787,8 +787,15 @@ test("email verification: configured by an admin, verified before any charge, fa
 
   // The provider failing: nothing revealed or charged, a retry message.
   await setEndpoint("500");
-  await revealEmail.nth(1).click();
+  // An email not checked yet (some synthetic people share an address that was just found invalid).
   dlg = page.getByRole("dialog", { name: "Reveal contact details" });
+  for (let i = 1; i < 8; i++) {
+    await revealEmail.nth(i).click();
+    const confirm = dlg.getByRole("button", { name: "Confirm and use credits" });
+    await expect(dlg).toContainText(/Workspace balance|can't be revealed/);
+    if (await confirm.isEnabled()) break;
+    await dlg.getByRole("button", { name: "Cancel" }).click();
+  }
   await dlg.getByRole("button", { name: "Confirm and use credits" }).click();
   await expect(dlg.getByText(/couldn't verify this email right now\. Nothing was revealed or charged/)).toBeVisible();
   await dlg.getByRole("button", { name: "Cancel" }).click();
