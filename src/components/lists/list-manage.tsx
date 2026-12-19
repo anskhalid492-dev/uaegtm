@@ -2,6 +2,8 @@
 // Create, rename and delete lists; work with a list's records. The server checks every action
 // (src/lib/lists/service.ts): who may see, rename or delete a list, and which records may be added.
 
+import { StatusPill } from "@/components/leads/board";
+import { STATUS_LABELS, type LeadStatus } from "@/lib/leads/shared";
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -166,11 +168,14 @@ export function ListItems({
   kind,
   rows,
   can,
+  leads = {},
 }: {
   workspaceId: string;
   listId: string;
   kind: "people" | "companies" | "businesses";
   rows: ListRow[];
+  /** Lead status per record already tracked (P-22), for the Lead column. */
+  leads?: Record<string, { status: LeadStatus; followUpOn: string | null }>;
   /** Display only; the server checks each action. */
   can: { reveal: boolean; export: boolean };
 }) {
@@ -192,6 +197,18 @@ export function ListItems({
   };
   const b2b = kind === "people" || kind === "companies";
   const chosen = [...selected];
+  const track = async (refs: string[]) => {
+    setBusy(true);
+    setErr(null);
+    const r = await act({ action: "lead.track", workspaceId, refs });
+    setBusy(false);
+    if (!r.ok) return setErr(r.error);
+    const t = (r.tracked as number) ?? 0;
+    const e = (r.existing as number) ?? 0;
+    toast({ title: t ? `Tracking ${t.toLocaleString("en-US")} new ${t === 1 ? "lead" : "leads"}` : "Already tracked", body: e && t ? `${e.toLocaleString("en-US")} were already tracked.` : "They're on the Pipeline." });
+    setSelected(new Set());
+    router.refresh();
+  };
   const columns: Column<ListRow>[] = [
     {
       key: "name",
@@ -207,6 +224,20 @@ export function ListItems({
     },
     { key: "detail", header: kind === "people" ? "Role" : kind === "companies" ? "Domain" : "", render: (it) => ("unavailable" in it ? <span className="text-xs text-muted">Removed, unpublished or withdrawn since it was added</span> : (it.detail ?? "—")) },
     {
+      key: "lead",
+      header: "Lead",
+      render: (it) => {
+        const l = leads[it.ref];
+        return l ? (
+          <Link href="/app/lists/pipeline" className="inline-block" aria-label={`Lead status ${STATUS_LABELS[l.status]}, open the pipeline`}>
+            <StatusPill status={l.status} />
+          </Link>
+        ) : (
+          <span className="text-muted">—</span>
+        );
+      },
+    },
+    {
       key: "remove",
       header: "",
       align: "right",
@@ -221,6 +252,9 @@ export function ListItems({
     <div className="space-y-3">
       {err && <Notice tone="error">{err}</Notice>}
       <BulkBar standalone count={selected.size} onClear={() => setSelected(new Set())}>
+        <Button size="sm" variant="secondary" busy={busy} onClick={() => void track(chosen)}>
+          Track as leads
+        </Button>
         <Button size="sm" variant="secondary" busy={busy} onClick={() => remove(chosen)}>
           Remove {selected.size}
         </Button>

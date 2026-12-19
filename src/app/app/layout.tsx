@@ -35,7 +35,7 @@ import { requireWorkspacePage } from "@/lib/workspaces/server";
 import { SkylineArt } from "@/components/app/skyline-art";
 import { getPreferences } from "@/lib/account/preferences";
 import { TimePrefsProvider } from "@/components/app/time-prefs";
-import { AccountMenu, Avatar } from "./account-menu";
+import { AccountMenu } from "./account-menu";
 
 export const dynamic = "force-dynamic";
 

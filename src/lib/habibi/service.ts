@@ -8,6 +8,7 @@ import { decryptKey, getAiSettings, type AiSettings } from "@/lib/ai/settings";
 import type { Db } from "@/lib/db/types";
 import type { PrivacyKeyEnv } from "@/lib/privacy/keys";
 import { currentParams, MAX_MESSAGE, MAX_TURNS, PRODUCTS, responseSchema, systemPrompt, userPrompt, validate, type Interpretation, type Product, type Turn, type Vocabulary } from "./interpret";
+import { proposeLeadUpdate, showLeads } from "./lead-tools";
 import { analyzeList, compare, explainSearch, exportPrep, gaps, lookalike, proposeAdd, proposeCreate, proposeRename, research, showLists, type Card, type ToolCtx } from "./tools";
 
 export type CounterKv = { get(key: string): Promise<string | null>; put(key: string, value: string, opts?: { expirationTtl?: number }): Promise<void> };
@@ -81,6 +82,8 @@ export type HabibiDeps = {
   settings?: AiSettings;
   /** The server-side tools, under this customer's session and workspace (C-79). Absent = filters only. */
   tools?: () => Promise<ToolCtx>;
+  /** The customer's calendar day (their time zone), so "next Monday" can be read as a date. */
+  today?: string;
 };
 
 /**
@@ -115,6 +118,10 @@ export async function runTask(r: Interpretation, req: HabibiRequest, ctx: ToolCt
       return { ...base, apply: true, ...(await compare(ctx, r.product, r.params, r.compareParams)) };
     case "gaps":
       return { ...base, apply: true, ...(await gaps(ctx, r.product, r.params, r.fields)) };
+    case "lead_update":
+      return { ...keep, ...(await proposeLeadUpdate(ctx, r, req.selected, ctx.today ?? uaeDay())) };
+    case "lead_show":
+      return { ...keep, ...(await showLeads(ctx, r, ctx.today ?? uaeDay())) };
     default:
       return { ...base, apply: true, ...(await explainSearch(ctx, r.product, r.params, r.ignored)) };
   }
@@ -131,7 +138,7 @@ export async function interpret(req: HabibiRequest, d: HabibiDeps): Promise<Habi
 
   const vocab = await d.vocabulary();
   const system = systemPrompt(vocab);
-  const user = userPrompt({ product: req.product, params: req.params }, req.turns, req.message);
+  const user = userPrompt({ product: req.product, params: req.params, today: d.today }, req.turns, req.message);
   const key = await digest(`${provider}|${cfg.model}|${system}|${user}`);
   const hit = cache.get(key);
   if (hit && now - hit.at < CACHE_MS) return finish(hit.result, true);

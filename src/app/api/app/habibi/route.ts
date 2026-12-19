@@ -3,6 +3,8 @@
 // the server (authorize). Returns a filter state only, never records: the browser runs it through
 // /api/app/b2b-search or /api/app/search with all of their checks. Nothing is stored; messages are
 // never logged.
+import { getPreferences } from "@/lib/account/preferences";
+import { todayIn } from "@/lib/leads/service";
 import { aiEnv, aiFetcher, loadVocabulary } from "@/lib/ai/env";
 import { interpret, parseRequest } from "@/lib/habibi/service";
 import { json, readJson } from "@/lib/http";
@@ -23,11 +25,12 @@ export async function POST(request: Request) {
   const env = await aiEnv();
   // The server-side tools run as this customer, in this workspace, with its role (C-79). The privacy
   // guard fails closed: no guard, no tool answers.
+  const today = todayIn((await getPreferences(c.core, c.actor.userId)).time.timezone);
   const tools = async () => {
     const s = await searchEnv();
-    return { core: c.core, b2b: s.B2B_DB, local: s.LOCAL_DB, guard: await privacyGuard(s), categoryWords: categoryWordsFor(c.core), actor: c.actor, role: auth.context.role, workspaceId: req.workspaceId, vocab: await loadVocabulary(env) };
+    return { core: c.core, b2b: s.B2B_DB, local: s.LOCAL_DB, guard: await privacyGuard(s), categoryWords: categoryWordsFor(c.core), actor: c.actor, role: auth.context.role, workspaceId: req.workspaceId, vocab: await loadVocabulary(env), today };
   };
-  const out = await interpret(req, { core: c.core, env, kv: env.KV, vocabulary: () => loadVocabulary(env), userId: c.actor.userId, fetcher: aiFetcher(env), tools });
+  const out = await interpret(req, { core: c.core, env, kv: env.KV, vocabulary: () => loadVocabulary(env), userId: c.actor.userId, fetcher: aiFetcher(env), tools, today });
   if (!out.ok) {
     // Ids and codes only: never the message, the key or the provider's answer.
     if (out.status >= 500) console.warn("habibi unavailable", { code: out.error, workspace: req.workspaceId });

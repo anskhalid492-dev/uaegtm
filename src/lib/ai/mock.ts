@@ -47,6 +47,9 @@ function answer(system: string, user: string): Record<string, unknown> | "garbag
     compare_employees_min: null as number | null,
     compare_employees_max: null as number | null,
     fields: [] as string[],
+    lead_status: "",
+    follow_up: "",
+    lead_view: "",
   };
   // Keep the previous state (multi-turn refinement).
   for (const k of Object.keys(out.include) as (keyof ReturnType<typeof empty>)[]) {
@@ -57,6 +60,14 @@ function answer(system: string, user: string): Record<string, unknown> | "garbag
   const raw = msg.replace(/[.?!]+$/, "").trim();
   // Tasks (C-79): the mock names them the way the real model is asked to; the server does the rest.
   let t: RegExpExecArray | null;
+  // Lead tasks (P-22): the real model is told today's date and writes YYYY-MM-DD; the mock passes the
+  // words through so the server's date reading is exercised too.
+  const STATUS = /(new|contacted|replied|meeting|won|lost)/i;
+  if ((t = /^mark (?:these|them|the selected)(?: \w+)? as (\w+)$/i.exec(raw))) return done({ ...out, task: "lead_update", lead_status: t[1].toLowerCase() }, "Proposing.");
+  if ((t = /^assign (?:these|them)(?: leads)? to (.+)$/i.exec(raw))) return done({ ...out, task: "lead_update", target: t[1] }, "Proposing.");
+  if ((t = /^add a follow-?up (?:for |on )?(.+)$/i.exec(raw))) return done({ ...out, task: "lead_update", follow_up: t[1] }, "Proposing.");
+  if (/^show my overdue follow-?ups$/i.test(raw)) return done({ ...out, task: "lead_show", lead_view: "overdue", target: "me" }, "Showing.");
+  if ((t = /^show (?:all )?leads (?:currently )?in (\w+)$/i.exec(raw)) && STATUS.test(t[1])) return done({ ...out, task: "lead_show", lead_status: t[1].toLowerCase() }, "Showing.");
   if ((t = /similar to (.+)$/i.exec(raw))) return done({ ...out, task: "lookalike", target: t[1], product: "companies", keywords: "", include: empty(), exclude: empty(), has: [], titles: [] }, "Looking for similar companies.");
   if ((t = /^(?:research|summari[sz]e) (.+)$/i.exec(raw))) return done({ ...out, task: "research", target: t[1] }, "Here's what we have.");
   if ((t = /analy[sz]e (?:my )?(.+?) list$/i.exec(raw))) return done({ ...out, task: "list_analyze", target: t[1] }, "Analysing.");

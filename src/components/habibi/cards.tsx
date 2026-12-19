@@ -324,6 +324,13 @@ export function HabibiCard({ card, a }: { card: Card; a: CardActions }) {
           ))}
         </ul>
       );
+    case "link":
+      return (
+        <Link href={card.href} className={cx(box, "flex items-center justify-between gap-3 font-semibold text-brand-green hover:bg-surface")}>
+          {card.label}
+          <Icon icon={ArrowUpRight} />
+        </Link>
+      );
   }
 }
 

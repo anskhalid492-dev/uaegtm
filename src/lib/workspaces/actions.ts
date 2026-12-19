@@ -7,6 +7,7 @@ import { actionAllowed, connectSlack, disconnectSlack, getPolicy, policyMessage,
 import { createSavedSearch, deleteSavedSearch, listSavedSearches, renameSavedSearch, setSavedSearchVisibility, updateSavedSearch, type SavedSearchProduct } from "@/lib/searches/saved";
 import type { Db } from "@/lib/db/types";
 import type { LaunchControls } from "@/lib/launch/controls";
+import { addNote, applyToRecords, deleteNote, editNote, getLead, trackLeads, untrackLeads, updateLeads, type LeadChange } from "@/lib/leads/service";
 import { maybeGrantTrial } from "@/lib/credits/trials";
 import type { BillingDeps } from "@/lib/billing/core";
 import { startCheckout, type Limiter } from "@/lib/billing/orders";
@@ -194,6 +195,34 @@ export async function runAction(core: Db, actor: Actor, raw: unknown, deps: Acti
       if (!deps.listsExists) return fail(400, "Lists aren't available here.");
       return addItems(core, actor, ws, id(b.listId), b.refs, await deps.listsExists());
     }
+    // Lead management (P-22): changes go through the lead service, which re-checks access per lead.
+    case "lead.track":
+      return trackLeads(core, actor, ws, b.refs);
+    case "lead.untrack":
+      return untrackLeads(core, actor, ws, b.leadIds);
+    case "lead.update": {
+      const change: LeadChange = {};
+      if ("status" in b) change.status = b.status;
+      if ("ownerId" in b) change.ownerId = b.ownerId;
+      if ("followUpOn" in b) change.followUpOn = b.followUpOn;
+      const versions = b.versions && typeof b.versions === "object" ? (b.versions as Record<string, number>) : undefined;
+      return updateLeads(core, actor, ws, b.leadIds, change, versions);
+    }
+    case "lead.apply": {
+      const change: LeadChange = {};
+      if ("status" in b) change.status = b.status;
+      if ("ownerId" in b) change.ownerId = b.ownerId;
+      if ("followUpOn" in b) change.followUpOn = b.followUpOn;
+      return applyToRecords(core, actor, ws, b.refs, change);
+    }
+    case "lead.get":
+      return getLead(core, actor, ws, id(b.leadId));
+    case "lead.note_add":
+      return addNote(core, actor, ws, id(b.leadId), b.body);
+    case "lead.note_edit":
+      return editNote(core, actor, ws, id(b.noteId), b.body);
+    case "lead.note_delete":
+      return deleteNote(core, actor, ws, id(b.noteId));
     case "list.remove":
       return removeItems(core, actor, ws, id(b.listId), b.refs);
     case "item.save":

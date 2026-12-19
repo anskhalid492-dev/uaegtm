@@ -5,6 +5,7 @@ import { RecordHeader } from "@/components/app/record-header";
 import { ExportButton } from "@/components/b2b/export";
 import { ListActions, ListItems } from "@/components/lists/list-manage";
 import { dataAccessFor } from "@/lib/access/server";
+import { leadsForRefs } from "@/lib/leads/service";
 import { resolveRefs, type Resolved } from "@/lib/lists/resolve";
 import { listItems, MAX_ITEMS_PER_LIST } from "@/lib/lists/service";
 import { privacyGuard, searchEnv } from "@/lib/search/env";
@@ -37,10 +38,12 @@ export default async function ListPage({ params, searchParams }: { params: Promi
   const canExport = access.exports && can(context.role, "exports.create");
   const exportable = canExport && l.itemCount > 0 && b2b;
   const unavailable = items?.filter((it) => "unavailable" in it).length ?? 0;
+  const tracked = await leadsForRefs(core, actor, ws, r.refs);
+  const leads = Object.fromEntries([...tracked].map(([ref, l]) => [ref, { status: l.status, followUpOn: l.followUpOn }]));
   return (
     <div className="max-w-[1200px] space-y-6">
       <RecordHeader
-        crumbs={[{ label: "Lists", href: "/app/lists" }, { label: l.name }]}
+        crumbs={[{ label: "Saved lists", href: "/app/lists" }, { label: l.name }]}
         title={l.name}
         subtitle={`${l.itemCount.toLocaleString("en-US")} of ${MAX_ITEMS_PER_LIST.toLocaleString("en-US")} records · ${l.visibility === "workspace" ? "Shared with your workspace" : "Only you can see this list"}`}
         facts={[KIND[l.kind], l.system === "saved" ? "Your saved records" : null]}
@@ -62,7 +65,7 @@ export default async function ListPage({ params, searchParams }: { params: Promi
               {unavailable.toLocaleString("en-US")} {unavailable === 1 ? "record on this page is" : "records on this page are"} no longer available. They&rsquo;re left out of reveals and exports.
             </p>
           )}
-          <ListItems workspaceId={ws} listId={l.id} kind={l.kind} rows={items} can={{ reveal: access.reveals && can(context.role, "credits.use"), export: canExport }} />
+          <ListItems workspaceId={ws} listId={l.id} kind={l.kind} rows={items} leads={leads} can={{ reveal: access.reveals && can(context.role, "credits.use"), export: canExport }} />
         </>
       )}
       {(after || r.next) && (

@@ -1,6 +1,6 @@
 # Lead management on Lists: technical proposal
 
-**Status:** Proposed (P-22, 2026-12-19). Nothing is built until the founder approves it.
+**Status:** Confirmed (C-85, 2026-12-19), built with the recommended options in §9.
 
 **Scope:** a lightweight layer on top of Lists covering status, owner, notes, follow-up dates, a pipeline board and Habibi actions.
 

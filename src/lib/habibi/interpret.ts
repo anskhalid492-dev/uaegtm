@@ -35,7 +35,9 @@ const ALL_FLAGS = [...new Set([...PEOPLE_FLAGS, ...COMPANY_FLAGS, ...LOCAL_FLAGS
  * arguments (a company or list name as the customer typed it); the server runs the task with its own
  * validated tools, on its own data, under the customer's permissions (src/lib/habibi/tools.ts).
  */
-export const TASKS = ["none", "lookalike", "research", "list_analyze", "list_create", "list_rename", "list_add_selected", "list_show", "compare", "gaps", "export_prep"] as const;
+export const TASKS = ["none", "lookalike", "research", "list_analyze", "list_create", "list_rename", "list_add_selected", "list_show", "compare", "gaps", "export_prep", "lead_update", "lead_show"] as const;
+export const LEAD_STATUSES = ["new", "contacted", "replied", "meeting", "won", "lost"] as const;
+export const LEAD_VIEWS = ["overdue", "today", "week"] as const;
 export type Task = (typeof TASKS)[number];
 
 export const MAX_MESSAGE = 500;
@@ -97,8 +99,11 @@ export function responseSchema(): Record<string, unknown> {
       compare_employees_min: nullableInt,
       compare_employees_max: nullableInt,
       fields: strArr(),
+      lead_status: { type: "string", enum: ["", ...LEAD_STATUSES] },
+      follow_up: { type: "string" },
+      lead_view: { type: "string", enum: ["", ...LEAD_VIEWS] },
     },
-    required: ["action", "product", "reply", "keywords", "include", "exclude", "has", "employees_min", "employees_max", "founded_min", "founded_max", "unsupported", "task", "target", "new_name", "titles", "compare_include", "compare_employees_min", "compare_employees_max", "fields"],
+    required: ["action", "product", "reply", "keywords", "include", "exclude", "has", "employees_min", "employees_max", "founded_min", "founded_max", "unsupported", "task", "target", "new_name", "titles", "compare_include", "compare_employees_min", "compare_employees_max", "fields", "lead_status", "follow_up", "lead_view"],
     additionalProperties: false,
   };
 }
@@ -121,18 +126,18 @@ export function systemPrompt(v: Vocabulary): string {
     `Allowed local category ids: ${v.categories.length ? ids(v.categories) : "none available"}.`,
     `Allowed has values: people: ${PEOPLE_FLAGS.join(", ")}; companies: ${COMPANY_FLAGS.join(", ")}; local: ${LOCAL_FLAGS.join(", ")}.`,
     "Rules: use only the ids and values listed above; leave a list empty rather than guess. Prefer seniority/function over keywords for roles (CEO, founder, managing director = c_suite or founder/owner; several different titles = seniority and function, not keywords). 'IT' means function information_technology for people, and the closest allowed industry for companies. Use include for wanted values and exclude for 'not'/'except'. Put anything you cannot express with these filters in unsupported (short phrases) and say so in reply, suggesting the closest thing you can do.",
-    "task: what else the user wants, besides filters (default none). lookalike = companies similar to a named company (target = that name as typed; set product companies, leave filters empty: the server builds them from the company's record). research = a summary of a named company (target = name). list_analyze = analyse one of the user's saved lists (target = list name as typed, or empty for 'this list'). list_create = create a list (new_name). list_rename = rename a list (target = current name, new_name). list_add_selected = add the records the user selected to a list (target = list name). list_show = show the user's lists. compare = compare the current/requested segment (the filters) with a second one: compare_include holds ONLY the facets that differ in the second segment (e.g. emirate ['AE-AZ']), compare_employees_* a different headcount range. gaps = what data is missing or can't be filtered; fields = the fields asked about in a few words (e.g. 'revenue', 'verified email', 'website'). export_prep = the user wants to export or download. For any task other than none, keep the current filters unless the user changes them, and keep reply short: the server writes the answer from real data. Never invent names, numbers or company facts.",
+    "task: what else the user wants, besides filters (default none). lookalike = companies similar to a named company (target = that name as typed; set product companies, leave filters empty: the server builds them from the company's record). research = a summary of a named company (target = name). list_analyze = analyse one of the user's saved lists (target = list name as typed, or empty for 'this list'). list_create = create a list (new_name). list_rename = rename a list (target = current name, new_name). list_add_selected = add the records the user selected to a list (target = list name). list_show = show the user's lists. compare = compare the current/requested segment (the filters) with a second one: compare_include holds ONLY the facets that differ in the second segment (e.g. emirate ['AE-AZ']), compare_employees_* a different headcount range. gaps = what data is missing or can't be filtered; fields = the fields asked about in a few words (e.g. 'revenue', 'verified email', 'website'). export_prep = the user wants to export or download. lead_update = change the lead status, owner or follow-up date of the records the user selected ('mark these as contacted', 'assign these leads to Ali', 'add a follow-up for next Monday'): lead_status = the new status or empty; target = the teammate's name as typed, 'me', or 'nobody' to unassign, or empty; follow_up = the date as YYYY-MM-DD using TODAY from CURRENT_STATE, or 'clear', or empty. lead_show = show leads on the pipeline ('show my overdue follow-ups', 'leads in Meeting'): lead_status, lead_view (overdue, today, week) and target ('me' for my leads) as asked. Leads never change without the user confirming. For any task other than none, keep the current filters unless the user changes them, and keep reply short: the server writes the answer from real data. Never invent names, numbers or company facts.",
     "action: search when the filters express the request; clarify when it is too vague to search (ask one short question, keep the current filters); unsupported when nothing in it can be searched (explain and suggest an alternative). The search cannot sort by anything but name and cannot search by revenue in words, technologies, funding, hiring or news.",
   ].join("\n");
 }
 
 /** The user part: the current state (from the URL) and the recent conversation. Nothing else. */
-export function userPrompt(state: { product: Product | null; params: string }, turns: Turn[], message: string): string {
+export function userPrompt(state: { product: Product | null; params: string; today?: string }, turns: Turn[], message: string): string {
   const history = turns
     .slice(-MAX_TURNS)
     .map((t) => `${t.role === "user" ? "User" : "Habibi"}: ${t.text.slice(0, MAX_MESSAGE)}`)
     .join("\n");
-  return [`CURRENT_STATE: ${JSON.stringify({ product: state.product, filters: state.params })}`, history ? `CONVERSATION:\n${history}` : "CONVERSATION: (none)", `LATEST_MESSAGE: ${message}`].join("\n\n");
+  return [`CURRENT_STATE: ${JSON.stringify({ product: state.product, filters: state.params, ...(state.today ? { today: state.today } : {}) })}`, history ? `CONVERSATION:\n${history}` : "CONVERSATION: (none)", `LATEST_MESSAGE: ${message}`].join("\n\n");
 }
 
 // ---------- strict validation of the provider's answer ----------
@@ -152,6 +157,8 @@ export type Interpretation = {
   fields: string[];
   /** compare: the second segment's URL query (the first one's filters with the differences applied). */
   compareParams: string;
+  /** lead_update / lead_show: what to change or show (validated again by the server tools). */
+  lead: { status: (typeof LEAD_STATUSES)[number] | null; followUp: string; view: (typeof LEAD_VIEWS)[number] | null };
 };
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -278,6 +285,11 @@ export function validate(raw: unknown, v: Vocabulary): Interpretation | null {
     newName: typeof raw.new_name === "string" ? cleanText(raw.new_name, 80) : "",
     fields: fieldsAsked,
     compareParams,
+    lead: {
+      status: LEAD_STATUSES.includes(raw.lead_status as (typeof LEAD_STATUSES)[number]) ? (raw.lead_status as (typeof LEAD_STATUSES)[number]) : null,
+      followUp: typeof raw.follow_up === "string" ? cleanText(raw.follow_up, 40) : "",
+      view: LEAD_VIEWS.includes(raw.lead_view as (typeof LEAD_VIEWS)[number]) ? (raw.lead_view as (typeof LEAD_VIEWS)[number]) : null,
+    },
   };
 }
 

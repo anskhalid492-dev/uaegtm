@@ -148,12 +148,14 @@ function ResourceIcon({ item }: { item: SavedItem }) {
 function Owner({ item }: { item: SavedItem }) {
   return (
     <span className="flex min-w-0 items-center gap-2">
-      <span
-        aria-hidden
-        className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-forest text-[12px] font-bold text-white"
-      >
-        {initialOf(item.ownerName)}
-      </span>
+      {item.ownerPhoto ? (
+        // eslint-disable-next-line @next/next/no-img-element -- private, member-only image route
+        <img src={`/api/app/images/avatar/${item.ownerId}`} alt="" width={28} height={28} className="h-7 w-7 shrink-0 rounded-full object-cover ring-1 ring-line" />
+      ) : (
+        <span aria-hidden className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-forest text-[12px] font-bold text-white">
+          {initialOf(item.ownerName)}
+        </span>
+      )}
       <span className="truncate">{item.mine ? "You" : item.ownerName}</span>
     </span>
   );

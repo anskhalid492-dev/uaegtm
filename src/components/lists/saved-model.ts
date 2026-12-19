@@ -15,6 +15,8 @@ export type SavedItem = {
   records: number | null;
   ownerId: string;
   ownerName: string;
+  /** The owner has a profile photo (served only to people who share a workspace with them). */
+  ownerPhoto?: boolean;
   mine: boolean;
   shared: boolean;
   /** One of the person's own "Saved …" lists (always private, can't be renamed, shared or deleted). */

@@ -1,15 +1,19 @@
 /* eslint-disable @next/next/no-img-element -- small, pre-sized WebP files in public/home (C-72); next/image optimisation would need a paid image service on Workers (C-50) */
 import type { Metadata } from "next";
-import { Activity as ActivityIcon, ArrowRight, Bookmark, Building2, ChartColumnIncreasing, Download, Layers, List, Users } from "lucide-react";
+import { Activity as ActivityIcon, ArrowRight, Bookmark, CalendarClock, Building2, ChartColumnIncreasing, Download, Layers, List, Users } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { FeatureState } from "@/components/app/feature-state";
 import { Habibi } from "@/components/habibi/habibi";
+import { FollowUp, StatusPill } from "@/components/leads/board";
 import { Icon } from "@/components/ui";
 import { dataAccessFor } from "@/lib/access/server";
 import { getAiSettings, habibiEnabled } from "@/lib/ai/settings";
 import { getPreferences } from "@/lib/account/preferences";
 import { recentActivity, timeAgo, type Activity } from "@/lib/home/activity";
+import { listLeads, todayIn } from "@/lib/leads/service";
+import { resolveRefs } from "@/lib/lists/resolve";
+import { privacyGuard, searchEnv } from "@/lib/search/env";
 import { listLists, type List as ListT } from "@/lib/lists/service";
 import { can } from "@/lib/workspaces/authz";
 import { requireWorkspacePage } from "@/lib/workspaces/server";
@@ -57,6 +61,53 @@ function RecentActivity({ items }: { items: Activity[] }) {
           ))}
         </ul>
       )}
+    </section>
+  );
+}
+
+/**
+ * Follow-ups assigned to this person that are due today or overdue (P-22), inside UAEGTM only: no email,
+ * SMS or WhatsApp reminders. Hidden when there are none.
+ */
+async function FollowUps({ core, actor, ws, today }: { core: Parameters<typeof listLeads>[0]; actor: Parameters<typeof listLeads>[1]; ws: string; today: string }) {
+  const [late, due] = await Promise.all([listLeads(core, actor, ws, { owner: "me", followUp: "overdue" }, today), listLeads(core, actor, ws, { owner: "me", followUp: "today" }, today)]);
+  const items = [...(late.ok ? late.leads : []), ...(due.ok ? due.leads.filter((l) => l.status !== "won" && l.status !== "lost") : [])];
+  if (items.length === 0) return null;
+  let names = new Map<string, string>();
+  try {
+    const env = await searchEnv();
+    const r = await resolveRefs({ b2b: env.B2B_DB, local: env.LOCAL_DB, guard: await privacyGuard(env) }, items.slice(0, 5).map((l) => l.ref));
+    names = new Map(r.flatMap((x) => ("unavailable" in x ? [] : [[x.ref, x.name] as [string, string]])));
+  } catch {
+    names = new Map(); // privacy check unavailable: show counts and statuses, never names
+  }
+  const overdue = late.ok ? late.leads.length : 0;
+  return (
+    <section aria-labelledby="followups-title" className="rounded-2xl border border-mint-line bg-white p-4 shadow-[0_1px_3px_rgb(16_40_28/0.06)]">
+      <div className="flex flex-wrap items-center gap-2">
+        <Icon icon={CalendarClock} className="h-5 w-5 text-forest" />
+        <h2 id="followups-title" className="text-base font-semibold">
+          Your follow-ups
+        </h2>
+        <span className="text-sm text-muted">
+          {overdue ? <span className="font-semibold text-danger">{overdue} overdue</span> : null}
+          {overdue && items.length - overdue ? " · " : ""}
+          {items.length - overdue ? `${items.length - overdue} due today` : ""}
+        </span>
+        <Link href={`/app/lists/pipeline?owner=me&followUp=${overdue ? "overdue" : "today"}`} className="ms-auto inline-flex items-center gap-1 text-sm font-semibold text-brand-green hover:underline">
+          Open pipeline
+          <Icon icon={ArrowRight} />
+        </Link>
+      </div>
+      <ul className="mt-2 divide-y divide-line">
+        {items.slice(0, 5).map((l) => (
+          <li key={l.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
+            <span className="min-w-0 flex-1 truncate font-semibold">{names.get(l.ref) ?? "No longer available"}</span>
+            <StatusPill status={l.status} />
+            <FollowUp day={l.followUpOn} status={l.status} today={today} />
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -112,6 +163,8 @@ export default async function AppHome() {
           activity={<RecentActivity items={activity} />}
         />
       </Suspense>
+
+      <FollowUps core={core} actor={actor} ws={ws} today={todayIn(prefs.time.timezone)} />
 
       <nav aria-label="Quick links" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {QUICK.map((q) => (

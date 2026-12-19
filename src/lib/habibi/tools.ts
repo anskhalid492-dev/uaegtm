@@ -30,6 +30,8 @@ export type ToolCtx = {
   role: Role;
   workspaceId: string;
   vocab: Vocabulary;
+  /** The person's calendar day in their time zone (lead follow-ups). */
+  today?: string;
 };
 
 export type Row = { label: string; count: number; id?: string | null };
@@ -45,7 +47,8 @@ export type Card =
   | { kind: "confirm"; summary: string; confirmLabel: string; request: Record<string, unknown>; done: string }
   | { kind: "gaps"; product: Product; rows: { field: string; status: "filter" | "stored" | "claim" | "none"; note: string }[]; missing: { label: string; count: Count }[] }
   | { kind: "export"; product: Product; columns: string[]; paidFields: string[]; steps: string[]; link: { label: string; href: string } | null }
-  | { kind: "lists"; items: { name: string; href: string; count: number; kind: ListKind }[] };
+  | { kind: "lists"; items: { name: string; href: string; count: number; kind: ListKind }[] }
+  | { kind: "link"; label: string; href: string };
 
 export type ToolAnswer = { reply: string; cards: Card[]; params?: string; product?: Product };
 

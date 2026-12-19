@@ -31,11 +31,12 @@ export default async function SavedListsPage() {
   const [l, s, people, emirates] = await Promise.all([
     listLists(core, actor, ws),
     listSavedSearches(core, actor, ws),
-    core.prepare(`SELECT u.id, u.name, u.email FROM workspace_members m JOIN "user" u ON u.id = m.user_id WHERE m.workspace_id = ?`).bind(ws).all<{ id: string; name: string | null; email: string }>(),
+    core.prepare(`SELECT u.id, u.name, u.email, p.avatar_key IS NOT NULL AS photo FROM workspace_members m JOIN "user" u ON u.id = m.user_id LEFT JOIN user_preferences p ON p.user_id = u.id WHERE m.workspace_id = ?`).bind(ws).all<{ id: string; name: string | null; email: string; photo: number }>(),
     core.prepare("SELECT code, name_en FROM emirates").all<{ code: string; name_en: string }>(),
   ]);
   const names = new Map(people.results.map((p) => [p.id, p.name?.trim() || p.email]));
   const owner = (id: string) => names.get(id) ?? "Former member";
+  const photos = new Set(people.results.filter((p) => p.photo).map((p) => p.id));
   const emirateNames = Object.fromEntries(emirates.results.map((e) => [e.code, e.name_en]));
   const lists = l.ok ? l.lists : [];
   const searches = s.ok ? s.searches : [];
@@ -52,6 +53,7 @@ export default async function SavedListsPage() {
       records: x.itemCount,
       ownerId: x.createdBy,
       ownerName: owner(x.createdBy),
+      ownerPhoto: photos.has(x.createdBy),
       mine: x.mine,
       shared: x.visibility === "workspace",
       system: x.system === "saved",
@@ -72,6 +74,7 @@ export default async function SavedListsPage() {
         records: null,
         ownerId: x.createdBy,
         ownerName: owner(x.createdBy),
+        ownerPhoto: photos.has(x.createdBy),
         mine: x.mine,
         shared: x.visibility === "workspace",
         system: false,

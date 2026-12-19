@@ -1,8 +1,8 @@
 "use client";
 
-// The sidebar's Lists group (founder brief, 2026-12-19): Saved lists, My lists, Shared with me. All three
-// open the Saved lists page on a tab (?tab=), so a bookmark or reload keeps the tab.
-import { ChevronDown, Bookmark, List, UserRound, UsersRound } from "lucide-react";
+// The sidebar's Lists group (founder brief, 2026-12-19): Saved lists, My lists, Shared with me (the Saved
+// lists page on a tab, ?tab=, so a bookmark or reload keeps the tab) and the lead Pipeline (P-22).
+import { ChevronDown, Bookmark, Kanban, List, UserRound, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -12,6 +12,7 @@ const SUBS = [
   { tab: null, label: "Saved lists", icon: Bookmark },
   { tab: "mine", label: "My lists", icon: UserRound },
   { tab: "shared", label: "Shared with me", icon: UsersRound },
+  { tab: "pipeline", label: "Pipeline", icon: Kanban },
 ] as const;
 
 export function ListsNav() {
@@ -37,11 +38,13 @@ export function ListsNav() {
       </button>
       <ul id="nav-lists" hidden={!open} className="mt-0.5 space-y-0.5 ps-4">
         {SUBS.map((s) => {
-          const active = s.tab === null ? (path === "/app/lists" && tab !== "mine" && tab !== "shared") || path.startsWith("/app/lists/") : tab === s.tab;
+          const onPipeline = path === "/app/lists/pipeline";
+          const active =
+            s.tab === "pipeline" ? onPipeline : s.tab === null ? (path === "/app/lists" && tab !== "mine" && tab !== "shared") || (path.startsWith("/app/lists/") && !onPipeline) : tab === s.tab;
           return (
             <li key={s.label}>
               <Link
-                href={s.tab ? `/app/lists?tab=${s.tab}` : "/app/lists"}
+                href={s.tab === "pipeline" ? "/app/lists/pipeline" : s.tab ? `/app/lists?tab=${s.tab}` : "/app/lists"}
                 aria-current={active ? "page" : undefined}
                 className={cx(
                   "flex min-h-9 items-center gap-2.5 rounded-lg px-3 text-[14px] transition-colors motion-reduce:transition-none",

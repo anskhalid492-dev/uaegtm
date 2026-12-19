@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Activity, Coins, MailOpen, Plug, Settings2, UsersRound } from "lucide-react";
+import { Activity, Coins, Kanban, MailOpen, Plug, Settings2, UsersRound } from "lucide-react";
 import { Button, buttonClass, cx, EmptyState, Field, Icon, Input, Select } from "@/components/ui";
 import { SettingsPageHeader as PageHeader } from "@/components/settings/kit";
 import { formatTimeFor } from "@/lib/account/preferences-shared";
@@ -35,6 +35,14 @@ const LABELS: Record<string, string> = {
   "integration.slack_connected": "Connected Slack",
   "integration.slack_updated": "Changed the Slack notifications",
   "integration.slack_disconnected": "Disconnected Slack",
+  "lead.tracked": "Started tracking a lead",
+  "lead.untracked": "Stopped tracking a lead",
+  "lead.status_changed": "Changed a lead's status",
+  "lead.assigned": "Changed a lead's owner",
+  "lead.follow_up_set": "Set a lead's follow-up date",
+  "lead.note_added": "Added a note to a lead",
+  "lead.note_edited": "Edited a note on a lead",
+  "lead.note_deleted": "Deleted a note on a lead",
 };
 
 // Categories for the filter and summaries, by action prefix (the action codes the service records).
@@ -44,6 +52,7 @@ const TYPES = {
   settings: { label: "Settings", icon: Settings2, prefixes: ["workspace."] },
   credits: { label: "Credits", icon: Coins, prefixes: ["credits."] },
   integrations: { label: "Integrations", icon: Plug, prefixes: ["integration."] },
+  leads: { label: "Leads", icon: Kanban, prefixes: ["lead."] },
 } as const;
 type TypeKey = keyof typeof TYPES;
 const typeOf = (action: string): TypeKey | null => (Object.keys(TYPES) as TypeKey[]).find((k) => TYPES[k].prefixes.some((p) => action.startsWith(p))) ?? null;
@@ -113,7 +122,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
     <div className="space-y-5">
       <PageHeader title="Activity log" description="Who changed what in this workspace: members, invitations, roles and settings." />
 
-      <section aria-label="Last 30 days" className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+      <section aria-label="Last 30 days" className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         {(Object.keys(TYPES) as TypeKey[]).map((k) => (
           <Link key={k} href={href({ type: type === k ? null : k })} aria-current={type === k ? "true" : undefined} className={cx("rounded-xl border px-3.5 py-3 transition-colors motion-reduce:transition-none", type === k ? "border-forest bg-[#e9f5ee]" : "border-line bg-white hover:border-mint-line hover:bg-mint")}>
             <span className="flex items-center gap-2 text-[12.5px] font-semibold text-[#4a524e]">

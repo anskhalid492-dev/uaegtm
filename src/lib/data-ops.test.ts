@@ -77,6 +77,8 @@ describe("migrations", () => {
       "import_job_events",
       "import_jobs",
       "invitations",
+      "lead_notes", // lead notes (0028, C-85)
+      "leads", // lead tracking (0028, C-85)
       "list_items", // 0018
       "lists", // 0018
       "mapping_templates",
