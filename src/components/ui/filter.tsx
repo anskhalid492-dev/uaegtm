@@ -24,10 +24,11 @@ export function FilterBar({ children, chips, onClearAll, className }: { children
   );
 }
 
-export function FilterChip({ label, value, mode = "include", onRemove }: { label: string; value: string; mode?: "include" | "exclude"; onRemove?: () => void }) {
+export function FilterChip({ label, value, mode = "include", onRemove }: { label: string; value: string; mode?: "include" | "exclude" | "missing"; onRemove?: () => void }) {
+  // "missing": a detail the record must NOT have on file (its label already says so, e.g. "Doesn't have").
   const text = mode === "exclude" ? `Exclude ${label}: ${value}` : `${label}: ${value}`;
   return (
-    <span className={cx("inline-flex h-7 items-center gap-1 rounded-full ps-2.5 text-xs font-medium", onRemove ? "pe-1" : "pe-2.5", mode === "exclude" ? "bg-danger-tint text-danger" : "bg-brand-green-tint text-brand-green-hover")}>
+    <span className={cx("inline-flex h-7 items-center gap-1 rounded-full ps-2.5 text-xs font-medium", onRemove ? "pe-1" : "pe-2.5", mode !== "include" ? "bg-danger-tint text-danger" : "bg-brand-green-tint text-brand-green-hover")}>
       {text}
       {onRemove && (
         <button type="button" onClick={onRemove} aria-label={`Remove filter ${text}`} className="rounded-full p-0.5 hover:bg-white/70">

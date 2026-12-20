@@ -34,6 +34,7 @@ function answer(system: string, user: string): Record<string, unknown> | "garbag
     include: empty(),
     exclude: empty(),
     has: (prev.get("has") ?? "").split(",").filter(Boolean),
+    has_not: (prev.get("has_not") ?? "").split(",").filter(Boolean),
     employees_min: null,
     employees_max: null,
     founded_min: null,
@@ -86,11 +87,12 @@ function answer(system: string, user: string): Record<string, unknown> | "garbag
   if (/^(hi|hello|help)\b/.test(m)) return { ...out, action: "clarify", reply: "Who are you looking for? For example: CEOs in Dubai, or IT companies in Abu Dhabi." };
   if (/\bpeople\b|ceo|cfo|manager|director|founder|head of/.test(m)) out.product = "people";
   if (/compan/.test(m) && !/\bpeople\b|ceo|cfo|manager|director|founder|head of/.test(m)) out.product = "companies";
-  if (/restaurant|gym|salon|cafe|local business/.test(m)) out.product = "local";
+  if (/restaurant|gym|salon|cafe|local business|without a website|no social media/.test(m)) out.product = "local";
   if (out.product !== state.product) {
     out.include = empty();
     out.exclude = empty();
     out.has = [];
+    out.has_not = [];
     out.keywords = "";
     out.titles = [];
     out.employees_min = null;
@@ -113,6 +115,9 @@ function answer(system: string, user: string): Record<string, unknown> | "garbag
   }
   if (/only (in )?dubai/.test(m)) out.include.emirate = ["AE-DU"];
   if (/with (an )?email/.test(m)) out.has = [...new Set([...out.has, "email"])];
+  if (/(without|no) (a )?website/.test(m)) out.has_not = [...new Set([...out.has_not, "website"])];
+  if (/(without|no) social media/.test(m)) out.has_not = [...new Set([...out.has_not, "instagram", "facebook", "tiktok", "x", "linkedin", "youtube", "snapchat", "pinterest"])];
+  if (/\bin (jumeirah|deira|al barsha)\b/.test(m)) out.unsupported.push("areas within an emirate");
   // Industries and categories: only values the prompt lists, matched by name.
   const industries = (/Allowed industry values \(copy exactly\): (.*)\./.exec(system)?.[1] ?? "").split(" | ").filter((x) => x && x !== "none available");
   for (const i of industries) if (m.includes(i)) out.include.industry = [...new Set([...out.include.industry, i])];

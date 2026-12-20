@@ -104,6 +104,7 @@ export function FacetFilter({
   emptyText = "No values for this search.",
   defaultOpen,
   icon,
+  excludeWords = { action: "Exclude", done: "Excluded", summary: "not" },
 }: {
   title: string;
   options: FacetOption[];
@@ -111,6 +112,8 @@ export function FacetFilter({
   exclude: string[];
   onChange: (value: string, mode: "include" | "exclude" | "off") => void;
   emptyText?: string;
+  /** Wording of the exclude control (e.g. "Doesn't have" for details on file). */
+  excludeWords?: { action: string; done: string; summary: string };
   defaultOpen?: boolean;
   icon?: LucideIcon;
 }) {
@@ -125,7 +128,7 @@ export function FacetFilter({
   // Every value is listed; the list scrolls inside the group (founder, 2026-12-18: no "Show all").
   const visible = q ? rows.filter((o) => o.label.toLowerCase().includes(q)) : rows;
   const name = (v: string) => rows.find((o) => o.id === v)?.label ?? v;
-  const summary = [...include.map(name), ...exclude.map((v) => `not ${name(v)}`)].join(", ");
+  const summary = [...include.map(name), ...exclude.map((v) => `${excludeWords.summary} ${name(v)}`)].join(", ");
   return (
     <FilterGroup title={title} active={chosen.size} chosen={summary} defaultOpen={defaultOpen} icon={icon}>
       {rows.length === 0 && <p className="text-xs text-muted">{emptyText}</p>}
@@ -164,11 +167,11 @@ export function FacetFilter({
               <button
                 type="button"
                 aria-pressed={exc}
-                aria-label={exc ? `Excluded ${o.label}` : `Exclude ${o.label}`}
+                aria-label={exc ? `${excludeWords.done} ${o.label}` : `${excludeWords.action} ${o.label}`}
                 onClick={() => onChange(o.id, exc ? "off" : "exclude")}
                 className={cx("me-1 shrink-0 rounded px-1.5 py-0.5 text-xs font-medium", exc ? "text-danger" : "text-muted hover:bg-white hover:text-ink lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100")}
               >
-                {exc ? "Excluded" : "Exclude"}
+                {exc ? excludeWords.done : excludeWords.action}
               </button>
             </div>
           );

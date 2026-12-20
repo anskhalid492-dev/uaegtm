@@ -262,3 +262,25 @@ describe("Habibi service", () => {
     expect(uaeDay(Date.parse("2026-12-18T20:00:00Z"))).toBe("2026-12-19");
   });
 });
+
+describe("doesn't have (Opportunity Finder, local businesses only)", () => {
+  it("turns has_not into local search params; refused for people and companies", () => {
+    const local = validate(proposal({ product: "local", has_not: ["website", "instagram"] }), vocab)!;
+    expect(new URLSearchParams(local.params).get("has_not")).toBe("website,instagram");
+    const people = validate(proposal({ product: "people", has_not: ["website"] }), vocab)!;
+    expect(new URLSearchParams(people.params).get("has_not")).toBeNull();
+    expect(people.ignored.join(" ")).toMatch(/local businesses only/);
+    // Asking to have and not have the same detail can't match anything: "has" wins and it's reported.
+    const both = validate(proposal({ product: "local", has: ["website"], has_not: ["website", "email"] }), vocab)!;
+    expect(new URLSearchParams(both.params).get("has_not")).toBe("email");
+    expect(both.ignored.join(" ")).toMatch(/also asked to have it/);
+    // Unknown values are dropped.
+    expect(new URLSearchParams(validate(proposal({ product: "local", has_not: ["rating"] }), vocab)!.params).get("has_not")).toBeNull();
+  });
+
+  it("keeps has_not in the current state for local only, and lists it in the schema", () => {
+    expect(currentParams("local", "has_not=website,bogus&has=phone")).toBe("has=phone&has_not=website");
+    expect(currentParams("companies", "has_not=website")).toBe("");
+    expect(JSON.stringify(responseSchema())).toContain("has_not");
+  });
+});

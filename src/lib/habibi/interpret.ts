@@ -53,6 +53,8 @@ export type Proposal = {
   include: Record<Facet, string[]>;
   exclude: Record<Facet, string[]>;
   has: string[];
+  /** Local businesses only (Opportunity Finder): details the business must NOT have on file. */
+  has_not: string[];
   employees_min: number | null;
   employees_max: number | null;
   founded_min: number | null;
@@ -86,6 +88,7 @@ export function responseSchema(): Record<string, unknown> {
       include: facetObj(),
       exclude: facetObj(),
       has: strArr({ type: "string", enum: ALL_FLAGS }),
+      has_not: strArr({ type: "string", enum: [...LOCAL_FLAGS] }),
       employees_min: nullableInt,
       employees_max: nullableInt,
       founded_min: nullableInt,
@@ -103,7 +106,7 @@ export function responseSchema(): Record<string, unknown> {
       follow_up: { type: "string" },
       lead_view: { type: "string", enum: ["", ...LEAD_VIEWS] },
     },
-    required: ["action", "product", "reply", "keywords", "include", "exclude", "has", "employees_min", "employees_max", "founded_min", "founded_max", "unsupported", "task", "target", "new_name", "titles", "compare_include", "compare_employees_min", "compare_employees_max", "fields", "lead_status", "follow_up", "lead_view"],
+    required: ["action", "product", "reply", "keywords", "include", "exclude", "has", "has_not", "employees_min", "employees_max", "founded_min", "founded_max", "unsupported", "task", "target", "new_name", "titles", "compare_include", "compare_employees_min", "compare_employees_max", "fields", "lead_status", "follow_up", "lead_view"],
     additionalProperties: false,
   };
 }
@@ -117,7 +120,7 @@ export function systemPrompt(v: Vocabulary): string {
     "Searches:",
     "- people: decision-makers. Filters: titles (job titles, ANY of up to 5 short phrases, e.g. ['cfo','chief financial officer']; use for specific roles like CFO or marketing director), keywords (name or job title, every word must match; prefer titles), seniority, function, emirate, industry (of their company), size (company size band), employees_min/max (their company's exact headcount), has.",
     "- companies: Filters: keywords (company name or domain), emirate (headquarters), industry, size, employees_min/max, founded_min/max (year), has.",
-    "- local: local businesses (shops, restaurants, gyms, clinics…). Filters: keywords (name or category), emirate, category, has.",
+    "- local: local businesses (shops, restaurants, gyms, clinics…). Filters: keywords (name or category), emirate, category, has, has_not (details the business must NOT have on file, e.g. 'restaurants without a website' = has_not ['website']; 'no social media' = has_not instagram, facebook, tiktok, x, linkedin, youtube, snapchat, pinterest). Areas within an emirate can't be set by you: put them in unsupported. has_not is for local only; leave it empty for people and companies.",
     `Allowed seniority ids: ${ids(SENIORITY)}.`,
     `Allowed function ids: ${ids(FUNCTIONS)}.`,
     `Allowed emirate ids: ${ids(v.emirates)}. "UAE" or "the Emirates" means no emirate filter.`,
@@ -237,6 +240,15 @@ export function validate(raw: unknown, v: Vocabulary): Interpretation | null {
     } else ignored.push(`"has ${cleanText(h, 30)}" (not available here)`);
   }
   if (flags.length) params.set("has", flags.join(","));
+  // "Doesn't have" (Opportunity Finder, founder 2026-12-20): local businesses only. A detail asked for
+  // as both "has" and "doesn't have" can't match anything, so "has" wins and the other is reported.
+  const missing: string[] = [];
+  for (const h of strs(raw.has_not) ?? []) {
+    if (p !== "local" || !(LOCAL_FLAGS as readonly string[]).includes(h)) ignored.push(`"doesn't have ${cleanText(h, 30)}" (local businesses only)`);
+    else if (flags.includes(h)) ignored.push(`"doesn't have ${cleanText(h, 30)}" (also asked to have it)`);
+    else if (!missing.includes(h)) missing.push(h);
+  }
+  if (missing.length) params.set("has_not", missing.join(","));
 
   const range = (key: "employees" | "founded", lo: unknown, hi: unknown, limits: [number, number]) => {
     const ok = (x: unknown) => x === null || (typeof x === "number" && Number.isInteger(x) && x >= limits[0] && x <= limits[1]);
@@ -307,6 +319,10 @@ export function currentParams(product: Product | null, raw: string): string {
     }
   const has = list(p.get("has")).filter((h) => PRODUCT_FLAGS[product].includes(h));
   if (has.length) out.set("has", has.join(","));
+  if (product === "local") {
+    const hasNot = list(p.get("has_not")).filter((h) => (LOCAL_FLAGS as readonly string[]).includes(h) && !has.includes(h));
+    if (hasNot.length) out.set("has_not", hasNot.join(","));
+  }
   if (product === "people") {
     const titles = list(p.get("title")).slice(0, 5);
     if (titles.length) out.set("title", titles.join(","));

@@ -12,6 +12,7 @@ import {
   Store,
   Users,
   UsersRound,
+  Lightbulb,
 } from "lucide-react";
 import { FeatureState } from "@/components/app/feature-state";
 import { ListsNav } from "@/components/app/lists-nav";
@@ -135,6 +136,9 @@ export default async function CustomerLayout({
             </NavItem>
             <NavItem tone="app" href="/app/search" icon={<Icon icon={Store} />}>
               Local businesses
+            </NavItem>
+            <NavItem tone="app" href="/app/opportunities" icon={<Icon icon={Lightbulb} />}>
+              Opportunity Finder
             </NavItem>
           </NavGroup>
           <NavGroup label="Your work">

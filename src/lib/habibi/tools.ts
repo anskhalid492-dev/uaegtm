@@ -118,6 +118,8 @@ export function explain(product: Product, params: string, v: Vocabulary): { labe
   }
   const has = list(p.get("has"));
   if (has.length) out.push({ label: "Must have", value: has.map((h) => FLAG_LABELS[h] ?? h).join(" and ") });
+  const hasNot = list(p.get("has_not"));
+  if (hasNot.length) out.push({ label: "Doesn't have", value: hasNot.map((h) => FLAG_LABELS[h] ?? h).join(", ") });
   return out;
 }
 
@@ -130,7 +132,8 @@ function localQuery(p: URLSearchParams): LocalQuery {
     return inc.length || exc.length ? { ...(inc.length ? { in: inc } : {}), ...(exc.length ? { out: exc } : {}) } : undefined;
   };
   const has = list(p.get("has")).filter((h) => h in LOCAL_FLAG_BITS);
-  return { text: p.get("q") || undefined, categories: io("category"), emirates: io("emirate"), places: io("area"), flags: has.length ? { all: has as never } : undefined };
+  const hasNot = list(p.get("has_not")).filter((h) => h in LOCAL_FLAG_BITS && !has.includes(h));
+  return { text: p.get("q") || undefined, categories: io("category"), emirates: io("emirate"), places: io("area"), flags: has.length || hasNot.length ? { ...(has.length ? { all: has as never } : {}), ...(hasNot.length ? { none: hasNot as never } : {}) } : undefined };
 }
 
 type Dist = { total: Count; facets: Record<string, Row[]> };
