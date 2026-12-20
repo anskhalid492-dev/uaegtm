@@ -18,6 +18,9 @@ export default defineConfig({
     baseURL: "http://localhost:8799",
     trace: "retain-on-failure",
     acceptDownloads: true,
+    // Colour transitions (e.g. the active sidebar link) let the accessibility check sample an
+    // in-between colour right after navigation. The app turns them off for reduced motion.
+    reducedMotion: "reduce",
     launchOptions: process.env.E2E_CHROME ? { executablePath: process.env.E2E_CHROME, args: ["--no-sandbox"] } : {},
   },
   webServer: {
