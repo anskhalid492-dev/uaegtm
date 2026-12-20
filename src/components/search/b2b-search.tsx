@@ -585,7 +585,7 @@ export function B2BSearch({
           <>
             {habibi && <HabibiResearch workspaceId={workspaceId} product={searchProduct} params={filterParams} onApply={applyHabibi} />}
             <SaveSearchButton workspaceId={workspaceId} product={searchProduct} params={filterParams} sort={sort} />
-            {access.exports && can.export && selected.size === 0 && <ExportButton workspaceId={workspaceId} kind={kind} search={query} total={s.counts ? { value: s.counts.total.value, approximate: s.counts.total.kind !== "exact" } : null} label="Export" />}
+            {access.exports && can.export && <ExportButton workspaceId={workspaceId} kind={kind} search={query} total={s.counts ? { value: s.counts.total.value, approximate: s.counts.total.kind !== "exact" } : null} label="Export" />}
             <SortSelect product={searchProduct} value={sort} onChange={(v) => set("sort", v === "name_asc" ? "" : v)} />
           </>
         )

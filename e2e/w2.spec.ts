@@ -161,7 +161,7 @@ test("W2.1 dashboard: a new workspace sees empty states and real figures, search
   }
 });
 
-test("W2.7 local businesses: shared search frame, URL filters, no reveal or export, at every size", async ({ page }) => {
+test("W2.7 local businesses: shared search frame, URL filters, no reveal, at every size", async ({ page }) => {
   await newCustomer(page, "w2.local@example.com", "Laith Local", "W2 Local Co");
   await page.setViewportSize(SIZES.desktop);
   await page.goto("/app/search");
@@ -180,8 +180,8 @@ test("W2.7 local businesses: shared search frame, URL filters, no reveal or expo
   await expect(page.getByText("No businesses match")).toBeVisible();
   await page.reload();
   await expect(chips.getByText("Has: WhatsApp")).toBeVisible();
-  // Local businesses have no reveal or export on the server, so none is offered.
-  await expect(page.getByRole("button", { name: /Reveal|Export/ })).toHaveCount(0);
+  // Local businesses have no reveal on the server, so none is offered (exports hold basic details only, C-91 A).
+  await expect(page.getByRole("button", { name: /Reveal/ })).toHaveCount(0);
   await axeClean(page);
   await shot(page, "local-desktop", false);
   await page.getByRole("button", { name: /^Clear all/ }).click();

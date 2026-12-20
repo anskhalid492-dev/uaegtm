@@ -186,7 +186,7 @@ test("W4.2 Company search: dense table, availability icons, people link, phone c
   await shot(page, "companies-mobile");
 });
 
-test("W4.3 Local business search: same workspace, no reveal or export, empty and filtered states, every size", async ({ page }) => {
+test("W4.3 Local business search: same workspace, no reveal, empty and filtered states, every size", async ({ page }) => {
   test.setTimeout(120_000);
   await newCustomer(page, "w4.local@example.com", "Lina Local", "W4 Local Co");
   await page.setViewportSize(SIZES.desktop);
@@ -199,8 +199,9 @@ test("W4.3 Local business search: same workspace, no reveal or export, empty and
   const headers = (await table.getByRole("columnheader").allTextContents()).map((h) => h.trim()).filter((h) => h !== "Area");
   expect(headers).toEqual(["", "Business", "Category", "Emirate", "Website", "Email", "Phone", "Handles"]);
   await expect(page.getByText("No businesses published yet")).toBeVisible();
-  // No reveal or export anywhere on this page (the server has none for local businesses).
-  await expect(page.getByRole("button", { name: /Reveal|Export/ })).toHaveCount(0);
+  // No reveal anywhere on this page (the server has none for local businesses). Exports hold basic
+  // business details only (C-91 A) and appear only while exports are switched on.
+  await expect(page.getByRole("button", { name: /Reveal/ })).toHaveCount(0);
   const filters = page.getByRole("complementary", { name: "Filters" });
   await filters.getByRole("group", { name: "Contact availability" }).getByRole("checkbox", { name: "Phone" }).check();
   await expect(page).toHaveURL(/has=phone/);
@@ -216,7 +217,7 @@ test("W4.3 Local business search: same workspace, no reveal or export, empty and
     await page.reload();
     await settled(page);
     await expect(page.getByText("No businesses match")).toBeVisible();
-    await expect(page.getByRole("button", { name: /Reveal|Export/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Reveal/ })).toHaveCount(0);
     await noSideScroll(page);
     await axeClean(page);
     await shot(page, `local-${size}`);

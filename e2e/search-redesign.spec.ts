@@ -149,7 +149,8 @@ test("Search redesign: toolbar, new filters, sort, page size, columns, saved sea
   await page.goto("/app/search");
   await settled(page);
   await expect(main.getByText("Sorted by name A–Z")).toBeVisible();
-  await expect(main.getByRole("button", { name: /Reveal|Export/ })).toHaveCount(0);
+  // Local businesses: no reveals; exports hold basic business details only (C-91 A).
+  await expect(main.getByRole("button", { name: /Reveal/ })).toHaveCount(0);
   await axeClean(page);
   await shot(page, "local-desktop");
 

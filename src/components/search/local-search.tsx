@@ -288,7 +288,7 @@ export function LocalSearch({
           <>
             {habibi && <HabibiResearch workspaceId={workspaceId} product="local" params={filterParams} onApply={applyHabibi} />}
             <SaveSearchButton workspaceId={workspaceId} product="local" params={filterParams} sort={undefined} />
-            {canExport && selected.size === 0 && <ExportButton workspaceId={workspaceId} kind="businesses" search={query} total={s.counts ? { value: s.counts.total.value, approximate: s.counts.total.kind !== "exact" } : null} label="Export" />}
+            {canExport && <ExportButton workspaceId={workspaceId} kind="businesses" search={query} total={s.counts ? { value: s.counts.total.value, approximate: s.counts.total.kind !== "exact" } : null} label="Export" />}
             <SortSelect product="local" value={undefined} onChange={() => undefined} />
           </>
         )
