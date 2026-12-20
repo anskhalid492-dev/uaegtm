@@ -18,7 +18,7 @@ import { restrictionMessage } from "./restrictions";
 import { completeOnboarding, skipOnboarding, updateNotifications, updatePreferences, updateProfile, updateTimePrefs } from "@/lib/account/preferences";
 import { memberLimitStatement, memberLimitValid } from "@/lib/credits/ledger";
 import { confirmExport, previewExport, type ExportDeps } from "@/lib/b2b/exports";
-import { confirmSheetsExport, disconnectSheets, pickedSpreadsheet, retrySheetsExport, type SheetsServiceDeps } from "@/lib/integrations/google/service";
+import { confirmSheetsExport, disconnectSheets, pickedSpreadsheet, retrySheetsExport, sheetsStatus, type SheetsServiceDeps } from "@/lib/integrations/google/service";
 import { creditFail } from "@/lib/credits/model";
 import { confirmReveal, contactFieldViews, previewReveal, REF as REVEAL_REF, type RevealDeps } from "@/lib/b2b/reveals";
 import { addItems, createList, deleteList, removeItems, renameList, setListVisibility, setSaved, type Exists } from "@/lib/lists/service";
@@ -296,6 +296,12 @@ export async function runAction(core: Db, actor: Actor, raw: unknown, deps: Acti
       const sel = { kind: b.kind, fields: b.fields, listId: b.listId, refs: b.refs, search: b.search, snapshot: b.snapshot };
       const r = b.action === "export.preview" ? await previewExport(rd, actor, ws, sel) : await confirmExport(rd, actor, ws, sel, b.token, b.idempotencyKey);
       if (!r.ok) return { ok: false, status: (r.status === 402 ? 409 : r.status === 410 ? 409 : r.status) as Fail["status"], error: r.message, code: r.code, ...("quote" in r && r.quote ? { quote: r.quote } : {}) } as Fail;
+      return r as ActionResult;
+    }
+    case "sheets.status": {
+      if (!deps.sheets) return { ok: true, available: false, reason: "Google Sheets isn't available here.", connection: { connected: false, email: null, since: null, problem: null } };
+      const r = await sheetsStatus(await deps.sheets(), actor, ws);
+      if (!r.ok) return { ok: false, status: r.status as Fail["status"], error: r.message, code: r.code } as Fail;
       return r as ActionResult;
     }
     case "sheets.export.confirm":

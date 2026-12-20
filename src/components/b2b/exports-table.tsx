@@ -1,8 +1,11 @@
 "use client";
 
-import { Download } from "lucide-react";
-import { useState } from "react";
-import { Button, DataTable, DescriptionList, Drawer, Icon, StatusBadge, type Column } from "@/components/ui";
+import { Download, ExternalLink } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { act } from "@/components/app/act";
+import { Button, DataTable, DescriptionList, Drawer, Icon, Notice, StatusBadge, useToast, type Column } from "@/components/ui";
+import type { ExportSummary } from "@/lib/b2b/exports";
 import { OUTCOME } from "./export-outcome";
 import { downloadUrl } from "./export";
 
@@ -18,23 +21,70 @@ export type ExportRowView = {
   expired: boolean;
   downloads: number;
   lastOutcome: string | null;
+  format: "csv" | "google_sheets";
+  delivery: ExportSummary["delivery"];
+  refunded: boolean;
 };
+
+// Plain explanations of delivery error codes (src/lib/integrations/google/delivery.ts ERROR_TEXT).
+const DELIVERY_ERROR: Record<string, string> = {
+  reconnect: "Google access was removed or expired. Reconnect Google Sheets in Settings → Integrations, then retry.",
+  spreadsheet_missing: "The spreadsheet was deleted or moved, or your Google account can't open it.",
+  no_access: "Your Google account can't edit that spreadsheet.",
+  spreadsheet_full: "The spreadsheet is full (Google's cell limit). Download the CSV, or export again to a new spreadsheet.",
+  sheet_missing: "The sheet was renamed or deleted in Google Sheets.",
+  google_unavailable: "Google Sheets didn't respond after several tries.",
+  expired: "This export's 7-day window has ended.",
+  workspace_restricted: "Exports are paused for this workspace.",
+  exports_off: "Exports are switched off.",
+  invalid: "Google Sheets refused the data.",
+};
+const sheetUrl = (id: string) => `https://docs.google.com/spreadsheets/d/${encodeURIComponent(id)}/edit`;
 
 const n = (x: number) => x.toLocaleString("en-US");
 const FIELDS: Record<string, Record<string, string>> = {
   people: { email: "emails", phone: "direct phones" },
   companies: { email: "general emails", phone: "main phones" },
+  businesses: {},
 };
+const KIND_LABEL: Record<string, string> = { people: "people", companies: "companies", businesses: "local businesses" };
+
+function DeliveryState({ r }: { r: ExportRowView }) {
+  const d = r.delivery;
+  if (!d) return null;
+  if (d.status === "delivered") return <StatusBadge tone="ok">In Google Sheets</StatusBadge>;
+  if (d.status === "failed") return <StatusBadge tone="error">Google Sheets failed</StatusBadge>;
+  return <StatusBadge tone="pending">{d.rowsWritten ? `Sending… ${n(d.rowsWritten)} rows` : "Sending to Google Sheets…"}</StatusBadge>;
+}
 
 export function ExportsTable({
   rows,
   canDownload,
+  workspaceId,
 }: {
   rows: ExportRowView[];
   canDownload: boolean;
+  workspaceId: string;
 }) {
+  const router = useRouter();
+  const { toast } = useToast();
   const [open, setOpen] = useState<ExportRowView | null>(null);
-  const contents = (r: ExportRowView) => `${n(r.records)} ${r.kind}${r.fields.length ? ` with ${r.fields.map((f) => FIELDS[r.kind][f]).join(" and ")}` : ""}`;
+  const [busy, setBusy] = useState<string | null>(null);
+  // While something is being sent to Google Sheets, check its progress every few seconds.
+  const sending = rows.some((r) => r.delivery && (r.delivery.status === "queued" || r.delivery.status === "writing"));
+  useEffect(() => {
+    if (!sending) return;
+    const t = setInterval(() => router.refresh(), 4000);
+    return () => clearInterval(t);
+  }, [sending, router]);
+  const contents = (r: ExportRowView) => `${n(r.records)} ${KIND_LABEL[r.kind]}${r.fields.length ? ` with ${r.fields.map((f) => FIELDS[r.kind][f]).join(" and ")}` : ""}`;
+  const retry = async (r: ExportRowView) => {
+    setBusy(r.id);
+    const x = await act({ action: "sheets.retry", workspaceId, exportId: r.id });
+    setBusy(null);
+    toast(x.ok ? { title: "Sending to Google Sheets again. No credits are used." } : { title: x.error, tone: "info" });
+    router.refresh();
+  };
   const columns: Column<ExportRowView>[] = [
     { key: "created", header: "Created", render: (r) => r.created },
     {
@@ -42,7 +92,7 @@ export function ExportsTable({
       header: "Contents",
       render: (r) => (
         <span>
-          {n(r.records)} {r.kind}
+          {n(r.records)} {KIND_LABEL[r.kind]}
           {r.fields.length > 0 && (
             <span className="text-muted">
               {" "}
@@ -56,11 +106,34 @@ export function ExportsTable({
       key: "credits",
       header: "Credits",
       align: "right",
-      render: (r) => n(r.credits),
+      render: (r) => (r.refunded ? <span className="text-muted">{n(r.credits)} (refunded)</span> : n(r.credits)),
+    },
+    {
+      key: "to",
+      header: "Destination",
+      render: (r) =>
+        r.format === "google_sheets" ? (
+          <span className="flex flex-col items-start gap-1">
+            <DeliveryState r={r} />
+            {r.delivery?.spreadsheetId && r.delivery.status === "delivered" && (
+              <a href={sheetUrl(r.delivery.spreadsheetId)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#0b5d2e] hover:underline">
+                Open in Google Sheets
+                <Icon icon={ExternalLink} className="h-3.5 w-3.5" />
+              </a>
+            )}
+            {r.delivery?.status === "failed" && !r.expired && (
+              <Button size="sm" variant="secondary" busy={busy === r.id} onClick={() => void retry(r)}>
+                Retry
+              </Button>
+            )}
+          </span>
+        ) : (
+          "CSV"
+        ),
     },
     {
       key: "last",
-      header: "Last download",
+      header: "Last CSV download",
       render: (r) =>
         r.lastOutcome ? (
           <StatusBadge tone={OUTCOME[r.lastOutcome]?.tone ?? "neutral"}>
@@ -91,7 +164,7 @@ export function ExportsTable({
           <span className="flex flex-col items-end gap-0.5">
             <a href={downloadUrl(r.id)} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#8cc5a3] bg-white px-2.5 text-[13px] font-semibold text-[#0b5d2e] hover:border-brand-green">
               <Icon icon={Download} className="h-3.5 w-3.5" />
-              {r.downloads ? "Download again" : "Download"}
+              {r.format === "google_sheets" ? "Download CSV" : r.downloads ? "Download again" : "Download"}
             </a>
             <span className="text-xs text-muted">
               Free until {r.validUntil}
@@ -117,6 +190,11 @@ export function ExportsTable({
       >
         {open && (
           <div className="space-y-4 text-sm">
+            {open.delivery?.status === "failed" && (
+              <Notice tone="warn">
+                {DELIVERY_ERROR[open.delivery.error ?? ""] ?? "Sending to Google Sheets stopped."} Nothing more is charged: retry, or download the same export as CSV for free until {open.validUntil}.
+              </Notice>
+            )}
             <DescriptionList
               items={[
                 { term: "Contents", value: contents(open) },
@@ -124,7 +202,13 @@ export function ExportsTable({
                 { term: "Credits charged", value: n(open.credits) },
                 { term: "Created", value: open.created },
                 { term: open.expired ? "Free re-download ended" : "Free re-download until", value: open.validUntil },
-                { term: "Downloads started", value: n(open.downloads) },
+                ...(open.delivery
+                  ? [
+                      { term: "Google Sheets", value: `${open.delivery.spreadsheetTitle ?? "Spreadsheet"} → ${open.delivery.sheetTitle ?? "sheet"}` },
+                      { term: "Rows written", value: `${n(open.delivery.rowsWritten)}${open.delivery.rowsLeftOut ? ` (${n(open.delivery.rowsLeftOut)} no longer available, left out)` : ""}` },
+                    ]
+                  : []),
+                { term: "CSV downloads started", value: n(open.downloads) },
                 { term: "Last download", value: open.lastOutcome ? (OUTCOME[open.lastOutcome]?.label ?? open.lastOutcome) : "Not yet" },
               ]}
             />

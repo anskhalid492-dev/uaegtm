@@ -258,7 +258,7 @@ export function ListItems({
         <Button size="sm" variant="secondary" busy={busy} onClick={() => remove(chosen)}>
           Remove {selected.size}
         </Button>
-        {b2b && can.export && <ExportButton workspaceId={workspaceId} kind={kind} refs={chosen} label={`Export ${selected.size}`} />}
+        {(b2b || kind === "businesses") && can.export && <ExportButton workspaceId={workspaceId} kind={kind} refs={chosen} label={`Export ${selected.size}`} />}
         {b2b && can.reveal && <BulkReveal workspaceId={workspaceId} kind={kind} refs={chosen} onDone={() => setSelected(new Set())} />}
       </BulkBar>
       <DataTable<ListRow>

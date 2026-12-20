@@ -36,7 +36,8 @@ export default async function ListPage({ params, searchParams }: { params: Promi
   const access = await dataAccessFor(core);
   const b2b = l.kind === "people" || l.kind === "companies";
   const canExport = access.exports && can(context.role, "exports.create");
-  const exportable = canExport && l.itemCount > 0 && b2b;
+  // Business lists export basic details only (C-91 A).
+  const exportable = canExport && l.itemCount > 0 && (b2b || l.kind === "businesses");
   const unavailable = items?.filter((it) => "unavailable" in it).length ?? 0;
   const tracked = await leadsForRefs(core, actor, ws, r.refs);
   const leads = Object.fromEntries([...tracked].map(([ref, l]) => [ref, { status: l.status, followUpOn: l.followUpOn }]));
@@ -50,7 +51,7 @@ export default async function ListPage({ params, searchParams }: { params: Promi
         actions={
           exportable || l.canManage ? (
             <>
-              {exportable && <ExportButton workspaceId={ws} kind={l.kind as "people" | "companies"} listId={l.id} label="Export list as CSV" />}
+              {exportable && <ExportButton workspaceId={ws} kind={l.kind as "people" | "companies" | "businesses"} listId={l.id} label="Export list" />}
               {l.canManage && <ListActions workspaceId={ws} listId={l.id} name={l.name} />}
             </>
           ) : undefined

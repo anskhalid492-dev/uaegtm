@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { BulkBar } from "@/components/app/bulk-bar";
+import { ExportButton } from "@/components/b2b/export";
 import { AddToList, type ListOption } from "@/components/lists/list-controls";
 import { Globe, Map as MapIcon, MapPin, Phone, Store, Tag } from "lucide-react";
 import { FilterChip, Icon, Notice, StatusBadge } from "@/components/ui";
@@ -58,7 +59,10 @@ export function LocalSearch({
   headerEnd,
   habibi = false,
   defaultPer,
+  canExport = false,
 }: {
+  /** Exports switched on and this member may export (checked again on the server). */
+  canExport?: boolean;
   /** Personal preference: rows per page when the URL doesn't say (Settings → Preferences). */
   defaultPer?: number | null;
   workspaceId: string;
@@ -284,6 +288,7 @@ export function LocalSearch({
           <>
             {habibi && <HabibiResearch workspaceId={workspaceId} product="local" params={filterParams} onApply={applyHabibi} />}
             <SaveSearchButton workspaceId={workspaceId} product="local" params={filterParams} sort={undefined} />
+            {canExport && selected.size === 0 && <ExportButton workspaceId={workspaceId} kind="businesses" search={query} total={s.counts ? { value: s.counts.total.value, approximate: s.counts.total.kind !== "exact" } : null} label="Export" />}
             <SortSelect product="local" value={undefined} onChange={() => undefined} />
           </>
         )
@@ -334,6 +339,7 @@ export function LocalSearch({
                 refresh();
               }}
             />
+            {canExport && <ExportButton workspaceId={workspaceId} kind="businesses" refs={[...selected].map((id) => `local:${id}`)} search={query} total={s.counts ? { value: s.counts.total.value, approximate: s.counts.total.kind !== "exact" } : null} label={`Export ${selected.size}`} />}
           </BulkBar>
         ) : undefined
       }

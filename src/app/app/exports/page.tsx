@@ -63,7 +63,7 @@ export default async function ExportsPage() {
           <h2 id="exports-empty" className="relative mt-3.5 text-[20px] font-semibold tracking-tight sm:text-[24px]">
             No exports yet
           </h2>
-          <p className="relative mt-1.5 text-muted">Export people or companies from a list or from search results.</p>
+          <p className="relative mt-1.5 text-muted">Export people, companies or local businesses from a list or from search results, as CSV or to Google Sheets.</p>
           <Link href="/app/lists" className="relative mt-6 inline-flex h-[46px] items-center gap-2 rounded-[10px] bg-brand-green px-5 font-semibold text-white hover:bg-brand-green-hover">
             <Icon icon={List} />
             Go to your Lists
@@ -92,7 +92,11 @@ export default async function ExportsPage() {
               expired: e.status === "expired" || e.validUntil <= now,
               downloads: e.downloads,
               lastOutcome: e.lastOutcome,
+              format: e.format,
+              delivery: e.delivery,
+              refunded: e.refunded,
             }))}
+            workspaceId={context.workspace.id}
           />
         </section>
       )}
