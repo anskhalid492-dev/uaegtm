@@ -3,6 +3,7 @@
 import { json, readJson } from "@/lib/http";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { revealDepsFor } from "@/lib/b2b/reveal-env";
+import { exportDepsFor } from "@/lib/exports/env";
 import { billingDeps, returnOrigin, type BillingEnv } from "@/lib/billing/env";
 import { existsIn } from "@/lib/lists/exists";
 import { privacyGuard, searchEnv } from "@/lib/search/env";
@@ -29,6 +30,7 @@ export async function POST(request: Request) {
       },
       // Reveals: everything is checked on the server (switches, environment, real data, suppression).
       revealDeps: () => revealDepsFor(c.core),
+      exportDeps: () => exportDepsFor(c.core),
       // Integrations (C-81): Slack addresses are encrypted with the Worker secret family; the local
       // end-to-end tests use a stand-in Slack (never a deployed environment).
       integrations: async () => {

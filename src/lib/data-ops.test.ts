@@ -71,10 +71,12 @@ describe("migrations", () => {
       "email_verification_events", // 0026
       "email_verifications", // 0026
       "emirates",
+      "export_deliveries", // Google Sheets delivery (0034)
       "export_downloads", // 0019
       "exports", // 0019
       "geo_aliases", // 0013
       "geo_places", // 0013
+      "google_connections", // Google Sheets (0034)
       "import_file_parts",
       "import_files",
       "import_job_events",

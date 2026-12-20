@@ -25,13 +25,14 @@ import {
   type RecordRef,
   type UnlockItem,
 } from "@/lib/credits/unlocks";
-import type { Db } from "@/lib/db/types";
+import type { Db, DbStatement } from "@/lib/db/types";
 import { csvLine, UTF8_BOM } from "@/lib/exports/csv";
 import { REAL_DATA_PROCESSING_APPROVED } from "@/lib/normalize/batch";
 import { checkSubjects, type Subject } from "@/lib/privacy/suppression";
 import type { Actor } from "@/lib/workspaces/model";
 import { restrictionBlock } from "@/lib/workspaces/restrictions";
 import { authorize } from "@/lib/workspaces/service";
+import { businessOwners, businessRows, orderedBusinesses, type Cell } from "@/lib/exports/businesses";
 import { FUNCTIONS, SENIORITY } from "./labels";
 import {
   cpRef,
@@ -45,8 +46,27 @@ import {
   type Target,
 } from "./reveals";
 
-export type ExportDeps = RevealDeps & { now?: () => Date };
-export type ExportKind = "people" | "companies";
+export type ExportDeps = RevealDeps & {
+  now?: () => Date;
+  /** The local business database: only needed for business exports. */
+  local?: Db;
+  /**
+   * Whole-result exports (C-91 D): re-runs the customer's search on the server and returns every
+   * matching record ref, at most `max` + 1 of them (one more tells "too many"). Provided by the caller,
+   * so this module never touches search internals.
+   */
+  searchRefs?: (kind: ExportKind, query: unknown, max: number) => Promise<string[] | CreditFail>;
+  /** Short-lived storage for the record set frozen at quote time (KV in the Worker). */
+  snapshots?: SnapshotStore;
+};
+export type SnapshotStore = {
+  put(id: string, value: string, ttlSeconds: number): Promise<void>;
+  get(id: string): Promise<string | null>;
+};
+export type ExportKind = "people" | "companies" | "businesses";
+export type ExportFormat = "csv" | "google_sheets";
+/** A frozen whole-result record set lives this long: enough to review the quote and confirm. */
+export const SNAPSHOT_TTL_S = 1800;
 export const EXPORT_FIELDS: RevealField[] = ["email", "phone"];
 /** Records per streamed batch: bounded memory, one suppression check per batch. */
 export const EXPORT_BATCH = 250;
@@ -86,18 +106,31 @@ const HEADERS: Record<ExportKind, string[]> = {
     "Emirate",
     "Country",
   ],
+  // Local businesses (C-91 A): basic details only, never contact columns.
+  businesses: ["UAEGTM ID", "Business name", "Category", "Emirate", "Area", "Website"],
 };
 const FIELD_HEADER: Record<ExportKind, Record<RevealField, string>> = {
   people: { email: "Email", phone: "Direct phone" },
   companies: { email: "General email", phone: "Main phone" },
+  businesses: { email: "", phone: "" },
 };
+/** The column headers of an export (the record columns, then the chosen contact fields). */
+export const exportHeader = (kind: ExportKind, fields: RevealField[]) => [...HEADERS[kind], ...fields.map((f) => FIELD_HEADER[kind][f])];
 
 type Selection = {
   kind: ExportKind;
   fields: RevealField[];
   listId: string | null;
   refs: string[] | null;
+  /** Whole-result export: the search to re-run (preview), or the frozen record set (confirm). */
+  search: unknown;
+  snapshot: string | null;
 };
+
+const BUSINESS_REF = /^local:loc_[A-Za-z0-9_-]{1,80}$/;
+const SNAPSHOT_ID = /^xs_[a-f0-9]{32}$/;
+const PREFIX: Record<ExportKind, string> = { people: "b2b:ct_", companies: "b2b:co_", businesses: "local:loc_" };
+const KINDS: ExportKind[] = ["people", "companies", "businesses"];
 
 function parse(raw: unknown): Selection | CreditFail {
   const o = (raw ?? {}) as {
@@ -105,9 +138,12 @@ function parse(raw: unknown): Selection | CreditFail {
     fields?: unknown;
     listId?: unknown;
     refs?: unknown;
+    search?: unknown;
+    snapshot?: unknown;
   };
-  if (o.kind !== "people" && o.kind !== "companies")
-    return creditFail("invalid", "Choose people or companies.");
+  if (!KINDS.includes(o.kind as ExportKind))
+    return creditFail("invalid", "Choose people, companies or businesses.");
+  const kind = o.kind as ExportKind;
   if (
     !Array.isArray(o.fields) ||
     o.fields.some((f) => !EXPORT_FIELDS.includes(f as RevealField))
@@ -116,39 +152,77 @@ function parse(raw: unknown): Selection | CreditFail {
   const fields = EXPORT_FIELDS.filter((f) =>
     (o.fields as unknown[]).includes(f),
   );
-  const prefix = o.kind === "people" ? "b2b:ct_" : "b2b:co_";
+  // Local businesses export basic details only (C-91 A): no contact columns, ever.
+  if (kind === "businesses" && fields.length)
+    return creditFail("invalid", "Business exports don't include contact details.");
+  const base = { kind, fields, listId: null, refs: null, search: null, snapshot: null };
+  if (typeof o.snapshot === "string") {
+    if (!SNAPSHOT_ID.test(o.snapshot))
+      return creditFail("invalid", "Review the export again.");
+    return { ...base, snapshot: o.snapshot };
+  }
+  if (o.search !== undefined && o.search !== null) {
+    if (typeof o.search !== "object" || Array.isArray(o.search))
+      return creditFail("invalid", "Invalid search.");
+    return { ...base, search: o.search };
+  }
   if (typeof o.listId === "string") {
     if (!/^lst_[a-z0-9]{24}$/.test(o.listId))
       return creditFail("invalid", "List not found.");
-    return { kind: o.kind, fields, listId: o.listId, refs: null };
+    return { ...base, listId: o.listId };
   }
-  if (
-    !Array.isArray(o.refs) ||
-    !o.refs.length ||
-    o.refs.some(
-      (r) => typeof r !== "string" || !REF.test(r) || !r.startsWith(prefix),
-    )
-  )
+  const valid = (r: unknown) =>
+    typeof r === "string" &&
+    r.startsWith(PREFIX[kind]) &&
+    (kind === "businesses" ? BUSINESS_REF.test(r) : REF.test(r));
+  if (!Array.isArray(o.refs) || !o.refs.length || o.refs.length > 100_000 || !o.refs.every(valid))
     return creditFail("invalid", "Select the records to export.");
-  return {
-    kind: o.kind,
-    fields,
-    listId: null,
-    refs: [...new Set(o.refs as string[])],
-  };
+  return { ...base, refs: [...new Set(o.refs as string[])] };
 }
 
-/** The records a selection names, checked against the list's workspace and visibility. */
+type Snapshot = { ws: string; user: string; kind: ExportKind; refs: string[] };
+
+/**
+ * The records a selection names: a list (checked against the workspace and its visibility), ticked
+ * rows, or a whole search result. A whole result is re-run on the server at preview and frozen as a
+ * snapshot bound to this person, workspace and kind; confirming uses the snapshot, so exactly the
+ * quoted records are exported (C-91 D).
+ */
 async function resolve(
-  core: Db,
+  deps: ExportDeps,
   actor: Actor,
   ws: string,
   sel: Selection,
   max: number,
-): Promise<string[] | CreditFail> {
+  stage: "preview" | "confirm",
+): Promise<{ refs: string[]; snapshot: string | null } | CreditFail> {
+  const tooMany = (n: number) =>
+    creditFail(
+      "invalid",
+      `Exports hold at most ${max.toLocaleString("en-US")} records; this selection has ${n > max ? "more than " : ""}${Math.min(n, max).toLocaleString("en-US")}. Narrow the filters or select fewer records.`,
+    );
+  if (sel.snapshot) {
+    const raw = deps.snapshots ? await deps.snapshots.get(sel.snapshot) : null;
+    const snap = raw ? (JSON.parse(raw) as Snapshot) : null;
+    if (!snap || snap.ws !== ws || snap.user !== actor.userId || snap.kind !== sel.kind)
+      return creditFail("quote_changed", "This review has expired. Review the export again.", 409);
+    return { refs: snap.refs, snapshot: sel.snapshot };
+  }
+  if (sel.search) {
+    // The record set is frozen at preview; confirming without its snapshot could export a different set.
+    if (stage === "confirm" || !deps.searchRefs || !deps.snapshots)
+      return creditFail("invalid", "Review the export again.");
+    const found = await deps.searchRefs(sel.kind, sel.search, max);
+    if (!Array.isArray(found)) return found;
+    if (!found.length) return creditFail("invalid", "There's nothing to export.");
+    if (found.length > max) return tooMany(found.length);
+    const id = `xs_${crypto.randomUUID().replace(/-/g, "")}`;
+    await deps.snapshots.put(id, j({ ws, user: actor.userId, kind: sel.kind, refs: found } satisfies Snapshot), SNAPSHOT_TTL_S);
+    return { refs: found, snapshot: id };
+  }
   let refs = sel.refs;
   if (sel.listId) {
-    const list = await core
+    const list = await deps.core
       .prepare(
         "SELECT kind, visibility, created_by FROM lists WHERE id = ? AND workspace_id = ? AND deleted_at IS NULL",
       )
@@ -164,7 +238,7 @@ async function resolve(
         "invalid",
         "This list holds a different kind of record.",
       );
-    const { results } = await core
+    const { results } = await deps.core
       .prepare("SELECT entity_ref FROM list_items WHERE list_id = ?")
       .bind(sel.listId)
       .all<{ entity_ref: string }>();
@@ -172,12 +246,8 @@ async function resolve(
   }
   if (!refs || !refs.length)
     return creditFail("invalid", "There's nothing to export.");
-  if (refs.length > max)
-    return creditFail(
-      "invalid",
-      `Exports hold at most ${max.toLocaleString("en-US")} records; this selection has ${refs.length.toLocaleString("en-US")}.`,
-    );
-  return refs;
+  if (refs.length > max) return tooMany(refs.length);
+  return { refs, snapshot: null };
 }
 
 const hasSubject = (s: Subject) =>
@@ -203,7 +273,13 @@ async function evaluate(
   deps: ExportDeps,
   refs: string[],
   fields: RevealField[],
+  kind: ExportKind,
 ): Promise<Evaluation> {
+  if (kind === "businesses") {
+    // Basic business details only: no contact points, nothing to unlock or charge.
+    const keep = [...(await businessOwners(deps, refs)).values()].filter((o) => o.available);
+    return { keep, real: keep.some((o) => o.real), targets: [], items: [], privacy: port(deps, []), restricted: new Map() };
+  }
   const own = await owners(deps, refs);
   const avail = [...own.values()].filter((o) => o.available);
   const subjects = new Map(
@@ -322,6 +398,7 @@ type Prepared = {
   requested: number;
   ev: Evaluation;
   maxFields: number;
+  snapshot: string | null;
 };
 
 async function prepare(
@@ -329,6 +406,7 @@ async function prepare(
   actor: Actor,
   ws: string,
   raw: unknown,
+  stage: "preview" | "confirm",
 ): Promise<Prepared | CreditFail> {
   const a = await authorize(deps.core, actor, ws, "exports.create");
   if (!a.ok)
@@ -347,15 +425,17 @@ async function prepare(
   if (!g.ok) return creditFail("action_disabled", g.message, 403);
   const sel = parse(raw);
   if ("ok" in sel) return sel;
-  const refs = await resolve(
-    deps.core,
+  const resolved = await resolve(
+    deps,
     actor,
     ws,
     sel,
     settings.maxExportRecords,
+    stage,
   );
-  if (!Array.isArray(refs)) return refs;
-  const ev = await evaluate(deps, refs, sel.fields);
+  if ("ok" in resolved) return resolved;
+  const refs = resolved.refs;
+  const ev = await evaluate(deps, refs, sel.fields, sel.kind);
   // C-49 / L3: real records are never exported before the legal review.
   if (!REAL_DATA_PROCESSING_APPROVED && ev.real)
     return creditFail(
@@ -370,6 +450,7 @@ async function prepare(
     requested: refs.length,
     ev,
     maxFields: settings.maxExportRecords * EXPORT_FIELDS.length,
+    snapshot: resolved.snapshot,
   };
 }
 
@@ -380,6 +461,8 @@ export type ExportPreview = {
   included: number;
   excluded: number;
   quote: Quote;
+  /** Whole-result exports: the frozen record set to confirm (send it instead of the search). */
+  snapshot: string | null;
 };
 
 /** What an export would contain and cost, before anything is charged. */
@@ -389,7 +472,7 @@ export async function previewExport(
   ws: string,
   raw: unknown,
 ): Promise<{ ok: true; preview: ExportPreview } | CreditFail> {
-  const p = await prepare(deps, actor, ws, raw);
+  const p = await prepare(deps, actor, ws, raw, "preview");
   if ("ok" in p) return p;
   const q = p.ev.items.length
     ? await quoteUnlock(deps.core, ws, p.ev.items, p.ev.privacy, {
@@ -409,12 +492,15 @@ export async function previewExport(
       included: p.ev.keep.length,
       excluded: p.requested - p.ev.keep.length,
       quote: q.quote,
+      snapshot: p.snapshot,
     },
   };
 }
 
 export type ExportSummary = {
   id: string;
+  format: ExportFormat;
+  source: "list" | "selection" | "search";
   kind: ExportKind;
   fields: RevealField[];
   records: number;
@@ -425,11 +511,33 @@ export type ExportSummary = {
   validUntil: string;
   downloads: number;
   lastOutcome: string | null;
+  /** Google Sheets exports only: where and how far delivery got (never the rows themselves). */
+  delivery: {
+    status: "queued" | "writing" | "delivered" | "failed";
+    spreadsheetId: string | null;
+    spreadsheetTitle: string | null;
+    sheetTitle: string | null;
+    rowsWritten: number;
+    rowsLeftOut: number;
+    error: string | null;
+  } | null;
+  refunded: boolean;
 };
-type ExportRow = {
+type DeliveryCols = {
+  d_status?: string | null;
+  d_spreadsheet_id?: string | null;
+  d_spreadsheet_title?: string | null;
+  d_sheet_title?: string | null;
+  d_rows_written?: number | null;
+  d_rows_left_out?: number | null;
+  d_error?: string | null;
+};
+export type ExportRow = {
   id: string;
   workspace_id: string;
   user_id: string;
+  format: ExportFormat;
+  source: string;
   kind: ExportKind;
   fields: string;
   records_requested: number;
@@ -440,12 +548,15 @@ type ExportRow = {
   status: ExportSummary["status"];
   created_at: string;
   valid_until: string;
+  refunded_at: string | null;
 };
 
 const summary = (
-  r: ExportRow & { downloads?: number; last_outcome?: string | null },
+  r: ExportRow & { downloads?: number; last_outcome?: string | null } & DeliveryCols,
 ): ExportSummary => ({
   id: r.id,
+  format: r.format,
+  source: r.source.startsWith("list:") ? "list" : r.source === "search" ? "search" : "selection",
   kind: r.kind,
   fields: JSON.parse(r.fields) as RevealField[],
   records: r.records_included,
@@ -456,6 +567,18 @@ const summary = (
   validUntil: r.valid_until,
   downloads: r.downloads ?? 0,
   lastOutcome: r.last_outcome ?? null,
+  delivery: r.d_status
+    ? {
+        status: r.d_status as "queued" | "writing" | "delivered" | "failed",
+        spreadsheetId: r.d_spreadsheet_id ?? null,
+        spreadsheetTitle: r.d_spreadsheet_title ?? null,
+        sheetTitle: r.d_sheet_title ?? null,
+        rowsWritten: r.d_rows_written ?? 0,
+        rowsLeftOut: r.d_rows_left_out ?? 0,
+        error: r.d_error ?? null,
+      }
+    : null,
+  refunded: !!r.refunded_at,
 });
 
 const KEY = /^[A-Za-z0-9_-]{16,80}$/;
@@ -464,6 +587,15 @@ const KEY = /^[A-Za-z0-9_-]{16,80}$/;
  * Confirms a previewed export. Charges at most what was previewed (quote token), once per key;
  * the charge, the permanent unlocks and the export row commit together or not at all.
  */
+export type ConfirmOptions = {
+  /** Destination of the export; CSV by default. */
+  format?: ExportFormat;
+  /** Runs after every check and before anything is charged (e.g. "can we write to that spreadsheet?"). */
+  before?: () => Promise<CreditFail | null>;
+  /** Statements committed with the export row (e.g. its delivery record); must be idempotent. */
+  extra?: (exportId: string) => DbStatement[];
+};
+
 export async function confirmExport(
   deps: ExportDeps,
   actor: Actor,
@@ -471,6 +603,7 @@ export async function confirmExport(
   raw: unknown,
   token: unknown,
   idempotencyKey: unknown,
+  opts: ConfirmOptions = {},
 ): Promise<
   { ok: true; export: ExportSummary } | (CreditFail & { quote?: Quote })
 > {
@@ -540,32 +673,36 @@ export async function confirmExport(
       429,
     );
 
-  const p = await prepare(deps, actor, ws, raw);
+  const p = await prepare(deps, actor, ws, raw, "confirm");
   if ("ok" in p) return p;
+  if (opts.before) {
+    const stop = await opts.before();
+    if (stop) return stop;
+  }
   const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-  const ids = await ordered(
-    deps,
-    p.sel.kind,
-    p.ev.keep.map((o) => o.ref),
-    seed,
-  );
+  const keepRefs = p.ev.keep.map((o) => o.ref);
+  const ids =
+    p.sel.kind === "businesses"
+      ? await orderedBusinesses(deps.local!, keepRefs, seed)
+      : await ordered(deps, p.sel.kind, keepRefs, seed);
   const id = `exp_${crypto.randomUUID().replace(/-/g, "").slice(0, 24)}`;
   const validUntil = new Date(
     now.getTime() + settings.redownloadDays * 86_400_000,
   ).toISOString();
-  const insert = (credits: number, entryId: string | null) =>
+  const insertRow = (credits: number, entryId: string | null) =>
     deps.core
       .prepare(
         `INSERT INTO exports (id, workspace_id, user_id, idempotency_key, format, kind, source, fields, records_requested, records_included, records_excluded, record_ids, order_seed, credits_charged, ledger_entry_id, status, created_at, valid_until)
-         VALUES (?, ?, ?, ?, 'csv', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', ?, ?) ON CONFLICT (workspace_id, idempotency_key) DO NOTHING`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', ?, ?) ON CONFLICT (workspace_id, idempotency_key) DO NOTHING`,
       )
       .bind(
         id,
         ws,
         actor.userId,
         idempotencyKey,
+        opts.format ?? "csv",
         p.sel.kind,
-        p.sel.listId ? `list:${p.sel.listId}` : "selection",
+        p.snapshot ? "search" : p.sel.listId ? `list:${p.sel.listId}` : "selection",
         j(p.sel.fields),
         p.requested,
         ids.length,
@@ -577,6 +714,7 @@ export async function confirmExport(
         now.toISOString(),
         validUntil,
       );
+  const insert = (credits: number, entryId: string | null) => [insertRow(credits, entryId), ...(opts.extra?.(id) ?? [])];
 
   if (p.ev.items.length) {
     const r = await confirmUnlock(
@@ -589,13 +727,13 @@ export async function confirmExport(
       p.ev.privacy,
       {
         maxFields: p.maxFields,
-        extra: (entryIds, credits) => [insert(credits, entryIds[0] ?? null)],
+        extra: (entryIds, credits) => insert(credits, entryIds[0] ?? null),
       },
     );
     if (!r.ok) return r;
     // Nothing new to charge (all unlocked already, or a colleague just unlocked them): no charge
     // batch ran, so the row is written here. If the charge batch wrote it, this does nothing.
-    await insert(r.charged, r.entryIds[0] ?? null).run();
+    await deps.core.batch(insert(r.charged, r.entryIds[0] ?? null));
   } else {
     if (token !== "free")
       return {
@@ -606,7 +744,7 @@ export async function confirmExport(
         ),
         quote: await freeQuote(deps.core, ws, ids.length),
       };
-    await insert(0, null).run();
+    await deps.core.batch(insert(0, null));
   }
   const row = await byKey();
   if (!row)
@@ -636,11 +774,13 @@ export async function listExports(
   const { results } = await core
     .prepare(
       `SELECT e.*, (SELECT COUNT(*) FROM export_downloads d WHERE d.export_id = e.id) AS downloads,
-              (SELECT outcome FROM export_downloads d WHERE d.export_id = e.id ORDER BY started_at DESC LIMIT 1) AS last_outcome
-       FROM exports e WHERE e.workspace_id = ? AND e.user_id = ? ORDER BY e.created_at DESC LIMIT 50`,
+              (SELECT outcome FROM export_downloads d WHERE d.export_id = e.id ORDER BY started_at DESC LIMIT 1) AS last_outcome,
+              v.status AS d_status, v.spreadsheet_id AS d_spreadsheet_id, v.spreadsheet_title AS d_spreadsheet_title, v.sheet_title AS d_sheet_title,
+              v.rows_written AS d_rows_written, v.rows_left_out AS d_rows_left_out, v.last_error AS d_error
+       FROM exports e LEFT JOIN export_deliveries v ON v.export_id = e.id WHERE e.workspace_id = ? AND e.user_id = ? ORDER BY e.created_at DESC LIMIT 50`,
     )
     .bind(ws, actor.userId)
-    .all<ExportRow & { downloads: number; last_outcome: string | null }>();
+    .all<ExportRow & { downloads: number; last_outcome: string | null } & DeliveryCols>();
   return { ok: true, exports: results.map(summary) };
 }
 
@@ -688,26 +828,32 @@ export async function acquireLease(
   return row?.id ?? null;
 }
 
-/** One batch of CSV lines, in the export's order; records unavailable now are left out and counted. */
-async function batchLines(
+/**
+ * One batch of export rows, in the export's order; records unavailable now (deleted, hidden,
+ * suppressed, real data before L3) are left out and counted. Shared by CSV downloads and Google
+ * Sheets delivery, so both destinations always hold the same rows.
+ */
+export async function exportRows(
   deps: ExportDeps,
   ws: string,
   kind: ExportKind,
   ids: string[],
   fields: RevealField[],
   emirates: Map<string, string>,
-): Promise<{ text: string; written: number; left: number }> {
+): Promise<{ rows: Cell[][]; left: number }> {
+  if (kind === "businesses") return businessRows(deps, ids, emirates);
   const ev = await evaluate(
     deps,
     ids.map((i) => `b2b:${i}`),
     fields,
+    kind,
   );
   const keep = new Set(
     ev.keep
       .filter((o) => !o.real || REAL_DATA_PROCESSING_APPROVED)
       .map((o) => o.ref.slice(4)),
   );
-  if (!keep.size) return { text: "", written: 0, left: ids.length };
+  if (!keep.size) return { rows: [], left: ids.length };
   const cps: RecordRef[] = [
     ...new Map(ev.targets.map((t) => [t.cpId, cpRef(t)])).values(),
   ];
@@ -728,8 +874,7 @@ async function batchLines(
     .bind(j([...keep]))
     .all<Record<string, string | number | null>>();
   const byId = new Map(results.map((r) => [r.id as string, r]));
-  let text = "";
-  let written = 0;
+  const rows: Cell[][] = [];
   for (const id of ids) {
     const r = byId.get(id);
     if (!r || !keep.has(id)) continue;
@@ -762,13 +907,21 @@ async function batchLines(
             emirates.get(r.hq_emirate as string) ?? r.hq_emirate,
             r.hq_country,
           ];
-    text += csvLine([
-      ...base,
-      ...fields.map((f) => value.get(`${id}|${f}`) ?? ""),
-    ]);
-    written++;
+    rows.push([...base, ...fields.map((f) => value.get(`${id}|${f}`) ?? "")]);
   }
-  return { text, written, left: ids.length - written };
+  return { rows, left: ids.length - rows.length };
+}
+
+async function batchLines(
+  deps: ExportDeps,
+  ws: string,
+  kind: ExportKind,
+  ids: string[],
+  fields: RevealField[],
+  emirates: Map<string, string>,
+): Promise<{ text: string; written: number; left: number }> {
+  const { rows, left } = await exportRows(deps, ws, kind, ids, fields, emirates);
+  return { text: rows.map((r) => csvLine(r)).join(""), written: rows.length, left };
 }
 
 export type DownloadStart = {
@@ -845,10 +998,7 @@ export async function startDownload(
   const fields = (JSON.parse(row.fields) as RevealField[]).filter((f) =>
     EXPORT_FIELDS.includes(f),
   );
-  const header = [
-    ...HEADERS[row.kind],
-    ...fields.map((f) => FIELD_HEADER[row.kind][f]),
-  ];
+  const header = exportHeader(row.kind, fields);
   const enc = new TextEncoder();
   const core = deps.core;
   let next = 0;

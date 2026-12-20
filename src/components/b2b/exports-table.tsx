@@ -8,7 +8,7 @@ import { downloadUrl } from "./export";
 
 export type ExportRowView = {
   id: string;
-  kind: "people" | "companies";
+  kind: "people" | "companies" | "businesses";
   fields: string[];
   records: number;
   excluded: number;

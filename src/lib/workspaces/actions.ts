@@ -17,7 +17,7 @@ import { saveWorkspacePreferences } from "./preferences";
 import { restrictionMessage } from "./restrictions";
 import { completeOnboarding, skipOnboarding, updateNotifications, updatePreferences, updateProfile, updateTimePrefs } from "@/lib/account/preferences";
 import { memberLimitStatement, memberLimitValid } from "@/lib/credits/ledger";
-import { confirmExport, previewExport } from "@/lib/b2b/exports";
+import { confirmExport, previewExport, type ExportDeps } from "@/lib/b2b/exports";
 import { confirmReveal, contactFieldViews, previewReveal, REF as REVEAL_REF, type RevealDeps } from "@/lib/b2b/reveals";
 import { addItems, createList, deleteList, removeItems, renameList, setListVisibility, setSaved, type Exists } from "@/lib/lists/service";
 import { acceptInvitation, inviteToWorkspace, resendWorkspaceInvitation, revokeWorkspaceInvitation, type InvitationRow } from "./invitations";
@@ -47,6 +47,8 @@ export type ActionDeps = {
   listsExists?: () => Promise<Exists>;
   /** Reveals: product databases, contact keys and the privacy service. Built lazily by the route; fails closed. */
   revealDeps?: () => Promise<RevealDeps>;
+  /** Export dependencies: reveal deps plus local business data, whole-result search and snapshots. */
+  exportDeps?: () => Promise<ExportDeps>;
   /** Billing (Phase 4.1, test mode only): providers from Worker secrets and the request origin. */
   billing?: () => Promise<{ deps: BillingDeps & { checkoutLimiter?: Limiter }; origin: string }>;
   /** Integrations (C-81): the Worker secrets that encrypt a Slack address, and the HTTP client. */
@@ -285,9 +287,9 @@ export async function runAction(core: Db, actor: Actor, raw: unknown, deps: Acti
     case "export.confirm": {
       // Membership, the exports.create permission, switches, limits and suppression are all checked
       // inside the export service (src/lib/b2b/exports.ts).
-      if (!deps.revealDeps) return fail(400, "Exports aren't available here.");
-      const rd = await deps.revealDeps();
-      const sel = { kind: b.kind, fields: b.fields, listId: b.listId, refs: b.refs };
+      if (!deps.exportDeps) return fail(400, "Exports aren't available here.");
+      const rd = await deps.exportDeps();
+      const sel = { kind: b.kind, fields: b.fields, listId: b.listId, refs: b.refs, search: b.search, snapshot: b.snapshot };
       const r = b.action === "export.preview" ? await previewExport(rd, actor, ws, sel) : await confirmExport(rd, actor, ws, sel, b.token, b.idempotencyKey);
       if (!r.ok) return { ok: false, status: (r.status === 402 ? 409 : r.status === 410 ? 409 : r.status) as Fail["status"], error: r.message, code: r.code, ...("quote" in r && r.quote ? { quote: r.quote } : {}) } as Fail;
       return r as ActionResult;

@@ -13,6 +13,7 @@
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/server";
 import { revealDepsFor } from "@/lib/b2b/reveal-env";
+import { exportDepsFor } from "@/lib/exports/env";
 import { contactFieldViews, REF as REVEAL_REF } from "@/lib/b2b/reveals";
 import { FUNCTIONS, SENIORITY, SIZE_BANDS } from "@/lib/b2b/labels";
 import { loadBusiness } from "@/lib/b2b/business-load";
@@ -122,6 +123,7 @@ const actionDeps = (m: McpCall): ActionDeps => ({
     return existsIn({ b2b: env.B2B_DB, local: env.LOCAL_DB, guard: await privacyGuard(env) });
   },
   revealDeps: () => revealDepsFor(m.core),
+  exportDeps: () => exportDepsFor(m.core),
 });
 async function action(m: McpCall, body: Json) {
   const r = (await runAction(m.core, m.actor, { ...body, workspaceId: m.workspaceId }, actionDeps(m))) as Json & { ok: boolean; error?: string; code?: string; status?: number };

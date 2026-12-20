@@ -3,7 +3,7 @@
 // the switch, the download window and the concurrency limit. The response is built batch by batch
 // and never stored; values and CSV content are never logged.
 import { json } from "@/lib/http";
-import { revealDepsFor } from "@/lib/b2b/reveal-env";
+import { exportDepsFor } from "@/lib/exports/env";
 import { startDownload } from "@/lib/b2b/exports";
 import { requireCustomerApi } from "@/lib/workspaces/server";
 
@@ -20,7 +20,7 @@ export async function GET(
   if (!c.ok) return c.response;
   const { id } = await params;
   try {
-    const r = await startDownload(await revealDepsFor(c.core), c.actor, id);
+    const r = await startDownload(await exportDepsFor(c.core), c.actor, id);
     if (!r.ok) return json({ error: r.message, code: r.code }, r.status);
     return new Response(r.stream, {
       headers: {

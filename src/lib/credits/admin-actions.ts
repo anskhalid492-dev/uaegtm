@@ -19,7 +19,7 @@ export async function runAdminCreditAction(core: Db, a: Admin, raw: unknown): Pr
   if (!raw || typeof raw !== "object") return creditFail("invalid", "Invalid request.");
   const b = raw as Record<string, unknown>;
   const key = id(b.idempotencyKey);
-  const needsKey = ["grant", "deduct", "refund", "revoke_lot", "chargeback", "change_expiry"].includes(String(b.action));
+  const needsKey = ["grant", "deduct", "refund", "refund_export", "revoke_lot", "chargeback", "change_expiry"].includes(String(b.action));
   if (needsKey && !key) return creditFail("invalid", "Missing request ID. Reload the page and try again.");
   const ws = id(b.workspaceId);
 
@@ -45,6 +45,17 @@ export async function runAdminCreditAction(core: Db, a: Admin, raw: unknown): Pr
       return adminDebit(core, a, ws, b.credits, b.reason, `admin:${key}`);
     case "refund":
       return refund(core, a, ws, id(b.entryId), b.reason, `admin:${key}`);
+    case "refund_export": {
+      // Exceptional cases only (C-91 B): a failed delivery is never refunded automatically, because
+      // the fields stay unlocked. Same refund as any charge (reason, audit), then the export is marked.
+      const exp = await core.prepare("SELECT ledger_entry_id, refunded_at FROM exports WHERE id = ? AND workspace_id = ?").bind(id(b.exportId), ws).first<{ ledger_entry_id: string | null; refunded_at: string | null }>();
+      if (!exp) return creditFail("not_found", "Export not found.", 404);
+      if (!exp.ledger_entry_id) return creditFail("invalid", "This export didn't charge any credits.");
+      const r = await refund(core, a, ws, exp.ledger_entry_id, b.reason, `admin:${key}`);
+      if (!r.ok && r.code !== "conflict") return r;
+      await core.prepare("UPDATE exports SET refunded_at = COALESCE(refunded_at, ?) WHERE id = ?").bind(nowIso(), id(b.exportId)).run();
+      return r.ok ? r : { ok: true, alreadyRefunded: true };
+    }
     case "revoke_lot":
       return revokeLot(core, a, id(b.lotId), "reversal", b.reason, `admin:${key}`);
     case "chargeback":

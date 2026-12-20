@@ -11,11 +11,15 @@ import { getEvSettings } from "@/lib/verification/settings";
 import { verifierFrom } from "@/lib/verification/service";
 import type { RevealDeps } from "./reveals";
 
-type RevealEnv = PrivacyKeyEnv & { B2B_DB: Db; IDENTITY_DB?: Db; FILES: JournalStore; APP_ENV?: string; E2E_MODE?: string; PUBLIC_APP_URL?: string };
+export type RevealEnv = PrivacyKeyEnv & { B2B_DB: Db; IDENTITY_DB?: Db; FILES: JournalStore; APP_ENV?: string; E2E_MODE?: string; PUBLIC_APP_URL?: string };
 
 export async function revealDepsFor(core: Db): Promise<RevealDeps> {
   const { env } = await getCloudflareContext({ async: true });
-  const e = env as unknown as RevealEnv;
+  return revealDepsFromEnv(core, env as unknown as RevealEnv);
+}
+
+/** The same, from a Worker env directly (queue consumer and cron run outside OpenNext). */
+export async function revealDepsFromEnv(core: Db, e: RevealEnv): Promise<RevealDeps> {
   const [pk, ck] = await Promise.all([loadPrivacyKeys(e), loadContactKeys(e)]);
   if (!pk.ok || !ck.ok || !e.IDENTITY_DB) throw new Error("reveals unavailable: keys or identity database missing");
   // Email verification (C-80): only when an admin switched it on. Local end-to-end tests use a mock
