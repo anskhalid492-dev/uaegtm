@@ -591,7 +591,7 @@ export type ConfirmOptions = {
   /** Destination of the export; CSV by default. */
   format?: ExportFormat;
   /** Runs after every check and before anything is charged (e.g. "can we write to that spreadsheet?"). */
-  before?: () => Promise<CreditFail | null>;
+  before?: (plan: { kind: ExportKind; fields: RevealField[]; records: number }) => Promise<CreditFail | null>;
   /** Statements committed with the export row (e.g. its delivery record); must be idempotent. */
   extra?: (exportId: string) => DbStatement[];
 };
@@ -676,7 +676,7 @@ export async function confirmExport(
   const p = await prepare(deps, actor, ws, raw, "confirm");
   if ("ok" in p) return p;
   if (opts.before) {
-    const stop = await opts.before();
+    const stop = await opts.before({ kind: p.sel.kind, fields: p.sel.fields, records: p.ev.keep.length });
     if (stop) return stop;
   }
   const seed = crypto.getRandomValues(new Uint32Array(1))[0];

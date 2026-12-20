@@ -5,4 +5,6 @@ export type JobMessage =
   | { type: "enrich.company"; companyId: string }
   | { type: "verify.email"; personId: string }
   // Billing (Phase 4.1): our stored webhook event id only, never provider payloads.
-  | { type: "billing.event"; eventRowId: string };
+  | { type: "billing.event"; eventRowId: string }
+  // Google Sheets export delivery (C-91): our delivery id only, never rows or tokens.
+  | { type: "sheets.deliver"; deliveryId: string };

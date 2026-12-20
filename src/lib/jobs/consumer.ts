@@ -1,5 +1,6 @@
 import { processEvent } from "@/lib/billing/core";
 import { billingDeps, type BillingEnv } from "@/lib/billing/env";
+import { runDelivery, type RunnerEnv } from "@/lib/integrations/google/runner";
 import type { JobMessage } from "./types";
 
 // Runs in the Worker's `queue` handler (see worker.ts at the repo root).
@@ -21,6 +22,12 @@ export async function handleJobBatch(
           const r = await processEvent(billingDeps(env as unknown as BillingEnv), msg.body.eventRowId);
           // A failed event stays stored; the reconciliation cron retries it (up to 5 attempts).
           if (r.status === "failed") console.warn("billing event failed", { eventRowId: msg.body.eventRowId, detail: r.detail });
+          break;
+        }
+        case "sheets.deliver": {
+          // Leased, resumable and idempotent; a follow-up message is sent when more work is due.
+          const r = await runDelivery(env as unknown as RunnerEnv, msg.body.deliveryId);
+          if (r.status === "failed") console.warn("sheets delivery failed", { deliveryId: msg.body.deliveryId, error: r.error });
           break;
         }
         case "enrich.company":

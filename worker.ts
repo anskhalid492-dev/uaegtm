@@ -13,6 +13,7 @@ import { journalPending, replayJournal, type JournalStore } from "./src/lib/priv
 import { getPolicies } from "./src/lib/credits/settings";
 import type { Db } from "./src/lib/db/types";
 import { handleJobBatch } from "./src/lib/jobs/consumer";
+import { requeueDeliveries, type RunnerEnv } from "./src/lib/integrations/google/runner";
 import { runNotifications, type NotifyEnv } from "./src/lib/notifications/job";
 import type { JobMessage } from "./src/lib/jobs/types";
 import { withSecurityHeaders } from "./src/lib/security-headers";
@@ -66,6 +67,13 @@ export default {
           expireExports(db)
             .then((r) => (r.expired || r.interrupted) && console.log("export expiry", r))
             .catch((e) => console.error("export expiry failed", { error: String(e) })),
+        );
+      // Google Sheets (C-91): deliveries due again (retries, paused, or a worker that stopped).
+      if (db)
+        ctx.waitUntil(
+          requeueDeliveries(env as unknown as RunnerEnv)
+            .then((n) => n && console.log("sheets deliveries requeued", { count: n }))
+            .catch((e) => console.error("sheets requeue failed", { error: String(e) })),
         );
       // Billing (Phase 4.1): stuck events and open orders re-checked with the provider (test mode only).
       if (db)

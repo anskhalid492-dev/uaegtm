@@ -18,6 +18,8 @@ import { restrictionMessage } from "./restrictions";
 import { completeOnboarding, skipOnboarding, updateNotifications, updatePreferences, updateProfile, updateTimePrefs } from "@/lib/account/preferences";
 import { memberLimitStatement, memberLimitValid } from "@/lib/credits/ledger";
 import { confirmExport, previewExport, type ExportDeps } from "@/lib/b2b/exports";
+import { confirmSheetsExport, disconnectSheets, pickedSpreadsheet, retrySheetsExport, type SheetsServiceDeps } from "@/lib/integrations/google/service";
+import { creditFail } from "@/lib/credits/model";
 import { confirmReveal, contactFieldViews, previewReveal, REF as REVEAL_REF, type RevealDeps } from "@/lib/b2b/reveals";
 import { addItems, createList, deleteList, removeItems, renameList, setListVisibility, setSaved, type Exists } from "@/lib/lists/service";
 import { acceptInvitation, inviteToWorkspace, resendWorkspaceInvitation, revokeWorkspaceInvitation, type InvitationRow } from "./invitations";
@@ -49,6 +51,8 @@ export type ActionDeps = {
   revealDeps?: () => Promise<RevealDeps>;
   /** Export dependencies: reveal deps plus local business data, whole-result search and snapshots. */
   exportDeps?: () => Promise<ExportDeps>;
+  /** Google Sheets (C-91): this environment's OAuth client, queue and KV. */
+  sheets?: () => Promise<SheetsServiceDeps>;
   /** Billing (Phase 4.1, test mode only): providers from Worker secrets and the request origin. */
   billing?: () => Promise<{ deps: BillingDeps & { checkoutLimiter?: Limiter }; origin: string }>;
   /** Integrations (C-81): the Worker secrets that encrypt a Slack address, and the HTTP client. */
@@ -292,6 +296,25 @@ export async function runAction(core: Db, actor: Actor, raw: unknown, deps: Acti
       const sel = { kind: b.kind, fields: b.fields, listId: b.listId, refs: b.refs, search: b.search, snapshot: b.snapshot };
       const r = b.action === "export.preview" ? await previewExport(rd, actor, ws, sel) : await confirmExport(rd, actor, ws, sel, b.token, b.idempotencyKey);
       if (!r.ok) return { ok: false, status: (r.status === 402 ? 409 : r.status === 410 ? 409 : r.status) as Fail["status"], error: r.message, code: r.code, ...("quote" in r && r.quote ? { quote: r.quote } : {}) } as Fail;
+      return r as ActionResult;
+    }
+    case "sheets.export.confirm":
+    case "sheets.retry":
+    case "sheets.disconnect":
+    case "sheets.picked": {
+      if (!deps.sheets) return fail(400, "Google Sheets isn't available here.");
+      const sd = await deps.sheets();
+      const r =
+        b.action === "sheets.export.confirm"
+          ? deps.exportDeps
+            ? await confirmSheetsExport(sd, await deps.exportDeps(), actor, ws, b)
+            : creditFail("invalid", "Exports aren't available here.")
+          : b.action === "sheets.retry"
+            ? await retrySheetsExport(sd, actor, ws, b.exportId)
+            : b.action === "sheets.disconnect"
+              ? await disconnectSheets(sd, actor, ws)
+              : await pickedSpreadsheet(sd, actor, ws, b.pickId);
+      if (!r.ok) return { ok: false, status: (r.status === 402 || r.status === 410 ? 409 : r.status === 503 ? 409 : r.status) as Fail["status"], error: r.message, code: r.code, ...("quote" in r && r.quote ? { quote: r.quote } : {}) } as Fail;
       return r as ActionResult;
     }
     case "billing.checkout": {
