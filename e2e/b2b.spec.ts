@@ -264,14 +264,14 @@ test("synthetic B2B: publish as preview, search, open profiles, save and build a
   // A list of people, names only (no contact fields): free.
   await page.goto("/app/lists");
   await page.getByRole("link", { name: "Dubai targets" }).click();
-  await page.getByRole("button", { name: "Export list as CSV" }).click();
-  const exp = page.getByRole("dialog", { name: "Export to CSV" });
+  await page.getByRole("button", { name: "Export list" }).click();
+  const exp = page.getByRole("dialog", { name: "Export", exact: true });
   await exp.getByLabel("Emails").uncheck();
   await expect(exp.getByText("0 credits", { exact: true })).toBeVisible();
   await axe(page);
   const [listFile] = await Promise.all([
     page.waitForEvent("download"),
-    exp.getByRole("button", { name: "Export", exact: true }).click(),
+    exp.getByRole("button", { name: "Export CSV", exact: true }).click(),
   ]);
   expect(listFile.suggestedFilename()).toMatch(
     /^uaegtm-people-\d{4}-\d{2}-\d{2}-[a-f0-9]{8}\.csv$/,
@@ -291,7 +291,7 @@ test("synthetic B2B: publish as preview, search, open profiles, save and build a
   await page.goto("/app/companies");
   await page.locator("tbody tr").nth(revealedRow).getByRole("checkbox").check();
   await page.getByRole("button", { name: "Export 1" }).click();
-  const exp2 = page.getByRole("dialog", { name: "Export to CSV" });
+  const exp2 = page.getByRole("dialog", { name: "Export", exact: true });
   await exp2.getByLabel("General emails").uncheck();
   await exp2.getByLabel("Main phones").check();
   await expect(
@@ -302,7 +302,7 @@ test("synthetic B2B: publish as preview, search, open profiles, save and build a
   await expect(exp2.getByText("0 credits", { exact: true })).toBeVisible();
   const [coFile] = await Promise.all([
     page.waitForEvent("download"),
-    exp2.getByRole("button", { name: "Export", exact: true }).click(),
+    exp2.getByRole("button", { name: "Export CSV", exact: true }).click(),
   ]);
   const coCsv = (await readFile((await coFile.path())!, "utf8"))
     .replace(/^\uFEFF/, "")
@@ -912,13 +912,13 @@ test("W2.6 exports: quote, confirm, download, history and details", async ({ pag
   await page.locator("tbody tr").nth(0).getByRole("checkbox").check();
   await page.locator("tbody tr").nth(1).getByRole("checkbox").check();
   await page.getByRole("button", { name: "Export 2" }).click();
-  const dlg = page.getByRole("dialog", { name: "Export to CSV" });
+  const dlg = page.getByRole("dialog", { name: "Export", exact: true });
   await dlg.getByLabel("General emails").uncheck();
   await expect(dlg.getByText("Records", { exact: true }).locator("xpath=following-sibling::dd[1]")).toHaveText("2");
   await expect(dlg.getByText("0 credits", { exact: true })).toBeVisible();
   await axe(page);
   if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/w2-export-quote.png" });
-  const [file] = await Promise.all([page.waitForEvent("download"), dlg.getByRole("button", { name: "Export", exact: true }).click()]);
+  const [file] = await Promise.all([page.waitForEvent("download"), dlg.getByRole("button", { name: "Export CSV", exact: true }).click()]);
   const csv = (await readFile((await file.path())!, "utf8")).replace(/^\uFEFF/, "").trim().split("\r\n");
   expect(csv).toHaveLength(3); // header + 2 companies
   await expect(page.getByText("Export of 2 records confirmed. Your download has started.")).toBeVisible();
@@ -931,12 +931,59 @@ test("W2.6 exports: quote, confirm, download, history and details", async ({ pag
   const drawer = page.getByRole("dialog", { name: "Export details" });
   await expect(drawer.getByText("2 companies", { exact: true })).toBeVisible();
   await expect(drawer.getByText("Credits charged").locator("xpath=following-sibling::dd[1]")).toHaveText("0");
-  await expect(drawer.getByText("Downloads started").locator("xpath=following-sibling::dd[1]")).toHaveText("1");
+  await expect(drawer.getByText("CSV downloads started").locator("xpath=following-sibling::dd[1]")).toHaveText("1");
   await expect(drawer.getByRole("link", { name: "Download again (free)" })).toBeVisible();
   await axe(page);
   if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/w2-export-details.png" });
   await page.keyboard.press("Escape");
   await expect(drawer).toBeHidden();
+
+  // Google Sheets (C-91), against the local stand-in for Google (never real Google or real data).
+  // Off by default: the option is shown as unavailable until an admin switches it on with a reason.
+  await page.goto("/app/settings/integrations");
+  const sheetsCard = page.getByRole("region", { name: "Google Sheets" });
+  await expect(sheetsCard.getByText("Not available")).toBeVisible();
+  await admin.goto("/admin/google-sheets");
+  await admin.getByLabel("Google Sheets exports on").check();
+  await admin.getByLabel("Reason for this change").fill("End-to-end test with the fake Google");
+  await admin.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(admin.getByText("Saved.")).toBeVisible();
+  await page.reload();
+  await expect(sheetsCard.getByText("Not connected")).toBeVisible();
+  await axe(page);
+  if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/integrations.png", fullPage: true });
+  await sheetsCard.getByRole("button", { name: "Connect Google Sheets" }).click();
+  await expect(page).toHaveURL(/\/app\/settings\/integrations\?sheets=connected/);
+  await expect(sheetsCard.getByText("Connected", { exact: true })).toBeVisible();
+  await expect(sheetsCard.getByText("e2e.sheets@example.com")).toBeVisible();
+  // The browser never sees a Google token.
+  expect(await page.content()).not.toMatch(/fake-refresh|fake-access/);
+
+  // Every matching company (not just this page), to a new spreadsheet: charged nothing here, delivered in the background.
+  await page.goto("/app/companies");
+  await settled(page);
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  const sdlg = page.getByRole("dialog", { name: "Export", exact: true });
+  await expect(sdlg.getByLabel(/^All .*matching records$/)).toBeChecked();
+  await sdlg.getByLabel("General emails").uncheck();
+  await sdlg.getByLabel("Google Sheets").check();
+  await expect(sdlg.getByText(/Your Google account: e2e\.sheets@example\.com/)).toBeVisible();
+  await axe(page);
+  await sdlg.getByRole("button", { name: "Export to Google Sheets" }).click();
+  await expect(page).toHaveURL(/\/app\/exports$/);
+  const sheetRow = page.locator("tbody tr").first();
+  await expect(sheetRow.getByText("In Google Sheets")).toBeVisible({ timeout: 30_000 });
+  await expect(sheetRow.getByRole("link", { name: "Open in Google Sheets" })).toHaveAttribute("href", /^https:\/\/docs\.google\.com\/spreadsheets\/d\/fake-sheet-\d+\/edit$/);
+  // The same export also downloads as CSV, free.
+  await expect(sheetRow.getByRole("link", { name: "Download CSV" })).toBeVisible();
+  await axe(page);
+  if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/exports-sheets.png" });
+
+  // Disconnecting: the account is gone from Settings.
+  await page.goto("/app/settings/integrations");
+  await sheetsCard.getByRole("button", { name: "Disconnect" }).click();
+  await page.getByRole("dialog", { name: "Disconnect Google Sheets?" }).getByRole("button", { name: "Disconnect" }).click();
+  await expect(sheetsCard.getByText("Not connected")).toBeVisible();
 
   for (const size of [{ width: 768, height: 1024 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(size);

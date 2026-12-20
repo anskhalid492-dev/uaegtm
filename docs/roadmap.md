@@ -147,6 +147,7 @@ Data source decision (O-06), schema, discovery UI.
 Search engine migration if benchmarks require it; Opportunity Finder advanced signals; CRM integrations; Arabic UI.
 
 ## Change log
+- 2026-12-20: Google Sheets exports built on staging (C-91, migration core/0034 verified on real D1 with existing export history): per-member Google connection (drive.file), Sheets as an export destination with preflight before any charge, queued delivery with retry and free CSV fallback, whole-result exports (frozen at quote) for CSV and Sheets, local business exports (basic details, free), Admin → Google Sheets, new Settings → Integrations layout. Off by default; waiting for staging Google OAuth credentials. Next: Opportunity Finder (approved).
 - 2026-12-20: Staging Access bypass for the MCP/OAuth machine paths applied and verified; MCP switched on in staging (values return off). Next: first real Claude and ChatGPT connections.
 - 2026-12-20: MCP server on staging (C-90): OAuth 2.1 + PKCE, 16 tools, Admin → MCP, Settings → Integrations; off by default; revealed values withheld until L3. Waiting for the staging Access bypass before testing Claude and ChatGPT. Production unchanged.
 - 2026-12-17: W2 plan approved (C-66). W2.0 on staging: grouped navigation with icons, shared feature states, paused-spending banner on every page, breadcrumbs.
