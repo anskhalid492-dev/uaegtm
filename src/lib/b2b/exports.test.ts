@@ -665,3 +665,151 @@ describe("exports: expiry, limits and switches", () => {
     }
   });
 });
+
+// ── C-91: whole-result exports and Google Sheets delivery (fake Google, synthetic data) ─────────────
+import { fakeBooks, fakeExisting, fakeGoogleFetch, fakeSetFailures } from "@/lib/integrations/google/fake";
+import { saveConnection } from "@/lib/integrations/google/connections";
+import { deliver, parseDestination } from "@/lib/integrations/google/delivery";
+import { saveGoogleSheetsSettings } from "@/lib/integrations/google/settings";
+import { confirmSheetsExport, retrySheetsExport, type SheetsServiceDeps } from "@/lib/integrations/google/service";
+
+const memSnapshots = () => {
+  const m = new Map<string, string>();
+  return { put: async (k: string, v: string) => void m.set(k, v), get: async (k: string) => m.get(k) ?? null };
+};
+
+describe("exports: the whole search result (C-91 D)", () => {
+  it("freezes the record set at preview; confirming exports exactly the quoted records, once", async () => {
+    let found = people.slice(0, 7);
+    const d: ExportDeps = { ...deps, snapshots: memSnapshots(), searchRefs: async () => found };
+    const sel = { kind: "people", search: { text: "x" }, fields: [] };
+    const p = await previewExport(d, a, ws, sel);
+    if (!p.ok) throw new Error(p.message);
+    expect(p.preview.included).toBe(7);
+    expect(p.preview.snapshot).toMatch(/^xs_[a-f0-9]{32}$/);
+    // Re-running the search at confirmation is refused: it could give a different set.
+    expect(await confirmExport(d, a, ws, sel, p.preview.quote.token, key())).toMatchObject({ ok: false, code: "invalid" });
+    // The search now finds more, but the frozen set is what's exported.
+    found = people.slice(0, 20);
+    const c = await confirmExport(d, a, ws, { kind: "people", snapshot: p.preview.snapshot, fields: [] }, p.preview.quote.token, key());
+    if (!c.ok) throw new Error(c.message);
+    expect(c.export.records).toBe(7);
+    expect(c.export.source).toBe("search");
+    // Someone else (or another workspace) can't use this snapshot.
+    expect(await confirmExport(d, b, ws2, { kind: "people", snapshot: p.preview.snapshot, fields: [] }, "free", key())).toMatchObject({ ok: false, code: "quote_changed" });
+  });
+
+  it("refuses a result larger than the export limit instead of exporting part of it", async () => {
+    await access({ maxExportRecords: 5 });
+    const d: ExportDeps = { ...deps, snapshots: memSnapshots(), searchRefs: async () => people.slice(0, 6) };
+    const r = await previewExport(d, a, ws, { kind: "people", search: {}, fields: [] });
+    expect(r).toMatchObject({ ok: false, code: "invalid", message: expect.stringContaining("more than 5") });
+  });
+
+  it("business exports take no contact fields", async () => {
+    expect(await previewExport(deps, a, ws, { kind: "businesses", refs: ["local:loc_abc"], fields: ["email"] })).toMatchObject({ ok: false, message: expect.stringContaining("contact") });
+  });
+});
+
+describe("Google Sheets destination (C-91)", () => {
+  const env = { APP_ENV: "staging", GOOGLE_SHEETS_CLIENT_ID: "test-client", GOOGLE_SHEETS_CLIENT_SECRET: "test-secret", AI_CONFIG_KEY_1: btoa(String.fromCharCode(...new Uint8Array(32).fill(5))) };
+  const client = { clientId: "test-client", clientSecret: "test-secret", redirectUri: "http://localhost/cb", fetch: fakeGoogleFetch() };
+  const queued: string[] = [];
+  const sd = (): SheetsServiceDeps => ({ core: deps.core, env, client, kv: { get: async () => null }, enqueue: async (id) => void queued.push(id) });
+  const delivered = (id: string) => deps.core.prepare("SELECT * FROM export_deliveries WHERE export_id = ?").bind(id).first<{ id: string; status: string; rows_written: number; last_error: string | null; spreadsheet_id: string; attempts: number }>();
+  const run = async (deliveryId: string) => {
+    let r;
+    for (let i = 0; i < 20; i++) {
+      r = await deliver({ core: deps.core, env, client, exports: deps, appEnv: "staging" }, deliveryId);
+      if (r.status !== "continue") break;
+    }
+    return r!;
+  };
+  async function sheetsExport(dest: unknown, fields: string[] = ["email"], refs = people.slice(10, 14)) {
+    const sel = { kind: "people", refs, fields };
+    const p = await previewExport(deps, a, ws, sel);
+    if (!p.ok) throw new Error(p.message);
+    return confirmSheetsExport(sd(), deps, a, ws, { ...sel, destination: dest, token: p.preview.quote.token, idempotencyKey: key() });
+  }
+
+  beforeAll(async () => {
+    await saveGoogleSheetsSettings(deps.core, ADMIN, { enabled: true }, "Enable for tests (synthetic)");
+  });
+
+  it("is refused before any charge when the member hasn't connected Google", async () => {
+    const before = await balance(ws);
+    expect(await sheetsExport({ mode: "new_spreadsheet" })).toMatchObject({ ok: false, message: expect.stringContaining("Connect Google Sheets") });
+    expect(await balance(ws)).toBe(before);
+  });
+
+  it("delivers to a new spreadsheet: header, every row, formulas never run; charged once", async () => {
+    expect(await saveConnection(deps.core, env, client, ws, a.userId, { refreshToken: "fake-refresh-a", sub: "fake-sub-1", email: "a@example.com", scopes: ["https://www.googleapis.com/auth/drive.file", "openid", "email"] })).toEqual({ ok: true });
+    // The stored token is encrypted, never the plain value.
+    const row = await deps.core.prepare("SELECT refresh_token_enc FROM google_connections WHERE workspace_id = ? AND user_id = ? AND status = 'active'").bind(ws, a.userId).first<{ refresh_token_enc: string }>();
+    expect(row!.refresh_token_enc).not.toContain("fake-refresh-a");
+    const before = await balance(ws);
+    const c = await sheetsExport({ mode: "new_spreadsheet", spreadsheetTitle: "Synthetic test" });
+    if (!c.ok) throw new Error(c.message);
+    expect(c.export.format).toBe("google_sheets");
+    expect(await balance(ws)).toBe(before - c.export.credits);
+    const d = (await delivered(c.export.id))!;
+    expect(queued).toContain(d.id);
+    expect((await run(d.id)).status).toBe("delivered");
+    const book = fakeBooks().find((x) => x.title === "Synthetic test")!;
+    const sheetRows = book.sheets[0].rows;
+    expect(sheetRows[0][0]).toBe("UAEGTM ID");
+    expect(sheetRows.length).toBe(1 + c.export.records);
+    expect((await delivered(c.export.id))!.rows_written).toBe(c.export.records);
+    // Delivering again does nothing more (and charges nothing).
+    expect((await run(d.id)).status).toBe("busy");
+    expect(await balance(ws)).toBe(before - c.export.credits);
+  });
+
+  it("never overwrites silently: replacing needs confirmation, a taken sheet name is refused, append goes below", async () => {
+    const id = fakeExisting("Customer sheet", [["Name", "Note"], ["Kept row", "keep me"]]);
+    expect(parseDestination({ mode: "replace", spreadsheetId: id, sheetTitle: "Sheet1" }, "people")).toMatchObject({ ok: false });
+    expect(await sheetsExport({ mode: "new_sheet", spreadsheetId: id, sheetTitle: "Sheet1" })).toMatchObject({ ok: false, message: expect.stringContaining("already exists") });
+    const c = await sheetsExport({ mode: "append", spreadsheetId: id, sheetTitle: "Sheet1" }, []);
+    if (!c.ok) throw new Error(c.message);
+    expect((await run((await delivered(c.export.id))!.id)).status).toBe("delivered");
+    const rowsNow = fakeBooks().find((x) => x.id === id)!.sheets[0].rows;
+    expect(rowsNow[1][1]).toBe("keep me");
+    expect(rowsNow.length).toBe(2 + c.export.records); // no second header when appending
+  });
+
+  it("Google errors retry with backoff; a permanent failure isn't charged again and can be retried", async () => {
+    const c = await sheetsExport({ mode: "new_spreadsheet", spreadsheetTitle: "Flaky" }, []);
+    if (!c.ok) throw new Error(c.message);
+    const d = (await delivered(c.export.id))!;
+    fakeSetFailures(1);
+    expect(await deliver({ core: deps.core, env, client, exports: deps, appEnv: "staging" }, d.id)).toMatchObject({ status: "retry" });
+    // Not due yet; then due.
+    await deps.core.prepare("UPDATE export_deliveries SET next_attempt_at = NULL, attempts = 6 WHERE id = ?").bind(d.id).run();
+    fakeSetFailures(1);
+    expect(await deliver({ core: deps.core, env, client, exports: deps, appEnv: "staging" }, d.id)).toMatchObject({ status: "failed", error: "google_unavailable" });
+    const before = await balance(ws);
+    // Another member can't retry it; the owner can, free.
+    expect(await retrySheetsExport(sd(), b, ws2, c.export.id)).toMatchObject({ ok: false });
+    expect(await retrySheetsExport(sd(), a, ws, c.export.id)).toEqual({ ok: true });
+    expect((await run(d.id)).status).toBe("delivered");
+    expect(await balance(ws)).toBe(before);
+    // The same export also downloads as CSV, free.
+    const dl = await startDownload(deps, a, c.export.id);
+    if (!dl.ok) throw new Error(dl.message);
+    expect(rows(await drain(dl.stream)).length).toBe(1 + c.export.records);
+  });
+
+  it("a person removed meanwhile is left out of the rows still to be written", async () => {
+    const refs = people.slice(20, 24);
+    const c = await sheetsExport({ mode: "new_spreadsheet", spreadsheetTitle: "Removal" }, [], refs);
+    if (!c.ok) throw new Error(c.message);
+    const ids = JSON.parse((await deps.core.prepare("SELECT record_ids FROM exports WHERE id = ?").bind(c.export.id).first<{ record_ids: string }>())!.record_ids) as string[];
+    await applySuppression(deps.privacy, { target: { kind: "contact_id", ref: `b2b:contact:${ids[0]}` }, effect: "suppress", basis: "removal_request", reason: "Synthetic removal" }, "admin");
+    const d = (await delivered(c.export.id))!;
+    expect((await run(d.id)).status).toBe("delivered");
+    const done = await deps.core.prepare("SELECT rows_written, rows_left_out FROM export_deliveries WHERE id = ?").bind(d.id).first<{ rows_written: number; rows_left_out: number }>();
+    expect(done).toEqual({ rows_written: c.export.records - 1, rows_left_out: 1 });
+    const sheet = fakeBooks().find((x) => x.title === "Removal")!.sheets[0].rows;
+    expect(sheet.some((r) => r[0] === ids[0])).toBe(false);
+  });
+});

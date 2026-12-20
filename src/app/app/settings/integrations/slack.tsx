@@ -1,11 +1,9 @@
 "use client";
 
-import { MessageSquare } from "lucide-react";
-import { SettingsPanel } from "@/components/settings/kit";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { act } from "@/components/app/act";
-import { Button, Choice, ConfirmDialog, Field, Input, Notice, StatusBadge, useToast } from "@/components/ui";
+import { Button, Choice, ConfirmDialog, Field, Input, Notice, useToast } from "@/components/ui";
 import { formatTimeFor } from "@/lib/account/preferences-shared";
 import type { Policy, SlackEvent } from "@/lib/workspaces/policies";
 
@@ -16,7 +14,7 @@ const EVENTS: { key: SlackEvent; label: string }[] = [
 ];
 
 /** Slack incoming webhook (owners). The address is a secret: sent once, stored encrypted, never shown again. */
-export function SlackIntegration({ workspaceId, slack, canManage }: { workspaceId: string; slack: Policy["slack"]; canManage: boolean }) {
+export function SlackForm({ workspaceId, slack, canManage, onDone }: { workspaceId: string; slack: Policy["slack"]; canManage: boolean; onDone?: () => void }) {
   const router = useRouter();
   const { toast } = useToast();
   const [url, setUrl] = useState("");
@@ -33,15 +31,11 @@ export function SlackIntegration({ workspaceId, slack, canManage }: { workspaceI
     toast({ title: done });
     setUrl("");
     setConfirm(false);
+    onDone?.();
     router.refresh();
   };
   return (
-    <SettingsPanel
-      icon={MessageSquare}
-      title="Slack"
-      description="Post workspace notifications to a Slack channel through an incoming webhook."
-      actions={slack.connected ? <StatusBadge tone="ok">Connected</StatusBadge> : <StatusBadge tone="neutral">Not connected</StatusBadge>}
-    >
+    <div>
       {slack.connected && (
         <p className="text-xs text-muted">
           Connected {slack.setAt ? formatTimeFor(slack.setAt) : ""}
@@ -89,6 +83,6 @@ export function SlackIntegration({ workspaceId, slack, canManage }: { workspaceI
       ) : (
         <p className="mt-3 text-sm text-muted">Only the workspace owner can connect or change integrations.</p>
       )}
-    </SettingsPanel>
+    </div>
   );
 }

@@ -67,20 +67,27 @@ test("workspace: security policies are enforced on the server; Slack connects wi
 
   // Slack: only a Slack webhook is accepted; the address never comes back to the browser.
   await page.goto("/app/settings/integrations");
-  await page.getByLabel("Webhook address").fill("https://example.com/not-slack");
-  await page.getByRole("button", { name: "Connect Slack" }).click();
-  await expect(page.getByText(/hooks\.slack\.com\/services/).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Integrations", level: 1 })).toBeVisible();
+  // Real counts: nothing connected yet; CSV export is built in.
+  await expect(page.getByRole("region", { name: "Slack" }).getByText("Not connected")).toBeVisible();
+  await page.getByRole("region", { name: "Slack" }).getByRole("button", { name: "Connect Slack" }).click();
+  const drawer = page.getByRole("dialog", { name: "Slack", exact: true });
+  await drawer.getByLabel("Webhook address").fill("https://example.com/not-slack");
+  await drawer.getByRole("button", { name: "Connect Slack" }).click();
+  await expect(drawer.getByText(/hooks\.slack\.com\/services/).first()).toBeVisible();
   const hook = "https://hooks.slack.com/services/T0E2E/B0E2E/abc123XYZ";
-  await page.getByLabel("Webhook address").fill(hook);
-  await page.getByRole("button", { name: "Connect Slack" }).click();
+  await drawer.getByLabel("Webhook address").fill(hook);
+  await drawer.getByRole("button", { name: "Connect Slack" }).click();
   await expect(page.getByText("Slack connected")).toBeVisible();
-  await expect(page.getByText("Connected", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Send test message" }).click();
+  await expect(page.getByRole("region", { name: "Slack" }).getByText("Connected", { exact: true })).toBeVisible();
+  await page.getByRole("region", { name: "Slack" }).getByRole("button", { name: "Manage Slack" }).click();
+  await drawer.getByRole("button", { name: "Send test message" }).click();
   await expect(page.getByText("Test message sent")).toBeVisible();
   expect(await page.content()).not.toContain(hook);
+  await page.getByRole("region", { name: "Slack" }).getByRole("button", { name: "Manage Slack" }).click();
   await axe(page);
-  await page.getByRole("button", { name: "Disconnect" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Disconnect" }).click();
+  await drawer.getByRole("button", { name: "Disconnect" }).click();
+  await page.getByRole("dialog", { name: "Disconnect Slack?" }).getByRole("button", { name: "Disconnect" }).click();
   await expect(page.getByText("Slack disconnected")).toBeVisible();
 });
 
