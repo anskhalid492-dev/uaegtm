@@ -113,7 +113,7 @@ export async function correctField(
   actor: { email: string; ip?: string | null },
   now = new Date(),
 ): Promise<{ ok: true } | { ok: false; status: 400 | 404 | 409; error: string }> {
-  if (!(field in CORRECTABLE)) return { ok: false, status: 400, error: "This field can't be corrected here." };
+  if (!Object.hasOwn(CORRECTABLE, field)) return { ok: false, status: 400, error: "This field can't be corrected here." };
   const why = reason.trim();
   if (why.length < 3 || why.length > 500) return { ok: false, status: 400, error: "Give a reason (3 to 500 characters)." };
   const loc = await deps.local.prepare("SELECT id, emirate_code, version FROM locations WHERE id = ?").bind(id).first<{ id: string; emirate_code: string | null; version: number }>();

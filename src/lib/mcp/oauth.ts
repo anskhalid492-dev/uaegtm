@@ -6,7 +6,7 @@
 
 import type { OAuthProviderOptions } from "@cloudflare/workers-oauth-provider";
 import type { Db } from "@/lib/db/types";
-import { getMcpSettings } from "./settings";
+import { getMcpSettings, mcpEnvironmentAllowed } from "./settings";
 
 export const MCP_PATH = "/mcp";
 export const AUTHORIZE_PATH = "/oauth/authorize";
@@ -41,6 +41,7 @@ type Env = { PUBLIC_APP_URL?: string; DB?: Db; KV?: KVNamespace };
 /** Registration limits: per IP per hour (admin setting), and refused while MCP is switched off. */
 async function registrationGate(env: Env, request: Request, metadata: Record<string, unknown>) {
   if (!env.DB || !env.KV) return { code: "temporarily_unavailable", description: "Registration is unavailable.", status: 503 };
+  if (!mcpEnvironmentAllowed((env as { APP_ENV?: string }).APP_ENV)) return { code: "access_denied", description: "UAEGTM MCP access isn't available here yet.", status: 403 };
   const s = await getMcpSettings(env.DB);
   if (!s.enabled) return { code: "access_denied", description: "UAEGTM MCP access is switched off.", status: 403 };
   const name = metadata.client_name;

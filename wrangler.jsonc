@@ -47,6 +47,15 @@
   // 22:00 UTC = 02:00 UAE: nightly maintenance; backup files only on the 1st of the month (C-52).
   // Every 15 minutes: credit sweep (expire allocations, release abandoned holds), C-43.
   "triggers": { "crons": ["0 22 * * *", "*/15 * * * *"] },
+  // Rate limits (release audit 2026-12-20): the same limits as staging, with production's own counters
+  // (namespace ids 31xx; staging uses 32xx), so search and the payment endpoints are never unlimited.
+  // Search's shared per-workspace limiter (Durable Object, ADR-0010) stays staging-only until approved.
+  "ratelimits": [
+    { "name": "SEARCH_USER_LIMIT", "namespace_id": "3101", "simple": { "limit": 40, "period": 10 } },
+    { "name": "SEARCH_WORKSPACE_LIMIT", "namespace_id": "3102", "simple": { "limit": 150, "period": 10 } },
+    { "name": "BILLING_WEBHOOK_LIMIT", "namespace_id": "3103", "simple": { "limit": 120, "period": 60 } },
+    { "name": "BILLING_CHECKOUT_LIMIT", "namespace_id": "3104", "simple": { "limit": 10, "period": 60 } }
+  ],
   // Up to 5 minutes CPU per invocation (large import chunks, backup copies).
   "limits": { "cpu_ms": 300000 },
   "kv_namespaces": [

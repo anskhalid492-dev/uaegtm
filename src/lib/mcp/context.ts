@@ -13,7 +13,7 @@ import type { Context } from "@/lib/workspaces/service";
 import { authorize } from "@/lib/workspaces/service";
 import type { Principal } from "./bridge";
 import type { McpScope } from "./oauth";
-import { getMcpSettings, type McpSettings, type McpTool } from "./settings";
+import { getMcpSettings, mcpEnvironmentAllowed, type McpSettings, type McpTool } from "./settings";
 
 export type ToolCategory = "search" | "profile" | "list" | "credits" | "reveal" | "export" | "other";
 
@@ -47,6 +47,8 @@ export async function gateEnv(): Promise<GateEnv> {
 /** Throws ToolRefusal with a customer-safe message; returns the verified call context otherwise. */
 export async function gate(env: GateEnv, p: Principal, tool: McpTool, scope: McpScope): Promise<McpCall> {
   const core = env.DB;
+  // Staging only (C-90) until a reviewed code change approves production, whatever the admin switch says.
+  if (!mcpEnvironmentAllowed(env.APP_ENV)) throw new ToolRefusal("mcp_disabled", "UAEGTM's MCP access isn't available yet. Use UAEGTM directly for now.");
   const settings = await getMcpSettings(core);
   if (!settings.enabled) throw new ToolRefusal("mcp_disabled", "UAEGTM's MCP access is switched off. Use UAEGTM directly for now.");
   const conn = await core

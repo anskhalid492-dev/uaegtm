@@ -90,6 +90,9 @@ export async function retrySheetsExport(d: SheetsServiceDeps, actor: Actor, ws: 
  */
 export async function pickedSpreadsheet(d: SheetsServiceDeps, actor: Actor, ws: string, pickId: unknown) {
   if (typeof pickId !== "string" || !/^pk_[a-f0-9]{32}$/.test(pickId)) return creditFail("invalid", "Choose a spreadsheet again.");
+  // Membership and the workspace's export policy are re-checked here too, like every other Sheets call.
+  const no = await allowed(d.core, actor, ws);
+  if (no) return no;
   const raw = await d.kv.get(`sheets-pick:${pickId}`);
   const p = raw ? (JSON.parse(raw) as { ws: string; user: string; spreadsheetId: string }) : null;
   if (!p || p.ws !== ws || p.user !== actor.userId) return creditFail("invalid", "Choose a spreadsheet again.");
