@@ -35,6 +35,7 @@ import {
   list,
   DEFAULT_PAGE_SIZE,
   perPage,
+  sortOf,
   toggleFacet,
 } from "@/lib/search/url-state";
 import type { LocalHit } from "@/lib/search/types";
@@ -179,6 +180,7 @@ export function LocalSearch({
   const reviewsMin =
     REVIEW_STEPS.find((v) => String(v) === current.get("reviews_min")) ?? null;
   const per = perPage(current, defaultPer ?? DEFAULT_PAGE_SIZE);
+  const sort = sortOf(current);
 
   const query = useMemo(() => {
     const io = (k: string) => {
@@ -208,10 +210,15 @@ export function LocalSearch({
     } as Record<string, unknown>;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fully described by the URL
   }, [search]);
+  // Results follow the chosen sort; exports and counts use the filters only.
+  const searchQuery = useMemo(
+    () => (sort ? { ...query, sort } : query),
+    [query, sort],
+  );
   const s = useSearch<LocalHit>({
     endpoint: "/api/app/search",
     base: { workspaceId },
-    query,
+    query: searchQuery,
     facets: places.length
       ? ["emirate", "category", "place"]
       : ["emirate", "category"],
@@ -778,11 +785,19 @@ export function LocalSearch({
     p.delete("per");
     return p.toString();
   })();
+  const applySaved = (params: string, savedSort: string | null) => {
+    const p = new URLSearchParams(params);
+    if (savedSort) p.set("sort", savedSort);
+    go(p.toString());
+  };
   const applyHabibi = (to: SearchProduct, params: string) => {
     const p = new URLSearchParams(params);
     if (to === "local") {
-      const v = current.get("per");
-      if (v) p.set("per", v);
+      // Keep this page's sort and page size; Habibi only sets filters.
+      for (const k of ["sort", "per"]) {
+        const v = current.get(k);
+        if (v) p.set(k, v);
+      }
       go(p.toString());
     } else router.push(`${PATH[to]}${p.toString() ? `?${p}` : ""}`);
   };
@@ -832,7 +847,7 @@ export function LocalSearch({
           <SavedSearchesMenu
             workspaceId={workspaceId}
             product="local"
-            onApply={(params) => go(params)}
+            onApply={applySaved}
           />
         )
       }
@@ -850,13 +865,13 @@ export function LocalSearch({
             <SavedSearchesMenu
               workspaceId={workspaceId}
               product="local"
-              onApply={(params) => go(params)}
+              onApply={applySaved}
             />
             <SaveSearchButton
               workspaceId={workspaceId}
               product="local"
               params={filterParams}
-              sort={undefined}
+              sort={sort}
             />
             {canExport && (
               <ExportButton
@@ -891,7 +906,7 @@ export function LocalSearch({
                 workspaceId={workspaceId}
                 product="local"
                 params={filterParams}
-                sort={undefined}
+                sort={sort}
               />
               {canExport && (
                 <ExportButton
@@ -911,8 +926,9 @@ export function LocalSearch({
               )}
               <SortSelect
                 product="local"
-                value={undefined}
-                onChange={() => undefined}
+                value={sort}
+                hide={q ? [] : ["relevance"]}
+                onChange={(v) => set("sort", v === "name_asc" ? "" : v)}
               />
             </>
           )
@@ -922,8 +938,9 @@ export function LocalSearch({
         opportunity ? (
           <SortSelect
             product="local"
-            value={undefined}
-            onChange={() => undefined}
+            value={sort}
+            hide={q ? [] : ["relevance"]}
+            onChange={(v) => set("sort", v === "name_asc" ? "" : v)}
           />
         ) : (
           !embedded && (
@@ -938,6 +955,7 @@ export function LocalSearch({
           )
         )
       }
+      onResetSort={() => set("sort", "")}
       perPage={
         !embedded && (
           <PerPageSelect

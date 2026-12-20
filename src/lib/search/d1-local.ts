@@ -27,7 +27,9 @@ import { noCategoryWords, type CategoryMatcher } from "./category-words";
 import { readCounts, type CountFacet } from "./local-counts";
 import { FLAG_BITS, FLAGS, type Flag } from "./local-index";
 import { decodeHours } from "@/lib/normalize/compact";
-import { InvalidQuery, type CountKind, type FacetCounts, type LocalCounts, type LocalFacet, type LocalHit, type LocalProfile, type LocalQuery, type LocalResult, type LocalSearchService } from "./types";
+import { BOUNDED_SORT_MAX, sortDef, type SortDef } from "./sorts";
+import { decodeBounded, encodeBounded } from "./bounded-cursor";
+import { InvalidQuery, SortUnavailable, type CountKind, type FacetCounts, type LocalCounts, type LocalFacet, type LocalHit, type LocalProfile, type LocalQuery, type LocalResult, type LocalSearchService } from "./types";
 
 /** Returns the ids that must not be shown. Production passes the privacy service (checkSubjects). */
 /** `begin`, when present, gives a guard for one request whose storage read has already started. */
@@ -305,7 +307,11 @@ export class D1LocalSearch implements LocalSearchService {
 
   async search(q: LocalQuery): Promise<LocalResult> {
     const limit = Math.min(Math.max(Math.trunc(q.limit ?? 25), 1), MAX_LIMIT);
+    const def = sortDef("local", q.sort);
+    if (!def) throw new InvalidQuery("Unknown sort order");
     const f = filters(q, await this.words(q.text));
+    // "Best match" without keywords has nothing to rank by: name order.
+    if (def.kind === "bounded" && !(def.id === "relevance" && !f.words.length)) return this.sorted(q, f, def, limit);
     const cursor = q.cursor ? decodeCursor(q.cursor) : null;
     const d = driver(f);
     const res = residual(f);
@@ -342,6 +348,66 @@ export class D1LocalSearch implements LocalSearchService {
       nextCursor: full ? encodeCursor(last.sort_key, last.doc) : frontier ? encodeCursor(frontier[0], frontier[1]) : null,
       partial: !full && frontier !== null,
       exhaustive,
+      withheld: blocked.size,
+    };
+  }
+
+  // ── Bounded sorts (C-71) ───────────────────────────────────────────────────────────────────────
+  // No index per sort: the driver's window is read once to prove the EXACT number of matches is at
+  // most BOUNDED_SORT_MAX (and, for keywords, that the keyword window held them all), then once more
+  // to sort the matches. Anything bigger is refused with SortUnavailable, never shown as a sorted
+  // sample. Unknown values (no rating / no reviews) sort last; ties break on name, then doc.
+  // Best match: exact name, then name starting with the keywords, then every keyword starting a word
+  // of the name, then other matches (category or other words); within each, more reviews first.
+  private async sorted(q: LocalQuery, f: Filters, def: SortDef, limit: number): Promise<LocalResult> {
+    const cursor = decodeBounded(def.id, q.cursor);
+    const d = driver(f);
+    const res = residual(f);
+    const W = this.limits.resultsWindow;
+    const bounded = this.limits.keywordWindow;
+    const w = windowSql(d, null, W, bounded);
+    const countStmt = this.db
+      .prepare(`SELECT COUNT(*) AS scanned, COALESCE(SUM(CASE WHEN ${res.sql} THEN 1 ELSE 0 END), 0) AS hits FROM (${w.sql}) c CROSS JOIN search_local s ON s.doc = c.doc`)
+      .bind(...res.args, ...w.args);
+    const stmts = [countStmt];
+    if (d.kind === "keyword") {
+      const o = overflowSql(d.word, bounded);
+      stmts.push(this.db.prepare(o.sql).bind(...o.args));
+    }
+    const [c, more] = await this.db.batch(stmts);
+    const count = ((c as { results?: { scanned: number; hits: number }[] }).results ?? [])[0];
+    const sampled = !!more && !!((more as { results?: unknown[] }).results ?? []).length;
+    if (!count || count.scanned >= W || count.hits > BOUNDED_SORT_MAX || sampled) throw new SortUnavailable(def.label, BOUNDED_SORT_MAX);
+
+    let unknown: string;
+    let value: string;
+    let vArgs: unknown[] = [];
+    if (def.id === "relevance") {
+      const phrase = normalizeName(q.text ?? "");
+      const words = f.words.map((x) => x.word);
+      unknown = "0";
+      value = `(CASE WHEN s.sort_key = ? THEN 0 WHEN substr(s.sort_key, 1, ?) = ? THEN 1 WHEN ${words.map(() => "instr(' ' || s.sort_key, ' ' || ?) > 0").join(" AND ")} THEN 2 ELSE 3 END) * 100000000 - COALESCE(s.reviews, 0)`;
+      vArgs = [phrase, phrase.length, phrase, ...words];
+    } else {
+      const col = def.column!;
+      unknown = `(s.${col} IS NULL)`;
+      value = `${def.desc ? "-" : ""}COALESCE(s.${col}, 0)`;
+    }
+    const after = cursor ? ` AND (${unknown}, ${value}, s.sort_key, s.doc) > (?, ?, ?, ?)` : "";
+    const { results } = await this.db
+      .prepare(
+        `SELECT s.*, l.website, l.origin_source_id || ':' || l.origin_record_key AS sr, ${unknown} AS _u, ${value} AS _v FROM (${w.sql}) c CROSS JOIN search_local s ON s.doc = c.doc JOIN locations l ON l.id = s.location_id WHERE ${res.sql}${after} ORDER BY _u, _v, s.sort_key, s.doc LIMIT ?`,
+      )
+      .bind(...vArgs, ...w.args, ...res.args, ...(cursor ? [...vArgs, ...cursor] : []), limit + 1)
+      .all<Row & { sr: string; _u: number; _v: number }>();
+    const page = results.slice(0, limit);
+    const blocked = await this.withhold(page.map((r) => ({ id: r.location_id, sourceRecord: r.sr })));
+    const last = page[page.length - 1];
+    return {
+      items: page.filter((r) => !blocked.has(r.location_id)).map(hit),
+      nextCursor: results.length > limit && last ? encodeBounded(def.id, [Number(last._u), last._v, last.sort_key, last.doc]) : null,
+      partial: false,
+      exhaustive: true,
       withheld: blocked.size,
     };
   }

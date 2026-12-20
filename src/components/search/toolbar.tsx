@@ -232,9 +232,10 @@ export function HabibiResearch({ workspaceId, product, params, onApply }: { work
   );
 }
 
-export function SortSelect({ product, value, onChange }: { product: SearchProduct; value: string | undefined; onChange: (v: string) => void }) {
+/** `hide`: orders that don't apply right now (e.g. "Best match" without keywords), unless already chosen. */
+export function SortSelect({ product, value, onChange, hide = [] }: { product: SearchProduct; value: string | undefined; onChange: (v: string) => void; hide?: string[] }) {
   const id = useId();
-  const sorts = SORTS[product];
+  const sorts = SORTS[product].filter((x) => x.id === value || !hide.includes(x.id));
   if (sorts.length === 1)
     return (
       <span className="inline-flex h-9 items-center px-1 text-[13px] text-muted" title="The search service returns results in name order.">

@@ -43,7 +43,9 @@ export function parseQuery(v: unknown): LocalQuery {
     if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > max) throw new InvalidQuery(`Invalid ${what}`);
     return v;
   };
+  if (o.sort !== undefined && (typeof o.sort !== "string" || !/^[a-z_]{1,40}$/.test(o.sort))) throw new InvalidQuery("Unknown sort order");
   return {
+    sort: o.sort as string | undefined,
     ratingMin: min(o.ratingMin, 5, "minimum rating"),
     reviewsMin: min(o.reviewsMin, 10_000_000, "minimum reviews"),
     text: (o.text as string | undefined)?.trim() || undefined,
@@ -64,7 +66,7 @@ export function parseOp(body: unknown): SearchOp {
   if (b.op === "counts") {
     const facets = strings(b.facets, "facets") ?? [];
     if (facets.some((f) => !["emirate", "place", "category", "flags"].includes(f))) throw new InvalidQuery("Unknown facet");
-    return { op: "counts", query: { ...parseQuery(b.query), cursor: undefined, limit: undefined }, facets: facets as LocalFacet[] };
+    return { op: "counts", query: { ...parseQuery(b.query), cursor: undefined, limit: undefined, sort: undefined }, facets: facets as LocalFacet[] };
   }
   if (b.op === "profile" && typeof b.id === "string" && b.id.length <= 100) return { op: "profile", id: b.id };
   throw new InvalidQuery("Invalid request");

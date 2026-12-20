@@ -29,7 +29,13 @@ export const SORTS: Record<"people" | "companies" | "local", SortDef[]> = {
     { id: "headquarters", label: "Headquarters", kind: "bounded", column: "hq_emirate" },
     { id: "people_desc", label: "Most people on file", kind: "bounded", column: "people", numeric: true, desc: true },
   ],
-  local: [{ id: "name_asc", label: "Name A–Z", kind: "always" }],
+  // "relevance" ranks by how well the business name matches the keywords; without keywords it is name order.
+  local: [
+    { id: "name_asc", label: "Name A–Z", kind: "always" },
+    { id: "relevance", label: "Best match", kind: "bounded" },
+    { id: "rating_desc", label: "Highest rated", kind: "bounded", column: "rating", numeric: true, desc: true },
+    { id: "reviews_desc", label: "Most reviews", kind: "bounded", column: "reviews", numeric: true, desc: true },
+  ],
 };
 
 export function sortDef(product: keyof typeof SORTS, id: string | undefined): SortDef | null {

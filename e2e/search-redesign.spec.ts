@@ -148,7 +148,10 @@ test("Search redesign: toolbar, new filters, sort, page size, columns, saved sea
   await shot(page, "companies-desktop");
   await page.goto("/app/search");
   await settled(page);
-  await expect(main.getByText("Sorted by name A–Z")).toBeVisible();
+  // Local sorts: name, plus bounded rating and reviews; "Best match" only with keywords.
+  const localSort = main.getByLabel("Sort results");
+  await expect(localSort).toBeVisible();
+  await expect(localSort.locator("option")).toHaveText(["Name A–Z", "Highest rated (up to 5,000)", "Most reviews (up to 5,000)"]);
   // Local businesses: no reveals; exports hold basic business details only (C-91 A).
   await expect(main.getByRole("button", { name: /Reveal/ })).toHaveCount(0);
   await axeClean(page);

@@ -17,6 +17,7 @@ import { COMPANY_FLAG_BITS, listOf, PEOPLE_FLAG_BITS } from "./b2b-index";
 import type { B2BCounts, CompanyFacet, CompanyHit, CompanyQuery, CompanySearchService, FacetCounts, Page, PeopleFacet, PeopleQuery, PeopleSearchService, PersonHit, Range } from "./b2b-types";
 import type { PrivacyGuard } from "./d1-local";
 import { BOUNDED_SORT_MAX, sortDef, type SortDef } from "./sorts";
+import { decodeBounded, encodeBounded } from "./bounded-cursor";
 import { InvalidQuery, SortUnavailable, type IncludeExclude } from "./types";
 
 export type B2BLimits = { resultsWindow: number; keywordWindow: number; countsBudget: number; sortMax: number };
@@ -209,19 +210,6 @@ async function runSearch<Row extends { sort_key: string; doc: number }>(b: Base<
 // matches; anything bigger, or a keyword sample, is refused with SortUnavailable rather than shown
 // as a sorted sample. Unknown values sort last in either direction; ties break on name, then doc.
 // Cursor: ["b", sort id, unknown flag, value, sort_key, doc].
-type BoundedCursor = [number, string | number, string, number];
-const encodeBounded = (id: string, c: BoundedCursor) => btoa(unescape(encodeURIComponent(JSON.stringify(["b", id, ...c])))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-function decodeBounded(id: string, c: string | undefined): BoundedCursor | null {
-  if (!c) return null;
-  try {
-    const v = JSON.parse(decodeURIComponent(escape(atob(c.replace(/-/g, "+").replace(/_/g, "/")))));
-    if (Array.isArray(v) && v.length === 6 && v[0] === "b" && v[1] === id && (v[2] === 0 || v[2] === 1) && (typeof v[3] === "string" || typeof v[3] === "number") && typeof v[4] === "string" && Number.isInteger(v[5])) return [v[2], v[3], v[4], v[5]];
-  } catch {
-    /* fall through */
-  }
-  throw new InvalidQuery("Invalid cursor");
-}
-
 async function runBoundedSort<Row extends { sort_key: string; doc: number }>(b: Base<Row>, f: Filters, def: SortDef, cursorStr: string | undefined, limitIn: number | undefined): Promise<{ rows: Row[]; nextCursor: string | null; partial: boolean; exhaustive: boolean }> {
   const limit = Math.min(MAX_LIMIT, Math.max(1, Math.floor(limitIn ?? 25)));
   const cursor = decodeBounded(def.id, cursorStr);

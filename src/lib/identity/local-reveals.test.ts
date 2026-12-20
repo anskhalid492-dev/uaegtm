@@ -60,6 +60,33 @@ describe("ratings and review counts (C-93)", () => {
   });
 });
 
+describe("local sorts (C-71 bounded)", () => {
+  it("best match, highest rated and most reviews, with paging; refused above the limit", async () => {
+    const d = await setup();
+    const s = search(d.local);
+    const names = async (q: Parameters<typeof s.search>[0]) => (await s.search(q)).items.map((h) => h.name);
+    // Unknown ratings and review counts sort last; ties break on name.
+    expect(await names({ sort: "rating_desc" })).toEqual(["Gym One", "Yoga House", "Odd Place", "Quiet Studio"]);
+    expect(await names({ sort: "reviews_desc" })).toEqual(["Gym One", "Yoga House", "Odd Place", "Quiet Studio"]);
+    // Best match: names that start with the words before businesses that only match by category.
+    const node = (await d.local.prepare("SELECT primary_node_id AS n FROM search_local WHERE name = 'Gym One'").first<{ n: string }>())!.n;
+    const withCategories = new D1LocalSearch(d.local, (async () => new Set<string>()) as never, async (w: string) => (w === "gym" ? [node] : []));
+    expect((await withCategories.search({ text: "gym", sort: "relevance" })).items.map((h) => h.name)).toEqual(["Gym One", "Odd Place", "Quiet Studio"]);
+    expect(await names({ text: "yoga house", sort: "relevance" })).toEqual(["Yoga House"]);
+    // Without keywords, best match is name order.
+    expect(await names({ sort: "relevance" })).toEqual(await names({}));
+    // Paging continues in the same order with no repeats.
+    const p1 = await s.search({ sort: "rating_desc", limit: 2 });
+    const p2 = await s.search({ sort: "rating_desc", limit: 2, cursor: p1.nextCursor! });
+    expect([...p1.items, ...p2.items].map((h) => h.name)).toEqual(["Gym One", "Yoga House", "Odd Place", "Quiet Studio"]);
+    expect(p2.nextCursor).toBeNull();
+    // Unknown sorts are rejected; too many matches are refused, never sorted partially.
+    await expect(s.search({ sort: "nope" })).rejects.toThrow(/Unknown sort/);
+    const small = new D1LocalSearch(d.local, (async () => new Set<string>()) as never, undefined, { limits: { resultsWindow: 3 } });
+    await expect(small.search({ sort: "rating_desc" })).rejects.toThrow(/works when a search has/);
+  });
+});
+
 describe("local business reveals", () => {
   it("quote first, charge once, then the value; masked before; suppressed values never", async () => {
     const d = await setup();

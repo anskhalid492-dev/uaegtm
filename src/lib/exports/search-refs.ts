@@ -30,17 +30,17 @@ export function searchRefsFor(d: SearchRefsDeps) {
       if (kind === "people") {
         const q = parsePeopleQuery(raw);
         const s = new D1PeopleSearch(d.b2b, d.guard);
-        run = (cursor) => s.search({ ...q, cursor, limit: PAGE });
+        run = (cursor) => s.search({ ...q, sort: undefined, cursor, limit: PAGE }); // exports page in name order
         prefix = "b2b:";
       } else if (kind === "companies") {
         const q = parseCompanyQuery(raw);
         const s = new D1CompanySearch(d.b2b);
-        run = (cursor) => s.search({ ...q, cursor, limit: PAGE });
+        run = (cursor) => s.search({ ...q, sort: undefined, cursor, limit: PAGE }); // exports page in name order
         prefix = "b2b:";
       } else {
         const q = parseQuery(raw);
         const s = new D1LocalSearch(d.local, d.guard, d.categoryWords);
-        run = (cursor) => s.search({ ...q, cursor, limit: PAGE });
+        run = (cursor) => s.search({ ...q, sort: undefined, cursor, limit: PAGE }); // exports page in name order
         prefix = "local:";
       }
     } catch (e) {

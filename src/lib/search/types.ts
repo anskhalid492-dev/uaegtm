@@ -20,6 +20,8 @@ export type LocalQuery = {
   /** Minimum average rating (0–5) and minimum number of reviews; businesses without one are left out. */
   ratingMin?: number;
   reviewsMin?: number;
+  /** Sort id from SORTS.local (default name A–Z). Bounded sorts need ≤ 5,000 exact matches (C-71). */
+  sort?: string;
   /** Opaque cursor from the previous page. */
   cursor?: string;
   /** 1–100, default 25. */

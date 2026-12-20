@@ -49,6 +49,15 @@ test("Opportunity Finder: heading and toolbar, has/doesn't-have and rating filte
   await expect(page).toHaveURL(/reviews_min=50/);
   await expect(page.getByText("Rating: 4+").first()).toBeVisible();
   await expect(page.getByText("Reviews: 50+").first()).toBeVisible();
+  // Sorting: kept in the URL; "Best match" appears once there are keywords.
+  const sortBy = page.getByLabel("Sort results").first();
+  await sortBy.selectOption("rating_desc");
+  await expect(page).toHaveURL(/sort=rating_desc/);
+  await expect(sortBy.locator("option", { hasText: "Best match" })).toHaveCount(0);
+  await page.goto("/app/opportunities?has=phone&q=gym");
+  await expect(page.getByLabel("Sort results").first().locator("option", { hasText: "Best match" })).toHaveCount(1);
+  await page.getByLabel("Sort results").first().selectOption("relevance");
+  await expect(page).toHaveURL(/sort=relevance/);
   // The same filters work in ordinary Local business search.
   await page.goto("/app/search?has_not=website&rating_min=4.5");
   await expect(page.getByText("Doesn't have: Website").first()).toBeVisible();
