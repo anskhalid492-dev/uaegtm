@@ -277,7 +277,7 @@ export function LocalSearch({
     const shown = h.website.replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/\/$/, "");
     const href = /^https?:\/\//i.test(h.website) ? h.website : `https://${h.website}`;
     return (
-      <a href={href} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex max-w-[14rem] items-center gap-1.5 truncate text-[#0b5d2e] hover:underline" title={h.website}>
+      <a href={href} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex max-w-[10rem] items-center gap-1.5 truncate text-[#0b5d2e] hover:underline" title={h.website}>
         <Icon icon={Globe} className="h-4 w-4 shrink-0" />
         <span className="truncate">{shown}</span>
       </a>
@@ -329,7 +329,7 @@ export function LocalSearch({
     {
       key: "name",
       header: "Business",
-      width: "15rem",
+      width: "12rem",
       render: (h) => (
         <span className="block min-w-0">
           {businessLink(h)}
@@ -337,12 +337,12 @@ export function LocalSearch({
         </span>
       ),
     },
-    { key: "category", header: "Category", width: "11rem", render: (h) => (h.primaryNodeId ? <span title={name(categories, h.primaryNodeId)}>{pill(name(categories, h.primaryNodeId), "green")}</span> : <span className="text-muted">—</span>) },
+    { key: "category", header: "Category", width: "8.5rem", render: (h) => (h.primaryNodeId ? <span className="block max-w-[8.5rem]" title={name(categories, h.primaryNodeId)}>{pill(name(categories, h.primaryNodeId), "green")}</span> : <span className="text-muted">—</span>) },
     { key: "emirate", header: "Location", render: (h) => (h.emirateCode ? pill(name(emirates, h.emirateCode), "grey") : <span className="text-muted">—</span>) },
     { key: "website", header: "Website", render: website },
-    { key: "email", header: "Email", width: "11rem", render: (h) => fieldCell(h, "email") },
-    { key: "phone", header: "Phone", width: "10rem", render: (h) => fieldCell(h, "phone") },
-    { key: "social", header: "Social media", render: (h) => { const on = SOCIAL.filter((k) => k !== "whatsapp" && k !== "telegram" && has1(h, k)); return <Handles items={on.slice(0, 4)} more={on.length > 4 ? on.length - 4 : undefined} />; } },
+    { key: "email", header: "Email", width: "7.5rem", render: (h) => fieldCell(h, "email") },
+    { key: "phone", header: "Phone", width: "7.5rem", render: (h) => fieldCell(h, "phone") },
+    { key: "social", header: "Social media", render: (h) => { const on = SOCIAL.filter((k) => k !== "whatsapp" && k !== "telegram" && has1(h, k)); return <Handles items={on.slice(0, 3)} more={on.length > 3 ? on.length - 3 : undefined} />; } },
     { key: "rating", header: "Rating", render: ratingCell },
     { key: "reviews", header: "Reviews", align: "right", render: reviewsCell },
     { key: "actions", header: "", render: rowActions },
@@ -353,9 +353,8 @@ export function LocalSearch({
     { key: "emirate", header: "Emirate", render: (h) => name(emirates, h.emirateCode) },
     ...(places.length ? [{ key: "area", header: "Area", render: (h: LocalHit) => <Cell title={area(h.placeId)}>{area(h.placeId)}</Cell> }] : []),
     { key: "website", header: "Website", render: website },
-    // Local businesses have no reveal on the server yet, so these say only whether a detail is on file.
-    { key: "email", header: "Email", width: "11rem", render: (h) => fieldCell(h, "email") },
-    { key: "phone", header: "Phone", width: "10rem", render: (h) => fieldCell(h, "phone") },
+    { key: "email", header: "Email", width: "7.5rem", render: (h) => fieldCell(h, "email") },
+    { key: "phone", header: "Phone", width: "7.5rem", render: (h) => fieldCell(h, "phone") },
     { key: "handles", header: "Handles", render: (h) => { const on = SOCIAL.filter((k) => has1(h, k)); return <Handles items={on.slice(0, 4)} more={on.length > 4 ? on.length - 4 : undefined} />; } },
     { key: "rating", header: "Rating", render: ratingCell },
     { key: "reviews", header: "Reviews", align: "right", render: reviewsCell },

@@ -237,7 +237,7 @@ export function SearchFrame({
 
       <div className={cx("mt-3 flex items-start gap-3", embedded ? "mt-0 p-3" : pageLayout ? "lg:mt-4 lg:gap-4" : "lg:min-h-0 lg:flex-1 lg:items-stretch")}>
         {panelBeside && (
-          <aside id="search-filters" aria-label="Filters" className={cx("sticky top-3 shrink-0 overflow-hidden rounded-2xl border border-line bg-white shadow-[0_1px_3px_rgb(16_40_28/0.06)]", pageLayout ? "w-[260px] self-start xl:w-[288px]" : "w-[276px] self-stretch")}>
+          <aside id="search-filters" aria-label="Filters" className={cx("sticky top-3 shrink-0 overflow-hidden rounded-2xl border border-line bg-white shadow-[0_1px_3px_rgb(16_40_28/0.06)]", pageLayout ? "w-[240px] self-start xl:w-[256px]" : "w-[276px] self-stretch")}>
             <div className={cx("flex flex-col", pageLayout ? "max-h-[calc(100vh-1.5rem)]" : "h-full max-h-[calc(100vh-1.5rem)]")}>
               <div className="flex items-center justify-between px-4 pt-4 pb-3">
                 <h2 className="text-[17px] font-bold tracking-[-0.01em]">Filters</h2>
