@@ -1,6 +1,6 @@
 # MCP server: Claude and ChatGPT connections (C-90)
 
-**Status:** Built on staging (`c86c655`). Staging Access bypass applied and MCP switched **on in staging** on 2026-12-20 ("Return revealed contact values" stays off). Not in production. External connections (Claude, ChatGPT) **not yet tested**.
+**Status:** Built on staging (`c86c655`). Staging Access bypass applied and MCP switched **on in staging** on 2026-12-20 ("Return revealed contact values" stays off). Not in production. **Claude: connected and tested 2026-12-20** (claude.ai custom connector; consent page, workspace choice and scopes read + lists; get_credit_balance, search_people, search_companies, list_saved_lists and get_person_profile all OK on synthetic data, no contact values returned, all 5 calls logged in Admin → MCP). Not yet tested: paid reveal/export through Claude (needs the reveal/export scopes), ChatGPT.
 
 ## What it is
 
