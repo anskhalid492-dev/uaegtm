@@ -85,6 +85,8 @@ describe("migrations", () => {
       "list_items", // 0018
       "lists", // 0018
       "mapping_templates",
+      "mcp_connections", // 0033
+      "mcp_tool_calls", // 0033
       "notification_log", // 0027
       "privacy_guard", // 0011
       "rateLimit",

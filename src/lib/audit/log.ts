@@ -43,6 +43,8 @@ export type AuditAction =
   | "workspace.invitation_revoked"
   | "workspace.ownership_transferred"
   | "credits.workspace_limit_changed"
+  | "mcp.settings_changed"
+  | "mcp.connection_revoked"
   | "admin_note.added"
   | "invitation.platform_sent"
   | "invitation.platform_revoked"

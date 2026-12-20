@@ -38,6 +38,8 @@ const LABELS: Record<string, string> = {
   "integration.slack_connected": "Connected Slack",
   "integration.slack_updated": "Changed the Slack notifications",
   "integration.slack_disconnected": "Disconnected Slack",
+  "integration.mcp_connected": "Connected an AI assistant",
+  "integration.mcp_disconnected": "Disconnected an AI assistant",
   "lead.tracked": "Started tracking a lead",
   "lead.untracked": "Stopped tracking a lead",
   "lead.status_changed": "Changed a lead's status",

@@ -45,6 +45,8 @@ Status: reviewed 2026-12-12. Values are never written here, only names and where
 ## Bindings
 See the table in [environments.md](../architecture/environments.md). Audited 2026-12-12 with `wrangler deploy --dry-run` for production and staging: each environment binds only its own resources.
 
+`OAUTH_KV` (C-90, 2026-12-20): a second binding to **each environment's own existing KV namespace** (production `uaegtm-kv`, staging and previews their own), used only by the MCP OAuth library (clients, grants, token hashes under its own key prefixes). No new namespace and no new secret: the MCP server needs none.
+
 ## Rules
 - Secrets only in Worker secrets. Never in the repo, chat, logs or API responses.
 - Wrangler deploys keep dashboard secrets, but **overwrite dashboard plain vars** with `wrangler.jsonc`. Put plain vars in the config only.

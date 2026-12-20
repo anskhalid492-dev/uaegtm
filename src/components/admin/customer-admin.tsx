@@ -94,6 +94,8 @@ const EVENT_LABELS: Record<string, string> = {
   "member.removed": "Removed a member",
   "member.left": "Left the workspace",
   "ownership.transferred": "Transferred ownership",
+  "integration.mcp_connected": "Connected an AI assistant (MCP)",
+  "integration.mcp_disconnected": "Disconnected an AI assistant (MCP)",
 };
 
 export function ActivityTable({ rows, showWorkspace = false }: { rows: EventRow[]; showWorkspace?: boolean }) {

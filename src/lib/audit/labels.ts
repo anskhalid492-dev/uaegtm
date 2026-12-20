@@ -40,6 +40,8 @@ export const ACTION_LABELS: Record<AuditAction, string> = {
   "workspace.invitation_revoked": "Invitation revoked by admin",
   "workspace.ownership_transferred": "Ownership transferred by admin",
   "credits.workspace_limit_changed": "Workspace monthly credit limit changed",
+  "mcp.settings_changed": "MCP settings changed",
+  "mcp.connection_revoked": "MCP connection revoked",
   "admin_note.added": "Internal note added",
   "invitation.platform_sent": "Beta invitation sent",
   "invitation.platform_revoked": "Beta invitation revoked",

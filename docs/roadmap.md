@@ -147,6 +147,7 @@ Data source decision (O-06), schema, discovery UI.
 Search engine migration if benchmarks require it; Opportunity Finder advanced signals; CRM integrations; Arabic UI.
 
 ## Change log
+- 2026-12-20: MCP server on staging (C-90): OAuth 2.1 + PKCE, 16 tools, Admin → MCP, Settings → Integrations; off by default; revealed values withheld until L3. Waiting for the staging Access bypass before testing Claude and ChatGPT. Production unchanged.
 - 2026-12-17: W2 plan approved (C-66). W2.0 on staging: grouped navigation with icons, shared feature states, paused-spending banner on every page, breadcrumbs.
 - 2026-12-17: W0 approved (C-65). W2 customer application plan prepared for review; no implementation yet.
 - 2026-12-17: W0 shared design system built on staging (Lucide icons, overlays, toasts, figures, navigation, app shell, page templates); customer app shell, credits figures and admin breadcrumbs moved onto it; full test suite green; [report](frontend/w0-implementation-report.md). Awaiting founder review; billing screens (4.1d) still wait.

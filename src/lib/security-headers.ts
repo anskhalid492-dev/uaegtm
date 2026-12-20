@@ -26,7 +26,7 @@ export function withSecurityHeaders(res: Response, url: URL): Response {
   return out;
 }
 
-const PRIVATE_PREFIXES = ["/admin", "/api/admin", "/app", "/api/auth", "/api/app", "/onboarding", "/invite"];
+const PRIVATE_PREFIXES = ["/admin", "/api/admin", "/app", "/api/auth", "/api/app", "/onboarding", "/invite", "/oauth", "/mcp", "/api/mcp-internal"];
 /** Paths that show personal or administrative data. */
 export function isPrivatePath(path: string): boolean {
   return PRIVATE_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`));

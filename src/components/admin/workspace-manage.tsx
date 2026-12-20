@@ -435,6 +435,8 @@ const TIMELINE_LABELS: Record<string, string> = {
   "workspace.member_removed": "Member removed (admin)",
   "workspace.invitation_revoked": "Invitation revoked (admin)",
   "workspace.ownership_transferred": "Ownership transferred (admin)",
+  "integration.mcp_connected": "AI assistant connected (MCP)",
+  "integration.mcp_disconnected": "AI assistant disconnected (MCP)",
   "credits.granted": "Credits granted (admin)",
   "credits.deducted": "Credits deducted (admin)",
   "credits.refunded": "Credits refunded (admin)",

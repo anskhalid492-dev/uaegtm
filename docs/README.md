@@ -21,6 +21,7 @@
 | Admin access | [operations/admin-access.md](operations/admin-access.md) | Confirmed, live |
 | Backup & rollback | [operations/backup-and-rollback.md](operations/backup-and-rollback.md) | Confirmed |
 | Secrets & bindings | [operations/secrets-and-bindings.md](operations/secrets-and-bindings.md) | Reviewed 2026-12-12 |
+| MCP server (Claude, ChatGPT) | [operations/mcp.md](operations/mcp.md) | Built on staging, off; external connections not yet tested |
 
 ## Conventions
 - External facts (limits, prices, API behaviour) include a source link and the date checked.
