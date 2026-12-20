@@ -23,13 +23,14 @@ export const PERMISSIONS = [
   "exports.create",
   "api_keys.manage",
   "policies.manage", // security policies and integrations (C-81): owners only
+  "support.view_all", // every support request of the workspace (members see their own)
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
 const ALL = new Set<Permission>(PERMISSIONS);
 const MATRIX: Record<Role, ReadonlySet<Permission>> = {
   owner: ALL,
-  admin: new Set<Permission>(["workspace.view", "workspace.update", "members.view", "members.invite", "members.remove", "members.change_role", "credits.use", "credits.view", "credits.view_team", "lists.manage", "exports.create", "api_keys.manage"]),
+  admin: new Set<Permission>(["workspace.view", "workspace.update", "members.view", "members.invite", "members.remove", "members.change_role", "credits.use", "credits.view", "credits.view_team", "lists.manage", "exports.create", "api_keys.manage", "support.view_all"]),
   member: new Set<Permission>(["workspace.view", "members.view", "credits.use", "credits.view", "lists.manage", "exports.create"]),
 };
 

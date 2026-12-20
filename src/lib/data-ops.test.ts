@@ -98,6 +98,9 @@ describe("migrations", () => {
       "saved_searches", // C-71 (0023)
       "session",
       "source_field_classes", // 0013
+      "support_attachments", // 0035
+      "support_messages", // 0035
+      "support_tickets", // 0035
       "suppression_events", // 0011
       "suppression_registry", // 0011 (replaces suppressions)
       "taxonomy_aliases", // 0014

@@ -112,6 +112,9 @@ export const ACTION_LABELS: Record<AuditAction, string> = {
   "datamgmt.batch_withdrawn": "Published batch withdrawn",
   "settings.data_access_changed": "Reveal and export settings changed",
   "system.health_checked": "System health checks run",
+  "support.replied": "Replied to a support request",
+  "support.note_added": "Added an internal note to a support request",
+  "support.updated": "Changed a support request",
   "identity.operation_run": "Identity check run",
 };
 
@@ -132,4 +135,5 @@ export const ACTION_GROUPS: Record<string, string> = {
   "settings.": "Settings",
   "backup.": "Backups",
   "system.": "System",
+  "support.": "Support",
 };

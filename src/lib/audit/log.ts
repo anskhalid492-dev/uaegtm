@@ -115,7 +115,10 @@ export type AuditAction =
   | "datamgmt.batch_withdrawn"
   | "settings.data_access_changed"
   | "identity.operation_run"
-  | "system.health_checked";
+  | "system.health_checked"
+  | "support.replied"
+  | "support.note_added"
+  | "support.updated";
 
 export type AuditEntry = {
   actor: string;

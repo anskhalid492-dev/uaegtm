@@ -9,6 +9,7 @@ import {
   House,
   List,
   Settings,
+  LifeBuoy,
   Store,
   Users,
   UsersRound,
@@ -181,6 +182,9 @@ export default async function CustomerLayout({
               icon={<Icon icon={Settings} />}
             >
               Settings
+            </NavItem>
+            <NavItem tone="app" href="/app/support" icon={<Icon icon={LifeBuoy} />}>
+              Support
             </NavItem>
           </NavGroup>
         </nav>

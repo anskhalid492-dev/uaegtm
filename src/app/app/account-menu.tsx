@@ -41,7 +41,7 @@ export function AccountMenu(p: { userId: string; name: string; email: string; ro
     { label: "Workspace settings", href: "/app/settings", icon: Settings },
     ...(p.canTeam ? [{ label: "Manage team", href: "/app/settings/team", icon: UsersRound }] : []),
     { label: "Documentation", href: "/app/help", icon: BookOpen },
-    { label: "Help & support", href: `mailto:${p.contactEmail}`, icon: LifeBuoy },
+    { label: "Help & support", href: "/app/support", icon: LifeBuoy },
     { label: "Sign out", icon: LogOut, onSelect: () => void signOut() },
   ];
   const els = () => [...(list.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];

@@ -5,8 +5,7 @@ import {
   MailCheck,
   Activity, BadgeCheck, Ban, BotMessageSquare, Building2, ClipboardCheck, Coins, CreditCard, Database, FileSearch, FolderInput, GitMerge, HardDrive, KeyRound, LayoutDashboard, ListChecks, Mail, MapPin, Network, Palette, Plug, Receipt, RefreshCw, Rocket, ScrollText, Settings, ShieldCheck, SlidersHorizontal, Store, Tags, Users, UserSquare, Workflow,
   type LucideIcon,
-  FileSpreadsheet,
-} from "lucide-react";
+  FileSpreadsheet, LifeBuoy } from "lucide-react";
 
 /**
  * - available: a real, working page.
@@ -75,6 +74,7 @@ export const ADMIN_NAV: NavSection[] = [
       { label: "Customers", slug: "customers", status: "available", icon: Users, purpose: "Customer accounts, their workspaces, invitations, activity and internal notes." },
       { label: "Workspaces", slug: "workspaces", status: "available", icon: Building2, purpose: "Workspaces, members and invitations; suspend or reactivate; technical limits." },
       { label: "Reveals & exports", slug: "data-access", status: "available", icon: SlidersHorizontal, purpose: "Switches and limits for contact reveals and exports, usage, recent exports and settings history." },
+      { label: "Support", slug: "support", status: "available", icon: LifeBuoy, purpose: "Customer support requests: reply, add internal notes, set status, priority and who handles each request." },
       { label: "Credit management", slug: "credits", status: "available", icon: Coins, purpose: "Balances, allocations, prices, transactions, reserved credits, failures, reconciliation, promotions, trials." },
       { label: "Subscriptions", slug: "subscriptions", status: "deferred", phase: "C-61", icon: Ban, purpose: "Recurring plans for workspaces.", meanwhile: "Subscriptions are deferred: credits are granted by admins or bought as one-time test packs on staging." },
     ],
