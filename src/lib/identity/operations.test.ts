@@ -136,14 +136,21 @@ describe("closed review pairs", () => {
 });
 
 describe("publication", () => {
-  it("is blocked for synthetic data and while L3 and C-09 are open", async () => {
+  it("synthetic data: never in production (or an unknown environment); a staging preview only", async () => {
     const d = await setup();
-    const r = await publicationReadiness(d, d.batchId);
-    expect(r.ok).toBe(false);
-    expect(Object.fromEntries(r.checks.map((c) => [c.key, c.ok]))).toMatchObject({ normalized: true, real: false, l3: false, identity: true });
-    expect(await publishBatch(d, d.batchId, "admin", r)).toEqual({ ok: false, error: "Publishing is blocked: see the readiness checks." });
+    for (const appEnv of ["production", undefined, "Staging", ""]) {
+      const r = await publicationReadiness({ ...d, appEnv }, d.batchId);
+      expect(r).toMatchObject({ ok: false, preview: true });
+      expect(Object.fromEntries(r.checks.map((c) => [c.key, c.ok]))).toMatchObject({ normalized: true, identity: true, preview: false });
+      expect(await publishBatch(d, d.batchId, "admin", r)).toEqual({ ok: false, error: "Publishing is blocked: see the readiness checks." });
+    }
     expect(await n(d.local, "SELECT COUNT(*) AS n FROM locations WHERE publish_status = 'published'")).toBe(0);
+    const staging = await publicationReadiness({ ...d, appEnv: "staging" }, d.batchId);
+    expect(staging).toMatchObject({ ok: true, preview: true });
+    expect(await publishBatch(d, d.batchId, "admin", staging)).toMatchObject({ ok: true });
+    expect(await n(d.local, "SELECT preview AS n FROM normalize_batches WHERE batch_id = '" + d.batchId + "'")).toBe(1);
   });
+
 
   it("mechanics (forced ready): search rows without contact values; duplicates and suppressed records excluded; repeatable", async () => {
     const d = await setup();

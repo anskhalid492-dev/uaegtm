@@ -50,10 +50,11 @@ test("synthetic data: import, normalise, review duplicates and branches, correct
   await axe(page);
   await shot(page, "p31-normalise");
 
-  // Publication readiness: synthetic data and open legal decisions block publishing, on the server too.
+  // Publication readiness: synthetic data can only be published as a staging/development preview
+  // (never production; checked on the server). Not clicked here: later tests expect no local data.
   await expect(page.getByRole("heading", { name: "Publication readiness" })).toBeVisible();
-  await expect(page.getByText("Synthetic test data is never published to customers")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Publish" })).toBeDisabled();
+  await expect(page.getByText("Staging preview (synthetic data)")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Publish preview (staging only)" })).toBeEnabled();
   const forced = await page.request.post("/api/admin/datamgmt", { data: { action: "normalize.publish", batchId: "anything" }, headers: { origin: "http://localhost:8799" } });
   expect(forced.status()).toBe(409);
 

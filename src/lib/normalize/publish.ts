@@ -1,7 +1,8 @@
 // Publication readiness and the Publish step (Phase 3.1). Publishing makes a normalised batch
-// searchable for customers. Every blocking check must pass; today L3 and C-09 are open, and synthetic
-// data is never publishable, so the step is refused for every dataset. The mechanics are built and
-// tested so nothing has to be rewritten once the legal decisions are made.
+// searchable for customers. Real data: every blocking check must pass; today L3 and C-09 are open, so
+// it never does. Staging preview (as for B2B): a SYNTHETIC batch may be published on staging or
+// development only, so admins can try the customer screens. Decided on the server from the raw
+// APP_ENV (missing or unknown is never staging), recorded on the batch and audited; never in production.
 //
 // Publish writes the denormalised search rows (no contact values: presence flags only) page by page,
 // with one batched suppression check per page, then flips the batch's drafts to published.
@@ -13,6 +14,7 @@ import { checkSubjects, type PrivacyCtx } from "@/lib/privacy/suppression";
 import type { BatchRow } from "./batch";
 import { REAL_DATA_PROCESSING_APPROVED } from "./batch";
 import { sourceRefForms } from "@/lib/sources/key";
+import { previewEnvironment } from "./b2b-publish";
 import { flagsOf, removeStatements, termsOf, upsertStatements, versionBump } from "@/lib/search/local-index";
 
 export type Check = { key: string; label: string; ok: boolean; detail: string };
@@ -20,10 +22,19 @@ export type Check = { key: string; label: string; ok: boolean; detail: string };
 export const GOOGLE_CONTENT_LICENCE_CLEARED = false;
 const j = (v: unknown) => JSON.stringify(v);
 
-export async function publicationReadiness(deps: { core: Db; local: Db; identity: Db | null }, batchId: string): Promise<{ ok: boolean; checks: Check[] }> {
+export async function publicationReadiness(deps: { core: Db; local: Db; identity: Db | null; appEnv?: string }, batchId: string): Promise<{ ok: boolean; preview: boolean; checks: Check[] }> {
   const b = await deps.local.prepare("SELECT * FROM normalize_batches WHERE batch_id = ?").bind(batchId).first<BatchRow>();
-  if (!b) return { ok: false, checks: [{ key: "batch", label: "Normalised batch", ok: false, detail: "Not found" }] };
+  if (!b) return { ok: false, preview: false, checks: [{ key: "batch", label: "Normalised batch", ok: false, detail: "Not found" }] };
   const src = await deps.core.prepare("SELECT usage_permission, publish_allowed, data_kind FROM data_sources WHERE id = ?").bind(b.source_id).first<{ usage_permission: string; publish_allowed: number; data_kind: string }>();
+  if (src?.data_kind === "synthetic") {
+    const allowed = previewEnvironment(deps.appEnv);
+    const checks: Check[] = [
+      { key: "normalized", label: "Normalise step finished", ok: b.status === "normalized" || b.status === "published", detail: `Status: ${b.status}` },
+      { key: "identity", label: "Identity database available", ok: !!deps.identity, detail: deps.identity ? "Bound" : "Not bound in this environment" },
+      { key: "preview", label: "Staging preview (synthetic data)", ok: allowed, detail: allowed ? "Allowed here: visible only to people who can sign in to staging" : "Synthetic data is never published in production" },
+    ];
+    return { ok: checks.every((c) => c.ok), preview: true, checks };
+  }
   const [uncertain, review, runs] = await Promise.all([
     deps.local
       .prepare("SELECT COALESCE(SUM(p.restricted), 0) AS n FROM location_provenance p JOIN locations l ON l.id = p.location_id WHERE l.batch_id = ? AND p.selected = 1")
@@ -48,14 +59,14 @@ export async function publicationReadiness(deps: { core: Db; local: Db; identity
     { key: "privacy", label: "Privacy sweep since normalising", ok: fresh("privacy_sweep"), detail: run.get("privacy_sweep") ? `Last run: ${run.get("privacy_sweep")!.status}` : "Never run" },
     { key: "identity", label: "Identity database available", ok: !!deps.identity, detail: deps.identity ? "Bound" : "Not bound in this environment" },
   ];
-  return { ok: checks.every((c) => c.ok), checks };
+  return { ok: checks.every((c) => c.ok), preview: false, checks };
 }
 
 /**
  * Publishes a batch. `readiness` must be the result of publicationReadiness for the same batch;
  * the route never passes anything else. Tests pass a forced value to exercise the mechanics.
  */
-export async function publishBatch(deps: { core: Db; local: Db; identity: Db; privacy: PrivacyCtx; now?: () => Date }, batchId: string, actor: string, readiness: { ok: boolean }): Promise<{ ok: true; published: number; excluded: number } | { ok: false; error: string }> {
+export async function publishBatch(deps: { core: Db; local: Db; identity: Db; privacy: PrivacyCtx; now?: () => Date }, batchId: string, actor: string, readiness: { ok: boolean; preview?: boolean }): Promise<{ ok: true; published: number; excluded: number } | { ok: false; error: string }> {
   if (!readiness.ok) return { ok: false, error: "Publishing is blocked: see the readiness checks." };
   const now = deps.now ?? (() => new Date());
   const b = await deps.local.prepare("SELECT * FROM normalize_batches WHERE batch_id = ?").bind(batchId).first<BatchRow>();
@@ -107,7 +118,7 @@ export async function publishBatch(deps: { core: Db; local: Db; identity: Db; pr
     if (stmts.length) await deps.local.batch([...stmts, versionBump(deps.local)]);
   }
   const at = now().toISOString();
-  await deps.local.prepare("UPDATE normalize_batches SET status = 'published', updated_at = ? WHERE batch_id = ?").bind(at, batchId).run();
-  await auditStatement(deps.core, { actor, action: "datamgmt.batch_published", targetType: "normalize_batch", targetId: batchId, detail: { published, excluded } }, at).run();
+  await deps.local.prepare("UPDATE normalize_batches SET status = 'published', preview = ?, updated_at = ? WHERE batch_id = ?").bind(readiness.preview ? 1 : 0, at, batchId).run();
+  await auditStatement(deps.core, { actor, action: "datamgmt.batch_published", targetType: "normalize_batch", targetId: batchId, detail: { product: "local", published, excluded, preview: !!readiness.preview } }, at).run();
   return { ok: true, published, excluded };
 }

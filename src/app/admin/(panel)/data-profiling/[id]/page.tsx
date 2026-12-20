@@ -40,7 +40,7 @@ export default async function DataProfilingPage({ params }: PageProps<"/admin/da
   const { env: raw } = await getCloudflareContext({ async: true });
   const publish = norm?.product === "b2b" && norm.batch
     ? await b2bPublicationReadiness({ core: env.core, b2b: env.intakeFor("b2b"), identity: env.identity, appEnv: (raw as unknown as { APP_ENV?: string }).APP_ENV }, norm.batch.batch_id)
-    : norm?.product === "local" && norm.batch ? await publicationReadiness({ core: env.core, local: env.intakeFor("local"), identity: env.identity }, norm.batch.batch_id) : null;
+    : norm?.product === "local" && norm.batch ? await publicationReadiness({ core: env.core, local: env.intakeFor("local"), identity: env.identity, appEnv: (raw as unknown as { APP_ENV?: string }).APP_ENV }, norm.batch.batch_id) : null;
   const c = p.checks?.summary;
   const damagedCols = p.columns.filter((x) => x.scientific > 0);
   const readiness: Array<{ label: string; ok: boolean; detail: string }> = [

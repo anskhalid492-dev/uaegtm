@@ -147,6 +147,7 @@ Data source decision (O-06), schema, discovery UI.
 Search engine migration if benchmarks require it; Opportunity Finder advanced signals; CRM integrations; Arabic UI.
 
 ## Change log
+- 2026-12-20: Staging preview publishing for SYNTHETIC local business batches (as B2B already had; migration local/0011): staging/development only, recorded on the batch and audited, never production. Real data still blocked by L3/C-09. For trying Opportunity Finder with 1,000 synthetic businesses.
 - 2026-12-20: Opportunity Finder v1 on staging (C-92): six opportunities including Custom, "doesn't have" filters (also in Local business search and Habibi), reasons and factual on-file counts instead of a score; saving through Lists; no reveals, exports or credits. Empty until local business data is published (L3).
 - 2026-12-20: Google Sheets exports built on staging (C-91, migration core/0034 verified on real D1 with existing export history): per-member Google connection (drive.file), Sheets as an export destination with preflight before any charge, queued delivery with retry and free CSV fallback, whole-result exports (frozen at quote) for CSV and Sheets, local business exports (basic details, free), Admin → Google Sheets, new Settings → Integrations layout. Off by default; waiting for staging Google OAuth credentials. Next: Opportunity Finder (approved).
 - 2026-12-20: Staging Access bypass for the MCP/OAuth machine paths applied and verified; MCP switched on in staging (values return off). Next: first real Claude and ChatGPT connections.

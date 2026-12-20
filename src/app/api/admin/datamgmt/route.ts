@@ -104,9 +104,9 @@ export async function POST(request: Request) {
   if (b.action === "normalize.publish") {
     // Readiness is always computed here on the server; nothing from the browser can bypass it.
     const local = env.intakeFor("local");
-    const ready = await publicationReadiness({ core: env.core, local, identity: env.identity }, str(b.batchId));
-    if (!ready.ok || !env.identity) return json({ error: "Publishing is blocked: see the readiness checks.", checks: ready.checks }, 409);
     const { env: raw } = await getCloudflareContext({ async: true });
+    const ready = await publicationReadiness({ core: env.core, local, identity: env.identity, appEnv: (raw as unknown as { APP_ENV?: string }).APP_ENV }, str(b.batchId));
+    if (!ready.ok || !env.identity) return json({ error: "Publishing is blocked: see the readiness checks.", checks: ready.checks }, 409);
     const keys = await loadPrivacyKeys(raw as unknown as PrivacyKeyEnv);
     if (!keys.ok) return json({ error: `Privacy keys unavailable: ${keys.reason}` }, 503);
     const privacy = { core: env.core, keys: keys.keys, journal: (raw as unknown as { FILES: JournalStore }).FILES };
