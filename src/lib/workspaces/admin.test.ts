@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createTestDb } from "@/lib/db/sqlite-d1.testutil";
 import { hasAnyAccess } from "./access";
-import { addNote, getCustomer, getWorkspaceAdmin, listNotes, listPlatformInvitations, revokePlatformInvitation, searchCustomers, searchWorkspaces, setWorkspaceStatus } from "./admin";
+import { cleanDirectoryFilter, workspaceDirectory } from "./admin-manage";
+import { addNote, getCustomer, getWorkspaceAdmin, listNotes, listPlatformInvitations, revokePlatformInvitation, searchCustomers, setWorkspaceStatus } from "./admin";
 import { acceptInvitation, invitePlatform, inviteToWorkspace } from "./invitations";
 import type { Actor } from "./model";
 import { authorize, createWorkspace, resolveContext } from "./service";
@@ -35,23 +36,25 @@ describe("admin: workspaces", () => {
     expect(await hasAnyAccess(db, "guest@x.ae")).toBe(false);
     expect(await hasAnyAccess(db, "o@x.ae")).toBe(false);
 
-    expect(await setWorkspaceStatus(db, admin, w.workspace.id, "active", null)).toEqual({ ok: true });
+    expect(await setWorkspaceStatus(db, admin, w.workspace.id, "active", null)).toMatchObject({ ok: false, status: 400 });
+    expect(await setWorkspaceStatus(db, admin, w.workspace.id, "active", "Chargeback resolved in our favour")).toEqual({ ok: true });
     expect((await resolveContext(db, o)).kind).toBe("ok");
     expect(audit().map((a) => a.action)).toEqual(["workspace.suspended", "workspace.reactivated"]);
     const p = await getWorkspaceAdmin(db, w.workspace.id);
     expect(p?.activity.map((e) => e.action)).toEqual(expect.arrayContaining(["workspace.suspended", "workspace.reactivated", "invitation.created", "workspace.created"]));
-    expect(await setWorkspaceStatus(db, admin, "missing", "suspended", "reason")).toMatchObject({ ok: false, status: 404 });
+    expect(await setWorkspaceStatus(db, admin, "missing", "suspended", "A valid reason here")).toMatchObject({ ok: false, status: 404 });
   });
 
   it("search finds by name, slug or member email and filters by status; wildcards are literal", async () => {
     const o = user("owner@trading.ae");
     await createWorkspace(db, o, { name: "Acme Trading", website: null, industry: null, companySize: null, primaryUse: "sales" });
     await createWorkspace(db, o, { name: "Gulf 100% Realty", website: null, industry: null, companySize: null, primaryUse: "sales" });
-    expect((await searchWorkspaces(db, "acme", "")).map((r) => r.name)).toEqual(["Acme Trading"]);
-    expect((await searchWorkspaces(db, "owner@trading", "")).length).toBe(2);
-    expect((await searchWorkspaces(db, "%", "")).map((r) => r.name)).toEqual(["Gulf 100% Realty"]);
-    expect((await searchWorkspaces(db, "", "suspended")).length).toBe(0);
-    expect((await searchWorkspaces(db, "", "active"))[0]).toMatchObject({ members: 1, owner_email: "owner@trading.ae" });
+    const dir = (q: string, status = "") => workspaceDirectory(db, cleanDirectoryFilter({ q, status }));
+    expect((await dir("acme")).map((r) => r.name)).toEqual(["Acme Trading"]);
+    expect((await dir("owner@trading")).length).toBe(2);
+    expect((await dir("%")).map((r) => r.name)).toEqual(["Gulf 100% Realty"]);
+    expect((await dir("", "suspended")).length).toBe(0);
+    expect((await dir("", "active"))[0]).toMatchObject({ members: 1, owner_email: "owner@trading.ae" });
   });
 });
 

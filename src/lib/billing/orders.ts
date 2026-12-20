@@ -2,6 +2,7 @@
 // version, AED amount, credits, mode, environment) before the customer leaves for the provider.
 // Nothing here grants credits: only a verified payment does (core.ts).
 
+import { restrictionBlock } from "@/lib/workspaces/restrictions";
 import { auditStatement } from "@/lib/audit/log";
 import { nowIso } from "@/lib/db/types";
 import type { Actor } from "@/lib/workspaces/model";
@@ -39,6 +40,9 @@ export async function startCheckout(
     const ws = await core.prepare("SELECT status FROM workspaces WHERE id = ?").bind(workspaceId).first<{ status: string }>();
     if (!ws) return fail(404, "not_found", "Workspace not found.");
   }
+  // Restricted workspaces (core/0032) can't buy credits (admin test purchases included).
+  const restricted = await restrictionBlock(core, workspaceId, "purchase");
+  if (restricted) return fail(403, "workspace_restricted", restricted);
   const settings = await getBilling(core);
   const provider = settings.defaultProvider;
   const g = billingGate(settings, deps.appEnv, provider);

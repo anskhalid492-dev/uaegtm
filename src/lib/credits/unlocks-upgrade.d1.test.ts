@@ -86,6 +86,14 @@ describe("0019 on a database with unlocks", () => {
 
     // History before the upgrade: a workspace that unlocked two b2b fields.
     let { p, db } = await open();
+    // Today's workspace and credit code reads workspaces.restricted_at and the workspace cap counters
+    // (core/0032). Production applies migrations before new code runs; to write history "as the app did"
+    // on this older schema, add those for the setup and drop them again before anything is compared.
+    await db.batch([
+      db.prepare("ALTER TABLE workspaces ADD COLUMN restricted_at TEXT"),
+      db.prepare("CREATE TABLE credit_workspace_limits (workspace_id TEXT PRIMARY KEY, monthly_limit INTEGER, updated_by TEXT, updated_at TEXT)"),
+      db.prepare("CREATE TABLE credit_workspace_usage (workspace_id TEXT NOT NULL, month TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0, updated_at TEXT, PRIMARY KEY (workspace_id, month))"),
+    ]);
     for (const a of await listPricedActions(db)) {
       const r = await changePrice(db, ADMIN, a.key, {
         credits: 1,
@@ -145,6 +153,7 @@ describe("0019 on a database with unlocks", () => {
     const rowsBefore = await db
       .prepare("SELECT * FROM unlocks ORDER BY field")
       .all();
+    await db.batch([db.prepare("ALTER TABLE workspaces DROP COLUMN restricted_at"), db.prepare("DROP TABLE credit_workspace_limits"), db.prepare("DROP TABLE credit_workspace_usage")]);
     await p.dispose();
 
     copyUpTo(null);

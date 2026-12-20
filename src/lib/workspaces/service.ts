@@ -53,7 +53,7 @@ function slugify(name: string): string {
 
 // ---------- reading ----------
 
-const WS_COLS = "w.id, w.name, w.slug, w.website, w.industry, w.company_size, w.primary_use, w.status, w.status_reason, w.created_by, w.created_at";
+const WS_COLS = "w.id, w.name, w.slug, w.website, w.industry, w.company_size, w.primary_use, w.status, w.status_reason, w.restricted_at, w.created_by, w.created_at";
 
 /** Workspaces this person belongs to, active and suspended (deleted ones are gone). */
 export async function listMemberships(core: Db, userId: string): Promise<Membership[]> {

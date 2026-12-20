@@ -240,6 +240,8 @@ test("admin: customers and workspaces, notes, suspension enforced everywhere, au
   expect((await act(customer, { action: "invite", workspaceId: id, email: "x@example.com", role: "member" })).status()).toBe(403);
 
   await page.getByRole("button", { name: "Reactivate workspace" }).click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Reactivate workspace" })).toBeDisabled(); // a reason is required
+  await page.getByRole("dialog").getByLabel("Reason (internal)").fill("Customer confirmed, all clear");
   await page.getByRole("dialog").getByRole("button", { name: "Reactivate workspace" }).click();
   await expect(page.getByRole("button", { name: "Suspend workspace" })).toBeVisible();
   await customer.goto("/app");

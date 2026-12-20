@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { Banner, EmptyState, Notice } from "@/components/ui";
 
-export type FeatureStateKind = "suspended" | "spending_blocked" | "not_found" | "unavailable" | "rate_limited" | "access_off";
+export type FeatureStateKind = "suspended" | "restricted" | "spending_blocked" | "not_found" | "unavailable" | "rate_limited" | "access_off";
 
 type Copy = { title: string; body: string };
 
@@ -15,6 +15,8 @@ export function featureStateCopy(kind: FeatureStateKind, o: { what?: string; wor
   switch (kind) {
     case "suspended":
       return { title: `${o.workspace ?? "This workspace"} is suspended`, body: `Nobody can use this workspace until UAEGTM reactivates it. ${contact} if you think this is a mistake.` };
+    case "restricted":
+      return { title: "This workspace is restricted", body: `UAEGTM has paused contact reveals, exports, buying credits and new invitations here. Searching, profiles, lists and everything already saved still work. ${contact} to resolve it.` };
     case "spending_blocked":
       return { title: "Credit spending is paused", body: `UAEGTM has paused credit spending for this workspace, so unlocking contact details and exports won't work. Searching, profiles and lists still work. ${contact} to resolve it.` };
     case "not_found":
@@ -59,6 +61,7 @@ export function FeatureState({
       {children ? <> {children}</> : null}
     </>
   );
+  if (kind === "restricted") return <Banner tone="warn" title={c.title}>{body}</Banner>;
   if (kind === "spending_blocked") return <Banner tone="warn" title={c.title}>{body}</Banner>;
   if (kind === "access_off") return <Banner title={c.title}>{body}</Banner>;
   if (kind === "not_found")

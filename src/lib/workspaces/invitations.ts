@@ -2,6 +2,7 @@
 // access from UAEGTM admins). Single use, 7 days, rate-limited, and accepted only by a signed-in
 // customer whose verified email is the invited address. Launch controls still apply to sign-in.
 
+import { restrictionMessage } from "./restrictions";
 import { getPolicy, inviteAllowed } from "./policies";
 import { auditStatement } from "@/lib/audit/log";
 import { newId, nowIso, type Db } from "@/lib/db/types";
@@ -48,6 +49,7 @@ export async function expireInvitations(core: Db, now = new Date()) {
 export async function inviteToWorkspace(core: Db, actor: Actor, workspaceId: string, rawEmail: string, role: Role): Promise<{ ok: true; token: string; invitation: InvitationRow } | Fail> {
   const a = await authorize(core, actor, workspaceId, "members.invite");
   if (!a.ok) return a;
+  if (a.context.workspace.restricted_at) return fail(403, restrictionMessage("invite"));
   const email = normalizeEmail(rawEmail);
   if (!EMAIL.test(email) || email.length > 254) return fail(400, "Enter a valid email address.");
   if (!invitableRoles(a.context.role).includes(role)) return fail(403, "Your role can't invite people with this role.");
@@ -98,6 +100,7 @@ export async function listWorkspaceInvitations(core: Db, actor: Actor, workspace
 export async function resendWorkspaceInvitation(core: Db, actor: Actor, workspaceId: string, invitationId: string): Promise<{ ok: true; token: string; invitation: InvitationRow } | Fail> {
   const a = await authorize(core, actor, workspaceId, "members.invite");
   if (!a.ok) return a;
+  if (a.context.workspace.restricted_at) return fail(403, restrictionMessage("invite"));
   await expireInvitations(core);
   const inv = await core.prepare(`SELECT ${COLS} FROM invitations WHERE id = ? AND workspace_id = ? AND status = 'pending'`).bind(invitationId, workspaceId).first<InvitationRow>();
   if (!inv) return fail(404, "Invitation not found or no longer pending.");

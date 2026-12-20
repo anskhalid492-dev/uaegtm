@@ -30,6 +30,7 @@ import { csvLine, UTF8_BOM } from "@/lib/exports/csv";
 import { REAL_DATA_PROCESSING_APPROVED } from "@/lib/normalize/batch";
 import { checkSubjects, type Subject } from "@/lib/privacy/suppression";
 import type { Actor } from "@/lib/workspaces/model";
+import { restrictionBlock } from "@/lib/workspaces/restrictions";
 import { authorize } from "@/lib/workspaces/service";
 import { FUNCTIONS, SENIORITY } from "./labels";
 import {
@@ -338,6 +339,9 @@ async function prepare(
     );
   // Security policy (C-81): the workspace may limit exports to owners and admins.
   if (!actionAllowed(await getPolicy(deps.core, ws), a.context.role, "export")) return creditFail("forbidden", policyMessage("export"), 403);
+  // Restricted workspaces (core/0032) can't export at all.
+  const restricted = await restrictionBlock(deps.core, ws, "export");
+  if (restricted) return creditFail("workspace_restricted", restricted, 403);
   const settings = await getAccess(deps.core);
   const g = gate("exports", settings, deps.appEnv);
   if (!g.ok) return creditFail("action_disabled", g.message, 403);
@@ -481,6 +485,9 @@ export async function confirmExport(
     );
   // Security policy (C-81): the workspace may limit exports to owners and admins.
   if (!actionAllowed(await getPolicy(deps.core, ws), a.context.role, "export")) return creditFail("forbidden", policyMessage("export"), 403);
+  // Restricted workspaces (core/0032) can't export at all.
+  const restricted = await restrictionBlock(deps.core, ws, "export");
+  if (restricted) return creditFail("workspace_restricted", restricted, 403);
   const byKey = () =>
     deps.core
       .prepare(
@@ -797,6 +804,9 @@ export async function startDownload(
   if (!a.ok) return creditFail("not_found", "Export not found.", 404);
   // Security policy (C-81): the workspace may limit exports to owners and admins.
   if (!actionAllowed(await getPolicy(deps.core, row.workspace_id), a.context.role, "export")) return creditFail("forbidden", policyMessage("export"), 403);
+  // Restricted workspaces (core/0032) can't download either, not even a free re-download.
+  const restricted = await restrictionBlock(deps.core, row.workspace_id, "export");
+  if (restricted) return creditFail("workspace_restricted", restricted, 403);
   const settings = await getAccess(deps.core);
   const g = gate("exports", settings, deps.appEnv);
   if (!g.ok) return creditFail("action_disabled", g.message, 403);

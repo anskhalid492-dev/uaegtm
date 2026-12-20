@@ -5,6 +5,7 @@ import { auditStatement } from "@/lib/audit/log";
 import { newId, nowIso, type Db } from "@/lib/db/types";
 import { normalizeEmail } from "@/lib/launch/controls";
 import { eventStatement } from "./service";
+import { cleanReason } from "./admin-manage";
 import { fail, type Fail, type Role, type Workspace } from "./model";
 
 type Admin = { email: string; ip?: string | null };
@@ -77,30 +78,8 @@ export async function getCustomer(core: Db, id: string): Promise<CustomerProfile
 
 // ---------- workspaces ----------
 
-export type WorkspaceListRow = { id: string; name: string; slug: string; status: Workspace["status"]; created_at: string; members: number; owner_email: string | null; pending: number };
-
-export async function searchWorkspaces(core: Db, q: string, status: string): Promise<WorkspaceListRow[]> {
-  const term = q.trim().slice(0, 100);
-  const st = ["active", "suspended", "deleted"].includes(status) ? status : "";
-  const { results } = await core
-    .prepare(
-      `SELECT w.id, w.name, w.slug, w.status, w.created_at,
-              (SELECT COUNT(*) FROM workspace_members m WHERE m.workspace_id = w.id) AS members,
-              (SELECT u.email FROM workspace_members m JOIN "user" u ON u.id = m.user_id WHERE m.workspace_id = w.id AND m.role = 'owner' ORDER BY m.joined_at LIMIT 1) AS owner_email,
-              (SELECT COUNT(*) FROM invitations i WHERE i.workspace_id = w.id AND i.status = 'pending' AND i.expires_at > ?3) AS pending
-         FROM workspaces w
-        WHERE (?1 = '' OR w.name LIKE ?2 ESCAPE '\\' OR w.slug LIKE ?2 ESCAPE '\\'
-               OR EXISTS (SELECT 1 FROM workspace_members m JOIN "user" u ON u.id = m.user_id WHERE m.workspace_id = w.id AND u.email LIKE ?2 ESCAPE '\\'))
-          AND (?4 = '' OR w.status = ?4)
-        ORDER BY w.created_at DESC LIMIT ${PAGE}`,
-    )
-    .bind(term, like(term), nowIso(), st)
-    .all<WorkspaceListRow>();
-  return results;
-}
-
 export type WorkspaceProfile = {
-  workspace: Workspace & { status_changed_at: string | null; status_changed_by: string | null };
+  workspace: Workspace & { status_changed_at: string | null; status_changed_by: string | null; restricted_reason: string | null };
   members: { user_id: string; name: string; email: string; role: Role; joined_at: string }[];
   invitations: { id: string; email: string; role: Role | null; status: string; created_at: string; expires_at: string }[];
   activity: EventRow[];
@@ -108,7 +87,7 @@ export type WorkspaceProfile = {
 
 export async function getWorkspaceAdmin(core: Db, id: string): Promise<WorkspaceProfile | null> {
   const workspace = await core
-    .prepare("SELECT id, name, slug, website, industry, company_size, primary_use, status, status_reason, status_changed_at, status_changed_by, created_by, created_at FROM workspaces WHERE id = ?")
+    .prepare("SELECT id, name, slug, website, industry, company_size, primary_use, status, status_reason, status_changed_at, status_changed_by, restricted_at, restricted_reason, created_by, created_at FROM workspaces WHERE id = ?")
     .bind(id)
     .first<WorkspaceProfile["workspace"]>();
   if (!workspace) return null;
@@ -123,10 +102,14 @@ export async function getWorkspaceAdmin(core: Db, id: string): Promise<Workspace
   return { workspace, members: members.results, invitations: invitations.results, activity };
 }
 
-/** Suspend or reactivate. Enforced everywhere through authorize()/resolveContext(), not by hiding UI. */
+/**
+ * Suspend or reactivate (both need a reason, founder brief 2026-12-20). Enforced everywhere through
+ * authorize()/resolveContext() and the credit ledger, not by hiding UI. A restriction (core/0032) is
+ * separate and stays as it is: reactivating a suspended workspace doesn't lift it.
+ */
 export async function setWorkspaceStatus(core: Db, admin: Admin, id: string, next: "active" | "suspended", rawReason: unknown): Promise<{ ok: true } | Fail> {
-  const reason = typeof rawReason === "string" ? rawReason.trim() : "";
-  if (next === "suspended" && (reason.length < 3 || reason.length > 500)) return fail(400, "Give a reason (3 to 500 characters). It's internal and never shown to the customer.");
+  const reason = cleanReason(rawReason);
+  if (typeof reason !== "string") return fail(400, `${reason.error} It's internal and never shown to the customer.`);
   const ws = await core.prepare("SELECT status FROM workspaces WHERE id = ?").bind(id).first<{ status: string }>();
   if (!ws) return fail(404, "Workspace not found.");
   if (ws.status === "deleted") return fail(409, "This workspace was deleted by its owner.");
@@ -137,7 +120,7 @@ export async function setWorkspaceStatus(core: Db, admin: Admin, id: string, nex
       .prepare("UPDATE workspaces SET status = ?, status_reason = ?, status_changed_at = ?, status_changed_by = ?, updated_at = ? WHERE id = ? AND status = ?")
       .bind(next, next === "suspended" ? reason : null, at, `admin:${admin.email}`, at, id, ws.status),
     eventStatement(core, id, null, next === "suspended" ? "workspace.suspended" : "workspace.reactivated", null, undefined, at),
-    auditStatement(core, { actor: admin.email, action: next === "suspended" ? "workspace.suspended" : "workspace.reactivated", targetType: "workspace", targetId: id, ip: admin.ip, detail: next === "suspended" ? { reason } : {} }, at),
+    auditStatement(core, { actor: admin.email, action: next === "suspended" ? "workspace.suspended" : "workspace.reactivated", targetType: "workspace", targetId: id, ip: admin.ip, detail: { reason } }, at),
   ]);
   return { ok: true };
 }

@@ -40,7 +40,7 @@ export default async function PricingPage() {
   const { env } = await getCloudflareContext({ async: true });
   const [packs, settings, trial, lot, email, phone] = await Promise.all([listPacks(core, { activeOnly: true }), getBilling(core), getTrialSettings(core), trialState(core, ws), currentPrice(core, "b2b.email_reveal"), currentPrice(core, "b2b.phone_reveal")]);
   const gate = billingGate(settings, (env as unknown as { APP_ENV?: string }).APP_ENV, settings.defaultProvider);
-  const canBuy = can(context.role, "billing.manage") && gate.ok;
+  const canBuy = can(context.role, "billing.manage") && gate.ok && !context.workspace.restricted_at; // the server refuses too (core/0032)
   const main = packs.filter((p) => p.catalog === "main" && p.price);
   const topups = packs.filter((p) => p.catalog === "topup" && p.price);
   const left = lot?.status === "active" ? daysLeft(lot.expires_at) : null;

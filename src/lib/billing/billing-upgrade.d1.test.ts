@@ -42,6 +42,14 @@ describe("0021 on a database with credit history", () => {
     apply();
 
     let { p, db } = await open();
+    // Today's workspace and credit code reads workspaces.restricted_at and the workspace cap counters
+    // (core/0032). Production applies migrations before new code runs; to write history "as the app did"
+    // on this older schema, add those for the setup and drop them again before anything is compared.
+    await db.batch([
+      db.prepare("ALTER TABLE workspaces ADD COLUMN restricted_at TEXT"),
+      db.prepare("CREATE TABLE credit_workspace_limits (workspace_id TEXT PRIMARY KEY, monthly_limit INTEGER, updated_by TEXT, updated_at TEXT)"),
+      db.prepare("CREATE TABLE credit_workspace_usage (workspace_id TEXT NOT NULL, month TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0, updated_at TEXT, PRIMARY KEY (workspace_id, month))"),
+    ]);
     for (const a of await listPricedActions(db)) {
       const r = await changePrice(db, ADMIN, a.key, { credits: 1, description: "Test value (upgrade)", enabled: true, isTest: true, effectiveAt: "", reason: "Enable for upgrade test" });
       if (!r.ok) throw new Error(r.message);
@@ -55,6 +63,7 @@ describe("0021 on a database with credit history", () => {
     await grant(db, { workspaceId: ws, source: "admin_grant", credits: 50, expiresAt: null, actor: { type: "admin", id: ADMIN.email }, reason: "Before billing", idempotencyKey: "upgrade-grant-1" });
     expect((await spend(db, { workspaceId: ws, actor: { type: "customer", id: "u1" }, lines: [{ actionKey: "b2b.email_reveal", quantity: 7 }], idempotencyKey: "upgrade-spend-1" })).ok).toBe(true);
     const snapshot = async () => Object.fromEntries(await Promise.all(EXISTING.map(async (t) => [t, (await db.prepare(`SELECT * FROM "${t}" ORDER BY rowid`).all()).results])));
+    await db.batch([db.prepare("ALTER TABLE workspaces DROP COLUMN restricted_at"), db.prepare("DROP TABLE credit_workspace_limits"), db.prepare("DROP TABLE credit_workspace_usage")]);
     const before = await snapshot();
     expect(await db.prepare("SELECT name FROM sqlite_master WHERE name LIKE 'billing_%'").all()).toMatchObject({ results: [] });
     await p.dispose();

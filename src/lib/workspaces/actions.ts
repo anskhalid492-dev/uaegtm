@@ -14,6 +14,7 @@ import { startCheckout, type Limiter } from "@/lib/billing/orders";
 import { canCreateWorkspace } from "./access";
 import { savePreferencesStep, saveProfileStep, saveWorkspaceStep } from "@/lib/onboarding/service";
 import { saveWorkspacePreferences } from "./preferences";
+import { restrictionMessage } from "./restrictions";
 import { completeOnboarding, skipOnboarding, updateNotifications, updatePreferences, updateProfile, updateTimePrefs } from "@/lib/account/preferences";
 import { memberLimitStatement, memberLimitValid } from "@/lib/credits/ledger";
 import { confirmExport, previewExport } from "@/lib/b2b/exports";
@@ -246,6 +247,8 @@ export async function runAction(core: Db, actor: Actor, raw: unknown, deps: Acti
       if (!a.ok) return a;
       // Security policy (C-81): the workspace may limit reveals to owners and admins.
       if (!actionAllowed(await getPolicy(core, ws), a.context.role, "reveal")) return fail(403, policyMessage("reveal"));
+      // Restricted workspaces (core/0032): no new reveals; already unlocked values stay viewable (reveal.values).
+      if (a.context.workspace.restricted_at) return fail(403, restrictionMessage("reveal"));
       if (!deps.revealDeps) return fail(400, "Reveals aren't available here.");
       const rd = await deps.revealDeps();
       const sel = { refs: b.refs, fields: b.fields };

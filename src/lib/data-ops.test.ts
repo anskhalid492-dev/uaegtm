@@ -37,6 +37,7 @@ describe("migrations", () => {
     expect(results.map((r) => r.name)).toEqual([
       "account", // customer sign-in (0006, Better Auth)
       "admin_audit_log",
+      "admin_change_guard", // workspace management (0032)
       "admin_notes", // workspaces (0008)
       "app_settings",
       "backup_runs",
@@ -61,6 +62,8 @@ describe("migrations", () => {
       "credit_member_usage",
       "credit_prices",
       "credit_shortfalls",
+      "credit_workspace_limits", // 0032
+      "credit_workspace_usage", // 0032
       "customer_access", // launch controls access list (0007)
       "customer_profiles",
       "data_sources",

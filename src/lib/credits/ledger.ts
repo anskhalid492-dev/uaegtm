@@ -17,7 +17,7 @@ import { currentPrice } from "./prices";
 // ---------- shapes ----------
 
 type LotRow = { id: string; remaining: number; granted: number; expires_at: string | null; status: string; created_at: string; source: Source };
-type AccountRow = { balance: number; held: number; spending_blocked: number; review_status: string; ws_status: string | null };
+type AccountRow = { balance: number; held: number; spending_blocked: number; review_status: string; ws_status: string | null; restricted_at: string | null };
 type State = { account: AccountRow; lots: LotRow[]; now: Date; at: string };
 type Move = { lotId: string; amount: number; close?: "expired" | "revoked" };
 
@@ -62,13 +62,13 @@ const spendOrder = (a: LotRow, b: LotRow) =>
 async function loadState(core: Db, ws: string, now = new Date()): Promise<State> {
   const [account, lots] = await Promise.all([
     core
-      .prepare("SELECT a.balance, a.held, a.spending_blocked, a.review_status, w.status AS ws_status FROM workspaces w LEFT JOIN credit_accounts a ON a.workspace_id = w.id WHERE w.id = ?")
+      .prepare("SELECT a.balance, a.held, a.spending_blocked, a.review_status, w.status AS ws_status, w.restricted_at FROM workspaces w LEFT JOIN credit_accounts a ON a.workspace_id = w.id WHERE w.id = ?")
       .bind(ws)
       .first<AccountRow>(),
     core.prepare("SELECT id, remaining, granted, expires_at, status, created_at, source FROM credit_lots WHERE workspace_id = ? AND status = 'active'").bind(ws).all<LotRow>(),
   ]);
-  const a = account ?? { balance: 0, held: 0, spending_blocked: 0, review_status: "none", ws_status: null };
-  return { account: { balance: a.balance ?? 0, held: a.held ?? 0, spending_blocked: a.spending_blocked ?? 0, review_status: a.review_status ?? "none", ws_status: a.ws_status }, lots: lots.results, now, at: now.toISOString() };
+  const a = account ?? { balance: 0, held: 0, spending_blocked: 0, review_status: "none", ws_status: null, restricted_at: null };
+  return { account: { balance: a.balance ?? 0, held: a.held ?? 0, spending_blocked: a.spending_blocked ?? 0, review_status: a.review_status ?? "none", ws_status: a.ws_status, restricted_at: a.restricted_at ?? null }, lots: lots.results, now, at: now.toISOString() };
 }
 
 /** Expiry entries for lots past their date. Included in every batch so expired credits are never spent. */
@@ -210,6 +210,8 @@ async function run<R>(
       if (msg.includes("hold_closed")) return creditFail("hold_closed", "These reserved credits were already settled or released.", 409);
       if (msg.includes("member_spending_disabled")) return logFail(core, ws, failure, MEMBER_DISABLED);
       if (msg.includes("member_limit")) return logFail(core, ws, failure, MEMBER_LIMIT);
+      if (msg.includes("workspace_limit")) return logFail(core, ws, failure, WORKSPACE_LIMIT);
+      if (msg.includes("workspace_restricted")) return logFail(core, ws, failure, RESTRICTED);
       if (!RETRYABLE.test(msg)) throw e;
       // Someone else changed this workspace's credits (or used the same key) in between: re-read.
     }
@@ -218,7 +220,7 @@ async function run<R>(
 }
 
 async function logFail(core: Db, ws: string | null, f: { actorId: string | null; action: string | null } | undefined, r: CreditFail): Promise<CreditFail> {
-  if (f && ["insufficient_credits", "spending_blocked", "member_spending_disabled", "member_limit_reached", "idempotency_mismatch", "conflict", "action_disabled", "quote_changed"].includes(r.code)) {
+  if (f && ["insufficient_credits", "spending_blocked", "member_spending_disabled", "member_limit_reached", "workspace_limit_reached", "workspace_restricted", "idempotency_mismatch", "conflict", "action_disabled", "quote_changed"].includes(r.code)) {
     await recordFailure(core, { workspaceId: ws, actorId: f.actorId, action: f.action, code: r.code, detail: r.detail });
   }
   return r;
@@ -340,6 +342,11 @@ function usageUp(core: Db, ws: string, actor: CreditActor, credits: number, at: 
     core
       .prepare("INSERT INTO credit_member_usage (workspace_id, user_id, month, used, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (workspace_id, user_id, month) DO UPDATE SET used = used + excluded.used, updated_at = excluded.updated_at")
       .bind(ws, actor.id, dubaiMonth(at), credits, at),
+    // The workspace-wide monthly cap (core/0032): same rules, one counter per workspace; its trigger
+    // refuses the whole charge if it would pass the cap, so both limits hold under concurrency.
+    core
+      .prepare("INSERT INTO credit_workspace_usage (workspace_id, month, used, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT (workspace_id, month) DO UPDATE SET used = used + excluded.used, updated_at = excluded.updated_at")
+      .bind(ws, dubaiMonth(at), credits, at),
   ];
 }
 
@@ -350,6 +357,10 @@ function usageDown(core: Db, ws: string, userId: string | null, credits: number,
     core
       .prepare("UPDATE credit_member_usage SET used = MAX(used - ?, 0), updated_at = ? WHERE workspace_id = ? AND user_id = ? AND month = ?")
       .bind(credits, at, ws, userId, month),
+    // Only customer usage is ever counted, and only customers have member counters.
+    core
+      .prepare("UPDATE credit_workspace_usage SET used = MAX(used - ?, 0), updated_at = ? WHERE workspace_id = ? AND month = ? AND EXISTS (SELECT 1 FROM credit_member_usage WHERE workspace_id = ? AND user_id = ? AND month = ?)")
+      .bind(credits, at, ws, month, ws, userId, month),
   ];
 }
 
@@ -367,9 +378,17 @@ async function priceLines(core: Db, lines: ChargeLine[]) {
 
 const MEMBER_DISABLED = creditFail("member_spending_disabled", "Your workspace owner has turned off credit spending for your account.", 403);
 const MEMBER_LIMIT = creditFail("member_limit_reached", "This would go over your monthly credit limit in this workspace.", 403);
+const WORKSPACE_LIMIT = creditFail("workspace_limit_reached", "This would go over this workspace's monthly credit limit. Contact UAEGTM support.", 403);
+const RESTRICTED = creditFail("workspace_restricted", "This workspace is restricted: reveals, exports and credit purchases are paused. Contact UAEGTM support.", 403);
 
 async function memberCheck(core: Db, ws: string, actor: CreditActor, credits: number, now: Date): Promise<CreditFail | null> {
   if (actor.type !== "customer" || !actor.id || credits === 0) return null;
+  // Workspace-wide cap first (friendly early answer; the trigger on credit_workspace_usage enforces it).
+  const cap = await core
+    .prepare("SELECT l.monthly_limit, COALESCE(u.used, 0) AS used FROM credit_workspace_limits l LEFT JOIN credit_workspace_usage u ON u.workspace_id = l.workspace_id AND u.month = ? WHERE l.workspace_id = ?")
+    .bind(dubaiMonth(now), ws)
+    .first<{ monthly_limit: number | null; used: number }>();
+  if (cap && cap.monthly_limit !== null && cap.used + credits > cap.monthly_limit) return { ...WORKSPACE_LIMIT, detail: { limit: cap.monthly_limit, used: cap.used } };
   const lim = await core.prepare("SELECT spending_enabled, monthly_limit FROM credit_member_limits WHERE workspace_id = ? AND user_id = ?").bind(ws, actor.id).first<{ spending_enabled: number; monthly_limit: number | null }>();
   if (!lim) return null;
   if (!lim.spending_enabled) return MEMBER_DISABLED;
@@ -395,6 +414,7 @@ export async function spend(core: Db, c: ChargeInput): Promise<Ok<ChargeResult> 
     hash,
     async (s) => {
       if (s.account.ws_status !== "active") return creditFail("forbidden", "This workspace can't use credits right now.", 403);
+      if (s.account.restricted_at && c.actor.type === "customer") return RESTRICTED;
       if (s.account.spending_blocked) return creditFail("spending_blocked", "Credit spending is paused for this workspace. Contact UAEGTM support.", 403);
       let lines = c.lines;
       if (c.check) {
@@ -468,6 +488,7 @@ export async function hold(core: Db, c: Omit<ChargeInput, "after" | "lines"> & {
     hash,
     async (s) => {
       if (s.account.ws_status !== "active") return creditFail("forbidden", "This workspace can't use credits right now.", 403);
+      if (s.account.restricted_at && c.actor.type === "customer") return RESTRICTED;
       if (s.account.spending_blocked) return creditFail("spending_blocked", "Credit spending is paused for this workspace. Contact UAEGTM support.", 403);
       const priced = await priceLines(core, [c.line]);
       if ("ok" in priced) return priced;

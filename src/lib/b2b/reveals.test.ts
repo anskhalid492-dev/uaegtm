@@ -13,6 +13,7 @@ import { memoryHistory } from "@/lib/normalize/history.testutil";
 import { applySuppression } from "@/lib/privacy/suppression";
 import { generateB2B } from "@/lib/synthetic/b2b";
 import type { Actor } from "@/lib/workspaces/model";
+import { setRestriction } from "@/lib/workspaces/admin-manage";
 import { createWorkspace } from "@/lib/workspaces/service";
 import { confirmReveal, contactFieldViews, mask, previewReveal, type RevealDeps } from "./reveals";
 
@@ -140,6 +141,25 @@ describe("reveals", () => {
     const c = await confirmReveal(deps, ws, "u-a", { refs, fields: ["email"] }, p.preview.quote.token, key());
     expect(c).toMatchObject({ ok: false, code: "insufficient_credits" });
     expect(await balance(ws)).toBe(b);
+  });
+
+  it("restricted workspace (core/0032): the charge is refused by the credit ledger, nothing unlocked or charged", async () => {
+    const refs = people.slice(-2);
+    await changePrice(deps.core, ADMIN, "b2b.email_reveal", { credits: 1, description: "Test value", enabled: true, isTest: true, effectiveAt: "", reason: "Back to normal" });
+    const p = await previewReveal(deps, ws, { refs, fields: ["email"] });
+    if (!p.ok) throw new Error(p.message);
+    const WHY = "Abuse review, ticket 77 in progress";
+    expect(await setRestriction(deps.core, ADMIN, ws, true, WHY)).toEqual({ ok: true });
+    const b = await balance(ws);
+    try {
+      const c = await confirmReveal(deps, ws, "u-a", { refs, fields: ["email"] }, p.preview.quote.token, key());
+      expect(c).toMatchObject({ ok: false, code: "workspace_restricted" });
+      expect(await balance(ws)).toBe(b);
+      const views = await contactFieldViews(deps, ws, refs[0]);
+      expect(views.find((v) => v.field === "email")?.state).toBe("locked");
+    } finally {
+      await setRestriction(deps.core, ADMIN, ws, false, WHY);
+    }
   });
 
   it("switches: off by setting, always off in production or an unknown environment, real data refused", async () => {

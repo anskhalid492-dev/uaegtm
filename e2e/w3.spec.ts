@@ -109,8 +109,10 @@ test("W3.2 workspace page: credits summary, read-only roles, member spending lim
   await expect(page.getByRole("heading", { level: 1, name: "Limits Co" })).toBeVisible();
   const main = page.getByRole("main");
   await expect(main.getByRole("link", { name: "Credits and transactions" })).toBeVisible();
-  await expect(main.getByText("Spending allowed")).toBeVisible();
-  await expect(main.getByText("they're read-only here", { exact: false })).toBeVisible();
+  await expect(main.getByText("Allowed", { exact: true })).toBeVisible();
+  // Member limits live on the Credits & spending tab (workspace management, 2026-12-20).
+  await main.getByRole("link", { name: "Credits & spending" }).click();
+  await expect(main.getByRole("heading", { name: "Workspace monthly limit" })).toBeVisible();
 
   const table = main.getByRole("table", { name: /^Member spending limits/ });
   const row = table.getByRole("row", { name: /w3\.limits@example\.com/ });
@@ -129,7 +131,7 @@ test("W3.2 workspace page: credits summary, read-only roles, member spending lim
   await expect(row).toContainText("Allowed");
 
   // The server refuses a change without a meaningful reason, even if the page is bypassed.
-  const wsId = page.url().split("/").pop()!;
+  const wsId = page.url().split("/").pop()!.split("?")[0];
   const res = await page.request.post("/api/admin/credits", {
     headers: { origin: ORIGIN, "content-type": "application/json" },
     data: { action: "set_member_limit", workspaceId: wsId, userId: "nobody", spendingEnabled: true, monthlyLimit: 1, reason: "x" },

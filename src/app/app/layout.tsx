@@ -85,7 +85,7 @@ export default async function CustomerLayout({
   // The support address is only needed when there is something to contact support about.
   const supportEmail = await getContactEmail(core);
   const contact =
-    resolved.kind === "suspended" || credits?.spendingBlocked
+    resolved.kind === "suspended" || credits?.spendingBlocked || (resolved.kind === "ok" && resolved.context.workspace.restricted_at)
       ? supportEmail
       : undefined;
 
@@ -221,6 +221,11 @@ export default async function CustomerLayout({
           </FeatureState>
         ) : (
           <>
+            {resolved.kind === "ok" && resolved.context.workspace.restricted_at && (
+              <div className="mb-6">
+                <FeatureState kind="restricted" contact={contact} />
+              </div>
+            )}
             {credits?.spendingBlocked && (
               <div className="mb-6">
                 <FeatureState kind="spending_blocked" contact={contact} />

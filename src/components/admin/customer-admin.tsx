@@ -6,10 +6,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Button, ConfirmDialog, DataTable, Field, Input, Notice, Panel, StatusBadge, Textarea } from "@/components/ui";
+import { Button, DataTable, Field, Input, Notice, Panel, StatusBadge, Textarea } from "@/components/ui";
 import { STATUS_TONE } from "./status-tones";
 import { formatUaeTime } from "@/lib/format";
-import type { CustomerListRow, EventRow, NoteRow, WorkspaceListRow } from "@/lib/workspaces/admin";
+import type { CustomerListRow, EventRow, NoteRow } from "@/lib/workspaces/admin";
 import type { WorkspaceLimits } from "@/lib/workspaces/limits";
 import { ROLE_LABELS, type Role } from "@/lib/workspaces/model";
 
@@ -54,65 +54,6 @@ export function CustomersTable({ rows }: { rows: CustomerListRow[] }) {
         { key: "access", header: "Beta access", render: (r) => (r.platformAccess ? "On access list" : "—") },
         { key: "created", header: "Signed up", sortValue: (r) => r.createdAt, render: (r) => formatUaeTime(r.createdAt) },
         { key: "last", header: "Last active", sortValue: (r) => r.lastActive ?? "", render: (r) => formatUaeTime(r.lastActive) },
-      ]}
-    />
-  );
-}
-
-export function WorkspacesTable({ rows }: { rows: WorkspaceListRow[] }) {
-  return (
-    <DataTable
-      caption="Customer workspaces"
-      rows={rows}
-      rowKey={(r) => r.id}
-      empty={{ title: "No workspaces found", body: "Workspaces appear here when customers create them during onboarding." }}
-      columns={[
-        {
-          key: "name",
-          header: "Workspace",
-          sortValue: (r) => r.name.toLowerCase(),
-          render: (r) => (
-            <span className="block">
-              <Link href={`/admin/workspaces/${r.id}`} className={linkClass}>
-                {r.name}
-              </Link>
-              <span className="block text-xs text-muted">{r.owner_email ?? "No owner"}</span>
-            </span>
-          ),
-        },
-        { key: "status", header: "Status", sortValue: (r) => r.status, render: (r) => <StatusBadge tone={STATUS_TONE[r.status]}>{label(r.status)}</StatusBadge> },
-        { key: "members", header: "Members", align: "right", sortValue: (r) => r.members, render: (r) => r.members },
-        { key: "pending", header: "Pending invites", align: "right", sortValue: (r) => r.pending, render: (r) => r.pending },
-        { key: "created", header: "Created", sortValue: (r) => r.created_at, render: (r) => formatUaeTime(r.created_at) },
-      ]}
-    />
-  );
-}
-
-export type MemberLite = { user_id: string; name: string; email: string; role: Role; joined_at: string };
-export function MembersTable({ rows }: { rows: MemberLite[] }) {
-  return (
-    <DataTable
-      caption="Members"
-      rows={rows}
-      rowKey={(r) => r.user_id}
-      empty={{ title: "No members" }}
-      columns={[
-        {
-          key: "name",
-          header: "Member",
-          sortValue: (r) => (r.name || r.email).toLowerCase(),
-          render: (r) => (
-            <span className="block">
-              <Link href={`/admin/customers/${r.user_id}`} className={linkClass}>
-                {r.name || "No name yet"}
-              </Link>
-              <span className="block text-xs text-muted">{r.email}</span>
-            </span>
-          ),
-        },
-        { key: "role", header: "Role", render: (r) => ROLE_LABELS[r.role] },
-        { key: "joined", header: "Joined", sortValue: (r) => r.joined_at, render: (r) => formatUaeTime(r.joined_at) },
       ]}
     />
   );
@@ -213,63 +154,6 @@ export function NotesPanel({ targetType, targetId, notes }: { targetType: "custo
         <p className="px-4 py-4 text-sm text-muted">No notes yet.</p>
       )}
     </Panel>
-  );
-}
-
-export function WorkspaceStatusControl({ id, name, status, reason, changed }: { id: string; name: string; status: string; reason: string | null; changed: string | null }) {
-  const router = useRouter();
-  const [open, setOpen] = useState(false);
-  const [why, setWhy] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const suspending = status === "active";
-  async function confirm() {
-    setBusy(true);
-    const err = await adminCall(`/api/admin/workspaces/${id}/status`, "POST", { status: suspending ? "suspended" : "active", reason: why });
-    setBusy(false);
-    setError(err);
-    if (!err) {
-      setOpen(false);
-      setWhy("");
-      router.refresh();
-    }
-  }
-  if (status === "deleted") return <Notice tone="info" title="Deleted by its owner">Members have no access. {changed}</Notice>;
-  return (
-    <div className="space-y-3">
-      {status === "suspended" && (
-        <Notice tone="warn" title="Suspended">
-          Nobody can use this workspace. Reason: {reason ?? "—"}. {changed}
-        </Notice>
-      )}
-      <Button variant={suspending ? "danger" : "primary"} onClick={() => (setError(null), setOpen(true))}>
-        {suspending ? "Suspend workspace" : "Reactivate workspace"}
-      </Button>
-      <ConfirmDialog
-        open={open}
-        title={suspending ? `Suspend ${name}?` : `Reactivate ${name}?`}
-        confirmLabel={suspending ? "Suspend workspace" : "Reactivate workspace"}
-        tone={suspending ? "danger" : "primary"}
-        busy={busy}
-        confirmDisabled={suspending && why.trim().length < 3}
-        onCancel={() => setOpen(false)}
-        onConfirm={confirm}
-      >
-        <span className="block space-y-3">
-          <span className="block">
-            {suspending
-              ? "Every member loses access straight away, on every page and API, and pending invitations stop letting people in. Nothing is deleted."
-              : "Members get access again straight away."}
-          </span>
-          {suspending && (
-            <Field label="Reason (internal)" hint="Never shown to the customer.">
-              <Input value={why} onChange={(e) => setWhy(e.target.value)} maxLength={500} />
-            </Field>
-          )}
-          {error && <span className="block font-medium text-danger">{error}</span>}
-        </span>
-      </ConfirmDialog>
-    </div>
   );
 }
 

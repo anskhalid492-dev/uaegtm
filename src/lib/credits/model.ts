@@ -47,6 +47,8 @@ export type CreditErrorCode =
   | "spending_blocked"
   | "member_spending_disabled"
   | "member_limit_reached"
+  | "workspace_limit_reached"
+  | "workspace_restricted"
   | "idempotency_mismatch"
   | "conflict"
   | "hold_closed"

@@ -106,7 +106,7 @@ export async function runNotifications(d: NotifyDeps): Promise<{ lowCredits: num
     .all<{ id: string; workspace_id: string; action: string; actor_id: string | null; ws_name: string; actor_name: string | null; actor_email: string | null; target_name: string | null; target_email: string | null }>();
   for (const e of events) {
     out.team++;
-    const who = e.actor_name || e.actor_email || "Someone";
+    const who = e.actor_name || e.actor_email || (e.actor_id ? "Someone" : "UAEGTM support"); // admin changes have no customer actor
     const whom = e.target_name || e.target_email || "a member";
     await deliver(d, e.workspace_id, "team", `team:${e.id}`, e.actor_id, { subject: `${e.ws_name}: team change`, text: `${e.ws_name}: ${TEAM[e.action](who, whom)}`, link: "/app/settings/team" });
   }

@@ -26,6 +26,7 @@ import { memoryHistory } from "@/lib/normalize/history.testutil";
 import { applySuppression } from "@/lib/privacy/suppression";
 import { generateB2B } from "@/lib/synthetic/b2b";
 import type { Actor } from "@/lib/workspaces/model";
+import { setRestriction } from "@/lib/workspaces/admin-manage";
 import { createWorkspace } from "@/lib/workspaces/service";
 import {
   confirmExport,
@@ -340,6 +341,25 @@ describe("exports: downloads", () => {
         .bind(e.id)
         .first(),
     ).toEqual({ status: "downloaded" });
+  });
+
+  it("restricted workspace (core/0032): no preview, no confirm and no free re-download; nothing charged or deleted", async () => {
+    const { export: e } = await exportOf(a, ws, { kind: "people", refs: people.slice(50, 52), fields: ["email"] });
+    const before = await balance(ws);
+    const WHY = "Chargeback investigation, ticket 9";
+    expect(await setRestriction(deps.core, ADMIN, ws, true, WHY)).toEqual({ ok: true });
+    try {
+      expect(await previewExport(deps, a, ws, { kind: "people", refs: people.slice(52, 54), fields: ["email"] })).toMatchObject({ ok: false, code: "workspace_restricted", status: 403 });
+      expect(await confirmExport(deps, a, ws, { kind: "people", refs: people.slice(52, 54), fields: ["email"] }, "tok", crypto.randomUUID().replace(/-/g, ""))).toMatchObject({ ok: false, code: "workspace_restricted" });
+      expect(await startDownload(deps, a, e.id)).toMatchObject({ ok: false, code: "workspace_restricted" });
+      expect(await balance(ws)).toBe(before);
+      expect(await deps.core.prepare("SELECT status FROM exports WHERE id = ?").bind(e.id).first()).toMatchObject({ status: expect.any(String) });
+    } finally {
+      expect(await setRestriction(deps.core, ADMIN, ws, false, WHY)).toEqual({ ok: true });
+    }
+    const d = await startDownload(deps, a, e.id);
+    expect(d.ok).toBe(true);
+    if (d.ok) await drain(d.stream);
   });
 
   it("an interrupted download stays interrupted; the original charge stands and the retry is free", async () => {

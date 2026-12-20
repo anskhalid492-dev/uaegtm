@@ -45,6 +45,8 @@ export type Workspace = {
   primary_use: PrimaryUse | null;
   status: "active" | "suspended" | "deleted";
   status_reason: string | null;
+  /** Restricted (core/0032): set while UAEGTM has paused reveals, exports, purchases and invitations. */
+  restricted_at: string | null;
   created_by: string;
   created_at: string;
   /** 1 when a logo is stored (core/0025); the image itself is served by /api/app/images/logo/[id]. */
