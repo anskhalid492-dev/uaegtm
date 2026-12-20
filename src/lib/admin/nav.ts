@@ -5,6 +5,7 @@ import {
   MailCheck,
   Activity, BadgeCheck, Ban, BotMessageSquare, Building2, ClipboardCheck, Coins, CreditCard, Database, FileSearch, FolderInput, GitMerge, HardDrive, KeyRound, LayoutDashboard, ListChecks, Mail, MapPin, Network, Palette, Plug, Receipt, RefreshCw, Rocket, ScrollText, Settings, ShieldCheck, SlidersHorizontal, Store, Tags, Users, UserSquare, Workflow,
   type LucideIcon,
+  FileSpreadsheet,
 } from "lucide-react";
 
 /**
@@ -93,6 +94,7 @@ export const ADMIN_NAV: NavSection[] = [
       { label: "Audit logs", slug: "audit-logs", status: "available", icon: ScrollText, purpose: "Every administrative action, who did it and when." },
       { label: "AI integrations", slug: "ai-integrations", status: "available", icon: BotMessageSquare, purpose: "OpenAI and Google Gemini for Habibi: keys, models, connection tests, the active provider and daily message limits." },
       { label: "MCP", slug: "mcp", status: "available", icon: Plug, purpose: "AI assistant connections (Claude, ChatGPT): the on/off switch, allowed tools, limits, connections, usage and revocation." },
+      { label: "Google Sheets", slug: "google-sheets", status: "available", icon: FileSpreadsheet, purpose: "Exports to customers' own Google Sheets: the on/off switch, setup status, deliveries and failures, refunds and connections." },
       { label: "Backup management", slug: "backups", status: "available", icon: HardDrive, purpose: "Scheduled database backups, history, retention and restores." },
       { label: "Security", slug: "security", status: "planned", phase: "Not scheduled", icon: KeyRound, purpose: "Admin access, sessions and security review results (one admin level for now, C-67)." },
       { label: "Email verification", slug: "email-verification", status: "available", icon: MailCheck, purpose: "The email verification provider: API settings, encrypted key, response mapping, reveal policy, connection test and usage." },
