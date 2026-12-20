@@ -972,7 +972,7 @@ test("W2.6 exports: quote, confirm, download, history and details", async ({ pag
   await sdlg.getByRole("button", { name: "Export to Google Sheets" }).click();
   await expect(page).toHaveURL(/\/app\/exports$/);
   const sheetRow = page.locator("tbody tr").first();
-  await expect(sheetRow.getByText("In Google Sheets")).toBeVisible({ timeout: 30_000 });
+  await expect(sheetRow.getByText("In Google Sheets", { exact: true })).toBeVisible({ timeout: 30_000 });
   await expect(sheetRow.getByRole("link", { name: "Open in Google Sheets" })).toHaveAttribute("href", /^https:\/\/docs\.google\.com\/spreadsheets\/d\/fake-sheet-\d+\/edit$/);
   // The same export also downloads as CSV, free.
   await expect(sheetRow.getByRole("link", { name: "Download CSV" })).toBeVisible();

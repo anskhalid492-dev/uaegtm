@@ -10,7 +10,7 @@ import { mayConnect, type SheetsServiceDeps } from "./service";
 type Kv = { get(k: string): Promise<string | null>; put(k: string, v: string, o?: { expirationTtl?: number }): Promise<void>; delete(k: string): Promise<void> };
 type State = { purpose: "connect" | "pick"; ws: string; user: string; verifier: string; back: string };
 
-const WS = /^ws_[A-Za-z0-9_-]{1,80}$/;
+const WS = /^[A-Za-z0-9_-]{1,80}$/;
 /** Only our own app pages are allowed as the place to come back to. */
 export const safeBack = (v: unknown) => (typeof v === "string" && /^\/app\/[A-Za-z0-9/_?=&.-]{0,200}$/.test(v) && !v.includes("//") ? v : "/app/settings/integrations");
 
