@@ -1,6 +1,6 @@
 # MCP server: Claude and ChatGPT connections (C-90)
 
-**Status:** Built on staging, off by default. Not in production. External connections (Claude, ChatGPT) **not yet tested**: they wait for the staging Access change below.
+**Status:** Built on staging (`c86c655`). Staging Access bypass applied and MCP switched **on in staging** on 2026-12-20 ("Return revealed contact values" stays off). Not in production. External connections (Claude, ChatGPT) **not yet tested**.
 
 ## What it is
 
@@ -67,6 +67,13 @@ Where Cloudflare documents it: the more specific path wins over the broader stag
 **Why there are no wildcards:** an independent test of Access path matching found it case-insensitive, and found that a trailing `*` matches more than expected ([classmethod, 2026-12-12](https://dev.classmethod.jp/en/articles/cloudflare-access-public-path-overrides/)). Exact paths keep the opening as small as possible. Our Worker routes only these exact, lower-case paths to the OAuth layer, and every other page still checks access itself.
 
 **Rollback:** delete that one application.
+
+**Applied 2026-12-20** (Claude in the founder's Chrome, on request): app and policy `UAEGTM staging MCP (bypass)` (policy id `d66c86c3-e76e-47b4-87b8-e70238df103a`), the five exact destinations above. Checked from a browser with no Access session:
+- The two metadata documents return JSON.
+- `/mcp` and `/oauth/token` reach the Worker (401 without credentials).
+- `/oauth/register` reaches the Worker (it validates input).
+- Still redirected to the Access login: `/oauth/authorize`, `/oauth/continue/*`, `/app`, `/admin`, `/sign-in`, `/api/health`, `/api/mcp-internal`, `/mcpx`, and dot-dot paths such as `/mcp/../admin`.
+- `/MCP` (upper case) passes Access, as the matching test predicted, but the Worker answers 404.
 
 **Check after saving:**
 - In a private window, `https://uaegtm-staging.uaegtm.workers.dev/.well-known/oauth-authorization-server` shows JSON.
