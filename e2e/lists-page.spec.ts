@@ -73,6 +73,16 @@ test("Saved lists: lists and saved searches, tabs, filters, actions, at every si
 
   // Row actions on a saved search: rename, share, open (filters come back).
   await main.getByRole("button", { name: "Actions for Big banks" }).click();
+  // The row menu is never clipped by the table: its last item is fully on screen and clickable.
+  const lastItem = page.getByRole("menuitem", { name: "Delete saved search" });
+  await expect(lastItem).toBeInViewport({ ratio: 1 });
+  expect(
+    await lastItem.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return !!hit && el.contains(hit);
+    }),
+  ).toBe(true);
   await page.getByRole("menuitem", { name: "Rename" }).click();
   const ren = page.getByRole("dialog", { name: "Rename saved search" });
   await ren.getByLabel("Name").fill("Large banks");
