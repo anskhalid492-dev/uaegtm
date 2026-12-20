@@ -63,7 +63,7 @@ const SAFE = /^[^"\\\u0000-\u001f]+$/;
 const j = (v: unknown) => JSON.stringify(v);
 
 type Word = { word: string; nodes: string[] };
-type Row = { doc: number; nodes: string; terms: string; location_id: string; name: string; sort_key: string; emirate_code: string | null; place_id: string | null; primary_node_id: string | null; flags: number; business_status: string };
+type Row = { doc: number; nodes: string; terms: string; location_id: string; name: string; sort_key: string; emirate_code: string | null; place_id: string | null; primary_node_id: string | null; flags: number; business_status: string; rating: number | null; reviews: number | null; website?: string | null };
 type CountRows = Map<string, { value: string; n: number }[]>;
 type BoundedRow = { v: string | null; n: number };
 
@@ -95,7 +95,7 @@ function decodeCursor(c: string): [string, number] {
 }
 
 /** Validated, de-duplicated filters. */
-export type Filters = { e?: string[]; eOut?: string[]; p?: string[]; pOut?: string[]; c?: string[]; cOut?: string[]; all: number; none: number; status?: string[]; words: Word[] };
+export type Filters = { e?: string[]; eOut?: string[]; p?: string[]; pOut?: string[]; c?: string[]; cOut?: string[]; all: number; none: number; status?: string[]; ratingMin?: number; reviewsMin?: number; words: Word[] };
 function filters(q: LocalQuery, words: Word[]): Filters {
   return {
     e: list(q.emirates?.in, "emirate"),
@@ -107,6 +107,8 @@ function filters(q: LocalQuery, words: Word[]): Filters {
     all: bits(q.flags?.all),
     none: bits(q.flags?.none),
     status: list(q.status, "status"),
+    ratingMin: q.ratingMin,
+    reviewsMin: q.reviewsMin,
     words,
   };
 }
@@ -145,6 +147,8 @@ function residual(f: Filters): { sql: string; args: unknown[] } {
   if (f.cOut) sql.push(`NOT ${anyNode(f.cOut)}`);
   if (f.all) add("(s.flags & ?) = ?", f.all, f.all);
   if (f.none) add("(s.flags & ?) = 0", f.none);
+  if (f.ratingMin !== undefined) add("s.rating >= ?", f.ratingMin);
+  if (f.reviewsMin !== undefined) add("s.reviews >= ?", f.reviewsMin);
   if (f.status) add(f.status.length === 1 ? "s.business_status = ?" : "s.business_status IN (SELECT value FROM json_each(?))", f.status.length === 1 ? f.status[0] : j(f.status));
   for (const w of f.words) {
     args.push(`"${w.word}`);
@@ -226,7 +230,7 @@ function windowSql(d: Driver, cursor: [string, number] | null, limit: number, bo
 
 /** The precomputed scope that holds exactly these filters, or null. */
 export function scopeOf(f: Filters): string | null {
-  if (f.words.length || f.eOut || f.pOut || f.cOut || f.all || f.none || f.status) return null;
+  if (f.words.length || f.eOut || f.pOut || f.cOut || f.all || f.none || f.status || f.ratingMin !== undefined || f.reviewsMin !== undefined) return null;
   if ((f.e?.length ?? 0) > 1 || (f.p?.length ?? 0) > 1 || (f.c?.length ?? 0) > 1) return null;
   const e = f.e?.[0];
   const p = f.p?.[0];
@@ -253,7 +257,7 @@ function topValues(xs: { value: string | null; count: number }[]) {
   return xs.sort((a, b) => b.count - a.count || (a.value === b.value ? 0 : a.value === null ? -1 : b.value === null ? 1 : a.value < b.value ? -1 : 1)).slice(0, 200);
 }
 
-const hit = (r: Row): LocalHit => ({ id: r.location_id, name: r.name, emirateCode: r.emirate_code, placeId: r.place_id, primaryNodeId: r.primary_node_id, flags: flagList(r.flags), businessStatus: r.business_status });
+const hit = (r: Row): LocalHit => ({ id: r.location_id, name: r.name, emirateCode: r.emirate_code, placeId: r.place_id, primaryNodeId: r.primary_node_id, flags: flagList(r.flags), businessStatus: r.business_status, rating: r.rating ?? null, reviews: r.reviews ?? null, website: r.website ?? null });
 const NONE = "\u0001none";
 
 export class D1LocalSearch implements LocalSearchService {
@@ -306,7 +310,7 @@ export class D1LocalSearch implements LocalSearchService {
     const d = driver(f);
     const res = residual(f);
     const pageSql = (from: string) =>
-      `SELECT r.*, l.origin_source_id || ':' || l.origin_record_key AS sr FROM (SELECT s.* FROM ${from} WHERE ${res.sql} ORDER BY c.sort_key, c.doc LIMIT ?) r JOIN locations l ON l.id = r.location_id ORDER BY r.sort_key, r.doc`;
+      `SELECT r.*, l.website, l.origin_source_id || ':' || l.origin_record_key AS sr FROM (SELECT s.* FROM ${from} WHERE ${res.sql} ORDER BY c.sort_key, c.doc LIMIT ?) r JOIN locations l ON l.id = r.location_id ORDER BY r.sort_key, r.doc`;
     const bounded = this.limits.keywordWindow;
     // The driver window streams in name order: SQLite stops reading as soon as the page is full.
     const scan = f.words.length > 1 ? Math.min(MULTI_WORD_WINDOW, this.limits.resultsWindow) : this.limits.resultsWindow;

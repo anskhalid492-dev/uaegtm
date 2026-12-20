@@ -100,7 +100,17 @@ export function SearchFrame({
   resultsEnd,
   perPage,
   embedded = false,
+  layout = "workspace",
+  eyebrow,
 }: {
+  /**
+   * "workspace" (default): the results fill the window and scroll inside it (People, Companies, Local).
+   * "page": the whole page scrolls; the filters stay beside the results on wide screens (no hide
+   * toggle) and open in a drawer below 1024px (Opportunity Finder, founder layout 2026-12-20).
+   */
+  layout?: "workspace" | "page";
+  /** A small label above the title (replaces the icon tile). */
+  eyebrow?: React.ReactNode;
   /**
    * Shown inside another page (Habibi on Home): a bordered section with an h2 instead of a full page
    * with an h1, filters edited in the drawer at every width, and no page-level tools.
@@ -151,7 +161,9 @@ export function SearchFrame({
   perPage?: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const hidden = useSyncExternalStore(subscribe, snapshot, () => false);
+  const pageLayout = layout === "page" && !embedded;
+  const hiddenPref = useSyncExternalStore(subscribe, snapshot, () => false);
+  const hidden = pageLayout ? false : hiddenPref;
   const phone = useSyncExternalStore(PHONE.subscribe, PHONE.get, () => false);
   const desktop = useSyncExternalStore(DESKTOP.subscribe, DESKTOP.get, () => true);
   // The drawer is for small screens only: it isn't shown once the window grows past the breakpoint.
@@ -173,18 +185,28 @@ export function SearchFrame({
   );
 
   return (
-    <section aria-label={title} className={embedded ? "flex flex-col rounded-xl border border-line bg-white" : "relative isolate -mx-4 -my-6 px-4 pb-5 sm:-mx-5 sm:-my-8 sm:px-5 lg:-mx-10 lg:mt-0 lg:flex lg:h-[calc(100vh-3.5rem)] lg:flex-col lg:px-6 lg:pt-0"}>
+    <section
+      aria-label={title}
+      className={
+        embedded
+          ? "flex flex-col rounded-xl border border-line bg-white"
+          : pageLayout
+            ? "relative isolate -mx-4 -my-6 px-4 pb-8 sm:-mx-5 sm:-my-8 sm:px-5 lg:-mx-10 lg:mt-0 lg:px-6 lg:pt-0"
+            : "relative isolate -mx-4 -my-6 px-4 pb-5 sm:-mx-5 sm:-my-8 sm:px-5 lg:-mx-10 lg:mt-0 lg:flex lg:h-[calc(100vh-3.5rem)] lg:flex-col lg:px-6 lg:pt-0"
+      }
+    >
       <div className={embedded ? "border-b border-line px-4 pt-4 pb-3" : ""}>
         {/* The page header runs up behind the credits and account row (it stays above, z-10). */}
         <div className={embedded ? "flex flex-wrap items-start justify-between gap-x-6 gap-y-2" : "relative -mx-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 pt-5 pb-5 sm:-mx-5 sm:px-5 lg:-mx-6 lg:-mt-14 lg:px-6 lg:pt-[3.9rem] lg:pb-5"}>
           {!embedded && <HeaderBand className="bottom-0" />}
           <div className="flex min-w-0 items-center gap-4">
-            {icon && !embedded && (
+            {icon && !embedded && !eyebrow && (
               <span aria-hidden className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-mint-line bg-white text-forest shadow-[0_8px_20px_-14px_rgb(11_107_58/0.8)] sm:h-14 sm:w-14">
                 <Icon icon={icon} className="h-6 w-6 sm:h-7 sm:w-7" />
               </span>
             )}
             <div className="min-w-0">
+              {eyebrow && !embedded && <div className="mb-3">{eyebrow}</div>}
               <Heading className={embedded ? "text-base font-semibold" : "text-[24px] font-bold leading-tight tracking-[-0.02em] text-ink sm:text-[30px]"}>{title}</Heading>
               {description && <p className="mt-1 max-w-3xl text-[13px] text-muted sm:text-sm">{description}</p>}
             </div>
@@ -195,7 +217,7 @@ export function SearchFrame({
         <div className={cx("flex flex-wrap items-center gap-2", embedded ? "mt-4" : "mt-4 lg:mt-5")}>
           {savedMenu}
           {/* Solid while the panel is beside the results: it shows the panel is open. */}
-          <button type="button" className={panelBeside ? toolPrimary : toolClass} onClick={onFilters} aria-controls={panelBeside ? "search-filters" : undefined} aria-expanded={embedded || !desktop ? open : !hidden} aria-haspopup={embedded || !desktop ? "dialog" : undefined}>
+          <button type="button" className={cx(panelBeside ? toolPrimary : toolClass, pageLayout && "lg:hidden")} onClick={onFilters} aria-controls={panelBeside ? "search-filters" : undefined} aria-expanded={embedded || !desktop ? open : !hidden} aria-haspopup={embedded || !desktop ? "dialog" : undefined}>
             <Icon icon={ListFilter} className={cx("h-4 w-4", panelBeside ? "text-white" : "text-[#4a524e]")} />
             Filters
             {activeFilters > 0 && (
@@ -213,10 +235,10 @@ export function SearchFrame({
         {banner && <div className="mt-3 [&>*]:rounded-xl">{banner}</div>}
       </div>
 
-      <div className={cx("mt-3 flex items-start gap-3", embedded ? "mt-0 p-3" : "lg:min-h-0 lg:flex-1 lg:items-stretch")}>
+      <div className={cx("mt-3 flex items-start gap-3", embedded ? "mt-0 p-3" : pageLayout ? "lg:mt-4 lg:gap-4" : "lg:min-h-0 lg:flex-1 lg:items-stretch")}>
         {panelBeside && (
-          <aside id="search-filters" aria-label="Filters" className="sticky top-3 w-[276px] shrink-0 self-stretch overflow-hidden rounded-2xl border border-line bg-white shadow-[0_1px_3px_rgb(16_40_28/0.06)]">
-            <div className="flex h-full max-h-[calc(100vh-1.5rem)] flex-col">
+          <aside id="search-filters" aria-label="Filters" className={cx("sticky top-3 shrink-0 overflow-hidden rounded-2xl border border-line bg-white shadow-[0_1px_3px_rgb(16_40_28/0.06)]", pageLayout ? "w-[260px] self-start xl:w-[288px]" : "w-[276px] self-stretch")}>
+            <div className={cx("flex flex-col", pageLayout ? "max-h-[calc(100vh-1.5rem)]" : "h-full max-h-[calc(100vh-1.5rem)]")}>
               <div className="flex items-center justify-between px-4 pt-4 pb-3">
                 <h2 className="text-[17px] font-bold tracking-[-0.01em]">Filters</h2>
                 {clearAll}
@@ -233,7 +255,7 @@ export function SearchFrame({
         )}
 
         {/* The results fill the rest of the width and run to the bottom of the window; paging stays at their foot. */}
-        <div className={cx("flex min-w-0 flex-1 flex-col overflow-hidden border border-line bg-white", embedded ? "rounded-xl" : "rounded-2xl shadow-[0_1px_3px_rgb(16_40_28/0.06)]")}>
+        <div className={cx("flex min-w-0 flex-1 flex-col border border-line bg-white", !pageLayout && "overflow-hidden", embedded ? "rounded-xl" : "rounded-2xl shadow-[0_1px_3px_rgb(16_40_28/0.06)]")}>
           {!panelBeside && activeFilters > 0 && (
             <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
               {chipGroup}
@@ -248,7 +270,7 @@ export function SearchFrame({
           </div>
           {selection && <div className="flex flex-wrap items-center gap-2 border-b border-[#cfe5d7] bg-[#f2f8f4] px-4 py-2">{selection}</div>}
 
-          <div className="min-h-0 flex-1 space-y-3 overflow-auto">
+          <div className={cx("min-h-0 flex-1 space-y-3", pageLayout ? "overflow-x-auto" : "overflow-auto")}>
             {problem && (
               <div className="p-4">
                 <Notice tone={problem.kind === "invalid" ? "error" : "warn"} title={PROBLEM_TITLE[problem.kind]}>

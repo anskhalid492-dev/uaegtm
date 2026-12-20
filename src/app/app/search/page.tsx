@@ -35,6 +35,7 @@ export default async function SearchPage() {
           habibi={habibiEnabled(ai)}
           defaultPer={prefs.pageSize}
           canExport={access.exports && can(context.role, "exports.create")}
+          canReveal={access.reveals && can(context.role, "credits.use")}
           lists={lists.ok ? lists.lists.filter((l) => !l.system).map((l) => ({ id: l.id, name: l.name })) : []}
         />
       </Suspense>

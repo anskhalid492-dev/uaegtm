@@ -535,7 +535,7 @@ test("W2.3 profiles: record header, save, people at a company, masked contact va
   const companyName = (await rows.nth(i).getByRole("link").first().textContent())!.trim();
   await rows.nth(i).getByRole("link").first().click();
   await expect(page.getByRole("heading", { name: companyName, level: 1 })).toBeVisible();
-  await expect(page.getByRole("list", { name: "Key facts" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Key information" })).toBeVisible();
   await expect(page.getByRole("main").getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Companies" })).toBeVisible();
   // Company numbers are switchboards and general mailboxes, never a person's direct line.
   const companyContact = page.locator("section", { has: page.getByRole("heading", { name: "Contact details" }) });

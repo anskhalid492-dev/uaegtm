@@ -1,4 +1,6 @@
-// Contact reveals for B2B people and companies (Phase 3.4, C-56 §1).
+// Contact reveals for B2B people and companies (Phase 3.4, C-56 §1), and for local businesses
+// (founder, 2026-12-20): the same contact-point unlock, prices and checks; a business's main email
+// and phone are the contact points linked to it as 'location' / 'main' in the identity database.
 //
 // - A contact value is decrypted only on the server. The browser gets a MASKED value until the
 //   workspace has unlocked that contact point; then (and only then) the full value.
@@ -28,12 +30,14 @@ const ROLES: Record<"contact" | "company", Record<RevealField, string[]>> = {
   contact: { email: ["work_email", "personal"], phone: ["direct_phone"] },
   company: { email: ["generic_email"], phone: ["switchboard"] },
 };
-export const REF = /^b2b:(ct|co)_[a-f0-9]{24}$/;
+export const REF = /^(b2b:(ct|co)_[a-f0-9]{24}|local:loc_[A-Za-z0-9_-]{1,80})$/;
 const j = (v: unknown) => JSON.stringify(v);
 
 export type RevealDeps = {
   core: Db;
   b2b: Db;
+  /** The Local Business database (local business reveals); absent where it isn't bound. */
+  local?: Db;
   identity: Db;
   contactKeys: ContactKeys;
   privacy: PrivacyCtx;
@@ -65,7 +69,8 @@ export type Owner = { ref: string; available: boolean; real: boolean; subject: S
 export async function owners(deps: RevealDeps, refs: string[]): Promise<Map<string, Owner>> {
   const people = refs.filter((r) => r.startsWith("b2b:ct_")).map((r) => r.slice(4));
   const companies = refs.filter((r) => r.startsWith("b2b:co_")).map((r) => r.slice(4));
-  const [{ results: ps }, { results: cs }] = await Promise.all([
+  const places = refs.filter((r) => r.startsWith("local:loc_")).map((r) => r.slice(6));
+  const [{ results: ps }, { results: cs }, { results: ls }] = await Promise.all([
     people.length
       ? deps.b2b
           .prepare("SELECT c.id, c.origin_source_id, c.origin_record_key, c.batch_id FROM contacts c JOIN search_people p ON p.contact_id = c.id WHERE c.id IN (SELECT value FROM json_each(?)) AND c.publish_status = 'published' AND p.visible = 1")
@@ -75,18 +80,30 @@ export async function owners(deps: RevealDeps, refs: string[]): Promise<Map<stri
     companies.length
       ? deps.b2b.prepare("SELECT c.id, c.batch_id FROM companies c JOIN search_companies s ON s.company_id = c.id WHERE c.id IN (SELECT value FROM json_each(?)) AND c.publish_status = 'published' AND s.visible = 1").bind(j(companies)).all<{ id: string; batch_id: string }>()
       : Promise.resolve({ results: [] as { id: string; batch_id: string }[] }),
+    places.length && deps.local
+      ? deps.local
+          .prepare("SELECT l.id, l.origin_source_id, l.origin_record_key, l.batch_id FROM locations l JOIN search_local s ON s.location_id = l.id WHERE l.id IN (SELECT value FROM json_each(?)) AND l.publish_status = 'published' AND s.visible = 1")
+          .bind(j(places))
+          .all<{ id: string; origin_source_id: string; origin_record_key: string; batch_id: string }>()
+      : Promise.resolve({ results: [] as { id: string; origin_source_id: string; origin_record_key: string; batch_id: string }[] }),
   ]);
-  // Real or synthetic, from the source of the batch that created the record.
+  // Real or synthetic, from the source of the batch that created the record (each product has its own batches).
   const batches = [...new Set([...ps, ...cs].map((r) => r.batch_id))];
-  const { results: bs } = batches.length ? await deps.b2b.prepare("SELECT batch_id, source_id FROM normalize_batches WHERE batch_id IN (SELECT value FROM json_each(?))").bind(j(batches)).all<{ batch_id: string; source_id: string }>() : { results: [] };
+  const localBatches = [...new Set(ls.map((r) => r.batch_id))];
+  const [{ results: b2bBs }, { results: localBs }] = await Promise.all([
+    batches.length ? deps.b2b.prepare("SELECT batch_id, source_id FROM normalize_batches WHERE batch_id IN (SELECT value FROM json_each(?))").bind(j(batches)).all<{ batch_id: string; source_id: string }>() : Promise.resolve({ results: [] as { batch_id: string; source_id: string }[] }),
+    localBatches.length && deps.local ? deps.local.prepare("SELECT batch_id, source_id FROM normalize_batches WHERE batch_id IN (SELECT value FROM json_each(?))").bind(j(localBatches)).all<{ batch_id: string; source_id: string }>() : Promise.resolve({ results: [] as { batch_id: string; source_id: string }[] }),
+  ]);
+  const bs = [...b2bBs, ...localBs];
   const { results: srcs } = bs.length ? await deps.core.prepare("SELECT id, data_kind FROM data_sources WHERE id IN (SELECT value FROM json_each(?))").bind(j(bs.map((b) => b.source_id))).all<{ id: string; data_kind: string }>() : { results: [] };
   const kindOf = new Map(srcs.map((s) => [s.id, s.data_kind]));
   const sourceOf = new Map(bs.map((b) => [b.batch_id, b.source_id]));
   const real = (batch: string) => kindOf.get(sourceOf.get(batch) ?? "") !== "synthetic";
-  const forms = await sourceRefForms(deps.core, ps.map((p) => `${p.origin_source_id}:${p.origin_record_key}`));
+  const forms = await sourceRefForms(deps.core, [...ps, ...ls].map((p) => `${p.origin_source_id}:${p.origin_record_key}`));
   const out = new Map<string, Owner>(refs.map((r) => [r, { ref: r, available: false, real: true, subject: {} }]));
   ps.forEach((p, i) => out.set(`b2b:${p.id}`, { ref: `b2b:${p.id}`, available: true, real: real(p.batch_id), subject: { sourceRecords: forms[i], contactIds: [`b2b:contact:${p.id}`] } }));
   for (const c of cs) out.set(`b2b:${c.id}`, { ref: `b2b:${c.id}`, available: true, real: real(c.batch_id), subject: {} });
+  ls.forEach((l, i) => out.set(`local:${l.id}`, { ref: `local:${l.id}`, available: true, real: real(l.batch_id), subject: { sourceRecords: forms[ps.length + i] } }));
   return out;
 }
 
@@ -100,7 +117,7 @@ export async function targets(deps: RevealDeps, own: Map<string, Owner>, fields:
        WHERE l.owner_ref IN (SELECT value FROM json_each(?)) AND l.valid_to IS NULL AND c.value_enc <> '' ORDER BY l.owner_ref, l.role, c.id`,
     )
     .bind(j(refs))
-    .all<{ owner_ref: string; owner_type: "contact" | "company"; role: string; id: string; kind: ContactKind; value_enc: string; enc_key_version: number }>();
+    .all<{ owner_ref: string; owner_type: "contact" | "company" | "location"; role: string; id: string; kind: ContactKind; value_enc: string; enc_key_version: number }>();
   // Rows by owner (one pass): a lookup per owner instead of a scan of every row, which was
   // quadratic (measured ~3.8 s CPU for 10,000 records).
   const byOwner = new Map<string, typeof results>();
@@ -112,10 +129,12 @@ export async function targets(deps: RevealDeps, own: Map<string, Owner>, fields:
   const out: Target[] = [];
   for (const ref of refs)
     for (const field of fields) {
-      const type = ref.startsWith("b2b:ct_") ? "contact" : "company";
       const mine = byOwner.get(ref) ?? [];
-      // First matching kind in priority order (e.g. a work email before a personal one).
-      const row = ROLES[type][field].map((role) => mine.find((r) => r.role === role && r.owner_type === type)).find(Boolean);
+      // Local businesses: the first main email or phone linked to the business (WhatsApp is not a reveal field).
+      // B2B: first matching kind in priority order (e.g. a work email before a personal one).
+      const row = ref.startsWith("local:")
+        ? mine.find((r) => r.owner_type === "location" && r.role === "main" && r.kind === field)
+        : ROLES[ref.startsWith("b2b:ct_") ? "contact" : "company"][field].map((role) => mine.find((r) => r.role === role && r.owner_type === (ref.startsWith("b2b:ct_") ? "contact" : "company"))).find(Boolean);
       if (!row) continue;
       const value = await decryptValue(deps.contactKeys, row.kind, row.value_enc, row.enc_key_version);
       const o = own.get(ref)!;

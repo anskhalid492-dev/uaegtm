@@ -3,8 +3,9 @@
 // Local business search (W2.7), on the same frame, URL state and search hook as People and Companies.
 // Local businesses have no reveal on the server; exports hold basic details only (C-91 A). Contact
 // details are never shown here, only whether something is on file. The same component is the
-// Opportunity Finder (`opportunity`): the same search with "doesn't have" filters, plus the reasons a
-// business matches and factual counts of what's on file (founder, 2026-12-20).
+// Opportunity Finder (`opportunity`): the same search with "has" / "doesn't have" filters, on a page
+// that scrolls as a whole, with contact-channel indicators and row actions (founder layout, 2026-12-20).
+// No ratings or reviews: that content is Google-sourced and not cleared for display (C-09).
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,8 +13,9 @@ import { useEffect, useMemo, useState } from "react";
 import { BulkBar } from "@/components/app/bulk-bar";
 import { ExportButton } from "@/components/b2b/export";
 import { AddToList, type ListOption } from "@/components/lists/list-controls";
-import { Globe, Lightbulb, Map as MapIcon, MapPin, Phone, Store, Tag } from "lucide-react";
-import { FilterChip, Icon, Notice, StatusBadge } from "@/components/ui";
+import { Globe, Lightbulb, Map as MapIcon, MapPin, MoreHorizontal, Phone, Star, Store, Tag, Zap } from "lucide-react";
+import { FieldReveal, useContactValues } from "@/components/b2b/reveal";
+import { cx, FilterChip, Icon, Notice, StatusBadge } from "@/components/ui";
 import { Handles, type HandleKey } from "./handles";
 import { publishSelection } from "./selection-store";
 import { ResultCard, ResultCards } from "./result-cards";
@@ -21,14 +23,13 @@ import { Cell, ResultsTable, type ResultColumn } from "./results-table";
 import { list, DEFAULT_PAGE_SIZE, perPage, toggleFacet } from "@/lib/search/url-state";
 import type { LocalHit } from "@/lib/search/types";
 import { countLabel, pageSummary, rangeLabel } from "./count-label";
-import { FacetFilter, rankOptions } from "./filters";
+import { FacetFilter, FilterGroup, rankOptions } from "./filters";
 import { SearchFrame } from "./search-frame";
 import { ColumnsMenu, HabibiResearch, PerPageSelect, SavedSearchesMenu, SaveSearchButton, SortSelect, useColumns, type SearchProduct } from "./toolbar";
 import { useRecordStatus } from "./use-record-status";
 import { useSearch } from "./use-search";
 import { useUrlFilters } from "./use-url-filters";
-import { OpportunityPicker, OnFileCount, WhyItMatches } from "./opportunity";
-import { completeness, reachability, reasons } from "@/lib/opportunities/model";
+import { Menu } from "@/components/ui";
 
 type Option = { id: string; label: string };
 
@@ -49,6 +50,8 @@ const HAS: Option[] = [
   { id: "snapchat", label: "Snapchat" },
   { id: "telegram", label: "Telegram" },
 ];
+const RATING_STEPS = [3, 3.5, 4, 4.5] as const;
+const REVIEW_STEPS = [10, 50, 100, 500, 1000] as const;
 // Two filter groups (founder reference, 2026-12-18): ways to reach the business, and where it is online.
 const CONTACT_HAS = ["phone", "email", "whatsapp", "telegram"];
 const ONLINE_HAS = ["website", "instagram", "facebook", "linkedin", "x", "youtube", "tiktok", "pinterest", "snapchat"];
@@ -64,8 +67,11 @@ export function LocalSearch({
   habibi = false,
   defaultPer,
   canExport = false,
+  canReveal = false,
   opportunity,
 }: {
+  /** Reveals switched on and this member may spend credits (checked again on the server). */
+  canReveal?: boolean;
   /** Exports switched on and this member may export (checked again on the server). */
   canExport?: boolean;
   /** Personal preference: rows per page when the URL doesn't say (Settings → Preferences). */
@@ -81,7 +87,7 @@ export function LocalSearch({
   /** Inside Habibi on Home (see SearchFrame). */
   embedded?: boolean;
   headerEnd?: React.ReactNode;
-  /** Opportunity Finder: title, reasons and on-file counts; no export (founder boundary, 2026-12-20). */
+  /** Opportunity Finder page (C-92, redesigned 2026-12-20). */
   opportunity?: boolean;
 }) {
   const { search, current, go, set, q, text, setText, clearFilters } = useUrlFilters();
@@ -90,7 +96,7 @@ export function LocalSearch({
       icon: Tag,
       key: "category",
       facet: "category",
-      title: "Category",
+      title: opportunity ? "Business category" : "Category",
       fixed: categories,
     },
     { icon: MapPin, key: "emirate", facet: "emirate", title: "Emirate", fixed: emirates },
@@ -100,6 +106,9 @@ export function LocalSearch({
   const has = list(current.get("has")).filter((h) => HAS.some((o) => o.id === h));
   // "Doesn't have": details the business must NOT have on file. A detail can't be in both.
   const hasNot = list(current.get("has_not")).filter((h) => HAS.some((o) => o.id === h) && !has.includes(h));
+  // Rating and reviews: minimums from the URL (only the offered steps are accepted).
+  const ratingMin = RATING_STEPS.find((v) => String(v) === current.get("rating_min")) ?? null;
+  const reviewsMin = REVIEW_STEPS.find((v) => String(v) === current.get("reviews_min")) ?? null;
   const per = perPage(current, defaultPer ?? DEFAULT_PAGE_SIZE);
 
   const query = useMemo(() => {
@@ -119,6 +128,8 @@ export function LocalSearch({
       emirates: io("emirate"),
       places: io("area"),
       flags: has.length || hasNot.length ? { ...(has.length ? { all: has } : {}), ...(hasNot.length ? { none: hasNot } : {}) } : undefined,
+      ...(ratingMin !== null ? { ratingMin } : {}),
+      ...(reviewsMin !== null ? { reviewsMin } : {}),
     } as Record<string, unknown>;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fully described by the URL
   }, [search]);
@@ -149,6 +160,8 @@ export function LocalSearch({
       chips.push(<FilterChip key={`${f.key}-${v}`} label={f.title} value={name(f.fixed, v)} mode="exclude" onRemove={() => go(toggleFacet(search, f.key, v, "off"))} />);
   }
   for (const h of has) chips.push(<FilterChip key={`has-${h}`} label="Has" value={name(HAS, h)} onRemove={() => set("has", has.filter((x) => x !== h).join(","))} />);
+  if (ratingMin !== null) chips.push(<FilterChip key="rating" label="Rating" value={`${ratingMin}+`} onRemove={() => set("rating_min", "")} />);
+  if (reviewsMin !== null) chips.push(<FilterChip key="reviews" label="Reviews" value={`${reviewsMin.toLocaleString("en-US")}+`} onRemove={() => set("reviews_min", "")} />);
   for (const h of hasNot) chips.push(<FilterChip key={`hasnot-${h}`} label="Doesn't have" value={name(HAS, h)} mode="missing" onRemove={() => set("has_not", hasNot.filter((x) => x !== h).join(","))} />);
 
   // Each detail can be required ("has") or ruled out ("doesn't have"), in one URL change.
@@ -193,6 +206,33 @@ export function LocalSearch({
       ))}
       {flagGroup("Contact availability", Phone, CONTACT_HAS, true)}
       {flagGroup("Online presence", Globe, ONLINE_HAS)}
+      <FilterGroup title="Rating & reviews" icon={Star} active={(ratingMin !== null ? 1 : 0) + (reviewsMin !== null ? 1 : 0)} chosen={[ratingMin !== null ? `${ratingMin}+ stars` : "", reviewsMin !== null ? `${reviewsMin.toLocaleString("en-US")}+ reviews` : ""].filter(Boolean).join(", ")}>
+        <div className="space-y-3 px-1 pb-1">
+          <label className="block text-[13px]">
+            <span className="mb-1 block font-medium">Minimum rating</span>
+            <select className="h-9 w-full rounded-lg border border-line bg-white px-2 text-[13px]" value={ratingMin ?? ""} onChange={(e) => set("rating_min", e.target.value)}>
+              <option value="">Any rating</option>
+              {RATING_STEPS.map((v) => (
+                <option key={v} value={v}>
+                  {v}+ stars
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block text-[13px]">
+            <span className="mb-1 block font-medium">Minimum reviews</span>
+            <select className="h-9 w-full rounded-lg border border-line bg-white px-2 text-[13px]" value={reviewsMin ?? ""} onChange={(e) => set("reviews_min", e.target.value)}>
+              <option value="">Any number</option>
+              {REVIEW_STEPS.map((v) => (
+                <option key={v} value={v}>
+                  {v.toLocaleString("en-US")}+ reviews
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="text-xs text-muted">As published by the listing source. Businesses without a rating or review count are left out when a minimum is set.</p>
+        </div>
+      </FilterGroup>
     </>
   );
 
@@ -231,23 +271,81 @@ export function LocalSearch({
   const [shown, setShown] = useColumns("local", []);
   const has1 = (h: LocalHit, id: string) => h.flags.includes(id as never);
   // Website: whether one is on file (the address itself is a contact detail and is never listed here).
-  const website = (h: LocalHit) =>
-    has1(h, "website") ? (
-      <span className="inline-flex items-center gap-1.5 text-[#0b5d2e]">
-        <Icon icon={Globe} className="h-4 w-4" />
-        On file
+  // Website: the business's own address (business information, shown in full and linked).
+  const website = (h: LocalHit) => {
+    if (!h.website) return has1(h, "website") ? <span className="text-muted">On file</span> : <span className="text-muted">—</span>;
+    const shown = h.website.replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/\/$/, "");
+    const href = /^https?:\/\//i.test(h.website) ? h.website : `https://${h.website}`;
+    return (
+      <a href={href} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex max-w-[14rem] items-center gap-1.5 truncate text-[#0b5d2e] hover:underline" title={h.website}>
+        <Icon icon={Globe} className="h-4 w-4 shrink-0" />
+        <span className="truncate">{shown}</span>
+      </a>
+    );
+  };
+  // Email and phone: "Reveal" while locked (credits, quote first), the value once this workspace unlocked it.
+  const unlockedRefs = items.map((h) => `local:${h.id}`).filter((r) => rowStatus[r]?.contact?.email === "unlocked" || rowStatus[r]?.contact?.phone === "unlocked");
+  const values = useContactValues(workspaceId, unlockedRefs, !embedded);
+  const fieldCell = (h: LocalHit, field: "email" | "phone") => (
+    <FieldReveal
+      workspaceId={workspaceId}
+      refId={`local:${h.id}`}
+      field={field}
+      what={field === "email" ? "email" : "phone"}
+      onFile={has1(h, field)}
+      unlocked={rowStatus[`local:${h.id}`]?.contact?.[field] === "unlocked"}
+      value={values[`local:${h.id}`]?.[field]}
+      status={field === "email" && values[`local:${h.id}`]?.email ? (values[`local:${h.id}`]?.emailStatus as never) : undefined}
+      canReveal={canReveal}
+      onDone={refresh}
+    />
+  );
+  const ratingCell = (h: LocalHit) =>
+    h.rating !== null ? (
+      <span className="inline-flex items-center gap-1 tabular-nums">
+        <Icon icon={Star} className="h-3.5 w-3.5 fill-[#f5b301] text-[#f5b301]" />
+        {h.rating.toFixed(1)}
       </span>
     ) : (
       <span className="text-muted">—</span>
     );
-  const onFile = (on: boolean) => (on ? <span className="text-[12.5px] text-ink">On file</span> : <span className="text-muted">—</span>);
+  const reviewsCell = (h: LocalHit) => (h.reviews !== null ? <span className="tabular-nums">{h.reviews.toLocaleString("en-US")}</span> : <span className="text-muted">—</span>);
+  // Opportunity Finder columns: who, what, where, and which channels are on file (never the values).
+  const pill = (text: string, tone: "green" | "grey") => (
+    <span className={cx("inline-flex max-w-full items-center truncate rounded-md px-2 py-0.5 text-[12px] font-medium", tone === "green" ? "bg-[#eaf5ee] text-[#0b5d2e]" : "bg-[#f1f3f2] text-[#3c4440]")}>{text}</span>
+  );
+  const rowActions = (h: LocalHit) => (
+    <Menu
+      label={`Actions for ${h.name}`}
+      trigger={<Icon icon={MoreHorizontal} className="h-4 w-4" />}
+      buttonClassName="grid h-8 w-8 place-items-center rounded-lg text-[#4a524e] hover:bg-mint"
+      items={[
+        { label: "View profile", href: `/app/search/${h.id}` },
+        { label: "Select to add to a list", onSelect: () => setSelected(new Set([...selected, h.id])) },
+      ]}
+    />
+  );
   const opportunityColumns: ResultColumn<LocalHit>[] = [
-    { key: "name", header: "Business", width: "14rem", render: businessLink },
-    { key: "category", header: "Category", width: "10rem", render: (h) => <Cell title={name(categories, h.primaryNodeId)}>{name(categories, h.primaryNodeId)}</Cell> },
-    { key: "where", header: "Location", render: (h) => <Cell title={[area(h.placeId), name(emirates, h.emirateCode)].filter((x) => x !== "—").join(", ")}>{[area(h.placeId), name(emirates, h.emirateCode)].filter((x) => x !== "—").join(", ") || "—"}</Cell> },
-    { key: "why", header: "Why it matches", width: "18rem", render: (h) => <WhyItMatches reasons={reasons(h, has, hasNot)} compact /> },
-    { key: "reach", header: "Reachability", render: (h) => <OnFileCount label="Contact channels" count={reachability(h)} /> },
-    { key: "complete", header: "Listing completeness", render: (h) => <OnFileCount label="Listing details" count={completeness(h)} /> },
+    {
+      key: "name",
+      header: "Business",
+      width: "15rem",
+      render: (h) => (
+        <span className="block min-w-0">
+          {businessLink(h)}
+          <span className="block truncate text-[12px] text-muted">{[area(h.placeId), name(emirates, h.emirateCode)].filter((x) => x !== "—").join(", ") || "Location not on file"}</span>
+        </span>
+      ),
+    },
+    { key: "category", header: "Category", width: "11rem", render: (h) => (h.primaryNodeId ? <span title={name(categories, h.primaryNodeId)}>{pill(name(categories, h.primaryNodeId), "green")}</span> : <span className="text-muted">—</span>) },
+    { key: "emirate", header: "Location", render: (h) => (h.emirateCode ? pill(name(emirates, h.emirateCode), "grey") : <span className="text-muted">—</span>) },
+    { key: "website", header: "Website", render: website },
+    { key: "email", header: "Email", width: "11rem", render: (h) => fieldCell(h, "email") },
+    { key: "phone", header: "Phone", width: "10rem", render: (h) => fieldCell(h, "phone") },
+    { key: "social", header: "Social media", render: (h) => { const on = SOCIAL.filter((k) => k !== "whatsapp" && k !== "telegram" && has1(h, k)); return <Handles items={on.slice(0, 4)} more={on.length > 4 ? on.length - 4 : undefined} />; } },
+    { key: "rating", header: "Rating", render: ratingCell },
+    { key: "reviews", header: "Reviews", align: "right", render: reviewsCell },
+    { key: "actions", header: "", render: rowActions },
   ];
   const columns: ResultColumn<LocalHit>[] = opportunity ? opportunityColumns : [
     { key: "name", header: "Business", width: "14rem", render: businessLink },
@@ -256,9 +354,11 @@ export function LocalSearch({
     ...(places.length ? [{ key: "area", header: "Area", render: (h: LocalHit) => <Cell title={area(h.placeId)}>{area(h.placeId)}</Cell> }] : []),
     { key: "website", header: "Website", render: website },
     // Local businesses have no reveal on the server yet, so these say only whether a detail is on file.
-    { key: "email", header: "Email", render: (h) => onFile(has1(h, "email")) },
-    { key: "phone", header: "Phone", render: (h) => onFile(has1(h, "phone")) },
+    { key: "email", header: "Email", width: "11rem", render: (h) => fieldCell(h, "email") },
+    { key: "phone", header: "Phone", width: "10rem", render: (h) => fieldCell(h, "phone") },
     { key: "handles", header: "Handles", render: (h) => { const on = SOCIAL.filter((k) => has1(h, k)); return <Handles items={on.slice(0, 4)} more={on.length > 4 ? on.length - 4 : undefined} />; } },
+    { key: "rating", header: "Rating", render: ratingCell },
+    { key: "reviews", header: "Reviews", align: "right", render: reviewsCell },
     ...(shown.has("status") ? [{ key: "status", header: "Status", render: (h: LocalHit) => <StatusBadge tone={status(h.businessStatus).tone}>{status(h.businessStatus).label}</StatusBadge> }] : []),
     ...(shown.has("channels") ? [{ key: "channels", header: "All channels on file", width: "14rem", render: channels }] : []),
   ];
@@ -275,19 +375,7 @@ export function LocalSearch({
       selectLabel={`Select ${h.name}`}
       title={businessLink(h)}
       lines={[[name(categories, h.primaryNodeId), [area(h.placeId), name(emirates, h.emirateCode)].filter((x) => x !== "—").join(", ")].filter((x) => x && x !== "—").join(" · ") || null, `Status: ${status(h.businessStatus).label}`]}
-      footer={
-        opportunity ? (
-          <div className="space-y-2 text-sm">
-            <WhyItMatches reasons={reasons(h, has, hasNot)} />
-            <div className="flex flex-wrap gap-x-4 gap-y-1">
-              <span>Reachability: <OnFileCount label="Contact channels" count={reachability(h)} /></span>
-              <span>Listing completeness: <OnFileCount label="Listing details" count={completeness(h)} /></span>
-            </div>
-          </div>
-        ) : (
-          <span className="text-sm">{channels(h)}</span>
-        )
-      }
+      footer={<span className="text-sm">{channels(h)}</span>}
     />
   );
   const start = (s.pageNumber - 1) * per + 1;
@@ -322,21 +410,36 @@ export function LocalSearch({
       }
       embedded={embedded}
       headerEnd={headerEnd}
-      title={opportunity ? "Opportunity Finder" : "Find local businesses"}
+      title={opportunity ? "Find Business Opportunities in the UAE" : "Find local businesses"}
       icon={opportunity ? Lightbulb : Store}
-      banner={opportunity ? <OpportunityPicker search={search} has={has} hasNot={hasNot} onPick={(next) => go(next)} /> : undefined}
-      savedMenu={!embedded && <SavedSearchesMenu workspaceId={workspaceId} product="local" onApply={(params) => go(params)} />}
+      layout={opportunity ? "page" : "workspace"}
+      eyebrow={
+        opportunity ? (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e3f1e8] px-3 py-1 text-[13px] font-semibold text-[#0b5d2e]">
+            <Icon icon={Zap} className="h-3.5 w-3.5" />
+            Opportunity Finder
+          </span>
+        ) : undefined
+      }
+      savedMenu={!embedded && !opportunity && <SavedSearchesMenu workspaceId={workspaceId} product="local" onApply={(params) => go(params)} />}
       tools={
-        !embedded && (
+        !embedded && opportunity ? (
+          <>
+            {habibi && <HabibiResearch workspaceId={workspaceId} product="local" params={filterParams} onApply={applyHabibi} />}
+            <SavedSearchesMenu workspaceId={workspaceId} product="local" onApply={(params) => go(params)} />
+            <SaveSearchButton workspaceId={workspaceId} product="local" params={filterParams} sort={undefined} />
+            {canExport && <ExportButton toolbar workspaceId={workspaceId} kind="businesses" search={query} total={s.counts ? { value: s.counts.total.value, approximate: s.counts.total.kind !== "exact" } : null} label="Export" />}
+          </>
+        ) : !embedded && (
           <>
             {habibi && <HabibiResearch workspaceId={workspaceId} product="local" params={filterParams} onApply={applyHabibi} />}
             <SaveSearchButton workspaceId={workspaceId} product="local" params={filterParams} sort={undefined} />
-            {canExport && !opportunity && <ExportButton workspaceId={workspaceId} kind="businesses" search={query} total={s.counts ? { value: s.counts.total.value, approximate: s.counts.total.kind !== "exact" } : null} label="Export" />}
+            {canExport && <ExportButton workspaceId={workspaceId} kind="businesses" search={query} total={s.counts ? { value: s.counts.total.value, approximate: s.counts.total.kind !== "exact" } : null} label="Export" />}
             <SortSelect product="local" value={undefined} onChange={() => undefined} />
           </>
         )
       }
-      resultsEnd={!embedded && !opportunity && <ColumnsMenu options={[
+      resultsEnd={opportunity ? <SortSelect product="local" value={undefined} onChange={() => undefined} /> : !embedded && <ColumnsMenu options={[
               { key: "status", label: "Status" },
               { key: "channels", label: "All channels on file" },
             ]} shown={shown} onChange={setShown} />}
@@ -382,7 +485,7 @@ export function LocalSearch({
                 refresh();
               }}
             />
-            {canExport && !opportunity && <ExportButton workspaceId={workspaceId} kind="businesses" refs={[...selected].map((id) => `local:${id}`)} search={query} total={s.counts ? { value: s.counts.total.value, approximate: s.counts.total.kind !== "exact" } : null} label={`Export ${selected.size}`} />}
+            {canExport && <ExportButton workspaceId={workspaceId} kind="businesses" refs={[...selected].map((id) => `local:${id}`)} search={query} total={s.counts ? { value: s.counts.total.value, approximate: s.counts.total.kind !== "exact" } : null} label={`Export ${selected.size}`} />}
           </BulkBar>
         ) : undefined
       }

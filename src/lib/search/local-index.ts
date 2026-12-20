@@ -63,10 +63,15 @@ export type IndexDoc = {
   flags: number;
   businessStatus: string;
   terms: string[];
+  /** Average rating (0–5) and review count as the source states them; null when not on file. */
+  rating?: number | null;
+  reviews?: number | null;
 };
 
 async function hashOf(d: IndexDoc): Promise<string> {
-  const body = JSON.stringify([d.name, d.emirateCode, d.placeId, d.primaryNodeId, [...d.nodeIds].sort(), d.flags, d.businessStatus, [...d.terms].sort()]);
+  // Rating and reviews join the hash only when on file, so earlier documents keep their hash.
+  const extra = d.rating != null || d.reviews != null ? [d.rating ?? null, d.reviews ?? null] : [];
+  const body = JSON.stringify([d.name, d.emirateCode, d.placeId, d.primaryNodeId, [...d.nodeIds].sort(), d.flags, d.businessStatus, [...d.terms].sort(), ...extra]);
   const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body)));
   return [...h.slice(0, 12)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -92,14 +97,14 @@ export async function upsertStatements(db: Db, d: IndexDoc, at: string): Promise
     db.prepare(OLD_NODES(changed)).bind(d.locationId, hash),
     db
       .prepare(
-        `INSERT INTO search_local (location_id, name, sort_key, emirate_code, place_id, primary_node_id, flags, business_status, index_hash, terms, nodes, visible, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+        `INSERT INTO search_local (location_id, name, sort_key, emirate_code, place_id, primary_node_id, flags, business_status, index_hash, terms, nodes, visible, updated_at, rating, reviews)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
          ON CONFLICT (location_id) DO UPDATE SET name = excluded.name, sort_key = excluded.sort_key, emirate_code = excluded.emirate_code, place_id = excluded.place_id,
-           primary_node_id = excluded.primary_node_id, flags = excluded.flags, business_status = excluded.business_status, index_hash = excluded.index_hash,
+           primary_node_id = excluded.primary_node_id, flags = excluded.flags, business_status = excluded.business_status, index_hash = excluded.index_hash, rating = excluded.rating, reviews = excluded.reviews,
            terms = excluded.terms, nodes = excluded.nodes, visible = 1, updated_at = excluded.updated_at
          WHERE search_local.index_hash <> excluded.index_hash OR search_local.visible = 0`,
       )
-      .bind(d.locationId, d.name, normalizeName(d.name) || d.name.toLowerCase(), d.emirateCode, d.placeId, d.primaryNodeId, d.flags, d.businessStatus, hash, terms, nodes, at),
+      .bind(d.locationId, d.name, normalizeName(d.name) || d.name.toLowerCase(), d.emirateCode, d.placeId, d.primaryNodeId, d.flags, d.businessStatus, hash, terms, nodes, at, d.rating ?? null, d.reviews ?? null),
     db.prepare("INSERT OR IGNORE INTO search_local_categories (node_id, sort_key, doc) SELECT j.value, s.sort_key, s.doc FROM search_local s, json_each(?) j WHERE s.location_id = ?").bind(nodes, d.locationId),
     db.prepare("INSERT OR IGNORE INTO search_local_words (term, sort_key, doc) SELECT j.value, s.sort_key, s.doc FROM search_local s, json_each(?) j WHERE s.location_id = ?").bind(terms, d.locationId),
   ];

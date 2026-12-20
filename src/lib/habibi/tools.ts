@@ -120,6 +120,8 @@ export function explain(product: Product, params: string, v: Vocabulary): { labe
   if (has.length) out.push({ label: "Must have", value: has.map((h) => FLAG_LABELS[h] ?? h).join(" and ") });
   const hasNot = list(p.get("has_not"));
   if (hasNot.length) out.push({ label: "Doesn't have", value: hasNot.map((h) => FLAG_LABELS[h] ?? h).join(", ") });
+  if (p.get("rating_min")) out.push({ label: "Rating", value: `${p.get("rating_min")}+ stars` });
+  if (p.get("reviews_min")) out.push({ label: "Reviews", value: `${Number(p.get("reviews_min")).toLocaleString("en-US")}+` });
   return out;
 }
 
@@ -133,7 +135,7 @@ function localQuery(p: URLSearchParams): LocalQuery {
   };
   const has = list(p.get("has")).filter((h) => h in LOCAL_FLAG_BITS);
   const hasNot = list(p.get("has_not")).filter((h) => h in LOCAL_FLAG_BITS && !has.includes(h));
-  return { text: p.get("q") || undefined, categories: io("category"), emirates: io("emirate"), places: io("area"), flags: has.length || hasNot.length ? { ...(has.length ? { all: has as never } : {}), ...(hasNot.length ? { none: hasNot as never } : {}) } : undefined };
+  return { text: p.get("q") || undefined, categories: io("category"), emirates: io("emirate"), places: io("area"), flags: has.length || hasNot.length ? { ...(has.length ? { all: has as never } : {}), ...(hasNot.length ? { none: hasNot as never } : {}) } : undefined, ...(p.get("rating_min") ? { ratingMin: Number(p.get("rating_min")) } : {}), ...(p.get("reviews_min") ? { reviewsMin: Number(p.get("reviews_min")) } : {}) };
 }
 
 type Dist = { total: Count; facets: Record<string, Row[]> };

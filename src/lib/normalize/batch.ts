@@ -390,7 +390,7 @@ function valueOf(d: LocationDraft, field: string): unknown {
   if (field.startsWith("social.")) return d.socials.filter((s) => s.network === field.slice(7)).map((s) => s.url);
   if (field.startsWith("external_id.")) return d.externalIds.find((e) => e.system === field.slice(12))?.value ?? null;
   if (field.startsWith("attribute.")) return d.attributes.find((a) => a.key === field.slice(10))?.value ?? null;
-  const key: Record<string, keyof LocationDraft> = { name: "name", emirate_code: "emirateCode", place_id: "placeId", website: "website", domain: "domain", hours: "hours", business_status: "businessStatus", address: "address" };
+  const key: Record<string, keyof LocationDraft> = { rating: "rating", reviews_count: "reviewsCount", name: "name", emirate_code: "emirateCode", place_id: "placeId", website: "website", domain: "domain", hours: "hours", business_status: "businessStatus", address: "address" };
   return key[field] ? d[key[field]] : null;
 }
 
@@ -412,7 +412,7 @@ async function locationWrites(local: Db, plans: Plan[], src: string, batch: Batc
     const own = p.mode === "own";
     if (own) {
       // Compact formats (storage plan D): see compact.ts.
-      rows.push([locId, p.orgId, staged.record_key, d.name, d.nameNormalized || d.name.toLowerCase(), d.emirateCode, d.placeId, d.address, d.street, d.lat, d.lng, d.businessStatus, d.description, d.website, d.domain, encodeHours(d.hours), encodeSocials(d.socials), p.recordHash, d.ruleVersion]);
+      rows.push([locId, p.orgId, staged.record_key, d.name, d.nameNormalized || d.name.toLowerCase(), d.emirateCode, d.placeId, d.address, d.street, d.lat, d.lng, d.businessStatus, d.description, d.website, d.domain, encodeHours(d.hours), encodeSocials(d.socials), p.recordHash, d.ruleVersion, d.rating, d.reviewsCount]);
       if (ctx.corrections.has(locId)) corrected.push(locId);
       // Children of a changed draft are replaced; new records have none, so nothing is deleted.
       if (p.existed) replaced.push(locId);
@@ -444,11 +444,11 @@ async function locationWrites(local: Db, plans: Plan[], src: string, batch: Batc
     out.push(
       local
         .prepare(
-          `INSERT INTO locations (id, organization_id, origin_source_id, origin_record_key, name, name_normalized, emirate_code, place_id, address, street, lat, lng, business_status, description, website, domain, hours, socials, record_hash, batch_id, rule_version, created_at, updated_at)
-           SELECT value->>0, value->>1, ?2, value->>2, value->>3, value->>4, value->>5, value->>6, value->>7, value->>8, value->>9, value->>10, value->>11, value->>12, value->>13, value->>14, value->>15, value->>16, value->>17, ?3, value->>18, ?4, ?4 FROM json_each(?1) WHERE true
+          `INSERT INTO locations (id, organization_id, origin_source_id, origin_record_key, name, name_normalized, emirate_code, place_id, address, street, lat, lng, business_status, description, website, domain, hours, socials, record_hash, batch_id, rule_version, rating, reviews_count, created_at, updated_at)
+           SELECT value->>0, value->>1, ?2, value->>2, value->>3, value->>4, value->>5, value->>6, value->>7, value->>8, value->>9, value->>10, value->>11, value->>12, value->>13, value->>14, value->>15, value->>16, value->>17, ?3, value->>18, value->>19, value->>20, ?4, ?4 FROM json_each(?1) WHERE true
            ON CONFLICT (origin_source_id, origin_record_key) DO UPDATE SET organization_id = COALESCE(excluded.organization_id, locations.organization_id), name = excluded.name, name_normalized = excluded.name_normalized, emirate_code = excluded.emirate_code, place_id = excluded.place_id,
              address = excluded.address, street = excluded.street, lat = excluded.lat, lng = excluded.lng, business_status = excluded.business_status, description = excluded.description, website = excluded.website, domain = excluded.domain,
-             hours = excluded.hours, socials = excluded.socials, record_hash = excluded.record_hash, batch_id = excluded.batch_id, rule_version = excluded.rule_version, version = locations.version + 1, updated_at = excluded.updated_at
+             hours = excluded.hours, socials = excluded.socials, rating = excluded.rating, reviews_count = excluded.reviews_count, record_hash = excluded.record_hash, batch_id = excluded.batch_id, rule_version = excluded.rule_version, version = locations.version + 1, updated_at = excluded.updated_at
            WHERE locations.publish_status = 'draft'`,
         )
         .bind(j(rows), src, batch.batch_id, at),

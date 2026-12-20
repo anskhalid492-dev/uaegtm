@@ -35,6 +35,8 @@ function answer(system: string, user: string): Record<string, unknown> | "garbag
     exclude: empty(),
     has: (prev.get("has") ?? "").split(",").filter(Boolean),
     has_not: (prev.get("has_not") ?? "").split(",").filter(Boolean),
+    rating_min: prev.get("rating_min") ? Number(prev.get("rating_min")) : (null as number | null),
+    reviews_min: prev.get("reviews_min") ? Number(prev.get("reviews_min")) : (null as number | null),
     employees_min: null,
     employees_max: null,
     founded_min: null,
@@ -87,7 +89,7 @@ function answer(system: string, user: string): Record<string, unknown> | "garbag
   if (/^(hi|hello|help)\b/.test(m)) return { ...out, action: "clarify", reply: "Who are you looking for? For example: CEOs in Dubai, or IT companies in Abu Dhabi." };
   if (/\bpeople\b|ceo|cfo|manager|director|founder|head of/.test(m)) out.product = "people";
   if (/compan/.test(m) && !/\bpeople\b|ceo|cfo|manager|director|founder|head of/.test(m)) out.product = "companies";
-  if (/restaurant|gym|salon|cafe|local business|without a website|no social media/.test(m)) out.product = "local";
+  if (/restaurant|gym|salon|cafe|local business|without a website|no social media|reviews|stars/.test(m)) out.product = "local";
   if (out.product !== state.product) {
     out.include = empty();
     out.exclude = empty();
@@ -118,6 +120,10 @@ function answer(system: string, user: string): Record<string, unknown> | "garbag
   if (/(without|no) (a )?website/.test(m)) out.has_not = [...new Set([...out.has_not, "website"])];
   if (/(without|no) social media/.test(m)) out.has_not = [...new Set([...out.has_not, "instagram", "facebook", "tiktok", "x", "linkedin", "youtube", "snapchat", "pinterest"])];
   if (/\bin (jumeirah|deira|al barsha)\b/.test(m)) out.unsupported.push("areas within an emirate");
+  const reviews = /(\d+)\+? reviews/.exec(m);
+  if (reviews) out.reviews_min = Number(reviews[1]);
+  const stars = /(\d(?:\.\d)?)\+? stars?/.exec(m);
+  if (stars) out.rating_min = Number(stars[1]);
   // Industries and categories: only values the prompt lists, matched by name.
   const industries = (/Allowed industry values \(copy exactly\): (.*)\./.exec(system)?.[1] ?? "").split(" | ").filter((x) => x && x !== "none available");
   for (const i of industries) if (m.includes(i)) out.include.industry = [...new Set([...out.include.industry, i])];

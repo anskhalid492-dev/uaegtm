@@ -284,3 +284,18 @@ describe("doesn't have (Opportunity Finder, local businesses only)", () => {
     expect(JSON.stringify(responseSchema())).toContain("has_not");
   });
 });
+
+describe("rating and reviews (local businesses only)", () => {
+  it("rounds down to the offered minimums; refused for people and companies", () => {
+    const local = validate(proposal({ product: "local", rating_min: 4.2, reviews_min: 50 }), vocab)!;
+    expect(new URLSearchParams(local.params).get("rating_min")).toBe("4");
+    expect(new URLSearchParams(local.params).get("reviews_min")).toBe("50");
+    expect(new URLSearchParams(validate(proposal({ product: "local", reviews_min: 200 }), vocab)!.params).get("reviews_min")).toBe("100");
+    const low = validate(proposal({ product: "local", reviews_min: 5 }), vocab)!;
+    expect(new URLSearchParams(low.params).get("reviews_min")).toBeNull();
+    expect(low.ignored.join(" ")).toMatch(/below 10/);
+    const people = validate(proposal({ product: "people", rating_min: 4 }), vocab)!;
+    expect(new URLSearchParams(people.params).get("rating_min")).toBeNull();
+    expect(currentParams("local", "rating_min=4&reviews_min=33")).toBe("rating_min=4");
+  });
+});

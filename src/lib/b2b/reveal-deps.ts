@@ -9,7 +9,7 @@ import { getEvSettings } from "@/lib/verification/settings";
 import { verifierFrom } from "@/lib/verification/service";
 import type { RevealDeps } from "./reveals";
 
-export type RevealEnv = PrivacyKeyEnv & { B2B_DB: Db; IDENTITY_DB?: Db; FILES: JournalStore; APP_ENV?: string; E2E_MODE?: string; PUBLIC_APP_URL?: string };
+export type RevealEnv = PrivacyKeyEnv & { B2B_DB: Db; LOCAL_DB?: Db; IDENTITY_DB?: Db; FILES: JournalStore; APP_ENV?: string; E2E_MODE?: string; PUBLIC_APP_URL?: string };
 
 /** The same, from a Worker env directly (queue consumer and cron run outside OpenNext). */
 export async function revealDepsFromEnv(core: Db, e: RevealEnv): Promise<RevealDeps> {
@@ -20,5 +20,5 @@ export async function revealDepsFromEnv(core: Db, e: RevealEnv): Promise<RevealD
   const ev = await getEvSettings(core);
   const fetcher = e2eLocal(e as never, e.PUBLIC_APP_URL ?? "") ? mockVerifyFetch : undefined;
   const verify = verifierFrom(core, pk.keys, ev, e, fetcher);
-  return { core, b2b: e.B2B_DB, identity: e.IDENTITY_DB, contactKeys: ck.keys, privacy: { core, keys: pk.keys, journal: e.FILES }, appEnv: e.APP_ENV, verify };
+  return { core, b2b: e.B2B_DB, local: e.LOCAL_DB, identity: e.IDENTITY_DB, contactKeys: ck.keys, privacy: { core, keys: pk.keys, journal: e.FILES }, appEnv: e.APP_ENV, verify };
 }

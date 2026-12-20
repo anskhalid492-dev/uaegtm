@@ -12,7 +12,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { act } from "@/components/app/act";
 import { CreditQuote, type CreditQuoteData } from "@/components/app/credit-quote";
-import { Button, Choice, ConfirmDialog, Field, Input, Notice, Select, useToast } from "@/components/ui";
+import { ChevronDown, Download } from "lucide-react";
+import { Button, Choice, ConfirmDialog, Field, Icon, Input, Notice, Select, useToast } from "@/components/ui";
+import { toolClass } from "@/components/search/toolbar";
 
 type Quote = CreditQuoteData;
 type Preview = { requested: number; included: number; excluded: number; quote: Quote; snapshot: string | null };
@@ -62,7 +64,10 @@ export function ExportButton({
   total,
   label = "Export",
   onDone,
+  toolbar = false,
 }: {
+  /** Styled as a search-toolbar control (same height as the search box). */
+  toolbar?: boolean;
   workspaceId: string;
   kind: Kind;
   listId?: string;
@@ -197,16 +202,32 @@ export function ExportButton({
   const allLabel = total ? `All ${total.approximate ? "about " : ""}${n(total.value)} matching records` : "All matching records";
   return (
     <>
-      <Button
-        size="sm"
-        variant="secondary"
-        onClick={() => {
-          setOpen(true);
-          setNonce((x) => x + 1);
-        }}
-      >
-        {label}
-      </Button>
+      {toolbar ? (
+        <button
+          type="button"
+          className={toolClass}
+          aria-haspopup="dialog"
+          onClick={() => {
+            setOpen(true);
+            setNonce((x) => x + 1);
+          }}
+        >
+          <Icon icon={Download} className="h-4 w-4 text-[#4a524e]" />
+          {label}
+          <Icon icon={ChevronDown} className="h-4 w-4 text-[#4a524e]" />
+        </button>
+      ) : (
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => {
+            setOpen(true);
+            setNonce((x) => x + 1);
+          }}
+        >
+          {label}
+        </Button>
+      )}
       <ConfirmDialog
         open={open}
         title="Export"

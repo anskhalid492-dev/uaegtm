@@ -41,6 +41,9 @@ export const LEAD_VIEWS = ["overdue", "today", "week"] as const;
 export type Task = (typeof TASKS)[number];
 
 export const MAX_MESSAGE = 500;
+/** The minimums the Local business search offers (same steps as its filter). */
+export const RATING_STEPS = [3, 3.5, 4, 4.5] as const;
+export const REVIEW_STEPS = [10, 50, 100, 500, 1000] as const;
 export const MAX_TURNS = 6;
 const MAX_VALUES = 12;
 
@@ -55,6 +58,9 @@ export type Proposal = {
   has: string[];
   /** Local businesses only (Opportunity Finder): details the business must NOT have on file. */
   has_not: string[];
+  /** Local businesses only: minimum average rating (0–5) and minimum number of reviews. */
+  rating_min: number | null;
+  reviews_min: number | null;
   employees_min: number | null;
   employees_max: number | null;
   founded_min: number | null;
@@ -89,6 +95,8 @@ export function responseSchema(): Record<string, unknown> {
       exclude: facetObj(),
       has: strArr({ type: "string", enum: ALL_FLAGS }),
       has_not: strArr({ type: "string", enum: [...LOCAL_FLAGS] }),
+      rating_min: { type: ["number", "null"] },
+      reviews_min: nullableInt,
       employees_min: nullableInt,
       employees_max: nullableInt,
       founded_min: nullableInt,
@@ -106,7 +114,7 @@ export function responseSchema(): Record<string, unknown> {
       follow_up: { type: "string" },
       lead_view: { type: "string", enum: ["", ...LEAD_VIEWS] },
     },
-    required: ["action", "product", "reply", "keywords", "include", "exclude", "has", "has_not", "employees_min", "employees_max", "founded_min", "founded_max", "unsupported", "task", "target", "new_name", "titles", "compare_include", "compare_employees_min", "compare_employees_max", "fields", "lead_status", "follow_up", "lead_view"],
+    required: ["action", "product", "reply", "keywords", "include", "exclude", "has", "has_not", "rating_min", "reviews_min", "employees_min", "employees_max", "founded_min", "founded_max", "unsupported", "task", "target", "new_name", "titles", "compare_include", "compare_employees_min", "compare_employees_max", "fields", "lead_status", "follow_up", "lead_view"],
     additionalProperties: false,
   };
 }
@@ -120,7 +128,7 @@ export function systemPrompt(v: Vocabulary): string {
     "Searches:",
     "- people: decision-makers. Filters: titles (job titles, ANY of up to 5 short phrases, e.g. ['cfo','chief financial officer']; use for specific roles like CFO or marketing director), keywords (name or job title, every word must match; prefer titles), seniority, function, emirate, industry (of their company), size (company size band), employees_min/max (their company's exact headcount), has.",
     "- companies: Filters: keywords (company name or domain), emirate (headquarters), industry, size, employees_min/max, founded_min/max (year), has.",
-    "- local: local businesses (shops, restaurants, gyms, clinics…). Filters: keywords (name or category), emirate, category, has, has_not (details the business must NOT have on file, e.g. 'restaurants without a website' = has_not ['website']; 'no social media' = has_not instagram, facebook, tiktok, x, linkedin, youtube, snapchat, pinterest). Areas within an emirate can't be set by you: put them in unsupported. has_not is for local only; leave it empty for people and companies.",
+    "- local: local businesses (shops, restaurants, gyms, clinics…). Filters: keywords (name or category), emirate, category, has, has_not (details the business must NOT have on file, e.g. 'restaurants without a website' = has_not ['website']; 'no social media' = has_not instagram, facebook, tiktok, x, linkedin, youtube, snapchat, pinterest). Areas within an emirate can't be set by you: put them in unsupported. has_not is for local only; leave it empty for people and companies. rating_min (minimum average rating, one of 3, 3.5, 4, 4.5) and reviews_min (minimum number of reviews, one of 10, 50, 100, 500, 1000: round a request down to the nearest, e.g. 'with 50 reviews' = 50, 'at least 200 reviews' = 100) are local only; otherwise null.",
     `Allowed seniority ids: ${ids(SENIORITY)}.`,
     `Allowed function ids: ${ids(FUNCTIONS)}.`,
     `Allowed emirate ids: ${ids(v.emirates)}. "UAE" or "the Emirates" means no emirate filter.`,
@@ -249,6 +257,17 @@ export function validate(raw: unknown, v: Vocabulary): Interpretation | null {
     else if (!missing.includes(h)) missing.push(h);
   }
   if (missing.length) params.set("has_not", missing.join(","));
+  // Rating and reviews (local only): the nearest offered step at or below what was asked.
+  const step = (v: unknown, steps: readonly number[], what: string) => {
+    if (v === null || v === undefined) return;
+    if (p !== "local") return void ignored.push(`${what} (local businesses only)`);
+    if (typeof v !== "number" || !Number.isFinite(v) || v < 0) return void ignored.push(what);
+    const s = [...steps].reverse().find((x) => x <= v);
+    if (s === undefined) return void ignored.push(`${what} below ${steps[0]}`);
+    params.set(what === "minimum rating" ? "rating_min" : "reviews_min", String(s));
+  };
+  step(raw.rating_min, RATING_STEPS, "minimum rating");
+  step(raw.reviews_min, REVIEW_STEPS, "minimum reviews");
 
   const range = (key: "employees" | "founded", lo: unknown, hi: unknown, limits: [number, number]) => {
     const ok = (x: unknown) => x === null || (typeof x === "number" && Number.isInteger(x) && x >= limits[0] && x <= limits[1]);
@@ -320,6 +339,10 @@ export function currentParams(product: Product | null, raw: string): string {
   const has = list(p.get("has")).filter((h) => PRODUCT_FLAGS[product].includes(h));
   if (has.length) out.set("has", has.join(","));
   if (product === "local") {
+    for (const [k, steps] of [["rating_min", RATING_STEPS], ["reviews_min", REVIEW_STEPS]] as const) {
+      const v = p.get(k);
+      if (v && (steps as readonly number[]).map(String).includes(v)) out.set(k, v);
+    }
     const hasNot = list(p.get("has_not")).filter((h) => (LOCAL_FLAGS as readonly string[]).includes(h) && !has.includes(h));
     if (hasNot.length) out.set("has_not", hasNot.join(","));
   }

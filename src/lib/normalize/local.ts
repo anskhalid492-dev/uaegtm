@@ -34,6 +34,9 @@ export type LocationDraft = {
   lat: number | null;
   lng: number | null;
   businessStatus: BusinessStatus;
+  /** Average rating 0–5 (one decimal) and number of reviews, as the source states them (C-09 cleared 2026-12-20). */
+  rating: number | null;
+  reviewsCount: number | null;
   description: string | null;
   website: string | null;
   domain: string | null;
@@ -280,8 +283,21 @@ export function normalizeLocal(fields: Record<string, unknown>, extra: Record<st
     from(`attribute.${key}`, header, "attribute");
   }
 
+  // Rating and review count: kept only when they are plain, plausible numbers (never guessed).
+  const num = (v: unknown) => (typeof v === "number" ? v : typeof v === "string" && /^\s*\d+(\.\d+)?\s*$/.test(v) ? Number(v) : null);
+  const r = num(fields["business.rating"]);
+  const rating = r !== null && r >= 0 && r <= 5 ? Math.round(r * 10) / 10 : null;
+  if (fields["business.rating"] != null && fields["business.rating"] !== "" && rating === null) problem("business.rating", "invalid_rating", "attribute");
+  else if (rating !== null) from("rating", "business.rating", "attribute");
+  const rc = num(fields["business.reviews_count"]);
+  const reviewsCount = rc !== null && Number.isInteger(rc) && rc >= 0 ? rc : null;
+  if (fields["business.reviews_count"] != null && fields["business.reviews_count"] !== "" && reviewsCount === null) problem("business.reviews_count", "invalid_reviews_count", "attribute");
+  else if (reviewsCount !== null) from("reviews_count", "business.reviews_count", "attribute");
+
   return {
     ruleVersion: RULESET_VERSION,
+    rating,
+    reviewsCount,
     name,
     nameNormalized: name ? normalizeName(companyMatchKey(name)) : "",
     emirateCode,

@@ -197,7 +197,7 @@ test("W4.3 Local business search: same workspace, no reveal, empty and filtered 
   const table = page.getByRole("table", { name: "Businesses matching the search" });
   // Area appears when the environment has reference areas.
   const headers = (await table.getByRole("columnheader").allTextContents()).map((h) => h.trim()).filter((h) => h !== "Area");
-  expect(headers).toEqual(["", "Business", "Category", "Emirate", "Website", "Email", "Phone", "Handles"]);
+  expect(headers).toEqual(["", "Business", "Category", "Emirate", "Website", "Email", "Phone", "Handles", "Rating", "Reviews"]);
   await expect(page.getByText("No businesses published yet")).toBeVisible();
   // No reveal anywhere on this page (the server has none for local businesses). Exports hold basic
   // business details only (C-91 A) and appear only while exports are switched on.
@@ -261,7 +261,7 @@ test("W4.4 Contact profile: contact details first, masked until revealed, compan
   }
 });
 
-test("W4.5 Company profile: summary figures, contact details first, about and lists aside, people, every size", async ({ page }) => {
+test("W4.5 Company profile: People layout, contact details first, about, key information and lists aside, people, every size", async ({ page }) => {
   test.setTimeout(150_000);
   await newCustomer(page, "w4.company@example.com", "Coco Company", "W4 Company Co");
   await page.setViewportSize(SIZES.desktop);
@@ -272,12 +272,13 @@ test("W4.5 Company profile: summary figures, contact details first, about and li
   await row.getByRole("link").first().click();
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
   const main = page.getByRole("main");
-  // Summary figures are real values or "Not reported", never placeholders.
-  for (const label of ["Employees", "People in UAEGTM", "Founded", "Headquarters"]) await expect(main.getByText(label, { exact: true }).first()).toBeVisible();
+  // People profile layout (founder, 2026-12-20): contact details first, then about and people; key information aside.
   const headings = await main.getByRole("heading", { level: 2 }).allTextContents();
   expect(headings.indexOf("Contact details")).toBeGreaterThanOrEqual(0);
-  expect(headings.indexOf("Contact details")).toBeLessThan(headings.findIndex((h) => h.startsWith("People (")));
-  expect(headings).toContain("About");
+  expect(headings.indexOf("Contact details")).toBeLessThan(headings.findIndex((h) => h.startsWith("People at ")));
+  expect(headings).toContain(`About ${name}`);
+  expect(headings).toContain("Key information");
+  await expect(main.getByText("In UAEGTM", { exact: true })).toBeVisible();
   const contact = page.locator("section", { has: page.getByRole("heading", { name: "Contact details" }) });
   await expect(contact).not.toContainText("Direct phone");
   expect(await page.content()).not.toMatch(/[A-Za-z0-9._%+-]@(?:mail\.)?co\d+\.example/);

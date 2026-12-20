@@ -18,8 +18,11 @@ import { previewEnvironment } from "./b2b-publish";
 import { flagsOf, removeStatements, termsOf, upsertStatements, versionBump } from "@/lib/search/local-index";
 
 export type Check = { key: string; label: string; ok: boolean; detail: string };
-/** C-09: Google Maps / Business Profile content may not be published until its licence is cleared. */
-export const GOOGLE_CONTENT_LICENCE_CLEARED = false;
+/**
+ * C-09: Google Maps / Business Profile content may not be published until its licence is cleared.
+ * Cleared by the founder on 2026-12-20 (C-93). Real data still waits for the legal review (L3).
+ */
+export const GOOGLE_CONTENT_LICENCE_CLEARED = true;
 const j = (v: unknown) => JSON.stringify(v);
 
 export async function publicationReadiness(deps: { core: Db; local: Db; identity: Db | null; appEnv?: string }, batchId: string): Promise<{ ok: boolean; preview: boolean; checks: Check[] }> {
@@ -76,14 +79,14 @@ export async function publishBatch(deps: { core: Db; local: Db; identity: Db; pr
   for (let after = ""; ; ) {
     const { results: locs } = await deps.local
       .prepare(
-        `SELECT l.id, l.name, l.name_normalized, l.emirate_code, l.place_id, l.business_status, l.website, l.origin_source_id, l.origin_record_key, l.duplicate_of, l.publish_status,
+        `SELECT l.id, l.name, l.name_normalized, l.rating, l.reviews_count, l.emirate_code, l.place_id, l.business_status, l.website, l.origin_source_id, l.origin_record_key, l.duplicate_of, l.publish_status,
                 (SELECT node_id FROM location_categories c WHERE c.location_id = l.id AND c.is_primary = 1) AS primary_node,
                 (SELECT json_group_array(node_id) FROM location_categories c WHERE c.location_id = l.id) AS nodes,
                 (SELECT json_group_array(DISTINCT COALESCE(json_extract(value, '$[0]'), json_extract(value, '$.n'))) FROM json_each(COALESCE(l.socials, '[]'))) AS networks
          FROM locations l WHERE l.batch_id = ? AND l.id > ? ORDER BY l.id LIMIT 200`,
       )
       .bind(batchId, after)
-      .all<{ id: string; name: string; name_normalized: string; emirate_code: string | null; place_id: string | null; business_status: string; website: string | null; origin_source_id: string; origin_record_key: string; duplicate_of: string | null; publish_status: string; primary_node: string | null; nodes: string; networks: string }>();
+      .all<{ id: string; name: string; name_normalized: string; rating: number | null; reviews_count: number | null; emirate_code: string | null; place_id: string | null; business_status: string; website: string | null; origin_source_id: string; origin_record_key: string; duplicate_of: string | null; publish_status: string; primary_node: string | null; nodes: string; networks: string }>();
     if (!locs.length) break;
     after = locs[locs.length - 1].id;
     // One batched suppression check per page (fails closed), plus contact presence from identity.
@@ -108,7 +111,7 @@ export async function publishBatch(deps: { core: Db; local: Db; identity: Db; pr
       stmts.push(
         ...(await upsertStatements(
           deps.local,
-          { locationId: l.id, name: l.name, emirateCode: l.emirate_code, placeId: l.place_id, primaryNodeId: l.primary_node, nodeIds: nodes, flags: flagsOf(present), businessStatus: l.business_status ?? "unknown", terms: termsOf(l.name) },
+          { locationId: l.id, name: l.name, emirateCode: l.emirate_code, placeId: l.place_id, primaryNodeId: l.primary_node, nodeIds: nodes, flags: flagsOf(present), businessStatus: l.business_status ?? "unknown", terms: termsOf(l.name), rating: l.rating, reviews: l.reviews_count },
           at,
         )),
         deps.local.prepare("UPDATE locations SET publish_status = 'published', version = version + 1, updated_at = ? WHERE id = ? AND publish_status = 'draft'").bind(at, l.id),

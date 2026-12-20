@@ -17,6 +17,9 @@ export type LocalQuery = {
   categories?: IncludeExclude;
   flags?: { all?: Flag[]; none?: Flag[] };
   status?: string[];
+  /** Minimum average rating (0–5) and minimum number of reviews; businesses without one are left out. */
+  ratingMin?: number;
+  reviewsMin?: number;
   /** Opaque cursor from the previous page. */
   cursor?: string;
   /** 1–100, default 25. */
@@ -24,7 +27,19 @@ export type LocalQuery = {
 };
 export type LocalFacet = "emirate" | "place" | "category" | "flags";
 
-export type LocalHit = { id: string; name: string; emirateCode: string | null; placeId: string | null; primaryNodeId: string | null; flags: Flag[]; businessStatus: string };
+export type LocalHit = {
+  id: string;
+  name: string;
+  emirateCode: string | null;
+  placeId: string | null;
+  primaryNodeId: string | null;
+  flags: Flag[];
+  businessStatus: string;
+  rating: number | null;
+  reviews: number | null;
+  /** The business's own website address (business information, not a personal contact detail). */
+  website: string | null;
+};
 
 export type LocalResult = {
   items: LocalHit[];

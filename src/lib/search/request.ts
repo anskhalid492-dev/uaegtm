@@ -38,7 +38,14 @@ export function parseQuery(v: unknown): LocalQuery {
     };
     flags = { all: check(f.all), none: check(f.none) };
   }
+  const min = (v: unknown, max: number, what: string) => {
+    if (v === undefined || v === null) return undefined;
+    if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > max) throw new InvalidQuery(`Invalid ${what}`);
+    return v;
+  };
   return {
+    ratingMin: min(o.ratingMin, 5, "minimum rating"),
+    reviewsMin: min(o.reviewsMin, 10_000_000, "minimum reviews"),
     text: (o.text as string | undefined)?.trim() || undefined,
     emirates: inOut(o.emirates, "emirates"),
     places: inOut(o.places, "areas"),

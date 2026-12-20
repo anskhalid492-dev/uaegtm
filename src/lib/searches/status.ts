@@ -44,7 +44,8 @@ export async function recordStatus(
   const ok = refs.filter((r) => available.has(r));
   if (!ok.length) return { ok: true, status: out };
 
-  const b2b = ok.filter((r) => r.startsWith("b2b:"));
+  // Records whose email / phone can be revealed: B2B people and companies, and local businesses.
+  const b2b = ok.filter((r) => r.startsWith("b2b:") || r.startsWith("local:"));
   const [{ results: inLists }, links] = await Promise.all([
     deps.core
       .prepare(
@@ -62,7 +63,7 @@ export async function recordStatus(
              JOIN contact_points c ON c.id = l.contact_point_id WHERE l.valid_to IS NULL AND c.value_enc <> '' ORDER BY l.owner_ref, l.role, c.id`, // same order as reveals' targets()
           )
           .bind(j(b2b))
-          .all<{ owner_ref: string; owner_type: "contact" | "company"; role: string; cp: string; kind: string }>()
+          .all<{ owner_ref: string; owner_type: "contact" | "company" | "location"; role: string; cp: string; kind: string }>()
       : null,
   ]);
   for (const r of ok) out[r].available = true;
@@ -81,11 +82,13 @@ export async function recordStatus(
     const byOwner = new Map<string, typeof links.results>();
     for (const l of links.results) byOwner.set(l.owner_ref, [...(byOwner.get(l.owner_ref) ?? []), l]);
     for (const ref of b2b) {
+      const local = ref.startsWith("local:");
       const type = ref.startsWith("b2b:ct_") ? "contact" : "company";
-      const mine = (byOwner.get(ref) ?? []).filter((l) => l.owner_type === type);
+      const mine = (byOwner.get(ref) ?? []).filter((l) => l.owner_type === (local ? "location" : type));
       const state = (field: "email" | "phone"): FieldState => {
-        // The first matching role in priority order is the value a reveal would show.
-        const row = ROLES[type][field].map((role) => mine.find((l) => l.role === role)).find(Boolean);
+        // The value a reveal would show: the first main email / phone of a business (same as
+        // reveals' targets()), or for B2B the first matching role in priority order.
+        const row = local ? mine.find((l) => l.role === "main" && l.kind === field) : ROLES[type][field].map((role) => mine.find((l) => l.role === role)).find(Boolean);
         if (!row) return "none";
         return unlocked.has(`${row.cp}|${row.kind}`) ? "unlocked" : "locked";
       };
