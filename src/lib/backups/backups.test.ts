@@ -334,6 +334,103 @@ describe("restore drill", () => {
     expect(v).toMatchObject({ passed: false, brokenReferences: 1, detail: { parent: { expected: 1, actual: 1 }, child: { expected: 2, actual: 2 } } });
   });
 
+  /** Wraps a test database: records each single-statement call and can fail chosen calls, as D1 would. */
+  function watched(inner: Db, fail?: (sql: string, call: number) => Error | undefined) {
+    const calls: Array<{ sql: string; changes: number }> = [];
+    let n = 0;
+    const unwrap = new WeakMap<object, ReturnType<Db["prepare"]>>();
+    const wrap = (st: ReturnType<Db["prepare"]>, sql: string): ReturnType<Db["prepare"]> => {
+      const w = {
+        bind: (...v: unknown[]) => wrap(st.bind(...v), sql),
+        first: <T,>() => st.first<T>(),
+        all: <T,>() => st.all<T>(),
+        run: async () => {
+          const err = fail?.(sql, n++);
+          if (err) throw err;
+          const r = await st.run();
+          calls.push({ sql, changes: r.meta.changes ?? 0 });
+          return r;
+        },
+      };
+      unwrap.set(w, st);
+      return w;
+    };
+    const db: Db = { prepare: (sql) => wrap(inner.prepare(sql), sql), batch: (sts) => inner.batch(sts.map((s) => unwrap.get(s) ?? s)) };
+    return { db, calls };
+  }
+
+  /** A drill database holding a restored copy with a self-referencing table, a composite-key WITHOUT ROWID child and a trigger. */
+  function restoredCopy(rows = 40) {
+    const drillDb = createTestDb("local");
+    drillDb.raw.exec("PRAGMA foreign_keys = OFF");
+    for (const { name } of drillDb.raw.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all() as Array<{ name: string }>) drillDb.raw.exec(`DROP TABLE "${name}"`);
+    drillDb.raw.exec(`PRAGMA foreign_keys = ON;
+      CREATE TABLE companies (id TEXT PRIMARY KEY, name TEXT NOT NULL, duplicate_of TEXT REFERENCES companies(id));
+      CREATE TABLE contacts (id TEXT PRIMARY KEY, company_id TEXT REFERENCES companies(id), duplicate_of TEXT REFERENCES contacts(id), bio TEXT);
+      CREATE TABLE history (contact_id TEXT NOT NULL REFERENCES contacts(id), seen_from TEXT NOT NULL, title TEXT, PRIMARY KEY (contact_id, seen_from)) WITHOUT ROWID;
+      CREATE TRIGGER keep_one BEFORE DELETE ON companies WHEN (SELECT count(*) FROM companies) = 1 BEGIN SELECT RAISE(ABORT, 'last_owner'); END;
+      CREATE VIEW v AS SELECT id FROM contacts;`);
+    const ins = (sql: string) => drillDb.raw.prepare(sql);
+    for (let i = 0; i < rows; i++) {
+      ins("INSERT INTO companies VALUES (?, ?, ?)").run(`co_${i}`, `Company ${i}`, i > 0 ? `co_${i - 1}` : null); // a chain
+      ins("INSERT INTO contacts VALUES (?, ?, ?, ?)").run(`ct_${i}`, `co_${i}`, i > 0 ? `ct_${i - 1}` : null, "x".repeat(200));
+      ins("INSERT INTO history VALUES (?, ?, ?)").run(`ct_${i}`, "2026-01-01", "a");
+      ins("INSERT INTO history VALUES (?, ?, ?)").run(`ct_${i}`, "2026-02-01", "b");
+    }
+    return drillDb;
+  }
+  const objectsIn = (d: { raw: import("node:sqlite").DatabaseSync }) =>
+    (d.raw.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'").get() as { n: number }).n;
+
+  it("empties a large restore in bounded chunks: self-references, composite keys and triggers", async () => {
+    const drillDb = restoredCopy(40);
+    const { db, calls } = watched(drillDb);
+    expect(await emptyDatabase(db, { chunkRows: 10 })).toBe(3);
+    expect(objectsIn(drillDb)).toBe(0);
+    // No single call changed more than one chunk of rows, and every table was dropped on its own.
+    expect(Math.max(...calls.map((c) => c.changes))).toBeLessThanOrEqual(10);
+    expect(calls.filter((c) => c.sql.startsWith("DELETE")).reduce((a, c) => a + c.changes, 0)).toBe(40 + 40 + 80);
+    expect(calls.filter((c) => c.sql.startsWith("DROP TABLE")).map((c) => c.sql)).toEqual(['DROP TABLE IF EXISTS "history"', 'DROP TABLE IF EXISTS "contacts"', 'DROP TABLE IF EXISTS "companies"']);
+  });
+
+  it("halves the chunk when D1 reports a time limit, and keeps going", async () => {
+    const drillDb = restoredCopy(40);
+    const { db, calls } = watched(drillDb, (sql) => {
+      const limit = Number(/LIMIT (\d+)/.exec(sql)?.[1] ?? 0);
+      return limit > 12 ? new Error("D1_ERROR: D1 DB exceeded its CPU time limit and was reset.") : undefined;
+    });
+    expect(await emptyDatabase(db, { chunkRows: 100 })).toBe(3);
+    expect(objectsIn(drillDb)).toBe(0);
+    expect(calls.every((c) => !/LIMIT (\d+)/.test(c.sql) || Number(/LIMIT (\d+)/.exec(c.sql)![1]) <= 12)).toBe(true);
+  });
+
+  it("an interrupted cleanup leaves a consistent database, and the retry resumes and finishes", async () => {
+    const drillDb = restoredCopy(40);
+    const reset = () => new Error("D1_ERROR: D1 DB storage operation exceeded timeout which caused object to be reset.");
+    // Fails after 12 calls, at the smallest chunk size, so the step itself fails (as on staging).
+    const first = watched(drillDb, (sql, call) => (call >= 12 ? reset() : undefined));
+    await expect(emptyDatabase(first.db, { chunkRows: 10 })).rejects.toThrow(/reset/);
+    expect(first.calls.length).toBe(12);
+    const left = (t: string) => (drillDb.raw.prepare(`SELECT count(*) AS n FROM sqlite_master WHERE name = ?`).get(t) as { n: number }).n;
+    expect(left("companies")).toBe(1); // partly done
+    expect(drillDb.raw.prepare("PRAGMA foreign_key_check").all()).toEqual([]); // nothing left pointing nowhere
+
+    const retry = watched(drillDb);
+    expect(await emptyDatabase(retry.db, { chunkRows: 10 })).toBeGreaterThan(0);
+    expect(objectsIn(drillDb)).toBe(0);
+    expect(await emptyDatabase(retry.db)).toBe(0); // and again: nothing to do
+  });
+
+  it("falls back to dropping the rest together for a reference cycle that can't be cleared", async () => {
+    const drillDb = createTestDb("local");
+    await emptyDatabase(drillDb);
+    drillDb.raw.exec(`CREATE TABLE a (id TEXT PRIMARY KEY, b_id TEXT NOT NULL REFERENCES b(id) DEFERRABLE INITIALLY DEFERRED);
+      CREATE TABLE b (id TEXT PRIMARY KEY, a_id TEXT NOT NULL REFERENCES a(id) DEFERRABLE INITIALLY DEFERRED);
+      BEGIN; INSERT INTO a VALUES ('a1', 'b1'); INSERT INTO b VALUES ('b1', 'a1'); COMMIT;`);
+    expect(await emptyDatabase(drillDb)).toBe(2);
+    expect(objectsIn(drillDb)).toBe(0);
+  });
+
   it("empties a drill database whose copied triggers would refuse the deletes, children before parents", async () => {
     const drillDb = createTestDb("local");
     await emptyDatabase(drillDb);

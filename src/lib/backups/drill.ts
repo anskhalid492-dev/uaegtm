@@ -55,53 +55,141 @@ export async function createDrill(core: Db, backupId: string, actor: { email: st
   return { ok: true, id };
 }
 
+/** Rows deleted per call when emptying the drill database; halved when D1 reports a time limit. */
+export const DRILL_CLEANUP_CHUNK_ROWS = 500;
+const MIN_CHUNK_ROWS = 10;
+/** D1's messages when one call ran too long (CPU or storage) and the database was reset (rolled back). */
+const D1_RESET = /exceeded its CPU time limit|storage operation exceeded timeout|was reset/i;
+
+const q = (n: string) => `"${n.replace(/"/g, '""')}"`;
+const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
 /**
- * Empties the RESTORE-DRILL database (never a live one: the workflow passes only cfg.drill.db, whose id
- * backupConfig() refuses to match any live database) so the import starts from nothing.
+ * Empties the restore-drill database before a restore. Only ever called with the drill database
+ * (`RESTORE_DRILL_DB`, which backupConfig() refuses if it equals any live database id); never with a
+ * live database. Nothing here changes how live databases behave: it only removes the *copies* of
+ * triggers, views and tables that an earlier drill restored into the drill database.
  *
- * A restored copy brings its own triggers along, including the protective ones (e.g. core's
- * `last_owner` rule). With foreign keys on, DROP TABLE first deletes the table's rows, and those
- * deletes cascade into child tables, where the copied triggers fire and abort the cleanup
- * (SQLITE_CONSTRAINT_TRIGGER, release audit 2026-12-21). So the copy's triggers and views are dropped
- * first, then its tables, in one batch. Live databases and their migrations are untouched.
+ * Incremental, so no single D1 call has to delete a whole large restore (a 43 MB B2B restore in one
+ * call exceeded D1's per-call CPU limit on staging, 2026-12-21):
+ *  1. drop the copied triggers and views (a restored core's `last_owner` trigger would otherwise
+ *     refuse the deletes), in one small call;
+ *  2. take tables children-first (a table that references another goes before it);
+ *  3. for each table, clear self/cyclic references that block deletes (nullable columns only, in
+ *     chunks), delete its rows in chunks of at most `chunkRows` (halved when D1 reports a time limit),
+ *     then drop the now-empty table in its own call.
+ * Every call commits on its own, so an interrupted cleanup leaves a consistent, smaller database and
+ * a retry simply continues. If references can't be cleared that way (a NOT NULL cycle), the tables
+ * still left are dropped together, as before.
+ * Returns the number of tables dropped.
  */
-export async function emptyDatabase(db: Db): Promise<number> {
+export async function emptyDatabase(db: Db, opts: { chunkRows?: number } = {}): Promise<number> {
   const list = async () =>
     (
       await db
-        .prepare("SELECT type, name FROM sqlite_master WHERE type IN ('trigger', 'view', 'table') AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'")
-        .all<{ type: "trigger" | "view" | "table"; name: string }>()
+        .prepare("SELECT type, name, sql FROM sqlite_master WHERE type IN ('trigger', 'view', 'table') AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'")
+        .all<{ type: "trigger" | "view" | "table"; name: string; sql: string | null }>()
     ).results;
   const objects = await list();
-  const q = (n: string) => `"${n.replace(/"/g, '""')}"`;
-  const of = (type: string) => objects.filter((o) => o.type === type).map((o) => o.name);
   if (objects.length === 0) return 0;
-  // Drop referencing tables before the tables they point to: with foreign keys on, dropping a child
-  // after its parent fails ("no such table"). Cycles (rare) fall back to the remaining order.
-  const remaining = new Set(of("table"));
+  const of = (type: string) => objects.filter((o) => o.type === type);
+
+  const ddl = [...of("trigger").map((o) => `DROP TRIGGER IF EXISTS ${q(o.name)}`), ...of("view").map((o) => `DROP VIEW IF EXISTS ${q(o.name)}`)];
+  if (ddl.length) await db.batch(ddl.map((sql) => db.prepare(sql)));
+
+  const tables = await childrenFirst(db, of("table").map((o) => o.name));
+  const withoutRowid = new Set(of("table").filter((o) => /\)\s*WITHOUT\s+ROWID\s*;?\s*$/i.test(o.sql ?? "")).map((o) => o.name));
+  let chunk = Math.max(MIN_CHUNK_ROWS, opts.chunkRows ?? DRILL_CLEANUP_CHUNK_ROWS);
+  for (let i = 0; i < tables.length; i++) {
+    const table = tables[i];
+    const later = tables.slice(i);
+    try {
+      chunk = await clearTable(db, table, later, withoutRowid, chunk);
+      await db.prepare(`DROP TABLE IF EXISTS ${q(table)}`).run();
+    } catch (e) {
+      if (!/FOREIGN KEY constraint failed/i.test(msg(e))) throw e; // time limits etc.: the retry resumes
+      // A reference cycle that can't be cleared row by row: drop the rest together (deferred checks).
+      await db.batch([db.prepare("PRAGMA defer_foreign_keys = true"), ...later.map((t) => db.prepare(`DROP TABLE IF EXISTS ${q(t)}`))]);
+      break;
+    }
+  }
+  const left = await list();
+  if (left.length) throw new Error(`The drill database still has ${left.length} object(s) after emptying.`);
+  return tables.length;
+}
+
+/** Referencing tables before the tables they point to. Cycles (rare) fall back to the remaining order. */
+async function childrenFirst(db: Db, names: string[]): Promise<string[]> {
+  const remaining = new Set(names);
   const parents = new Map<string, string[]>();
   for (const t of remaining) {
     const { results } = await db.prepare(`SELECT "table" AS parent FROM pragma_foreign_key_list(?)`).bind(t).all<{ parent: string }>();
     parents.set(t, results.map((r) => r.parent).filter((p) => p !== t));
   }
-  const tables: string[] = [];
+  const order: string[] = [];
   while (remaining.size) {
     const leaves = [...remaining].filter((t) => ![...remaining].some((o) => o !== t && parents.get(o)?.includes(t)));
-    const next = leaves.length ? leaves : [...remaining];
-    for (const t of next) {
-      tables.push(t);
+    for (const t of leaves.length ? leaves : [...remaining]) {
+      order.push(t);
       remaining.delete(t);
     }
   }
-  await db.batch([
-    db.prepare("PRAGMA defer_foreign_keys = true"),
-    ...of("trigger").map((n) => db.prepare(`DROP TRIGGER IF EXISTS ${q(n)}`)),
-    ...of("view").map((n) => db.prepare(`DROP VIEW IF EXISTS ${q(n)}`)),
-    ...tables.map((n) => db.prepare(`DROP TABLE IF EXISTS ${q(n)}`)),
-  ]);
-  const left = await list();
-  if (left.length) throw new Error(`The drill database still has ${left.length} object(s) after emptying.`);
-  return tables.length;
+  return order;
+}
+
+/** Runs `step(chunk)` until it changes no rows; halves the chunk when D1 reports a time limit. */
+async function inChunks(chunk: number, step: (n: number) => Promise<number>): Promise<number> {
+  for (;;) {
+    let changed: number;
+    try {
+      changed = await step(chunk);
+    } catch (e) {
+      if (D1_RESET.test(msg(e)) && chunk > MIN_CHUNK_ROWS) {
+        chunk = Math.max(MIN_CHUNK_ROWS, Math.floor(chunk / 2));
+        continue;
+      }
+      throw e;
+    }
+    if (changed === 0) return chunk;
+  }
+}
+
+async function clearTable(db: Db, table: string, later: string[], withoutRowid: Set<string>, chunk: number): Promise<number> {
+  const keyOf = async (t: string) => {
+    if (!withoutRowid.has(t)) return ["rowid"];
+    const { results } = await db.prepare("SELECT name FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk").bind(t).all<{ name: string }>();
+    return results.map((r) => q(r.name));
+  };
+  const pick = (cols: string[], t: string, where: string, n: number) =>
+    `${cols.length === 1 ? cols[0] : `(${cols.join(", ")})`} IN (SELECT ${cols.join(", ")} FROM ${q(t)}${where} LIMIT ${n})`;
+  const changes = (r: { meta: { changes?: number } }) => r.meta.changes ?? 0;
+
+  // References into this table from itself or a table not yet cleared (cycles): set nullable ones to
+  // NULL first, so deleting a row never orphans another. Children-first order leaves none otherwise.
+  for (const other of later) {
+    const { results: fks } = await db
+      .prepare(`SELECT id, "from" AS col FROM pragma_foreign_key_list(?) WHERE "table" = ?`)
+      .bind(other, table)
+      .all<{ id: number; col: string }>();
+    const singleColumn = fks.filter((f) => fks.filter((g) => g.id === f.id).length === 1);
+    if (!singleColumn.length) continue;
+    const { results: info } = await db.prepare("SELECT name, \"notnull\" AS nn FROM pragma_table_info(?)").bind(other).all<{ name: string; nn: number }>();
+    const cols = await keyOf(other);
+    for (const f of singleColumn) {
+      if (info.find((c) => c.name === f.col)?.nn) continue; // NOT NULL: handled by the cycle fallback
+      try {
+        chunk = await inChunks(chunk, async (n) =>
+          changes(await db.prepare(`UPDATE ${q(other)} SET ${q(f.col)} = NULL WHERE ${pick(cols, other, ` WHERE ${q(f.col)} IS NOT NULL`, n)}`).run()),
+        );
+      } catch (e) {
+        // The copy's own CHECK refuses NULL here: leave it; a blocked delete falls back to the cycle drop.
+        if (!/CHECK constraint failed/i.test(msg(e))) throw e;
+      }
+    }
+  }
+
+  const cols = await keyOf(table);
+  return inChunks(chunk, async (n) => changes(await db.prepare(`DELETE FROM ${q(table)} WHERE ${pick(cols, table, "", n)}`).run()));
 }
 
 /**
