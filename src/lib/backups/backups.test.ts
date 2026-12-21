@@ -203,14 +203,30 @@ describe("restore drill", () => {
     return id;
   }
 
-  /** Fake D1 import API that executes the uploaded SQL into the drill database. */
+  /**
+   * Fake D1 import API that executes the uploaded SQL into the drill database. Like Cloudflare, it
+   * keeps uploaded files per database + MD5: an init for a file it already holds returns no upload
+   * URL and starts the import itself (the response is the first poll).
+   */
   function fakeImportApi(drill: Db & { raw: import("node:sqlite").DatabaseSync }, uploads: Map<string, Uint8Array>) {
     let pending = "";
+    const calls = { init: 0, put: 0, ingest: 0, reused: 0 };
+    const stored = (db: string, md5: string) => uploads.get(`https://upload/${db}/${md5}`);
     const api: D1Api = {
       exportStep: async () => ({ status: "error" }),
-      importInit: async (_db, md5) => ({ uploadUrl: `https://upload/${md5}`, filename: `${md5}.sql` }),
-      importIngest: async (_db, md5) => {
-        pending = new TextDecoder().decode(uploads.get(`https://upload/${md5}`));
+      importInit: async (db, md5) => {
+        calls.init++;
+        const existing = stored(db, md5);
+        if (existing && createHash("md5").update(existing).digest("hex") === md5) {
+          calls.reused++;
+          pending = new TextDecoder().decode(existing);
+          return { kind: "already_uploaded", first: { status: "active", bookmark: "bm" } };
+        }
+        return { kind: "upload", uploadUrl: `https://upload/${db}/${md5}`, filename: `${md5}.sql` };
+      },
+      importIngest: async (db, md5) => {
+        calls.ingest++;
+        pending = new TextDecoder().decode(stored(db, md5));
         return { status: "active", bookmark: "bm" } satisfies ImportPoll;
       },
       importPoll: async () => {
@@ -219,11 +235,12 @@ describe("restore drill", () => {
       },
     };
     const fetchFn = (async (url: string, init: RequestInit) => {
+      calls.put++;
       const body = new Uint8Array(await new Response(init.body as ReadableStream).arrayBuffer());
       uploads.set(url, body);
       return new Response(null, { status: 200, headers: { etag: `"${createHash("md5").update(body).digest("hex")}"` } });
     }) as unknown as typeof fetch;
-    return { api, fetchFn };
+    return { api, fetchFn, calls };
   }
 
   const SQL = 'CREATE TABLE "people" (id INTEGER PRIMARY KEY, name TEXT);\nINSERT INTO "people" VALUES(1,\'Aji\');\nINSERT INTO "people" VALUES(2,\'دبي\');\n';
@@ -244,6 +261,53 @@ describe("restore drill", () => {
     expect(v).toEqual({ passed: true, detail: { people: { expected: 2, actual: 2 } }, brokenReferences: 0 });
     await finishDrill(core, d.id, v);
     expect((await listDrills(core))[0]).toMatchObject({ status: "passed" });
+  });
+
+  it("drills the same backup twice in a row: the first uploads, the second reuses Cloudflare's copy", async () => {
+    const bucket = memBucket();
+    const backupId = await succeededBackup(bucket, SQL, { people: 2 });
+    const drillDb = createTestDb("local");
+    const { api, fetchFn, calls } = fakeImportApi(drillDb, new Map());
+    const deps = { api, bucket, hasher: nodeHasher, fetchFn: workersLike(fetchFn) };
+
+    for (const round of [1, 2, 3]) {
+      const d = await createDrill(core, backupId, { email: "a@b.co" });
+      if (!d.ok) throw new Error();
+      await emptyDatabase(drillDb); // the previous round's restore is still there
+      await waitForImport(api, "drill-db", await startImport(deps, "drill-db", "b.sql"), { sleep: async () => undefined });
+      const v = await verifyCounts(drillDb, { people: 2 });
+      expect(v).toEqual({ passed: true, detail: { people: { expected: 2, actual: 2 } }, brokenReferences: 0 });
+      await finishDrill(core, d.id, v);
+      // Round 1 uploads and ingests; later rounds upload nothing and never call ingest.
+      expect(calls).toEqual({ init: round, put: 1, ingest: 1, reused: round - 1 });
+    }
+    expect((await listDrills(core)).map((x) => x.status)).toEqual(["passed", "passed", "passed"]);
+  });
+
+  it("uploads again when the backup's checksum differs from the file Cloudflare already holds", async () => {
+    const bucket = memBucket();
+    const uploads = new Map<string, Uint8Array>();
+    const drillDb = createTestDb("local");
+    const { api, fetchFn, calls } = fakeImportApi(drillDb, uploads);
+    const deps = { api, bucket, hasher: nodeHasher, fetchFn: workersLike(fetchFn) };
+    await succeededBackup(bucket, SQL, { people: 2 });
+    await emptyDatabase(drillDb);
+    await waitForImport(api, "drill-db", await startImport(deps, "drill-db", "b.sql"), { sleep: async () => undefined });
+    // A different backup (different MD5) never matches the stored copy, so it is uploaded.
+    bucket.objects.set("b.sql", enc.encode(SQL + "INSERT INTO \"people\" VALUES(3,'x');\n"));
+    await emptyDatabase(drillDb);
+    await waitForImport(api, "drill-db", await startImport(deps, "drill-db", "b.sql"), { sleep: async () => undefined });
+    expect(calls).toMatchObject({ put: 2, ingest: 2, reused: 0 });
+    expect((await verifyCounts(drillDb, { people: 3 })).passed).toBe(true);
+  });
+
+  it("still refuses a first-time upload whose returned checksum doesn't match the backup", async () => {
+    const bucket = memBucket();
+    await succeededBackup(bucket, SQL, { people: 2 });
+    const drillDb = createTestDb("local");
+    const { api } = fakeImportApi(drillDb, new Map());
+    const badPut = (async () => new Response(null, { status: 200, headers: { etag: '"0000"' } })) as unknown as typeof fetch;
+    await expect(startImport({ api, bucket, hasher: nodeHasher, fetchFn: workersLike(badPut) }, "drill-db", "b.sql")).rejects.toThrow(/checksum doesn't match/);
   });
 
   it("fails the drill when the restored data doesn't match the backup", async () => {

@@ -7,9 +7,19 @@
 export type ExportPoll = { status: "active" | "complete" | "error"; bookmark?: string; signedUrl?: string; error?: string };
 export type ImportPoll = { status: "active" | "complete" | "error"; bookmark?: string; error?: string; numQueries?: number };
 
+/**
+ * Result of `init`. Usually Cloudflare returns an upload URL. If it already holds a valid file with
+ * this MD5 for this database (e.g. the same backup drilled twice), it returns no upload URL and the
+ * init call itself has started the import: its response is the first poll (as wrangler does,
+ * workers-sdk packages/wrangler/src/d1/execute.ts, checked 2026-12-21). Anything else is an error.
+ */
+export type ImportInit =
+  | { kind: "upload"; uploadUrl: string; filename: string }
+  | { kind: "already_uploaded"; first: ImportPoll };
+
 export interface D1Api {
   exportStep(databaseId: string, bookmark?: string): Promise<ExportPoll>;
-  importInit(databaseId: string, md5: string): Promise<{ uploadUrl: string; filename: string }>;
+  importInit(databaseId: string, md5: string): Promise<ImportInit>;
   importIngest(databaseId: string, md5: string, filename: string): Promise<ImportPoll>;
   importPoll(databaseId: string, bookmark: string): Promise<ImportPoll>;
 }
@@ -39,9 +49,16 @@ export function cloudflareD1Api(accountId: string, token: string, fetchFn: typeo
       return { status: status(r.status), bookmark: r.at_bookmark, signedUrl: r.result?.signed_url, error: r.error };
     },
     async importInit(databaseId, md5) {
-      const r = await call<{ upload_url?: string; filename?: string }>(databaseId, "import", { action: "init", etag: md5 });
-      if (!r.upload_url || !r.filename) throw new Error("D1 import API: no upload URL returned.");
-      return { uploadUrl: r.upload_url, filename: r.filename };
+      const r = await call<Poll & { upload_url?: string; filename?: string }>(databaseId, "import", { action: "init", etag: md5 });
+      if (r.upload_url) {
+        if (!r.filename) throw new Error("D1 import API: an upload URL came without a file name.");
+        return { kind: "upload", uploadUrl: r.upload_url, filename: r.filename };
+      }
+      // No upload URL: only accept it when Cloudflare says the import of its existing copy has
+      // started (a progress bookmark) or finished. Never assume an existing file without that.
+      const first: ImportPoll = { status: status(r.status), bookmark: r.at_bookmark, error: r.error, numQueries: r.result?.num_queries };
+      if (r.status === "complete" || r.status === "error" || r.at_bookmark) return { kind: "already_uploaded", first };
+      throw new Error("D1 import API: no upload URL returned and no import started.");
     },
     async importIngest(databaseId, md5, filename) {
       const r = await call<Poll>(databaseId, "import", { action: "ingest", etag: md5, filename });

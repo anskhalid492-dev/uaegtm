@@ -104,7 +104,11 @@ export async function emptyDatabase(db: Db): Promise<number> {
   return tables.length;
 }
 
-/** Hashes the stored backup (MD5, required by the import API), uploads it, starts the import. */
+/**
+ * Hashes the stored backup (MD5, required by the import API), uploads it, starts the import.
+ * If Cloudflare already holds a valid file with exactly this MD5 for the drill database (the same
+ * backup drilled again), it skips the upload and has already started importing that copy.
+ */
 export async function startImport(
   deps: { api: D1Api; bucket: BackupBucket; hasher: HasherFactory; fetchFn: typeof fetch },
   drillDatabaseId: string,
@@ -121,7 +125,9 @@ export async function startImport(
   }
   const etag = await md5.hex();
 
-  const { uploadUrl, filename } = await deps.api.importInit(drillDatabaseId, etag);
+  const init = await deps.api.importInit(drillDatabaseId, etag);
+  if (init.kind === "already_uploaded") return init.first;
+  const { uploadUrl, filename } = init;
   const second = await deps.bucket.get(r2Key);
   if (!second) throw new Error("The backup file is missing from storage.");
   const { fetchFn } = deps; // see copyDump: never call as a method
