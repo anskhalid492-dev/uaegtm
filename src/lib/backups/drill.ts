@@ -55,14 +55,53 @@ export async function createDrill(core: Db, backupId: string, actor: { email: st
   return { ok: true, id };
 }
 
-/** Drops every user table so the import starts from an empty database. */
+/**
+ * Empties the RESTORE-DRILL database (never a live one: the workflow passes only cfg.drill.db, whose id
+ * backupConfig() refuses to match any live database) so the import starts from nothing.
+ *
+ * A restored copy brings its own triggers along, including the protective ones (e.g. core's
+ * `last_owner` rule). With foreign keys on, DROP TABLE first deletes the table's rows, and those
+ * deletes cascade into child tables, where the copied triggers fire and abort the cleanup
+ * (SQLITE_CONSTRAINT_TRIGGER, release audit 2026-12-21). So the copy's triggers and views are dropped
+ * first, then its tables, in one batch. Live databases and their migrations are untouched.
+ */
 export async function emptyDatabase(db: Db): Promise<number> {
-  const { results } = await db
-    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'")
-    .all<{ name: string }>();
-  if (results.length === 0) return 0;
-  await db.batch([db.prepare("PRAGMA defer_foreign_keys = true"), ...results.map((r) => db.prepare(`DROP TABLE IF EXISTS "${r.name.replace(/"/g, '""')}"`))]);
-  return results.length;
+  const list = async () =>
+    (
+      await db
+        .prepare("SELECT type, name FROM sqlite_master WHERE type IN ('trigger', 'view', 'table') AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'")
+        .all<{ type: "trigger" | "view" | "table"; name: string }>()
+    ).results;
+  const objects = await list();
+  const q = (n: string) => `"${n.replace(/"/g, '""')}"`;
+  const of = (type: string) => objects.filter((o) => o.type === type).map((o) => o.name);
+  if (objects.length === 0) return 0;
+  // Drop referencing tables before the tables they point to: with foreign keys on, dropping a child
+  // after its parent fails ("no such table"). Cycles (rare) fall back to the remaining order.
+  const remaining = new Set(of("table"));
+  const parents = new Map<string, string[]>();
+  for (const t of remaining) {
+    const { results } = await db.prepare(`SELECT "table" AS parent FROM pragma_foreign_key_list(?)`).bind(t).all<{ parent: string }>();
+    parents.set(t, results.map((r) => r.parent).filter((p) => p !== t));
+  }
+  const tables: string[] = [];
+  while (remaining.size) {
+    const leaves = [...remaining].filter((t) => ![...remaining].some((o) => o !== t && parents.get(o)?.includes(t)));
+    const next = leaves.length ? leaves : [...remaining];
+    for (const t of next) {
+      tables.push(t);
+      remaining.delete(t);
+    }
+  }
+  await db.batch([
+    db.prepare("PRAGMA defer_foreign_keys = true"),
+    ...of("trigger").map((n) => db.prepare(`DROP TRIGGER IF EXISTS ${q(n)}`)),
+    ...of("view").map((n) => db.prepare(`DROP VIEW IF EXISTS ${q(n)}`)),
+    ...tables.map((n) => db.prepare(`DROP TABLE IF EXISTS ${q(n)}`)),
+  ]);
+  const left = await list();
+  if (left.length) throw new Error(`The drill database still has ${left.length} object(s) after emptying.`);
+  return tables.length;
 }
 
 /** Hashes the stored backup (MD5, required by the import API), uploads it, starts the import. */
@@ -107,8 +146,11 @@ export async function waitForImport(api: D1Api, drillDatabaseId: string, first: 
   return r;
 }
 
-/** Compares the drill database's row counts with the backup's own counts. */
-export async function verifyCounts(db: Db, expected: Record<string, number>): Promise<{ passed: boolean; detail: DrillDetail }> {
+/**
+ * Compares the drill database's row counts with the backup's own counts, and checks that every
+ * restored reference still points at a row (PRAGMA foreign_key_check). Both must hold to pass.
+ */
+export async function verifyCounts(db: Db, expected: Record<string, number>): Promise<{ passed: boolean; detail: DrillDetail; brokenReferences: number }> {
   const detail: DrillDetail = {};
   let passed = true;
   for (const [table, n] of Object.entries(expected)) {
@@ -122,7 +164,9 @@ export async function verifyCounts(db: Db, expected: Record<string, number>): Pr
     detail[table] = { expected: n, actual };
     if (actual !== n) passed = false;
   }
-  return { passed, detail };
+  const brokenReferences = (await db.prepare("PRAGMA foreign_key_check").all()).results.length;
+  if (brokenReferences > 0) passed = false;
+  return { passed, detail, brokenReferences };
 }
 
 export async function finishDrill(core: Db, id: string, r: { passed: boolean; detail?: DrillDetail; error?: string }) {

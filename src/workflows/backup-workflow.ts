@@ -89,7 +89,12 @@ export class BackupWorkflow extends WorkflowEntrypoint<Env, BackupParams> {
       });
       await step.do("verify", async () => {
         const r = await verifyCounts(drill.db, backup.tables);
-        await finishDrill(env.DB, p.drillId, { passed: r.passed, detail: r.detail, error: r.passed ? undefined : "Row counts after the restore don't match the backup." });
+        const error = r.passed
+          ? undefined
+          : r.brokenReferences > 0
+            ? `${r.brokenReferences} restored row(s) point at rows that don't exist (foreign key check).`
+            : "Row counts after the restore don't match the backup.";
+        await finishDrill(env.DB, p.drillId, { passed: r.passed, detail: r.detail, error });
         return r.passed;
       });
     } catch (e) {

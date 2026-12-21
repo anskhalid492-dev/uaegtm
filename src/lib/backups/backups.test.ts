@@ -241,7 +241,7 @@ describe("restore drill", () => {
     const first = await startImport({ api, bucket, hasher: nodeHasher, fetchFn: workersLike(fetchFn) }, "drill-db", "b.sql");
     await waitForImport(api, "drill-db", first, { sleep: async () => undefined });
     const v = await verifyCounts(drillDb, { people: 2 });
-    expect(v).toEqual({ passed: true, detail: { people: { expected: 2, actual: 2 } } });
+    expect(v).toEqual({ passed: true, detail: { people: { expected: 2, actual: 2 } }, brokenReferences: 0 });
     await finishDrill(core, d.id, v);
     expect((await listDrills(core))[0]).toMatchObject({ status: "passed" });
   });
@@ -260,6 +260,26 @@ describe("restore drill", () => {
     expect(v.detail).toEqual({ people: { expected: 3, actual: 2 }, missing_table: { expected: 1, actual: null } });
     await finishDrill(core, d.id, { ...v, error: "Row counts after the restore don't match the backup." });
     expect(await backupNotificationSource(core).list()).toMatchObject([{ title: "Restore drill failed" }]);
+  });
+
+  it("fails the drill when restored rows point at rows that don't exist, even with matching counts", async () => {
+    const drillDb = createTestDb("local");
+    await emptyDatabase(drillDb);
+    drillDb.raw.exec("PRAGMA foreign_keys = OFF; CREATE TABLE parent (id TEXT PRIMARY KEY); CREATE TABLE child (id TEXT PRIMARY KEY, parent_id TEXT REFERENCES parent (id)); INSERT INTO parent VALUES ('p1'); INSERT INTO child VALUES ('c1', 'p1'), ('c2', 'gone');");
+    const v = await verifyCounts(drillDb, { parent: 1, child: 2 });
+    expect(v).toMatchObject({ passed: false, brokenReferences: 1, detail: { parent: { expected: 1, actual: 1 }, child: { expected: 2, actual: 2 } } });
+  });
+
+  it("empties a drill database whose copied triggers would refuse the deletes, children before parents", async () => {
+    const drillDb = createTestDb("local");
+    await emptyDatabase(drillDb);
+    drillDb.raw.exec(`CREATE TABLE owners (id TEXT PRIMARY KEY);
+      CREATE TABLE members (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES owners (id) ON DELETE CASCADE);
+      CREATE TRIGGER keep_last BEFORE DELETE ON members BEGIN SELECT RAISE(ABORT, 'last_owner'); END;
+      CREATE VIEW member_view AS SELECT * FROM members;
+      INSERT INTO owners VALUES ('o1'); INSERT INTO members VALUES ('m1', 'o1');`);
+    expect(await emptyDatabase(drillDb)).toBe(2);
+    expect(drillDb.raw.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'").get()).toEqual({ n: 0 });
   });
 
   it("can't drill a failed or missing backup", async () => {
