@@ -2,8 +2,10 @@
 //
 // On staging, emptying the drill database after a 43 MB B2B restore in one call exceeded D1's per-call
 // CPU limit ("D1 DB exceeded its CPU time limit and was reset") on every retry. emptyDatabase() now
-// works incrementally: triggers/views first, then each table's rows in bounded chunks (one call each),
-// then each table dropped on its own, children first. This test restores a synthetic B2B-shaped
+// works incrementally and paced: triggers/views first, then each table's rows in size-bounded chunks (one
+// call each) within a per-10 s budget, backing off on "overloaded", then each table dropped on its own.
+// The local engine has neither of D1's limits, so this proves the bounds, pacing and resume behaviour on
+// the real engine and schema, not Cloudflare's thresholds (which only staging can show). This test restores a synthetic B2B-shaped
 // database of about 43 MB (B2B migrations, synthetic example values only, self-references included),
 // checks no cleanup call touches more than one chunk of rows, interrupts a cleanup part-way and checks
 // the retry resumes, then restores local and core (twice) into the cleared database, verifying each.
@@ -14,7 +16,7 @@ import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { getPlatformProxy } from "wrangler";
 import type { Db } from "@/lib/db/types";
-import { DRILL_CLEANUP_CHUNK_ROWS, emptyDatabase, verifyCounts } from "./drill";
+import { CLEANUP_LIMITS, DRILL_CLEANUP_CHUNK_ROWS, emptyDatabase, emptyDrillDatabase, verifyCounts } from "./drill";
 
 const ROOT = resolve(__dirname, "../../..");
 const env = { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" };
@@ -37,7 +39,7 @@ const fixture = (db: string) => readFileSync(join(ROOT, "src/lib/backups/fixture
 const countsIn = (sql: string) => JSON.parse(sql.slice(sql.lastIndexOf("-- counts ") + 10).trim()) as Record<string, number>;
 
 /** Records each single-statement call (rows changed) and can fail a chosen call, as an interrupted step would. */
-function watched(inner: Db, failAt?: number) {
+function watched(inner: Db, failAt?: number, refuse?: (sql: string) => boolean) {
   const calls: Array<{ sql: string; changes: number }> = [];
   const unwrap = new WeakMap<object, ReturnType<Db["prepare"]>>();
   const wrap = (st: ReturnType<Db["prepare"]>, sql: string): ReturnType<Db["prepare"]> => {
@@ -47,6 +49,7 @@ function watched(inner: Db, failAt?: number) {
       all: <T,>() => st.all<T>(),
       run: async () => {
         if (failAt !== undefined && calls.length >= failAt) throw new Error("Network connection lost.");
+        if (refuse?.(sql)) throw new Error("D1_ERROR: D1 DB is overloaded. Too many resources consumed within a 10 second window.");
         const r = await st.run();
         calls.push({ sql, changes: r.meta.changes ?? 0 });
         return r;
@@ -98,10 +101,20 @@ describe("restore drill cleanup of a large restore (real D1)", () => {
     const b2b = await verifyCounts(db, tableRows);
     expect(b2b).toMatchObject({ passed: true, brokenReferences: 0 });
 
-    // An interrupted cleanup (the step fails part-way): what's left is consistent and smaller.
-    const first = watched(db, 20);
-    await expect(emptyDatabase(first.db)).rejects.toThrow(/Network connection lost/);
-    expect(Math.max(...first.calls.map((c) => c.changes))).toBeLessThanOrEqual(DRILL_CLEANUP_CHUNK_ROWS);
+    // Real average stored size of a contact row: what a size-aware chunk must respect.
+    const contactBytes = (await db.prepare("SELECT avg(length(id) + length(full_name) + length(title) + length(city) + 200) AS b FROM contacts").first<{ b: number }>())!.b;
+    let clockNow = 1_000_000;
+    const clock = { now: () => clockNow, sleep: async (ms: number) => void (clockNow += ms) };
+
+    // An interrupted cleanup (the step fails part-way), after D1 said "overloaded" twice on contacts.
+    let refusals = 0;
+    const first = watched(db, 100, (sql) => sql.startsWith('DELETE FROM "contacts"') && refusals++ < 2);
+    await expect(emptyDrillDatabase(first.db, clock)).rejects.toThrow(/Network connection lost/);
+    const contactLimits = first.calls.filter((c) => c.sql.startsWith('DELETE FROM "contacts"')).map((c) => Number(/LIMIT (\d+)/.exec(c.sql)![1]));
+    expect(contactLimits.length).toBeGreaterThan(0);
+    // Size-aware: a contacts chunk holds far fewer than the 500-row cap, and stays within the byte budget.
+    expect(Math.max(...contactLimits)).toBeLessThan(DRILL_CLEANUP_CHUNK_ROWS);
+    expect(Math.max(...contactLimits) * contactBytes).toBeLessThanOrEqual(CLEANUP_LIMITS.chunkBytes);
     expect((await db.prepare("PRAGMA foreign_key_check").all()).results).toEqual([]);
     let rowsLeft = 0;
     for (const t of Object.keys(tableRows)) {
@@ -111,13 +124,16 @@ describe("restore drill cleanup of a large restore (real D1)", () => {
     expect(rowsLeft).toBeGreaterThan(0);
     expect(rowsLeft).toBeLessThan(18000); // partly cleared, and those deletions stayed done
 
-    // The retry resumes and finishes, again one bounded chunk per call, each table dropped on its own.
+    // The retry resumes and finishes; the cleanup reports what it did, overloads included.
     const retry = watched(db);
-    expect(await emptyDatabase(retry.db)).toBeGreaterThan(0);
-    expect(Math.max(...retry.calls.map((c) => c.changes))).toBeLessThanOrEqual(DRILL_CLEANUP_CHUNK_ROWS);
-    expect(retry.calls.filter((c) => c.sql.startsWith("DROP TABLE")).every((c) => c.changes <= DRILL_CLEANUP_CHUNK_ROWS)).toBe(true);
+    const stats = await emptyDrillDatabase(retry.db, clock);
+    expect(stats.tables).toBeGreaterThan(0);
+    expect(stats.rows).toBe(rowsLeft);
+    expect(stats.overloads).toBe(0);
+    expect(stats.waitedMs).toBeGreaterThan(0); // ~86 MB estimated over an 8 MB per 10 s budget: it paused
     const objects = async () => (await db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type IN ('table','trigger','view') AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'").first<{ n: number }>())!.n;
     expect(await objects()).toBe(0);
+    expect(refusals).toBeGreaterThanOrEqual(2);
 
     // Next drill: LOCAL (production's schema + rows in every table) into the cleared database.
     const local = fixture("local");
@@ -128,12 +144,12 @@ describe("restore drill cleanup of a large restore (real D1)", () => {
     const coreRows = fixture("core");
     const coreCounts = Object.fromEntries(Object.entries(countsIn(coreRows)).filter(([t]) => t !== "privacy_guard"));
     for (let run = 1; run <= 2; run++) {
-      expect(await emptyDatabase(db)).toBeGreaterThan(0);
+      expect(await emptyDatabase(db, clock)).toBeGreaterThan(0);
       expect(await objects()).toBe(0);
       restore("core", "0012", coreRows);
       expect(await verifyCounts(db, coreCounts)).toMatchObject({ passed: true, brokenReferences: 0 });
     }
-    expect(await emptyDatabase(db)).toBeGreaterThan(0);
-    expect(await emptyDatabase(db)).toBe(0);
+    expect(await emptyDatabase(db, clock)).toBeGreaterThan(0);
+    expect(await emptyDatabase(db, clock)).toBe(0);
   }, 600_000);
 });

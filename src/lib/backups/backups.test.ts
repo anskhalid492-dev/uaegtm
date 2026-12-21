@@ -7,7 +7,7 @@ import { withSecurityHeaders } from "../security-headers";
 import { applyRetention, backupKey, copyDump, createRun, exportDatabase, failureEmail, getRun, listRuns, markFailed, markSucceeded, recentFailures, type BackupBucket, type HasherFactory } from "./backup";
 import { backupConfig, databaseIds } from "./config";
 import type { D1Api, ExportPoll, ImportPoll } from "./d1-api";
-import { createDrill, emptyDatabase, finishDrill, listDrills, startImport, verifyCounts, waitForImport } from "./drill";
+import { createDrill, emptyDatabase, emptyDrillDatabase, finishDrill, listDrills, startImport, verifyCounts, waitForImport } from "./drill";
 import { InsertCounter } from "./dump";
 import { backupNotificationSource } from "./notifications";
 import { getBackupSettings, saveBackupSettings, validateBackupSettings } from "./settings";
@@ -382,52 +382,102 @@ describe("restore drill", () => {
   const objectsIn = (d: { raw: import("node:sqlite").DatabaseSync }) =>
     (d.raw.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'").get() as { n: number }).n;
 
-  it("empties a large restore in bounded chunks: self-references, composite keys and triggers", async () => {
+  /** A simulated clock: sleeping advances it instantly, and every sleep is recorded. */
+  function fakeTime() {
+    let t = 1_000_000;
+    const sleeps: number[] = [];
+    return { now: () => t, sleep: async (ms: number) => void (sleeps.push(ms), (t += ms)), sleeps };
+  }
+  const limitOf = (sql: string) => Number(/LIMIT (\d+)/.exec(sql)?.[1] ?? 0);
+  const overloaded = () => new Error("D1_ERROR: D1 DB is overloaded. Too many resources consumed within a 10 second window.");
+
+  it("sizes chunks by row size: large rows go in smaller chunks; self-references, composite keys and triggers", async () => {
     const drillDb = restoredCopy(40);
     const { db, calls } = watched(drillDb);
-    expect(await emptyDatabase(db, { chunkRows: 10 })).toBe(3);
+    const clock = fakeTime();
+    const stats = await emptyDrillDatabase(db, { chunkBytes: 8_000, ...clock });
+    expect(stats).toMatchObject({ tables: 3, rows: 160, overloads: 0 });
     expect(objectsIn(drillDb)).toBe(0);
-    // No single call changed more than one chunk of rows, and every table was dropped on its own.
-    expect(Math.max(...calls.map((c) => c.changes))).toBeLessThanOrEqual(10);
-    expect(calls.filter((c) => c.sql.startsWith("DELETE")).reduce((a, c) => a + c.changes, 0)).toBe(40 + 40 + 80);
+    const deletes = (t: string) => calls.filter((c) => c.sql.startsWith(`DELETE FROM "${t}"`)).map((c) => limitOf(c.sql));
+    // contacts rows (~220 bytes) get far fewer per call than companies rows (~20 bytes).
+    expect(Math.max(...deletes("contacts"))).toBeLessThan(Math.max(...deletes("companies")) / 3);
     expect(calls.filter((c) => c.sql.startsWith("DROP TABLE")).map((c) => c.sql)).toEqual(['DROP TABLE IF EXISTS "history"', 'DROP TABLE IF EXISTS "contacts"', 'DROP TABLE IF EXISTS "companies"']);
   });
 
-  it("halves the chunk when D1 reports a time limit, and keeps going", async () => {
+  it("paces calls so a rolling 10 s window never takes more than its budget", async () => {
     const drillDb = restoredCopy(40);
-    const { db, calls } = watched(drillDb, (sql) => {
-      const limit = Number(/LIMIT (\d+)/.exec(sql)?.[1] ?? 0);
-      return limit > 12 ? new Error("D1_ERROR: D1 DB exceeded its CPU time limit and was reset.") : undefined;
-    });
-    expect(await emptyDatabase(db, { chunkRows: 100 })).toBe(3);
+    const clock = fakeTime();
+    const at: number[] = [];
+    const { db } = watched(drillDb, (sql) => void (sql.startsWith("DELETE") && at.push(clock.now())));
+    // Budget for about two chunks per window.
+    const stats = await emptyDrillDatabase(db, { chunkBytes: 2_000, windowBytes: 4_000, ...clock });
     expect(objectsIn(drillDb)).toBe(0);
-    expect(calls.every((c) => !/LIMIT (\d+)/.test(c.sql) || Number(/LIMIT (\d+)/.exec(c.sql)![1]) <= 12)).toBe(true);
+    expect(stats.waitedMs).toBeGreaterThan(0);
+    expect(clock.sleeps.every((ms) => ms > 0)).toBe(true);
+    const busiest = Math.max(...at.map((t) => at.filter((u) => u > t - 10_000 && u <= t).length));
+    expect(busiest).toBeLessThanOrEqual(3); // unpaced, all ~30 deletes would land at once
+  });
+
+  it("on 'overloaded' waits out the window, halves the chunk, and finishes", async () => {
+    const drillDb = restoredCopy(40);
+    const clock = fakeTime();
+    let refused = 0;
+    const tried: number[] = [];
+    const { db } = watched(drillDb, (sql) => {
+      if (!sql.startsWith('DELETE FROM "history"')) return undefined;
+      tried.push(limitOf(sql));
+      return refused < 3 ? (refused++, overloaded()) : undefined;
+    });
+    const stats = await emptyDrillDatabase(db, { chunkBytes: 20_000, ...clock });
+    expect(stats.overloads).toBe(3);
+    expect(objectsIn(drillDb)).toBe(0);
+    expect(clock.sleeps.filter((ms) => ms >= 11_000)).toHaveLength(3); // a full window after each
+    // Each refusal halves the chunk (bounded below by the minimum chunk size).
+    expect(tried[1]).toBeLessThan(tried[0]);
+    expect(tried[3]).toBeLessThanOrEqual(tried[2]);
+    expect(drillDb.raw.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+  });
+
+  it("treats a per-call time limit the same way", async () => {
+    const drillDb = restoredCopy(10);
+    const clock = fakeTime();
+    let refused = 0;
+    const { db } = watched(drillDb, (sql) => (sql.startsWith("DELETE") && refused++ === 0 ? new Error("D1_ERROR: D1 DB exceeded its CPU time limit and was reset.") : undefined));
+    expect(await emptyDrillDatabase(db, clock)).toMatchObject({ tables: 3, overloads: 1 });
+  });
+
+  it("gives up after a bounded number of overloads, never retrying without a full wait", async () => {
+    const drillDb = restoredCopy(10);
+    const clock = fakeTime();
+    const { db } = watched(drillDb, (sql) => (sql.startsWith("DELETE") ? overloaded() : undefined));
+    await expect(emptyDrillDatabase(db, { maxOverloads: 4, ...clock })).rejects.toThrow(/overloaded/);
+    expect(clock.sleeps.filter((ms) => ms >= 11_000)).toHaveLength(4);
+    expect(drillDb.raw.prepare("PRAGMA foreign_key_check").all()).toEqual([]); // nothing half-done
   });
 
   it("an interrupted cleanup leaves a consistent database, and the retry resumes and finishes", async () => {
     const drillDb = restoredCopy(40);
-    const reset = () => new Error("D1_ERROR: D1 DB storage operation exceeded timeout which caused object to be reset.");
-    // Fails after 12 calls, at the smallest chunk size, so the step itself fails (as on staging).
-    const first = watched(drillDb, (sql, call) => (call >= 12 ? reset() : undefined));
-    await expect(emptyDatabase(first.db, { chunkRows: 10 })).rejects.toThrow(/reset/);
-    expect(first.calls.length).toBe(12);
+    const clock = fakeTime();
+    // Interrupted after 12 calls (a lost connection, or the step's own time running out).
+    const first = watched(drillDb, (_sql, call) => (call >= 12 ? new Error("Network connection lost.") : undefined));
+    await expect(emptyDrillDatabase(first.db, { chunkBytes: 4_000, ...clock })).rejects.toThrow(/connection lost/);
     const left = (t: string) => (drillDb.raw.prepare(`SELECT count(*) AS n FROM sqlite_master WHERE name = ?`).get(t) as { n: number }).n;
     expect(left("companies")).toBe(1); // partly done
     expect(drillDb.raw.prepare("PRAGMA foreign_key_check").all()).toEqual([]); // nothing left pointing nowhere
 
     const retry = watched(drillDb);
-    expect(await emptyDatabase(retry.db, { chunkRows: 10 })).toBeGreaterThan(0);
+    expect((await emptyDrillDatabase(retry.db, clock)).tables).toBeGreaterThan(0);
     expect(objectsIn(drillDb)).toBe(0);
-    expect(await emptyDatabase(retry.db)).toBe(0); // and again: nothing to do
+    expect(await emptyDatabase(retry.db, clock)).toBe(0); // and again: nothing to do
   });
 
   it("falls back to dropping the rest together for a reference cycle that can't be cleared", async () => {
     const drillDb = createTestDb("local");
-    await emptyDatabase(drillDb);
+    await emptyDatabase(drillDb, fakeTime());
     drillDb.raw.exec(`CREATE TABLE a (id TEXT PRIMARY KEY, b_id TEXT NOT NULL REFERENCES b(id) DEFERRABLE INITIALLY DEFERRED);
       CREATE TABLE b (id TEXT PRIMARY KEY, a_id TEXT NOT NULL REFERENCES a(id) DEFERRABLE INITIALLY DEFERRED);
       BEGIN; INSERT INTO a VALUES ('a1', 'b1'); INSERT INTO b VALUES ('b1', 'a1'); COMMIT;`);
-    expect(await emptyDatabase(drillDb)).toBe(2);
+    expect(await emptyDatabase(drillDb, fakeTime())).toBe(2);
     expect(objectsIn(drillDb)).toBe(0);
   });
 

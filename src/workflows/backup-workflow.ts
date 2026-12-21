@@ -5,7 +5,7 @@ import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloud
 import { getAppEnv } from "../lib/app-env";
 import { applyRetention, backupKey, copyDump, createRun, DATABASE_LABELS, exportDatabase, failureEmail, getRun, markFailed, markSucceeded, REQUIRED_DATABASES, workersBody, workersHasher, type BackupBucket, type DatabaseName } from "../lib/backups/backup";
 import { backupConfig, type BackupEnvLike } from "../lib/backups/config";
-import { emptyDatabase, finishDrill, startImport, verifyCounts, waitForImport } from "../lib/backups/drill";
+import { emptyDrillDatabase, finishDrill, startImport, verifyCounts, waitForImport } from "../lib/backups/drill";
 import { getBackupSettings } from "../lib/backups/settings";
 import type { Db } from "../lib/db/types";
 import { sendEmail, type EmailEnv } from "../lib/email";
@@ -18,6 +18,8 @@ export type BackupParams =
   | { kind: "backup"; trigger: "scheduled" | "manual"; actor: string; databases?: DatabaseName[] }
   | { kind: "drill"; drillId: string; backupId: string };
 
+/** Cleanup paces itself and resumes where it stopped; retries are few, spaced out, and never rapid. */
+const CLEANUP_STEP = { retries: { limit: 3, delay: "30 seconds", backoff: "exponential" }, timeout: "15 minutes" } as const;
 const LONG_STEP = { retries: { limit: 2, delay: "1 minute", backoff: "linear" }, timeout: "15 minutes" } as const;
 const message = (e: unknown) => (e instanceof Error ? e.message : "Unknown error");
 
@@ -81,7 +83,7 @@ export class BackupWorkflow extends WorkflowEntrypoint<Env, BackupParams> {
         if (!b?.r2Key || !b.tables) throw new Error("The backup isn't available.");
         return { r2Key: b.r2Key, tables: b.tables };
       });
-      await step.do("empty drill database", () => emptyDatabase(drill.db));
+      await step.do("empty drill database", CLEANUP_STEP, () => emptyDrillDatabase(drill.db)); // stats visible per step
       const first = await step.do("upload", LONG_STEP, () => startImport({ api: cfg.api, bucket: env.FILES, hasher: workersHasher, fetchFn: globalFetch }, drill.id, backup.r2Key));
       await step.do("import", LONG_STEP, async () => {
         await waitForImport(cfg.api, drill.id, first);
