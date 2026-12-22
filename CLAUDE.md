@@ -8,7 +8,7 @@ Permanent source of truth for building **uaegtm.com**. Read this file fully befo
 
 Detailed documentation lives in [`docs/`](docs/README.md). This file holds the rules; `docs/` holds the detail.
 
-**Admin panel:** `uaegtm.com/admin` (production) · `uaegtm-staging.uaegtm.workers.dev/admin` (staging). One registry (`src/lib/admin/nav.ts`) drives the sidebar, breadcrumbs, search and planned-section pages. Only implemented sections are marked available; planned ones name their phase. Never show fake data or statistics. Reuse `DataTable`, `StatusBadge`, `EmptyState`/`ErrorState`/`LoadingRows`, `PageHeader` (`src/components/admin/`). Every admin page starts with `getAdminAccess()`; every admin API with `requireAdminApi()`.
+**Addresses (C-96, ADR-0011):** production `uaegtm.com` = public website, `app.uaegtm.com` = customer app, `admin.uaegtm.com` = admin panel (`admin.uaegtm.com/admin`); staging serves all three from `uaegtm-staging.uaegtm.workers.dev` (`/admin` there). One registry (`src/lib/admin/nav.ts`) drives the sidebar, breadcrumbs, search and planned-section pages. Only implemented sections are marked available; planned ones name their phase. Never show fake data or statistics. Reuse `DataTable`, `StatusBadge`, `EmptyState`/`ErrorState`/`LoadingRows`, `PageHeader` (`src/components/admin/`). Every admin page starts with `getAdminAccess()`; every admin API with `requireAdminApi()`.
 
 ---
 
@@ -72,7 +72,7 @@ Production resources:
 
 | Resource | Binding | Notes |
 |---|---|---|
-| Worker `uaegtm` | — | Serves `uaegtm.com` + `www`. `main` entry is `worker.ts` (wraps OpenNext fetch + Queue consumer) |
+| Worker `uaegtm` | — | Serves `uaegtm.com` + `www`, `app.uaegtm.com` and `admin.uaegtm.com` (custom domains, routed by address in `worker.ts`, C-96). `main` entry is `worker.ts` (wraps OpenNext fetch + Queue consumer) |
 | D1 `uaegtm-db` | `DB` | id `b3a7918e-b6ca-45c6-bd61-77080a6e51da`. The **core** DB (C-30): data sources, import jobs, mapping templates, admin audit log, emirates. Schema: [`docs/data/core-schema.md`](docs/data/core-schema.md) |
 | D1 `uaegtm-b2b-db` / `uaegtm-local-db` | `B2B_DB` / `LOCAL_DB` | ids `1e0f0ec5-…` / `c51ec3b7-…`. Staged (unpublished) intake records + import bookkeeping. Final schemas after profiling (Phase 3) |
 | Workflow `uaegtm-import` | `IMPORT_WORKFLOW` | Class `ImportWorkflow` (`src/workflows/`), exported from `worker.ts`. Runs validation and import chunk by chunk |
@@ -90,6 +90,7 @@ Rules:
 - Bindings are declared in `wrangler.jsonc`. After changing them run `npm run cf-typegen`. Read them via `getCloudflareContext()`.
 - Secrets live only in Worker secrets (dashboard → Settings → Variables and Secrets). **Never** in the repo, in chat or in logs.
 - **Never reference a production resource from `env.staging` or its `previews`.** Bindings are not inherited between Wrangler environments, so every env lists all of its own.
+- **Addresses (C-96, `src/lib/hosts.ts`):** `PUBLIC_SITE_URL`, `PUBLIC_APP_URL`, `PUBLIC_ADMIN_URL` say where the website, customer app and admin live; `worker.ts` routes by address only when all three differ (production). Wrong-address pages redirect; other methods get 421, never a redirect. New customer routes go under an app prefix and new admin routes under `/admin` or `/api/admin` (`surfaceOf`); new public files need a file extension or a shared prefix. Never hardcode an address: build links from these variables, and Turnstile hostnames with `turnstileHostnames()`. Sessions are per address; never share cookies across them.
 - `APP_ENV` (`production` | `staging` | `development`) gates runtime behaviour, e.g. emails are only sent in production.
 - **Admin access** (`ADMIN_AUTH_MODE`, fail closed everywhere): **production** = password + authenticator code (TOTP) at `/admin/login`, signed `__Host-` session cookie, Turnstile, attempt limits; **staging and previews** = Cloudflare Access at the edge **plus** JWT + email verification in code. Either way, **every** admin page and `/api/admin/*` route checks access itself, and state-changing admin requests must be same-origin. Admin secrets (`ADMIN_PASSWORD_HASH`, `ADMIN_TOTP_SECRET`, `ADMIN_SESSION_SECRET`) are created on `/admin/setup` in the browser and live only in Worker secrets. Runbook: [`docs/operations/admin-access.md`](docs/operations/admin-access.md).
 - **Customer sign-in** (C-38, ADR-0005): Better Auth (pinned) on the core DB, `/api/auth/*`, pages `/sign-in` and `/app/*`; magic link + Google, Turnstile, D1 rate limits; staging emails only `ADMIN_EMAILS`. Configuration lives in `src/lib/auth/options.ts` (one builder for Worker and tests). Never mix customer and admin sessions. One account per verified email (C-40).

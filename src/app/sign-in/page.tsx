@@ -5,6 +5,7 @@ import { Logo, Notice } from "@/components/ui";
 import { authConfig } from "@/lib/auth/config";
 import { getAuthEnv } from "@/lib/auth/server";
 import { getCustomerSession } from "@/lib/auth/session";
+import { siteHome } from "@/lib/hosts";
 import { isGated } from "@/lib/launch/controls";
 import { safeNext } from "@/lib/auth/next-path";
 import { SignInForm } from "./sign-in-form";
@@ -56,7 +57,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   return (
     <main className="flex min-h-screen flex-col bg-surface">
       <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center px-5 py-16">
-        <Link href="/" className="self-start" aria-label="UAEGTM home">
+        <Link href={siteHome(env)} className="self-start" aria-label="UAEGTM home">
           <Logo size={20} />
         </Link>
         <div className="mt-10 rounded border border-line bg-white p-7">

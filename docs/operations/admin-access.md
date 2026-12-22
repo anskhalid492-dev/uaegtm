@@ -4,17 +4,17 @@ Status: **Confirmed** (2026-12-12) · Code: `src/lib/admin/auth/*`, `src/lib/adm
 
 | Environment | `ADMIN_AUTH_MODE` | How you sign in |
 |---|---|---|
-| Production | `password` | `uaegtm.com/admin/login`: email + password + authenticator code |
+| Production | `password` | `admin.uaegtm.com/admin/login` (C-96; `uaegtm.com/admin…` redirects there): email + password + authenticator code |
 | Staging + previews | `access` | Cloudflare Access (below) |
 
 ## Production: password + authenticator
 
 ### First-time setup (or after a lost phone)
-1. Open `uaegtm.com/admin/setup` (only works while the three secrets below are missing).
+1. Open `admin.uaegtm.com/admin/setup` (only works while the three secrets below are missing).
 2. Click **Create authenticator key**, scan the QR code with Authy, and check a code.
 3. Choose a password (12+ characters). It's hashed in your browser.
 4. Add the three values on the `uaegtm` Worker with type **Secret**, not Text: `ADMIN_TOTP_SECRET`, `ADMIN_PASSWORD_HASH`, `ADMIN_SESSION_SECRET`. **Every deploy deletes Text variables that aren't in `wrangler.jsonc`**; Secrets survive. (Learned 2026-12-12: two setups were lost this way.) Never paste the values anywhere else.
-5. Sign in at `uaegtm.com/admin/login`. The setup page now returns 404.
+5. Sign in at `admin.uaegtm.com/admin/login`. The setup page now returns 404.
 
 To reset: delete all three secrets, then repeat. Everyone is signed out.
 

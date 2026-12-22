@@ -7,6 +7,7 @@ const root = path.resolve(__dirname, "..");
 // Set E2E_CHROME to use an installed Chrome instead of Playwright's Chromium.
 export default defineConfig({
   testDir: ".",
+  testIgnore: ["domains.spec.ts"], // separate-address tests run with their own server: npm run e2e:domains
   globalTeardown: "./teardown.ts",
   timeout: 180_000,
   expect: { timeout: 60_000 },

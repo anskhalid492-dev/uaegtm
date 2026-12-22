@@ -35,6 +35,9 @@ describe("customer auth config", () => {
     expect(e2eLocal({ APP_ENV: "staging", E2E_MODE: "local" }, "https://uaegtm-staging.uaegtm.workers.dev")).toBe(false);
     expect(e2eLocal({ APP_ENV: "development", E2E_MODE: "local" }, "http://localhost.evil.example:80")).toBe(false);
     expect(e2eLocal({ APP_ENV: "development" }, "http://localhost:8799")).toBe(false);
+    expect(e2eLocal({ APP_ENV: "development", E2E_MODE: "local" }, "http://app.localhost:8799")).toBe(true); // separate-address tests (C-96)
+    expect(e2eLocal({ APP_ENV: "development", E2E_MODE: "local" }, "http://admin.localhost:8799")).toBe(false);
+    expect(e2eLocal({ APP_ENV: "development", E2E_MODE: "local" }, "http://app.localhost.evil.example:80")).toBe(false);
   });
 });
 

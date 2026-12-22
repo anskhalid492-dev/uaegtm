@@ -38,8 +38,9 @@ export function authConfig(env: AuthEnv, requestOrigin?: string): AuthConfig {
 /**
  * Local end-to-end test mode: skips Turnstile and puts sign-in links in a KV outbox instead of
  * emailing them (the sandbox can reach neither service). Needs all three: E2E_MODE="local", a
- * non-production APP_ENV and an http://localhost app URL, so it can't switch on in a deployment.
+ * non-production APP_ENV and an http://localhost (or http://app.localhost, for the separate-address
+ * tests) app URL, so it can't switch on in a deployment.
  */
 export function e2eLocal(env: { APP_ENV?: string; E2E_MODE?: string }, baseURL: string): boolean {
-  return !isProduction(env) && env.E2E_MODE === "local" && /^http:\/\/localhost:\d+$/.test(baseURL);
+  return !isProduction(env) && env.E2E_MODE === "local" && /^http:\/\/(app\.)?localhost:\d+$/.test(baseURL);
 }

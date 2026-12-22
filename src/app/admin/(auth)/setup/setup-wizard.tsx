@@ -117,7 +117,7 @@ export function SetupWizard({ email }: { email: string }) {
           <SecretRow name="ADMIN_PASSWORD_HASH" value={passwordHash} />
           <SecretRow name="ADMIN_SESSION_SECRET" value={keys.sessionSecret} />
           <p className="text-muted">
-            After saving all three, open <span className="text-ink">uaegtm.com/admin/login</span>. This setup page then stops working.
+            After saving all three, open <span className="text-ink">admin.uaegtm.com/admin/login</span>. This setup page then stops working.
             If you reload before saving, start again: the values above aren&apos;t stored anywhere.
           </p>
         </Step>

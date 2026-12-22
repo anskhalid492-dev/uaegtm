@@ -48,6 +48,8 @@ jobs:
         run: npm run build:cf
       - name: End-to-end tests
         run: npm run e2e
+      - name: End-to-end tests, separate addresses (C-96)
+        run: npm run e2e:domains
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

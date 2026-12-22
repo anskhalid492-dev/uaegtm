@@ -9,12 +9,12 @@ type SiteverifyResponse = {
   action?: string;
 };
 
-const ALLOWED_HOSTNAMES = new Set(["uaegtm.com", "www.uaegtm.com"]);
-
 export async function verifyTurnstile(
   token: string | null | undefined,
   secret: string | undefined,
-  remoteIp?: string | null,
+  remoteIp: string | null | undefined,
+  /** Where the form is served (hosts.ts turnstileHostnames); empty = refuse every answer that names a host. */
+  allowedHostnames: readonly string[],
 ): Promise<{ ok: boolean; errors: string[] }> {
   if (!secret) return { ok: false, errors: ["missing-secret"] };
   if (!token) return { ok: false, errors: ["missing-input-response"] };
@@ -31,7 +31,7 @@ export async function verifyTurnstile(
   );
   const data = (await res.json()) as SiteverifyResponse;
 
-  const hostOk = !data.hostname || ALLOWED_HOSTNAMES.has(data.hostname);
+  const hostOk = !data.hostname || allowedHostnames.includes(data.hostname);
   return {
     ok: data.success && hostOk,
     errors: data["error-codes"] ?? (hostOk ? [] : ["hostname-mismatch"]),

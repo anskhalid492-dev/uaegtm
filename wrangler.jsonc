@@ -95,11 +95,14 @@
     "D1_DATABASE_IDS": { "core": "b3a7918e-b6ca-45c6-bd61-77080a6e51da", "b2b": "1e0f0ec5-ec8d-4dc1-aebe-cc45a96a9724", "local": "c51ec3b7-84b0-4426-bdcc-61ce838e4584" },
     "CF_ACCOUNT_ID": "4d98f031d7294625a7d3ff01ed41d4de",
     "RESTORE_DRILL_DB_ID": "d8bf3022-df75-4371-98ab-ef20de1e4ab2",
-    "PUBLIC_ADMIN_URL": "https://uaegtm.com",
+    // Three addresses (C-96, ADR-0011): website, customer app, admin. The Worker routes by address;
+    // app.uaegtm.com and admin.uaegtm.com are custom domains of this Worker (dashboard).
+    "PUBLIC_SITE_URL": "https://uaegtm.com",
+    "PUBLIC_ADMIN_URL": "https://admin.uaegtm.com",
     // Customer sign-in (C-38): links in emails and the Google redirect use this origin.
-    "PUBLIC_APP_URL": "https://uaegtm.com",
+    "PUBLIC_APP_URL": "https://app.uaegtm.com",
     "TURNSTILE_SITE_KEY": "0x4AAAAAAGrAzO0MEKggy6Jf",
-    // Cloudflare Access app "UAEGTM Admin (production)": uaegtm.com + www, paths admin and api/admin.
+    // Not used in production (ADMIN_AUTH_MODE "password"); the production Access app was deleted (C-29).
     "ACCESS_TEAM_DOMAIN": "uaegtm.cloudflareaccess.com",
     "ACCESS_AUD": "b62ca9b46660572be0ceb676074396ab870f5810a0baf2f4444bf69393fdc658",
     "ADMIN_EMAILS": "support@munchreach.com",
@@ -209,6 +212,8 @@
         "D1_DATABASE_IDS": { "core": "18f5f378-8bc5-4797-bb15-f37c94adaa31", "b2b": "6f04217a-46bd-405b-abbb-72df8c551c0b", "local": "1d5888ef-7df5-40d3-86f2-7a786096fef8", "identity": "8ff8bd68-72c1-4e5c-9f69-df6e93d85b3a" },
         "CF_ACCOUNT_ID": "4d98f031d7294625a7d3ff01ed41d4de",
         "RESTORE_DRILL_DB_ID": "aa2cf6e2-ff13-4b9e-afa8-bc612a8a1700",
+        // One address for everything on staging (C-96): the three are equal, so no routing.
+        "PUBLIC_SITE_URL": "https://uaegtm-staging.uaegtm.workers.dev",
         "PUBLIC_ADMIN_URL": "https://uaegtm-staging.uaegtm.workers.dev",
         "PUBLIC_APP_URL": "https://uaegtm-staging.uaegtm.workers.dev",
         // Cloudflare's official always-pass Turnstile TEST keys (public by design):

@@ -4,6 +4,7 @@
 
 import type { BetterAuthOptions } from "better-auth";
 import { captcha, magicLink } from "better-auth/plugins";
+import { turnstileHostnames } from "@/lib/hosts";
 import { emailAllowed, type LaunchControls } from "@/lib/launch/controls";
 
 export const MAGIC_LINK_TTL_SECONDS = 15 * 60;
@@ -136,7 +137,7 @@ export function authOptions(d: AuthDeps): BetterAuthOptions {
               // Production uses real Turnstile keys, which report the action and hostname. Staging and
               // previews use Cloudflare's test keys, whose answers have no action and say "example.com",
               // so both checks apply in production only (developers.cloudflare.com/turnstile/troubleshooting/testing/).
-              ...(d.production ? { expectedAction: TURNSTILE_ACTION, allowedHostnames: ["uaegtm.com", "www.uaegtm.com"] } : {}),
+              ...(d.production ? { expectedAction: TURNSTILE_ACTION, allowedHostnames: turnstileHostnames(d.baseURL) } : {}),
             }),
           ]),
     ],

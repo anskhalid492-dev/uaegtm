@@ -16,7 +16,8 @@
     "test": "vitest run",
     "test:d1": "vitest run -c vitest.d1.config.mts",
     "check": "npm run lint && npm run typecheck && npm run test",
-    "e2e": "playwright test -c e2e/playwright.config.ts"
+    "e2e": "playwright test -c e2e/playwright.config.ts",
+    "e2e:domains": "playwright test -c e2e/domains.config.ts"
   },
   "dependencies": {
     "@cloudflare/workers-oauth-provider": "1.5.0",

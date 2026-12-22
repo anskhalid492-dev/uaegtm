@@ -14,10 +14,12 @@ export const SECURITY_HEADERS: Record<string, string> = {
 
 const HSTS = "max-age=31536000; includeSubDomains";
 
-export function withSecurityHeaders(res: Response, url: URL): Response {
+/** `surface` is the part of UAEGTM this address serves (hosts.ts); app and admin addresses are never indexed. */
+export function withSecurityHeaders(res: Response, url: URL, surface: "site" | "app" | "admin" = "site"): Response {
   const out = new Response(res.body, res);
   for (const [k, v] of Object.entries(SECURITY_HEADERS)) if (!out.headers.has(k)) out.headers.set(k, v);
   if (url.protocol === "https:") out.headers.set("Strict-Transport-Security", HSTS);
+  if (surface !== "site") out.headers.set("X-Robots-Tag", "noindex, nofollow");
   if (isPrivatePath(url.pathname)) {
     // Admin and signed-in customer pages, and auth responses, must never be cached or indexed.
     out.headers.set("Cache-Control", "no-store");

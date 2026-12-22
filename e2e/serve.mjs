@@ -72,7 +72,10 @@ writeFileSync("e2e/.auth.json", JSON.stringify({ email: EMAIL, token }));
 
 // Customer auth runs in its guarded local test mode (src/lib/auth/config.ts e2eLocal): no Turnstile,
 // sign-in links go to a KV outbox the tests read. It needs a non-production APP_ENV and a localhost URL.
-const vars = ["APP_ENV:development", "E2E_MODE:local", `PUBLIC_APP_URL:http://localhost:${PORT}`].flatMap((v) => ["--var", v]);
+// E2E_DOMAINS=1 runs the separate addresses of production (C-96) on *.localhost; otherwise one address.
+const local = `http://localhost:${PORT}`;
+const [site, app, admin] = process.env.E2E_DOMAINS ? [local, `http://app.localhost:${PORT}`, `http://admin.localhost:${PORT}`] : [local, local, local];
+const vars = ["APP_ENV:development", "E2E_MODE:local", `PUBLIC_SITE_URL:${site}`, `PUBLIC_APP_URL:${app}`, `PUBLIC_ADMIN_URL:${admin}`].flatMap((v) => ["--var", v]);
 const child = spawn("npx", ["wrangler", "dev", "--local", "--port", String(PORT), "--persist-to", STATE, "-c", CONFIG, ...vars], { stdio: "inherit" });
 const cleanup = () => {
   rmSync(".dev.vars", { force: true });

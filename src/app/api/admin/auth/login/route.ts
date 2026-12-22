@@ -5,11 +5,12 @@ import { authMode, passwordConfigFromEnv, type AdminAuthEnv } from "@/lib/admin/
 import { attemptLogin, type KVLike } from "@/lib/admin/auth/login";
 import { sessionCookie } from "@/lib/admin/auth/session";
 import { isSameOrigin } from "@/lib/admin/auth/verify";
+import { turnstileHostnames } from "@/lib/hosts";
 import { verifyTurnstile } from "@/lib/turnstile";
 
 export const dynamic = "force-dynamic";
 
-type Env = AdminAuthEnv & { KV: KVLike; DB: Db; TURNSTILE_SECRET_KEY?: string };
+type Env = AdminAuthEnv & { KV: KVLike; DB: Db; TURNSTILE_SECRET_KEY?: string; PUBLIC_ADMIN_URL?: string };
 
 const json = (body: unknown, status: number, extra?: HeadersInit) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store", ...extra } });
@@ -46,7 +47,7 @@ export async function POST(request: Request) {
   }
   const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
 
-  const human = await verifyTurnstile(field(form, "cf-turnstile-response", 4096), env.TURNSTILE_SECRET_KEY, ip);
+  const human = await verifyTurnstile(field(form, "cf-turnstile-response", 4096), env.TURNSTILE_SECRET_KEY, ip, turnstileHostnames(env.PUBLIC_ADMIN_URL));
   if (!human.ok) {
     await audit(env.DB, "admin.login.bot_check_failed", ip);
     return json({ error: "Bot check failed. Reload the page and try again." }, 400);

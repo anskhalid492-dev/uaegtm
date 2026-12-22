@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo, Notice, buttonClass } from "@/components/ui";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { getCustomerSession } from "@/lib/auth/session";
+import { siteHome } from "@/lib/hosts";
 import { normalizeEmail } from "@/lib/launch/controls";
 import { findByToken } from "@/lib/workspaces/invitations";
 import { ROLE_LABELS } from "@/lib/workspaces/model";
@@ -17,6 +19,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
   const inv = /^[A-Za-z0-9_-]{20,100}$/.test(token) ? await findByToken(await coreDb(), token) : null;
   const { session } = await getCustomerSession();
   const next = `/invite/${token}`;
+  const home = siteHome((await getCloudflareContext({ async: true })).env);
 
   let body: React.ReactNode;
   if (!inv || inv.status === "revoked") {
@@ -71,7 +74,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
   return (
     <main className="flex min-h-screen flex-col bg-surface">
       <div className="mx-auto w-full max-w-md flex-1 px-5 py-16">
-        <Link href="/" aria-label="UAEGTM home">
+        <Link href={home} aria-label="UAEGTM home">
           <Logo size={18} />
         </Link>
         <div className="mt-10 space-y-4 rounded border border-line bg-white p-7">

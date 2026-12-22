@@ -16,6 +16,7 @@ import { handleJobBatch } from "./src/lib/jobs/consumer";
 import { requeueDeliveries, type RunnerEnv } from "./src/lib/integrations/google/runner";
 import { runNotifications, type NotifyEnv } from "./src/lib/notifications/job";
 import type { JobMessage } from "./src/lib/jobs/types";
+import { hostPlan, routeRequest, routeResponse, surfaceOfHost } from "./src/lib/hosts";
 import { withSecurityHeaders } from "./src/lib/security-headers";
 import { getOAuthApi, OAuthProvider } from "@cloudflare/workers-oauth-provider";
 import { handOff, INTERNAL_HEADER, INTERNAL_PATH } from "./src/lib/mcp/bridge";
@@ -38,13 +39,18 @@ export default {
     // Nothing from outside may carry an MCP hand-off handle (src/lib/mcp/bridge.ts).
     const request = incoming.headers.has(INTERNAL_HEADER) ? stripHandOff(incoming) : incoming;
     const url = new URL(request.url);
+    // Separate addresses for website, customer app and admin (C-96, ADR-0011). Off on staging.
+    const plan = hostPlan(env);
+    const moved = routeResponse(routeRequest(plan, url, request.method));
+    const surface = surfaceOfHost(plan, url.host);
+    if (moved) return withSecurityHeaders(moved, url, surface);
     // MCP (C-90): /mcp, token, registration and OAuth metadata go through the OAuth provider, which
     // validates bearer tokens and then hands the verified identity to the app's MCP route.
     // The consent page and connection revocation need the library's helper API, which can't be
     // imported inside the Next app (it needs `cloudflare:workers`): hand it over on those routes only.
     const appEnv = OAUTH_HELPER_PATHS.has(url.pathname) ? ({ ...env, MCP_OAUTH: getOAuthApi(oauthOptions(env as never, NO_HANDLERS) as never, env as never) } as CloudflareEnv) : env;
     const res: Response = isOAuthMachinePath(url.pathname) ? await mcpProvider(env, ctx).fetch(request, env as never, ctx) : await handler.fetch(request, appEnv, ctx);
-    return withSecurityHeaders(res, url);
+    return withSecurityHeaders(res, url, surface);
   },
   async queue(batch: MessageBatch<JobMessage>, env: CloudflareEnv) {
     await handleJobBatch(batch, env);

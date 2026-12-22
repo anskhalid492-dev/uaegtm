@@ -24,6 +24,11 @@ describe("withSecurityHeaders", () => {
     expect(apply("/sign-in").get("x-robots-tag")).toBeNull();
   });
 
+  it("never lets the app or admin address be indexed, whatever the path (C-96)", () => {
+    for (const surface of ["app", "admin"] as const) expect(withSecurityHeaders(new Response("x"), new URL("https://x.uaegtm.com/pricing"), surface).headers.get("x-robots-tag")).toBe("noindex, nofollow");
+    expect(withSecurityHeaders(new Response("x"), new URL("https://uaegtm.com/pricing"), "site").headers.get("x-robots-tag")).toBeNull();
+  });
+
   it("sends HSTS only over https", () => {
     expect(apply("/", undefined, "http://localhost:8799").get("strict-transport-security")).toBeNull();
   });
