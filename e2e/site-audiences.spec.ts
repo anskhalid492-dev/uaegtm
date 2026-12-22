@@ -1,5 +1,6 @@
 import { INDUSTRY_CONTENT } from "../src/lib/marketing/industries";
 import { copyFor } from "../src/lib/marketing/inventory";
+import { LOCATION_CONTENT } from "../src/lib/marketing/locations";
 import { PROFESSIONAL_CONTENT } from "../src/lib/marketing/professionals";
 import { LIVE_PATHS } from "../src/lib/marketing/site-map";
 import AxeBuilder from "@axe-core/playwright";
@@ -7,7 +8,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { WCAG } from "./helpers";
 
 // Industry and professional landing pages (C-105 phases 2-3): every page checked like the product pages.
-const pages = [...INDUSTRY_CONTENT.map((c) => ({ key: c.key, name: c.name })), ...PROFESSIONAL_CONTENT.map((c) => ({ key: c.key, name: c.name }))];
+const pages = [...INDUSTRY_CONTENT, ...PROFESSIONAL_CONTENT, ...LOCATION_CONTENT].map((c) => ({ key: c.key, name: c.name }));
 const seen = new Map<string, number>();
 
 async function linksAreReal(page: Page) {
@@ -39,32 +40,34 @@ for (const p of pages) {
     const axe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
     expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
     await linksAreReal(page);
-    if (process.env.E2E_SCREENSHOTS && ["real-estate", "ceos"].includes(p.key)) await page.screenshot({ path: `test-results/audience-${p.key}.png`, fullPage: true });
+    if (process.env.E2E_SCREENSHOTS && ["real-estate", "ceos", "sharjah"].includes(p.key)) await page.screenshot({ path: `test-results/audience-${p.key}.png`, fullPage: true });
   });
 }
 
 test("unknown industry or role addresses are 404s", async ({ page }) => {
   expect((await page.request.get("/industries/not-a-sector")).status()).toBe(404);
   expect((await page.request.get("/professionals/astronauts")).status()).toBe(404);
+  expect((await page.request.get("/uae/muscat")).status()).toBe(404);
 });
 
-test("industry and professional pages fit a phone; menus reach them", async ({ page }) => {
+test("landing pages fit a phone; menus reach industries, professionals and emirates", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const k of ["real-estate", "financial-services", "business-development-directors", "ceos"]) {
-    const path = k.includes("-") && !k.startsWith("real") && k !== "financial-services" ? `/professionals/${k}` : k === "ceos" ? "/professionals/ceos" : `/industries/${k}`;
+  for (const path of ["/industries/real-estate", "/industries/financial-services", "/professionals/business-development-directors", "/professionals/ceos", "/uae/ras-al-khaimah", "/uae/dubai"]) {
     await page.goto(path);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(0);
   }
-  if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/audience-ceos-mobile.png", fullPage: true });
+  if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/audience-dubai-mobile.png", fullPage: true });
   await page.getByRole("button", { name: "Open menu" }).click();
   const drawer = page.getByRole("dialog", { name: "Menu" });
   await drawer.getByText("Industries", { exact: true }).click();
   await expect(drawer.getByRole("link", { name: "Construction", exact: true })).toHaveAttribute("href", "/industries/construction");
   await drawer.getByText("Professionals", { exact: true }).click();
   await expect(drawer.getByRole("link", { name: "HR Directors", exact: true })).toHaveAttribute("href", "/professionals/hr-directors");
+  await drawer.getByText("Locations", { exact: true }).click();
+  await expect(drawer.getByRole("link", { name: "Umm Al Quwain", exact: true })).toHaveAttribute("href", "/uae/umm-al-quwain");
 });
 
-test("sitemap lists every industry and professional page", async ({ page }) => {
+test("sitemap lists every industry, professional and emirate page", async ({ page }) => {
   const xml = await (await page.request.get("/sitemap.xml")).text();
   for (const p of pages) expect(xml).toContain(`https://uaegtm.com${copyFor(p.key).path}`);
 });

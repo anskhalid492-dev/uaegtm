@@ -6,9 +6,9 @@
  * Held (not built): /uae-business-email-database and /uae-business-contacts-database, until legal review L3
  * clears (no page may imply contact data is for sale before then).
  */
-import { EMIRATES } from "./home";
 import { INDUSTRY_CONTENT } from "./industries";
 import { copyFor } from "./inventory";
+import { LOCATION_CONTENT } from "./locations";
 import { PROFESSIONAL_CONTENT } from "./professionals";
 
 export type SitePage = { key?: string; label: string; path: string; live: boolean; hint?: string };
@@ -29,14 +29,13 @@ export const PROFESSIONAL_PAGES: SitePage[] = PROFESSIONAL_CONTENT.map((p) => ({
 /** Menu order for Professionals (founder's list); the rest are linked from pages and the footer. */
 export const PROFESSIONAL_MENU = ["ceos", "founders", "owners", "ctos", "cfos", "cmos", "hr-directors", "sales-directors", "procurement-managers", "business-development-directors"];
 
-export const LOCATION_PAGES: (SitePage & { code: string })[] = EMIRATES.map((e) => ({
-  label: e.name,
-  path: `/uae/${e.name.toLowerCase().replace(/[^a-z]+/g, "-")}`,
-  live: false,
-  code: e.code,
-}));
+/** The seven emirate pages (C-105 phase 4). */
+export const LOCATION_PAGES: (SitePage & { code: string })[] = LOCATION_CONTENT.map((l) => ({ key: l.key, label: l.name, path: copyFor(l.key).path, live: true, code: l.code }));
 
-export const pageFor = (key: string) => [...PRODUCT_PAGES, ...INDUSTRY_PAGES, ...PROFESSIONAL_PAGES].find((p) => p.key === key)!;
+/** Menu order for Industries (founder's list); automotive and consulting are linked from pages and the footer. */
+export const INDUSTRY_MENU = ["real-estate", "construction", "healthcare", "hospitality", "technology", "logistics", "retail", "manufacturing", "finance", "education"];
+
+export const pageFor = (key: string) => [...PRODUCT_PAGES, ...INDUSTRY_PAGES, ...PROFESSIONAL_PAGES, ...LOCATION_PAGES].find((p) => p.key === key)!;
 
 /** Pages to list in sitemap.xml (the homepage plus every live landing page). */
 export const LIVE_PATHS = ["/", ...[...PRODUCT_PAGES, ...INDUSTRY_PAGES, ...PROFESSIONAL_PAGES, ...LOCATION_PAGES].filter((p) => p.live).map((p) => p.path)];

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { INDUSTRY_CONTENT } from "./industries";
 import { copyFor, INVENTORY } from "./inventory";
+import { LOCATION_CONTENT } from "./locations";
 import { PROFESSIONAL_CONTENT } from "./professionals";
+import { EMIRATES } from "./home";
 
 const industryKeys = INDUSTRY_CONTENT.map((i) => i.key);
 const roleKeys = PROFESSIONAL_CONTENT.map((p) => p.key);
@@ -52,6 +54,32 @@ describe("industry and professional pages (C-105 phases 2-3)", () => {
       expect(text, c.key).not.toMatch(/\b(every|all) (ceo|cfo|cto|owner|founder|company|business|contractor|clinic)s? in the uae\b/i);
       expect(text, c.key).not.toMatch(/\b\d[\d,]*\+? (companies|contacts|records|businesses|people|decision-makers)\b/i);
       expect(text, c.key).not.toMatch(/verified (emails|contacts|data)|email list for sale|buy (an? )?(email|contact) list/i);
+    }
+  });
+});
+
+describe("emirate pages (C-105 phase 4)", () => {
+  it("covers all seven emirates, each live, with marks in the headline and real cross-links", () => {
+    expect(LOCATION_CONTENT.map((l) => l.code).sort()).toEqual(EMIRATES.map((e) => e.code).sort());
+    for (const l of LOCATION_CONTENT) {
+      expect(copyFor(l.key).status, l.key).toBe("live");
+      expect(copyFor(l.key).path, l.key).toMatch(/^\/uae\/[a-z-]+$/);
+      expect(copyFor(l.key).h1, l.key).toContain(l.mark);
+      expect(l.final.title, l.key).toContain(l.final.mark);
+      for (const s of l.sectors) expect(industryKeys, `${l.key} → ${s}`).toContain(s);
+      for (const r of l.related) expect(LOCATION_CONTENT.map((x) => x.key), `${l.key} → ${r}`).toContain(r);
+      expect(l.related, l.key).not.toContain(l.key);
+    }
+  });
+
+  it("emirate pages don't share copy and make no counts or coverage claims", () => {
+    const all = LOCATION_CONTENT.flatMap((l) => [...l.overview, ...l.uses.map((u) => u[1]), l.final.title, l.final.line, l.sample.caption, ...l.faqs.map((f) => f.q)]);
+    expect(all.map(fp).filter((x, i, a) => a.indexOf(x) !== i)).toEqual([]);
+    for (const l of LOCATION_CONTENT) {
+      const text = JSON.stringify(l);
+      expect(text, l.key).not.toMatch(/@|\+971/);
+      expect(text, l.key).not.toMatch(/\b\d[\d,]*\+? (companies|contacts|records|businesses|people)\b/i);
+      expect(text, l.key).not.toMatch(/\b(every|all) (company|business)(es)? in\b/i);
     }
   });
 });

@@ -70,13 +70,13 @@ export function HomePage({ app, contactEmail }: { app: string; contactEmail: str
         <section aria-labelledby="strip-title" className="py-16 md:py-20">
           <div className={cx(WRAP, "text-center")}>
             <h2 id="strip-title" className="text-2xl font-semibold tracking-tight text-black md:text-3xl">Dubai isn&rsquo;t the whole market.</h2>
-            <p className="mt-3 text-[15px] text-cream-muted">Pick an emirate and see who&rsquo;s doing business there.</p>
+            <p className="mt-3 text-[15px] text-cream-muted">Pick an emirate and see who&rsquo;s doing business there, area by area.</p>
             <ul className="mx-auto mt-8 flex max-w-[1060px] flex-wrap justify-center gap-2.5">
               {EMIRATES.map((e) => (
                 <li key={e.code}>
-                  <a href={href("/app/companies", { emirate: e.code })} className="group inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-black/10 bg-white py-2 pl-2 pr-4 text-[15px] font-semibold text-black shadow-[0_2px_8px_-4px_rgb(48_52_45/0.2)] transition-colors hover:border-olive hover:bg-sage-faint">
+                  <a href={`/uae/${e.name.toLowerCase().replace(/[^a-z]+/g, "-")}`} className="group inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-black/10 bg-white py-2 pl-2 pr-4 text-[15px] font-semibold text-black shadow-[0_2px_8px_-4px_rgb(48_52_45/0.2)] transition-colors hover:border-olive hover:bg-sage-faint">
                     <span aria-hidden className="flex size-7 items-center justify-center rounded-full bg-sage-light text-olive-dark transition-colors group-hover:bg-olive group-hover:text-cream"><MapPin size={14} /></span>
-                    {e.name}<span className="sr-only">: companies</span>
+                    {e.name}<span className="sr-only">: businesses and decision-makers</span>
                   </a>
                 </li>
               ))}

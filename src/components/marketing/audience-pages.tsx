@@ -4,6 +4,7 @@
 import { ArrowRight, Check } from "lucide-react";
 import { cx } from "@/components/ui";
 import type { IndustryContent } from "@/lib/marketing/industries";
+import type { LocationContent } from "@/lib/marketing/locations";
 import { copyFor } from "@/lib/marketing/inventory";
 import { professionalFor, type ProfessionalContent } from "@/lib/marketing/professionals";
 import { pageFor } from "@/lib/marketing/site-map";
@@ -122,6 +123,34 @@ function Honest() {
   return <p className="mt-6 max-w-[40rem] text-sm leading-6 text-cream-muted">What you see depends on what&rsquo;s on file. The preview is free, so you know exactly who matches before you spend a credit.</p>;
 }
 
+/** The filters that apply to any audience, in plain words, with the honest coverage line. */
+function FiltersBlock({ subject, place }: { subject: string; place?: string }) {
+  return (
+    <section aria-labelledby="data-title" className="border-t border-black/10 py-20 md:py-24">
+      <div className={cx(WRAP, "grid gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-16")}>
+        <div>
+          <Eyebrow>Data and filters</Eyebrow>
+          <h2 id="data-title" className="display mt-5 max-w-[14ch] text-[30px] md:text-[40px]">How to narrow {subject} down</h2>
+          <Honest />
+        </div>
+        <div className="grid gap-5 sm:grid-cols-2">
+          {[
+            ["Companies", ["Industry, included or excluded", place ? `Head office in ${place}` : "Head-office emirate", "Size band and exact headcount", "Founded year", "Channels on file, or missing"]],
+            [place ? "People and local businesses" : "People", place ? [`Area within ${place}, where on file`, "Exact job titles, up to five", "Seniority and function", "Business category", "Rating, reviews and channels missing"] : ["Exact job titles, up to five", "Seniority and function", "Emirate or area", "Employer size", "Technologies the employer uses"]],
+          ].map(([t, items]) => (
+            <div key={t as string} className="rounded-2xl border border-black/10 bg-white p-6">
+              <h3 className="font-semibold text-black">{t}</h3>
+              <ul className="mt-3 space-y-2">
+                {(items as string[]).map((x) => <li key={x} className="flex gap-2.5 text-[15px] text-cream-muted"><Check size={16} aria-hidden className="mt-1 shrink-0 text-olive" />{x}</li>)}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 // ------------------------------------------------------------------ Industry page
 
 export function IndustryPage({ content: c, app, contactEmail }: Shared & { content: IndustryContent }) {
@@ -202,29 +231,7 @@ export function IndustryPage({ content: c, app, contactEmail }: Shared & { conte
         </div>
       </section>
 
-      {/* Available data and filters */}
-      <section aria-labelledby="data-title" className="border-t border-black/10 py-20 md:py-24">
-        <div className={cx(WRAP, "grid gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-16")}>
-          <div>
-            <Eyebrow>Data and filters</Eyebrow>
-            <h2 id="data-title" className="display mt-5 max-w-[14ch] text-[30px] md:text-[40px]">How to narrow {c.name.toLowerCase()} down</h2>
-            <Honest />
-          </div>
-          <div className="grid gap-5 sm:grid-cols-2">
-            {[
-              ["Companies", ["Industry, included or excluded", "Head-office emirate", "Size band and exact headcount", "Founded year", "Channels on file, or missing"]],
-              ["People", ["Exact job titles, up to five", "Seniority and function", "Emirate or area", "Employer size", "Technologies the employer uses"]],
-            ].map(([t, items]) => (
-              <div key={t as string} className="rounded-2xl border border-black/10 bg-white p-6">
-                <h3 className="font-semibold text-black">{t}</h3>
-                <ul className="mt-3 space-y-2">
-                  {(items as string[]).map((x) => <li key={x} className="flex gap-2.5 text-[15px] text-cream-muted"><Check size={16} aria-hidden className="mt-1 shrink-0 text-olive" />{x}</li>)}
-                </ul>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
+      <FiltersBlock subject={c.name.toLowerCase()} />
 
       <SampleTable caption={c.sample.caption} columns={["Company", "Segment", "Emirate", "Size", "Channels on file"]} rows={c.sample.rows.map(([n, seg, em, size, chans]) => [n, seg, em, size, { channels: chans }])} />
 
@@ -324,3 +331,92 @@ export function ProfessionalPage({ content: c, app, contactEmail }: Shared & { c
   );
 }
 
+
+// ------------------------------------------------------------------ Location page
+
+export function LocationPage({ content: c, app, contactEmail }: Shared & { content: LocationContent }) {
+  const copy = copyFor(c.key);
+  const signUp = `${app}/sign-up`;
+  return (
+    <SiteShell app={app} contactEmail={contactEmail}>
+      <JsonLd data={breadcrumbLd([{ name: "Home", url: `${SITE}/` }, { name: c.name, url: `${SITE}${copy.path}` }])} />
+      <JsonLd data={faqLd(c.faqs)} />
+      <Hero
+        k={c.key}
+        crumb={c.name}
+        eyebrow={`Location · ${c.name}`}
+        mark={c.mark}
+        second={["See the business areas", "#areas"]}
+        signUp={signUp}
+        visual={{ tab: "All of UAEGTM", query: c.name, chips: [`Emirate: ${c.name}`, `Area: ${c.sample.rows[0][2]}`], rows: c.sample.rows.slice(0, 3).map(([n, sector, area, size]) => [n, `${sector} · ${size} · ${area}`]) }}
+      />
+
+      {/* Overview + business areas */}
+      <section id="areas" aria-labelledby="overview-title" className="scroll-mt-20 border-t border-black/10 py-20 md:py-28">
+        <div className={cx(WRAP, "grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-16")}>
+          <div className="min-w-0">
+            <Eyebrow>Overview</Eyebrow>
+            <h2 id="overview-title" className={cx(H2, "mt-5 max-w-[14ch]")}>Doing business in <Mark tone="sage">{c.name}</Mark></h2>
+            {c.overview.map((para) => <p key={para.slice(0, 24)} className="mt-5 max-w-[34rem] text-[17px] leading-8 text-cream-muted">{para}</p>)}
+          </div>
+          <div className="min-w-0">
+            <h3 className="text-sm font-semibold uppercase tracking-[0.14em] text-cream-muted">Business areas</h3>
+            <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+              {c.areas.map(([name, line]) => (
+                <li key={name} className="rounded-2xl border border-black/10 bg-white p-5">
+                  <span className="block font-semibold text-black">{name}</span>
+                  <span className="mt-1 block text-sm leading-6 text-cream-muted">{line}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      {/* Leading sectors */}
+      <section aria-labelledby="sectors-title" className="bg-olive py-20 text-cream md:py-28">
+        <div className={WRAP}>
+          <Eyebrow dark>Leading sectors</Eyebrow>
+          <h2 id="sectors-title" className="display mt-5 max-w-[20ch] text-[36px] md:text-[52px]">What <Mark tone="sage">{c.name}</Mark> does for business</h2>
+          <ul className="mt-12 grid gap-px overflow-hidden rounded-2xl bg-white/15 sm:grid-cols-2 lg:grid-cols-4">
+            {c.sectors.map((k) => (
+              <li key={k} className="bg-olive">
+                <a href={pageFor(k).path} className="group flex h-full flex-col p-6 hover:bg-olive-dark">
+                  <span className="text-lg font-semibold">{pageFor(k).label}</span>
+                  <span className="mt-2 flex-1 text-[15px] leading-6 text-cream/85">{copyFor(k).tagline}</span>
+                  <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-sage">{pageFor(k).label} in the UAE<ArrowRight size={15} aria-hidden className="transition-transform group-hover:translate-x-0.5" /></span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {/* Prospecting use cases */}
+      <section aria-labelledby="uses-title" className="py-20 md:py-28">
+        <div className={WRAP}>
+          <Eyebrow>Prospecting use cases</Eyebrow>
+          <h2 id="uses-title" className={cx(H2, "mt-5 max-w-[18ch]")}>How teams work <Mark>{c.name}</Mark></h2>
+          <ol className="mt-12 grid gap-5 md:grid-cols-3">
+            {c.uses.map(([who, how], i) => (
+              <li key={who} className="rounded-2xl border border-black/10 bg-white p-6">
+                <span aria-hidden className="flex size-10 items-center justify-center rounded-full bg-olive text-sm font-bold text-cream">{i + 1}</span>
+                <h3 className="mt-5 text-lg font-semibold text-black">{who}</h3>
+                <p className="mt-2 text-[15px] leading-6 text-cream-muted">{how}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      <FiltersBlock subject={c.name} place={c.name} />
+
+      <SampleTable caption={c.sample.caption} columns={["Business", "Sector", "Area", "Size", "Channels on file"]} rows={c.sample.rows.map(([n, sector, area, size, chans]) => [n, sector, area, size, { channels: chans }])} />
+
+      <LinkCards id="related-title" eyebrow="Nearby emirates" title="Cover the neighbours too" items={c.related.map((k) => ({ label: pageFor(k).label, path: pageFor(k).path, line: copyFor(k).tagline }))} />
+
+      <Faqs title={`${c.name} questions`} items={c.faqs} />
+      <FinalCta final={c.final} cta={copy.cta} signUp={signUp} />
+    </SiteShell>
+  );
+}

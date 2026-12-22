@@ -3,13 +3,14 @@
 // route per group, limited to the pages in the site map (anything else is a 404).
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { Metadata } from "next";
-import { IndustryPage, ProfessionalPage } from "@/components/marketing/audience-pages";
+import { IndustryPage, LocationPage, ProfessionalPage } from "@/components/marketing/audience-pages";
 import { ProductPage } from "@/components/marketing/product-page";
 import type { Db } from "@/lib/db/types";
 import { appBase } from "@/lib/hosts";
 import { DEFAULT_CONTACT_EMAIL, getContactEmail } from "@/lib/settings/contact";
 import { industryFor, INDUSTRY_CONTENT } from "./industries";
 import { copyFor } from "./inventory";
+import { locationFor, LOCATION_CONTENT } from "./locations";
 import { productFor, type ProductContent } from "./products";
 import { professionalFor, PROFESSIONAL_CONTENT } from "./professionals";
 
@@ -41,4 +42,10 @@ export async function renderIndustry(key: string) {
 }
 export async function renderProfessional(key: string) {
   return <ProfessionalPage content={professionalFor(key)} {...await site()} />;
+}
+
+export const locationSlugs = () => LOCATION_CONTENT.map((l) => ({ emirate: slug(l.key) }));
+export const locationKey = (s: string) => LOCATION_CONTENT.find((l) => slug(l.key) === s)?.key;
+export async function renderLocation(key: string) {
+  return <LocationPage content={locationFor(key)} {...await site()} />;
 }

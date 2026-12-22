@@ -352,6 +352,78 @@ Voice: a sharp UAE go-to-market operator. Sales-floor language, real prospecting
 - **SEO title** (48): UAE IT Directors & Heads of IT Contacts | UAEGTM
 - **Meta description** (140): Reach IT directors and heads of IT at UAE schools, hospitals, banks and manufacturers, filtered by the technologies their organisation uses.
 
+## Location pages
+
+### Dubai has everyone. Find the ones you need.
+
+`/uae/dubai` · live · search intent: *Dubai companies list*
+
+- **Tagline:** From Business Bay head offices to Al Quoz workshops, narrowed by area, sector and size.
+- **Supporting copy:** Dubai's density is its problem: too many businesses, too little focus. Narrow by area, industry, size and channels on file until the list fits one rep's week.
+- **CTA:** Search Dubai
+- **SEO title** (52): Dubai Companies & Business Contacts by Area | UAEGTM
+- **Meta description** (142): Search Dubai businesses by area, industry and size, from Business Bay to Al Quoz, and reach the decision-makers worth calling. Free to search.
+
+### Abu Dhabi buys at scale. Know who signs.
+
+`/uae/abu-dhabi` · live · search intent: *Abu Dhabi companies list*
+
+- **Tagline:** Capital-city companies, Mussafah's industry and Al Ain, by sector and size.
+- **Supporting copy:** Abu Dhabi deals are bigger, slower and involve more people. Map the companies first, then the owners, procurement, finance and IT people inside each one.
+- **CTA:** Search Abu Dhabi
+- **SEO title** (54): Abu Dhabi Companies & Decision-Maker Contacts | UAEGTM
+- **Meta description** (127): Map Abu Dhabi companies from Al Maryah Island to Mussafah and Al Ain, and reach the procurement, finance and IT leads who sign.
+
+### Sharjah is the market Dubai lists forget.
+
+`/uae/sharjah` · live · search intent: *Sharjah companies list*
+
+- **Tagline:** Factories, schools, clinics and shops across the industrial areas and Al Nahda.
+- **Supporting copy:** Most prospecting lists stop at the Dubai border. Sharjah's manufacturers, schools, clinics and local businesses are a large market in their own right.
+- **CTA:** Search Sharjah
+- **SEO title** (56): Sharjah Businesses: Industry, Schools & Clinics | UAEGTM
+- **Meta description** (142): Search Sharjah's factories, schools, clinics and shops by area and sector, from the industrial areas to Al Nahda and Muwaileh. Free to search.
+
+### Ajman runs on small business. Meet the owners.
+
+`/uae/ajman` · live · search intent: *Ajman companies list*
+
+- **Tagline:** Owner-run trading, light industry, construction services and retail.
+- **Supporting copy:** In Ajman the person you need is usually the owner or managing director. Search businesses by area and category and go straight to them.
+- **CTA:** Search Ajman
+- **SEO title** (47): Ajman Businesses & Owners Contact List | UAEGTM
+- **Meta description** (138): Find Ajman's owner-run businesses, workshops and retailers in Al Jurf, Al Nuaimiya and the industrial areas, and reach the owner directly.
+
+### Ras Al Khaimah: factories, resorts and room to grow.
+
+`/uae/ras-al-khaimah` · live · search intent: *Ras Al Khaimah companies list*
+
+- **Tagline:** Ceramics, cement and building materials, plus hotels on Al Marjan Island.
+- **Supporting copy:** RAK has two very different economies: heavy industry and coastal hospitality. Split your list by sector from the start and reach the right buyer in each.
+- **CTA:** Search Ras Al Khaimah
+- **SEO title** (57): Ras Al Khaimah Companies: Industry & Hospitality | UAEGTM
+- **Meta description** (131): Search Ras Al Khaimah's manufacturers and building-material firms, and the hotels of Al Marjan Island and Al Hamra. Free to search.
+
+### Fujairah faces the other coast. So should your list.
+
+`/uae/fujairah` · live · search intent: *Fujairah companies list*
+
+- **Tagline:** Port, bunkering, marine services, quarrying and coastal tourism.
+- **Supporting copy:** Fujairah's business community is smaller and specialised. If you sell to marine, port, quarrying or hospitality businesses, it may be the most relevant emirate on your map.
+- **CTA:** Search Fujairah
+- **SEO title** (52): Fujairah Companies: Port, Marine & Industry | UAEGTM
+- **Meta description** (137): Find Fujairah's shipping, marine, quarrying and coastal hospitality businesses on the UAE's east coast, and reach their operations leads.
+
+### Umm Al Quwain is still underserved. That's your edge.
+
+`/uae/umm-al-quwain` · live · search intent: *Umm Al Quwain businesses*
+
+- **Tagline:** Small businesses, light industry and lagoon-side leisure in the quietest emirate.
+- **Supporting copy:** Few sales teams look at UAQ, so a relevant message stands out. Search local businesses and workshops and reach the owners.
+- **CTA:** Search Umm Al Quwain
+- **SEO title** (47): Umm Al Quwain Businesses & Owners List | UAEGTM
+- **Meta description** (133): Search Umm Al Quwain's small businesses, workshops and leisure operators, and pair them with Ajman and Sharjah on one northern route.
+
 ## Account pages
 
 ### Back to the pipeline.

@@ -14,7 +14,7 @@
 
 export type PageCopy = {
   key: string;
-  group: "Core" | "Product" | "Industry" | "Decision-maker" | "Account";
+  group: "Core" | "Product" | "Industry" | "Decision-maker" | "Location" | "Account";
   /** Where the page lives (website address unless it's an app page). */
   path: string;
   status: "live" | "planned";
@@ -343,6 +343,70 @@ export const INVENTORY: readonly PageCopy[] = [
     cta: "Search IT directors",
     seoTitle: "UAE IT Directors & Heads of IT Contacts | UAEGTM",
     meta: "Reach IT directors and heads of IT at UAE schools, hospitals, banks and manufacturers, filtered by the technologies their organisation uses.",
+  },
+
+  {
+    key: "dubai", group: "Location", path: "/uae/dubai", status: "live", keyword: "Dubai companies list",
+    h1: "Dubai has everyone. Find the ones you need.",
+    tagline: "From Business Bay head offices to Al Quoz workshops, narrowed by area, sector and size.",
+    body: "Dubai's density is its problem: too many businesses, too little focus. Narrow by area, industry, size and channels on file until the list fits one rep's week.",
+    cta: "Search Dubai",
+    seoTitle: "Dubai Companies & Business Contacts by Area | UAEGTM",
+    meta: "Search Dubai businesses by area, industry and size, from Business Bay to Al Quoz, and reach the decision-makers worth calling. Free to search.",
+  },
+  {
+    key: "abu-dhabi", group: "Location", path: "/uae/abu-dhabi", status: "live", keyword: "Abu Dhabi companies list",
+    h1: "Abu Dhabi buys at scale. Know who signs.",
+    tagline: "Capital-city companies, Mussafah's industry and Al Ain, by sector and size.",
+    body: "Abu Dhabi deals are bigger, slower and involve more people. Map the companies first, then the owners, procurement, finance and IT people inside each one.",
+    cta: "Search Abu Dhabi",
+    seoTitle: "Abu Dhabi Companies & Decision-Maker Contacts | UAEGTM",
+    meta: "Map Abu Dhabi companies from Al Maryah Island to Mussafah and Al Ain, and reach the procurement, finance and IT leads who sign.",
+  },
+  {
+    key: "sharjah", group: "Location", path: "/uae/sharjah", status: "live", keyword: "Sharjah companies list",
+    h1: "Sharjah is the market Dubai lists forget.",
+    tagline: "Factories, schools, clinics and shops across the industrial areas and Al Nahda.",
+    body: "Most prospecting lists stop at the Dubai border. Sharjah's manufacturers, schools, clinics and local businesses are a large market in their own right.",
+    cta: "Search Sharjah",
+    seoTitle: "Sharjah Businesses: Industry, Schools & Clinics | UAEGTM",
+    meta: "Search Sharjah's factories, schools, clinics and shops by area and sector, from the industrial areas to Al Nahda and Muwaileh. Free to search.",
+  },
+  {
+    key: "ajman", group: "Location", path: "/uae/ajman", status: "live", keyword: "Ajman companies list",
+    h1: "Ajman runs on small business. Meet the owners.",
+    tagline: "Owner-run trading, light industry, construction services and retail.",
+    body: "In Ajman the person you need is usually the owner or managing director. Search businesses by area and category and go straight to them.",
+    cta: "Search Ajman",
+    seoTitle: "Ajman Businesses & Owners Contact List | UAEGTM",
+    meta: "Find Ajman's owner-run businesses, workshops and retailers in Al Jurf, Al Nuaimiya and the industrial areas, and reach the owner directly.",
+  },
+  {
+    key: "ras-al-khaimah", group: "Location", path: "/uae/ras-al-khaimah", status: "live", keyword: "Ras Al Khaimah companies list",
+    h1: "Ras Al Khaimah: factories, resorts and room to grow.",
+    tagline: "Ceramics, cement and building materials, plus hotels on Al Marjan Island.",
+    body: "RAK has two very different economies: heavy industry and coastal hospitality. Split your list by sector from the start and reach the right buyer in each.",
+    cta: "Search Ras Al Khaimah",
+    seoTitle: "Ras Al Khaimah Companies: Industry & Hospitality | UAEGTM",
+    meta: "Search Ras Al Khaimah's manufacturers and building-material firms, and the hotels of Al Marjan Island and Al Hamra. Free to search.",
+  },
+  {
+    key: "fujairah", group: "Location", path: "/uae/fujairah", status: "live", keyword: "Fujairah companies list",
+    h1: "Fujairah faces the other coast. So should your list.",
+    tagline: "Port, bunkering, marine services, quarrying and coastal tourism.",
+    body: "Fujairah's business community is smaller and specialised. If you sell to marine, port, quarrying or hospitality businesses, it may be the most relevant emirate on your map.",
+    cta: "Search Fujairah",
+    seoTitle: "Fujairah Companies: Port, Marine & Industry | UAEGTM",
+    meta: "Find Fujairah's shipping, marine, quarrying and coastal hospitality businesses on the UAE's east coast, and reach their operations leads.",
+  },
+  {
+    key: "umm-al-quwain", group: "Location", path: "/uae/umm-al-quwain", status: "live", keyword: "Umm Al Quwain businesses",
+    h1: "Umm Al Quwain is still underserved. That's your edge.",
+    tagline: "Small businesses, light industry and lagoon-side leisure in the quietest emirate.",
+    body: "Few sales teams look at UAQ, so a relevant message stands out. Search local businesses and workshops and reach the owners.",
+    cta: "Search Umm Al Quwain",
+    seoTitle: "Umm Al Quwain Businesses & Owners List | UAEGTM",
+    meta: "Search Umm Al Quwain's small businesses, workshops and leisure operators, and pair them with Ajman and Sharjah on one northern route.",
   },
 
   // ---------------------------------------------------------------- Account
