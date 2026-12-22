@@ -82,7 +82,7 @@ Voice: a sharp UAE go-to-market operator. Sales-floor language, real prospecting
 
 ### Get in front of the people moving UAE property.
 
-`/industries/real-estate` · planned · search intent: *real estate companies UAE*
+`/industries/real-estate` · live · search intent: *real estate companies UAE*
 
 - **Tagline:** Developers, brokerages and property managers, by emirate and community.
 - **Supporting copy:** Whether you sell CRM seats to brokerages, fit-outs to developers or photography to listing agents, start with the firms working the communities you cover. Then reach the sales directors and founders who run them, before the next launch.
@@ -92,7 +92,7 @@ Voice: a sharp UAE go-to-market operator. Sales-floor language, real prospecting
 
 ### Win the contractor before the project goes to tender.
 
-`/industries/construction` · planned · search intent: *construction companies UAE*
+`/industries/construction` · live · search intent: *construction companies UAE*
 
 - **Tagline:** Contractors, MEP firms, fit-out specialists and building suppliers, emirate by emirate.
 - **Supporting copy:** Construction is sold through relationships built before the job, not during it. Map contractors and suppliers in your emirate by size, then find the procurement heads, project directors and owners who decide who gets on the vendor list.
@@ -102,7 +102,7 @@ Voice: a sharp UAE go-to-market operator. Sales-floor language, real prospecting
 
 ### Selling into UAE healthcare starts at the right desk.
 
-`/industries/healthcare` · planned · search intent: *healthcare companies UAE*
+`/industries/healthcare` · live · search intent: *healthcare companies UAE*
 
 - **Tagline:** Clinics, medical centres, pharmacies and healthcare companies, by area.
 - **Supporting copy:** A two-chair dental clinic and a hospital group don't buy the same way. Search both kinds by emirate and area, see which channels each has on file, and reach the owner, operations head or medical director who actually approves the order.
@@ -112,7 +112,7 @@ Voice: a sharp UAE go-to-market operator. Sales-floor language, real prospecting
 
 ### New venues open every month. Be their first supplier.
 
-`/industries/hospitality` · planned · search intent: *hotels and restaurants UAE list*
+`/industries/hospitality` · live · search intent: *hotels and restaurants UAE list*
 
 - **Tagline:** Hotels, restaurants, cafés and venues by emirate and neighbourhood.
 - **Supporting copy:** Hospitality buyers switch suppliers when a new concept opens or a new general manager arrives. Search venues by type and area, then reach owners, GMs and F&B heads while the opening checklist is still being written.
@@ -122,7 +122,7 @@ Voice: a sharp UAE go-to-market operator. Sales-floor language, real prospecting
 
 ### Tech teams get pitched daily. Be worth the reply.
 
-`/industries/technology` · planned · search intent: *tech companies UAE*
+`/industries/technology` · live · search intent: *tech companies UAE*
 
 - **Tagline:** Software, IT services and tech firms, plus the tools they already run.
 - **Supporting copy:** Generic pitches die in a tech buyer's inbox. Filter people by the technologies their employer uses, so your first line references their actual stack, then reach the CTOs, founders and engineering heads who own the budget.
@@ -132,7 +132,7 @@ Voice: a sharp UAE go-to-market operator. Sales-floor language, real prospecting
 
 ### Freight moves through the UAE. So should your pitch.
 
-`/industries/logistics` · planned · search intent: *logistics companies UAE*
+`/industries/logistics` · live · search intent: *logistics companies UAE*
 
 - **Tagline:** Freight forwarders, 3PLs, couriers and warehousing firms.
 - **Supporting copy:** From the ports to the inland hubs, logistics runs on operations people who hate wasted time. Search forwarders, couriers and warehousing companies by emirate and size, then reach the operations and managing directors who choose partners.
@@ -142,7 +142,7 @@ Voice: a sharp UAE go-to-market operator. Sales-floor language, real prospecting
 
 ### Retail decisions get made above the shop floor.
 
-`/industries/retail` · planned · search intent: *retail companies UAE*
+`/industries/retail` · live · search intent: *retail companies UAE*
 
 - **Tagline:** Retailers, chains and independent stores, by category and area.
 - **Supporting copy:** The store manager can't sign off on your POS system or your packaging. Search retailers by category and emirate, then go past the counter to the owners, category heads and operations leads who can.
@@ -152,7 +152,7 @@ Voice: a sharp UAE go-to-market operator. Sales-floor language, real prospecting
 
 ### Factories don't buy on impulse. Start talking early.
 
-`/industries/manufacturing` · planned · search intent: *manufacturing companies UAE*
+`/industries/manufacturing` · live · search intent: *manufacturing companies UAE*
 
 - **Tagline:** Manufacturers and industrial firms across the emirates.
 - **Supporting copy:** Industrial sales cycles are long and technical, so the first conversation matters most. Build a list of manufacturers by sector, emirate and size, then reach plant managers, procurement and owners before next year's budget is set.
@@ -162,7 +162,7 @@ Voice: a sharp UAE go-to-market operator. Sales-floor language, real prospecting
 
 ### Banks have gatekeepers. Fintechs have founders.
 
-`/industries/financial-services` · planned · search intent: *financial services companies UAE*
+`/industries/financial-services` · live · search intent: *financial services companies UAE*
 
 - **Tagline:** Banks, fintechs, insurers, exchange houses and advisory firms.
 - **Supporting copy:** Selling into finance means two playbooks: patient multi-stakeholder deals and fast founder decisions. Search the sector by industry, size and emirate, then reach the CFOs, COOs and founders behind each kind of firm.
@@ -172,7 +172,7 @@ Voice: a sharp UAE go-to-market operator. Sales-floor language, real prospecting
 
 ### From one nursery to a school group, know who buys.
 
-`/industries/education` · planned · search intent: *schools and education companies UAE*
+`/industries/education` · live · search intent: *schools and education companies UAE*
 
 - **Tagline:** Schools, nurseries, universities and training centres by emirate.
 - **Supporting copy:** Education buyers range from a nursery owner who decides alone to a school group with a procurement team. Search institutions by type and area, then reach principals, owners and operations heads with an offer that fits their size.
@@ -180,11 +180,31 @@ Voice: a sharp UAE go-to-market operator. Sales-floor language, real prospecting
 - **SEO title** (55): UAE Schools, Nurseries & Training Centres List | UAEGTM
 - **Meta description** (140): Schools, nurseries, universities and training centres across the UAE. Find the principals, owners and operations heads who choose suppliers.
 
+### Sell to the people who run the showroom.
+
+`/industries/automotive` · live · search intent: *automotive companies UAE*
+
+- **Tagline:** Dealer groups, garages, rental fleets and parts sellers, emirate by emirate.
+- **Supporting copy:** Automotive in the UAE runs from franchise dealer groups to the independent garage down the road. Search both, see which channels each has on file, and reach the sales, operations or owner who buys.
+- **CTA:** Search automotive firms
+- **SEO title** (55): UAE Automotive Dealers, Garages & Rental Firms | UAEGTM
+- **Meta description** (150): Dealer groups, garages, rental fleets and parts sellers across the UAE. Reach the owners and directors who buy, after a free preview of who's on file.
+
+### Consultants advise. Win them, and their clients come next.
+
+`/industries/consulting` · live · search intent: *consulting firms UAE*
+
+- **Tagline:** Management, IT, HR and accounting consultancies, from boutiques to regional offices.
+- **Supporting copy:** Consultancies buy tools for their own teams and shape what their clients buy. Search UAE advisory firms by size and emirate, and reach the partners and founders who decide.
+- **CTA:** Search consultancies
+- **SEO title** (45): UAE Consulting & Advisory Firms List | UAEGTM
+- **Meta description** (150): Management, IT, HR and accounting consultancies across the UAE. Reach partners and founders, and turn advisors into referral partners. Free to search.
+
 ## Decision-maker pages
 
 ### The CEO's inbox is full. Make yours the one they open.
 
-`/decision-makers/ceos` · planned · search intent: *CEO contacts UAE*
+`/professionals/ceos` · live · search intent: *CEO contacts UAE*
 
 - **Tagline:** UAE chief executives by industry, company size and emirate.
 - **Supporting copy:** Reaching a CEO is about relevance and timing, not volume. Filter chief executives by the company they lead, check which channels are on file before you spend a credit, and write one message instead of fifty.
@@ -194,7 +214,7 @@ Voice: a sharp UAE go-to-market operator. Sales-floor language, real prospecting
 
 ### Founders decide in one meeting. Get the meeting.
 
-`/decision-makers/founders` · planned · search intent: *founders UAE contacts*
+`/professionals/founders` · live · search intent: *founders UAE contacts*
 
 - **Tagline:** Founders and co-founders of UAE companies, from startups to family-run firms.
 - **Supporting copy:** In a founder-led company there's no committee to get past, just one person who says yes or no on the spot. Search founders by industry, emirate and company size, and pitch the person who owns the outcome.
@@ -204,7 +224,7 @@ Voice: a sharp UAE go-to-market operator. Sales-floor language, real prospecting
 
 ### In many UAE firms, the MD is the deal.
 
-`/decision-makers/managing-directors` · planned · search intent: *managing directors UAE*
+`/professionals/managing-directors` · live · search intent: *managing directors UAE*
 
 - **Tagline:** Managing directors by industry, company size and emirate.
 - **Supporting copy:** In a lot of UAE companies the managing director runs the business day to day and signs the contracts too. Find MDs by industry and emirate, and spend your first call with the person who can close it.
@@ -214,7 +234,7 @@ Voice: a sharp UAE go-to-market operator. Sales-floor language, real prospecting
 
 ### Your pitch, meet their stack.
 
-`/decision-makers/ctos` · planned · search intent: *CTO contacts UAE*
+`/professionals/ctos` · live · search intent: *CTO contacts UAE*
 
 - **Tagline:** CTOs and technology leaders, filtered by the tools their company runs.
 - **Supporting copy:** Technical buyers can spot a template from the subject line. Search technology leaders by the technologies their employer uses, so you open with their reality: the migration they're dreading, the tool they've outgrown.
@@ -224,7 +244,7 @@ Voice: a sharp UAE go-to-market operator. Sales-floor language, real prospecting
 
 ### Every deal ends on a CFO's desk. Start there.
 
-`/decision-makers/cfos` · planned · search intent: *CFO contacts UAE*
+`/professionals/cfos` · live · search intent: *CFO contacts UAE*
 
 - **Tagline:** CFOs and finance chiefs across UAE companies.
 - **Supporting copy:** When budget is the blocker, the finance chief is the one who unblocks it. Search CFOs by industry and company size, and bring the numbers to the person who reads them first.
@@ -234,7 +254,7 @@ Voice: a sharp UAE go-to-market operator. Sales-floor language, real prospecting
 
 ### Marketing leaders buy what makes their numbers move.
 
-`/decision-makers/cmos` · planned · search intent: *CMO contacts UAE*
+`/professionals/cmos` · live · search intent: *CMO contacts UAE*
 
 - **Tagline:** CMOs and marketing heads across UAE brands and companies.
 - **Supporting copy:** A CMO's calendar is full of agencies promising growth. Search marketing leaders by industry, company size and emirate, and lead with a specific idea for their market instead of another capabilities deck.
@@ -244,13 +264,93 @@ Voice: a sharp UAE go-to-market operator. Sales-floor language, real prospecting
 
 ### Operations leaders buy fixes, not features.
 
-`/decision-makers/coos` · planned · search intent: *COO contacts UAE*
+`/professionals/coos` · live · search intent: *COO contacts UAE*
 
 - **Tagline:** COOs and operations heads at UAE companies.
 - **Supporting copy:** COOs care about what breaks on a Tuesday morning. Search operations leaders by industry, size and emirate, and pitch the problem you remove from their week, not the dashboard you add to it.
 - **CTA:** Search COOs
 - **SEO title** (47): UAE COO & Operations Director Contacts | UAEGTM
 - **Meta description** (140): COOs and operations directors across UAE companies, by industry and size. Pitch the problem you take off their plate, not another dashboard.
+
+### No committee. No procurement portal. Just the owner.
+
+`/professionals/owners` · live · search intent: *business owners UAE*
+
+- **Tagline:** Owners of UAE trading houses, clinics, shops, garages and family firms.
+- **Supporting copy:** Owner-run businesses decide fast and personally. Search owners by industry and emirate, preview who matches for free, and reveal a contact only when the fit is right.
+- **CTA:** Search owners
+- **SEO title** (41): UAE Business Owners Contact List | UAEGTM
+- **Meta description** (155): Owners of UAE businesses, from trading houses to clinics and garages. Search by industry and emirate, preview free, and reach the person whose money it is.
+
+### Every hire, benefit and HR tool crosses one desk.
+
+`/professionals/hr-directors` · live · search intent: *HR directors UAE*
+
+- **Tagline:** HR directors, heads of HR and heads of people at UAE employers.
+- **Supporting copy:** Recruitment partners, payroll, insurance, HR software and training are all bought through HR. Search HR leaders by industry and company size and reach the one who owns the budget.
+- **CTA:** Search HR directors
+- **SEO title** (52): UAE HR Directors & Heads of People Contacts | UAEGTM
+- **Meta description** (139): Reach HR directors and heads of people at UAE companies by industry and size: the buyers of recruitment, payroll, benefits and HR software.
+
+### Sales leaders buy what helps them hit the number.
+
+`/professionals/sales-directors` · live · search intent: *sales directors UAE*
+
+- **Tagline:** Sales directors, heads of sales and VPs of sales across UAE companies.
+- **Supporting copy:** They own the target and the team, and they buy the data, tools and training that move it. Search sales leaders by industry and company size, and pitch the way you'd want to be pitched.
+- **CTA:** Search sales directors
+- **SEO title** (54): UAE Sales Directors & Heads of Sales Contacts | UAEGTM
+- **Meta description** (148): Find sales directors, heads of sales and VPs of sales at UAE companies. The buyers of CRM, sales data and enablement, filtered by industry and size.
+
+### The marketing budget has an owner. Meet them.
+
+`/professionals/marketing-directors` · live · search intent: *marketing directors UAE*
+
+- **Tagline:** Marketing directors and heads of marketing who run the day-to-day budget.
+- **Supporting copy:** At most mid-size UAE companies the marketing director is the top marketer: they hire agencies, buy tools and run campaigns. Search them by industry and emirate.
+- **CTA:** Search marketing directors
+- **SEO title** (53): UAE Marketing Directors & Heads of Marketing | UAEGTM
+- **Meta description** (145): Marketing directors and heads of marketing at UAE companies: the people who hire agencies and spend the campaign budget, by industry and emirate.
+
+### Get on the approved vendor list.
+
+`/professionals/procurement-managers` · live · search intent: *procurement managers UAE*
+
+- **Tagline:** Procurement, purchasing and supply heads at UAE companies.
+- **Supporting copy:** In construction, healthcare and hospitality, nothing is bought without procurement. Search procurement managers by industry and emirate and start the vendor registration conversation early.
+- **CTA:** Search procurement
+- **SEO title** (54): UAE Procurement & Purchasing Manager Contacts | UAEGTM
+- **Meta description** (136): Find procurement and purchasing managers at UAE contractors, hospitals, hotels and manufacturers, and get on their approved vendor list.
+
+### Partnerships start with the person paid to find them.
+
+`/professionals/business-development-directors` · live · search intent: *business development directors UAE*
+
+- **Tagline:** Business development directors and heads of BD across UAE companies.
+- **Supporting copy:** BD leaders are measured on the partners and markets they open. Search them by industry and company size, and bring a partnership worth their time.
+- **CTA:** Search BD directors
+- **SEO title** (51): UAE Business Development Director Contacts | UAEGTM
+- **Meta description** (138): Business development directors and heads of BD at UAE companies, by industry and size. Pitch partnerships to the people paid to find them.
+
+### Pitch the floor, not just the boardroom.
+
+`/professionals/operations-managers` · live · search intent: *operations managers UAE*
+
+- **Tagline:** Operations managers, heads of operations and operations directors.
+- **Supporting copy:** They run sites, fleets, warehouses and processes, and they choose the fixes for what breaks. Search operations leaders by industry and location, and pilot where the pain is.
+- **CTA:** Search operations managers
+- **SEO title** (53): UAE Operations Managers & Directors Contacts | UAEGTM
+- **Meta description** (145): Operations managers and directors at UAE logistics, manufacturing, hospitality and construction firms: the people who choose fixes on the ground.
+
+### Infrastructure, security, licences: one budget holder.
+
+`/professionals/it-directors` · live · search intent: *IT directors UAE*
+
+- **Tagline:** IT directors, heads of IT and IT managers at UAE organisations.
+- **Supporting copy:** Outside tech companies, the IT leader owns every technology purchase. Search them by industry and by the technologies their company runs, and open with what they already use.
+- **CTA:** Search IT directors
+- **SEO title** (48): UAE IT Directors & Heads of IT Contacts | UAEGTM
+- **Meta description** (140): Reach IT directors and heads of IT at UAE schools, hospitals, banks and manufacturers, filtered by the technologies their organisation uses.
 
 ## Account pages
 

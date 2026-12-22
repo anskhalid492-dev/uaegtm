@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import { INDUSTRY_CONTENT } from "./industries";
+import { copyFor, INVENTORY } from "./inventory";
+import { PROFESSIONAL_CONTENT } from "./professionals";
+
+const industryKeys = INDUSTRY_CONTENT.map((i) => i.key);
+const roleKeys = PROFESSIONAL_CONTENT.map((p) => p.key);
+const fp = (s: string) => s.toLowerCase().replace(/[^a-z ]/g, "").split(" ").slice(0, 6).join(" ");
+
+describe("industry and professional pages (C-105 phases 2-3)", () => {
+  it("has the founder's 12 industries and 15 roles, each with live inventory copy", () => {
+    expect(industryKeys).toHaveLength(12);
+    expect(roleKeys).toHaveLength(15);
+    for (const k of [...industryKeys, ...roleKeys]) expect(INVENTORY.find((p) => p.key === k)?.status, k).toBe("live");
+    for (const p of PROFESSIONAL_CONTENT) expect(copyFor(p.key).path, p.key).toBe(`/professionals/${copyFor(p.key).path.split("/").pop()}`);
+    for (const i of INDUSTRY_CONTENT) expect(copyFor(i.key).path, i.key).toMatch(/^\/industries\/[a-z-]+$/);
+  });
+
+  it("every highlight is a phrase of its headline, and cross-links point at real pages", () => {
+    for (const c of [...INDUSTRY_CONTENT, ...PROFESSIONAL_CONTENT]) {
+      expect(copyFor(c.key).h1, c.key).toContain(c.mark);
+      expect(c.final.title, c.key).toContain(c.final.mark);
+      expect(c.final.title.toLowerCase(), c.key).not.toBe(copyFor(c.key).h1.toLowerCase());
+      expect(c.related, c.key).not.toContain(c.key);
+    }
+    for (const i of INDUSTRY_CONTENT) {
+      for (const r of i.roles) expect(roleKeys, `${i.key} → ${r}`).toContain(r);
+      for (const r of i.related) expect(industryKeys, `${i.key} → ${r}`).toContain(r);
+    }
+    for (const p of PROFESSIONAL_CONTENT) {
+      for (const s of p.segments) expect(industryKeys, `${p.key} → ${s}`).toContain(s);
+      for (const r of p.related) expect(roleKeys, `${p.key} → ${r}`).toContain(r);
+      expect(p.titles.length, p.key).toBeLessThanOrEqual(5); // People search takes up to five titles
+    }
+  });
+
+  it("no two pages share copy: overviews, who-paragraphs, use cases, FAQs, closing lines, sample captions", () => {
+    const all = [
+      ...INDUSTRY_CONTENT.flatMap((i) => [...i.overview, ...i.uses.map((u) => u[1]), i.final.title, i.final.line, i.sample.caption]),
+      ...PROFESSIONAL_CONTENT.flatMap((p) => [p.who, ...p.why.map((w) => w[1]), p.final.title, p.final.line, p.sample.caption]),
+    ];
+    const dupes = all.map(fp).filter((x, i, a) => a.indexOf(x) !== i);
+    expect(dupes).toEqual([]);
+    const qs = [...INDUSTRY_CONTENT, ...PROFESSIONAL_CONTENT].flatMap((c) => c.faqs.map((f) => f.q.toLowerCase()));
+    expect(qs.filter((q, i) => qs.indexOf(q) !== i)).toEqual([]);
+  });
+
+  it("stays honest: no counts, no contact values, no claims of full coverage or data for sale", () => {
+    for (const c of [...INDUSTRY_CONTENT, ...PROFESSIONAL_CONTENT]) {
+      const text = JSON.stringify(c);
+      expect(text, c.key).not.toMatch(/@|\+971|\b05\d[ -]?\d{3}/);
+      expect(text, c.key).not.toMatch(/\b(every|all) (ceo|cfo|cto|owner|founder|company|business|contractor|clinic)s? in the uae\b/i);
+      expect(text, c.key).not.toMatch(/\b\d[\d,]*\+? (companies|contacts|records|businesses|people|decision-makers)\b/i);
+      expect(text, c.key).not.toMatch(/verified (emails|contacts|data)|email list for sale|buy (an? )?(email|contact) list/i);
+    }
+  });
+});

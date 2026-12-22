@@ -7,8 +7,11 @@ import { LIVE_PATHS, PRODUCT_PAGES } from "./site-map";
 
 describe("core product pages (C-105)", () => {
   it("every live site-map page has a route file and an inventory entry", () => {
+    const dynamic: Record<string, string> = { industries: "[industry]", professionals: "[role]" };
     for (const path of LIVE_PATHS.filter((p) => p !== "/")) {
-      expect(existsSync(join(process.cwd(), "src/app", path, "page.tsx")), path).toBe(true);
+      const [, group] = path.split("/");
+      const file = dynamic[group] ? join("src/app", group, dynamic[group], "page.tsx") : join("src/app", path, "page.tsx");
+      expect(existsSync(join(process.cwd(), file)), path).toBe(true);
     }
     for (const p of PRODUCT_PAGES) expect(PRODUCTS.some((c) => copyFor(c.key).path === p.path), p.path).toBe(true);
   });

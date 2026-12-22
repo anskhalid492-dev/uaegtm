@@ -7,7 +7,8 @@
  *   data. Contact values are never shown, only whether one is on file.
  */
 
-export type Cell = string | { mask: string } | { channels: [string, boolean][] };
+export type { Cell } from "@/components/marketing/kit";
+import type { Cell } from "@/components/marketing/kit";
 export type ProductContent = {
   key: "b2b" | "companies" | "local" | "people";
   crumb: string;

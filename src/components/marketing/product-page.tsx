@@ -1,27 +1,15 @@
 // Core product landing page (C-105): one template, ten sections, each page's own content from
 // src/lib/marketing/products.ts and its headline/SEO copy from the content inventory. Sample rows are fictional
 // and labelled; contact values are never shown. Buttons open sign-up (the free preview is the sample).
-import { ArrowRight, Check, Lock, Minus, Search, SlidersHorizontal } from "lucide-react";
-import type { ReactNode } from "react";
+import { ArrowRight, Check, SlidersHorizontal } from "lucide-react";
 import { cx } from "@/components/ui";
 import { copyFor } from "@/lib/marketing/inventory";
-import type { Cell, ProductContent } from "@/lib/marketing/products";
+import type { ProductContent } from "@/lib/marketing/products";
 import { PRODUCT_PAGES } from "@/lib/marketing/site-map";
-import { Breadcrumbs, breadcrumbLd, Eyebrow, FaqList, faqLd, H2, JsonLd, Mark, WRAP } from "./kit";
+import { Breadcrumbs, breadcrumbLd, DemoTag, Eyebrow, FaqList, faqLd, H2, JsonLd, Mark, Painted, SampleCell, SearchWindow, WRAP } from "./kit";
 import { SiteShell } from "./site-shell";
 
 const SITE = "https://uaegtm.com";
-
-/** Paints `mark` inside `text` (an exact phrase of it) with the highlight. */
-function Painted({ text, mark, tone }: { text: string; mark: string; tone?: "forest" | "sage" | "cream" }) {
-  const i = text.indexOf(mark);
-  if (i < 0) return <>{text}</>;
-  return <>{text.slice(0, i)}<Mark tone={tone}>{mark}</Mark>{text.slice(i + mark.length)}</>;
-}
-
-function DemoTag({ className }: { className?: string }) {
-  return <span className={cx("inline-flex items-center rounded-full border border-black/10 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-cream-muted", className)}>Demonstration data</span>;
-}
 
 export function ProductPage({ content: c, app, contactEmail }: { content: ProductContent; app: string; contactEmail: string }) {
   const copy = copyFor(c.key);
@@ -52,7 +40,7 @@ export function ProductPage({ content: c, app, contactEmail }: { content: Produc
               <a href="#how" className="pill pill-light pill-lg">See how it works</a>
             </div>
           </div>
-          <HeroWindow c={c} />
+          <SearchWindow {...c.visual} />
         </div>
       </section>
 
@@ -239,50 +227,3 @@ const WHY: [string, string][] = [
   ["Sample-first", "Search and preview every result before you spend anything."],
   ["No subscription", "No monthly fee and no per-seat pricing."],
 ];
-
-function SampleCell({ cell }: { cell: Cell }): ReactNode {
-  if (typeof cell === "string") return cell === "Not on file" ? <span className="italic text-cream-muted">Not on file</span> : cell;
-  if ("mask" in cell) return <span className="inline-flex items-center gap-1 rounded-full border border-black/10 px-2 py-0.5 text-xs font-medium text-cream-muted"><Lock size={11} aria-hidden />{cell.mask} on file</span>;
-  return (
-    <span className="flex flex-wrap gap-1.5">
-      {cell.channels.map(([name, on]) => (
-        <span key={name} className={cx("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium", on ? "bg-sage text-olive-dark" : "border border-black/10 text-cream-muted")}>
-          {on ? <Check size={11} strokeWidth={3} aria-hidden /> : <Minus size={11} aria-hidden />}
-          {name}<span className="sr-only">{on ? ": on file" : ": not on file"}</span>
-        </span>
-      ))}
-    </span>
-  );
-}
-
-/** Hero visual: the product's search window for this page's example search. */
-function HeroWindow({ c }: { c: ProductContent }) {
-  return (
-    <div className="relative min-w-0">
-      <div className="overflow-hidden rounded-2xl border border-black/10 bg-white shadow-[0_30px_60px_-30px_rgb(48_52_45/0.5)]">
-        <div className="flex items-center justify-between gap-3 border-b border-black/10 bg-cream/60 px-4 py-3">
-          <span className="rounded-full bg-olive px-3 py-1 text-xs font-semibold text-cream">{c.visual.tab}</span>
-          <DemoTag />
-        </div>
-        <div className="p-5">
-          <p className="flex h-11 items-center gap-2.5 rounded-lg border border-black/15 px-3.5 text-[15px] text-black"><Search size={16} aria-hidden className="text-olive" />{c.visual.query}</p>
-          <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Filters in this example">
-            {c.visual.chips.map((ch) => <li key={ch} className="rounded-full bg-sage px-2.5 py-1 text-xs font-semibold text-olive-dark">{ch}</li>)}
-          </ul>
-          <ul className="mt-5 divide-y divide-black/[0.07] border-t border-black/[0.07]">
-            {c.visual.rows.map(([t, s]) => (
-              <li key={t} className="flex items-center gap-3 py-3">
-                <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-sage-faint text-sm font-bold text-olive">{t[0]}</span>
-                <span className="min-w-0">
-                  <span className="block truncate text-[15px] font-semibold text-black">{t}</span>
-                  <span className="block truncate text-sm text-cream-muted">{s}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-    </div>
-  );
-}
-
