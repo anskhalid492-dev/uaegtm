@@ -18,15 +18,12 @@ const H2 = "display text-[38px] text-black md:text-[54px]";
 const aed = (n: number) => `AED ${n.toLocaleString("en-US")}`;
 const num = (n: number) => n.toLocaleString("en-US");
 
-/**
- * Highlight (C-102, founder 2026-12-22): a hand-cut box in UAE flag red #FF0000 with slightly wavy edges and white
- * text. Headlines only: white on this red is 4.0:1, enough for large text, not for body text. Each wrapped line gets its own box.
- */
-const MARK_SHAPE = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 40" preserveAspectRatio="none"><path fill="#FF0000" d="M2.5 4.5C18 1.5 35 3 52 1.8S83 .6 97.6 2.4C99.4 14 98.4 26 99 37.6 82 39.4 66 37.8 49 38.8S15 39.6 1.2 38.2C.4 27 1.6 15 2.5 4.5Z"/></svg>')}")`;
+/** Highlight (C-102): a hand-cut Olive Forest box with slightly wavy edges and cream text. Each wrapped line gets its own box. */
+const MARK_SHAPE = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 40" preserveAspectRatio="none"><path fill="#244B3B" d="M2.5 4.5C18 1.5 35 3 52 1.8S83 .6 97.6 2.4C99.4 14 98.4 26 99 37.6 82 39.4 66 37.8 49 38.8S15 39.6 1.2 38.2C.4 27 1.6 15 2.5 4.5Z"/></svg>')}")`;
 function Mark({ children }: { children: ReactNode }) {
   return (
     <span
-      className="mx-[0.04em] px-[0.16em] pb-[0.04em] text-white"
+      className="mx-[0.04em] px-[0.16em] pb-[0.04em] text-cream"
       style={{ backgroundImage: MARK_SHAPE, backgroundSize: "100% 100%", backgroundRepeat: "no-repeat", boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone" }}
     >
       {children}

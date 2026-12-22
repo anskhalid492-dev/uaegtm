@@ -28,7 +28,7 @@ Rules: red never carries body text or small labels; errors never use brand red. 
 Derived tints (never replace the five above): forest hover `#1A3A2D`, sage faint `#EBF0E6` (stage backgrounds), sage deep `#B9CBBD` (decoration only), cream deep `#ECE4D3`, secondary text `#596055` (5.7:1 on cream, 5.0:1 on sage).
 
 - **Type:** Outfit (variable, self-hosted from `@fontsource-variable/outfit`, OFL-1.1), extra-bold headlines with tight tracking; body Outfit regular.
-- **Highlight (`<Mark>`, C-102):** a box in **UAE flag red `#FF0000`** with slightly hand-cut wavy edges and white text behind a few key words. Every highlight, now and in future, uses this red (founder, 2026-12-22). Headline phrases only, never body text: white on `#FF0000` is 4.0:1, which passes for large text only. Each wrapped line gets its own box.
+- **Highlight (`<Mark>`, C-102):** an **Olive Forest** box with slightly hand-cut wavy edges and cream text (8.6:1) behind a few key words. Every highlight uses it (founder, 2026-12-22; a red version was tried and rejected). Headline phrases only, never body text. Each wrapped line gets its own box.
 - **Arabic touches:** IBM Plex Sans Arabic SemiBold (OFL-1.1, self-hosted), used only for short Arabic words such as the hero greeting.
 - **Buttons:** pills. Primary olive with cream text, dark black with cream text, secondary cream with a fine border. Small lift on hover.
 - The logo, brand green and the red-only-for-marks rule are unchanged.
