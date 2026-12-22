@@ -1,8 +1,8 @@
 "use client";
 
-import { ChevronDown, Menu as MenuIcon, X } from "lucide-react";
+import { ArrowRight, ChevronDown, Menu as MenuIcon, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
-import { buttonClass, cx, Logo } from "@/components/ui";
+import { cx, Logo } from "@/components/ui";
 
 export type NavLink = { label: string; href: string; hint?: string };
 export type NavGroup = { label: string; links: NavLink[]; all?: NavLink };
@@ -33,7 +33,7 @@ export function SiteHeader({ groups, extra, signIn, cta }: { groups: NavGroup[];
   }, [drawer]);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur-sm">
+    <header className="sticky top-0 z-40 border-b border-ink/10 bg-ivory/95 backdrop-blur-sm">
       <div ref={bar} className="mx-auto flex h-16 max-w-[1200px] items-center gap-6 px-5 md:px-8">
         <a href="#top" aria-label="UAEGTM home" className="shrink-0">
           <Logo size={20} />
@@ -48,12 +48,14 @@ export function SiteHeader({ groups, extra, signIn, cta }: { groups: NavGroup[];
             </a>
           ))}
         </nav>
-        <div className="ml-auto hidden items-center gap-2 lg:flex">
-          <a href={signIn} className="rounded px-3 py-2 text-sm font-medium text-ink hover:text-brand-green">
+        <div className="ml-auto hidden items-center gap-3 lg:flex">
+          <a href={signIn} className="rounded px-3 py-2 text-sm font-medium text-ink hover:text-forest">
             Sign in
           </a>
-          <a href={cta.href} className={buttonClass({ className: "h-10 px-4" })}>
+          <span aria-hidden className="h-5 w-px bg-ink/15" />
+          <a href={cta.href} className="btn btn-primary h-10 text-sm">
             {cta.label}
+            <ArrowRight size={15} aria-hidden />
           </a>
         </div>
         <button type="button" className="ml-auto inline-flex h-10 w-10 items-center justify-center rounded text-ink hover:bg-surface lg:hidden" aria-label="Open menu" aria-expanded={drawer} aria-controls="site-drawer" onClick={() => setDrawer(true)}>
@@ -61,7 +63,7 @@ export function SiteHeader({ groups, extra, signIn, cta }: { groups: NavGroup[];
         </button>
       </div>
       {drawer && (
-        <div id="site-drawer" role="dialog" aria-modal="true" aria-label="Menu" className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-white lg:hidden">
+        <div id="site-drawer" role="dialog" aria-modal="true" aria-label="Menu" className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-ivory lg:hidden">
           <div className="flex h-16 shrink-0 items-center justify-between border-b border-line px-5">
             <Logo size={20} />
             <button type="button" className="inline-flex h-10 w-10 items-center justify-center rounded hover:bg-surface" aria-label="Close menu" onClick={() => setDrawer(false)} autoFocus>
@@ -93,10 +95,11 @@ export function SiteHeader({ groups, extra, signIn, cta }: { groups: NavGroup[];
             ))}
           </nav>
           <div className="grid gap-2 border-t border-line p-5">
-            <a href={cta.href} className={buttonClass({ className: "h-11 text-base" })}>
+            <a href={cta.href} className="btn btn-primary btn-lg">
               {cta.label}
+              <ArrowRight size={16} aria-hidden />
             </a>
-            <a href={signIn} className={buttonClass({ variant: "secondary", className: "h-11 text-base" })}>
+            <a href={signIn} className="btn btn-secondary btn-lg">
               Sign in
             </a>
           </div>

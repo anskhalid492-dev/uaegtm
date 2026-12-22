@@ -27,6 +27,21 @@
   --color-warn: #8a5a00;
   --color-warn-tint: #fff4db;
 
+  /* Website palette (C-99): public website only. Text uses *-text; paint-* are fills behind ink text. */
+  --color-ivory: #fbf8f2;
+  --color-sand: #f6efe3;
+  --color-sand-line: #e7dcc8;
+  --color-deep: #0a4a30;
+  --color-charcoal: #1c1f1d;
+  --color-lime: #b8eb7a;
+  --color-purple: #5b45c4;
+  --color-purple-light: #e9e4fb;
+  --color-paint-emerald: #9fddb6;
+  --color-paint-lime: #c3ec8e;
+  --color-paint-yellow: #f7d46a;
+  --color-paint-purple: #cdbff5;
+  --color-paint-red: #f6b3b0;
+
   --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, monospace;
 
@@ -73,4 +88,44 @@ html {
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
+}
+
+/* Website headlines (C-98): Fraunces with its soft axis full on for a cosy, rounded feel. */
+.font-cozy {
+  /* The variable is set on the website wrapper (next/font), so read it here, not through a root token. */
+  font-family: var(--font-fraunces), Georgia, serif;
+  font-variation-settings: "SOFT" 100;
+  font-optical-sizing: auto;
+  letter-spacing: -0.015em;
+}
+
+/* Website buttons (C-99): tactile, with a hard offset shadow that the button lifts off on hover. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 2.75rem;
+  padding: 0 1.125rem;
+  border-radius: 8px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: transform 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+.btn:hover { transform: translateY(-2px); }
+.btn:active { transform: translateY(0); }
+.btn-lg { height: 3.25rem; padding: 0 1.5rem; font-size: 1rem; }
+.btn-primary { background: var(--color-charcoal); color: #fff; box-shadow: 0 3px 0 0 var(--color-brand-green); }
+.btn-primary:hover { box-shadow: 0 5px 0 0 var(--color-brand-green); }
+.btn-secondary { background: #fff; color: var(--color-ink); border: 1px solid var(--color-ink); box-shadow: 0 3px 0 0 rgb(23 23 23 / 0.85); }
+.btn-secondary:hover { box-shadow: 0 5px 0 0 rgb(23 23 23 / 0.85); }
+.btn-accent { background: var(--color-brand-green); color: #fff; box-shadow: 0 3px 0 0 var(--color-charcoal); }
+.btn-accent:hover { box-shadow: 0 5px 0 0 var(--color-charcoal); }
+.btn-purple { background: var(--color-purple); color: #fff; box-shadow: 0 3px 0 0 var(--color-charcoal); }
+.btn-purple:hover { box-shadow: 0 5px 0 0 var(--color-charcoal); }
+.btn-light { background: #fff; color: var(--color-deep); box-shadow: 0 3px 0 0 var(--color-lime); }
+.btn-light:hover { box-shadow: 0 5px 0 0 var(--color-lime); }
+@media (prefers-reduced-motion: reduce) {
+  .btn:hover { transform: none; }
 }
