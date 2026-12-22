@@ -27,20 +27,16 @@
   --color-warn: #8a5a00;
   --color-warn-tint: #fff4db;
 
-  /* Website palette (C-99): public website only. Text uses *-text; paint-* are fills behind ink text. */
-  --color-ivory: #fbf8f2;
-  --color-sand: #f6efe3;
-  --color-sand-line: #e7dcc8;
-  --color-deep: #0a4a30;
-  --color-charcoal: #1c1f1d;
-  --color-lime: #b8eb7a;
-  --color-purple: #5b45c4;
-  --color-purple-light: #e9e4fb;
-  --color-paint-emerald: #9fddb6;
-  --color-paint-lime: #c3ec8e;
-  --color-paint-yellow: #f7d46a;
-  --color-paint-purple: #cdbff5;
-  --color-paint-red: #f6b3b0;
+  /* Website palette (C-100): public website only. */
+  --color-cream: #faf5ea;
+  --color-cream-deep: #f2ebdb;
+  --color-black: #1b1b18;
+  --color-olive: #5e6b21;
+  --color-olive-dark: #4a5419;
+  --color-sage: #a9b78f;
+  --color-sage-light: #dce4cc;
+  --color-sage-faint: #eef2e4;
+  --color-cream-muted: #5f5b4f;
 
   --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, monospace;
@@ -90,42 +86,43 @@ html {
   html { scroll-behavior: auto; }
 }
 
-/* Website headlines (C-98): Fraunces with its soft axis full on for a cosy, rounded feel. */
-.font-cozy {
-  /* The variable is set on the website wrapper (next/font), so read it here, not through a root token. */
-  font-family: var(--font-fraunces), Georgia, serif;
-  font-variation-settings: "SOFT" 100;
-  font-optical-sizing: auto;
-  letter-spacing: -0.015em;
+/* Public website (C-100): Outfit everywhere inside .site; pill buttons that lift on hover. */
+.site {
+  font-family: var(--font-outfit), ui-sans-serif, system-ui, sans-serif;
+  font-feature-settings: normal;
 }
-
-/* Website buttons (C-99): tactile, with a hard offset shadow that the button lifts off on hover. */
-.btn {
+.display {
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
+}
+.pill {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
   height: 2.75rem;
-  padding: 0 1.125rem;
-  border-radius: 8px;
+  padding: 0 1.25rem;
+  border-radius: 9999px;
   font-size: 0.9375rem;
   font-weight: 600;
   white-space: nowrap;
   transition: transform 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
 }
-.btn:hover { transform: translateY(-2px); }
-.btn:active { transform: translateY(0); }
-.btn-lg { height: 3.25rem; padding: 0 1.5rem; font-size: 1rem; }
-.btn-primary { background: var(--color-charcoal); color: #fff; box-shadow: 0 3px 0 0 var(--color-brand-green); }
-.btn-primary:hover { box-shadow: 0 5px 0 0 var(--color-brand-green); }
-.btn-secondary { background: #fff; color: var(--color-ink); border: 1px solid var(--color-ink); box-shadow: 0 3px 0 0 rgb(23 23 23 / 0.85); }
-.btn-secondary:hover { box-shadow: 0 5px 0 0 rgb(23 23 23 / 0.85); }
-.btn-accent { background: var(--color-brand-green); color: #fff; box-shadow: 0 3px 0 0 var(--color-charcoal); }
-.btn-accent:hover { box-shadow: 0 5px 0 0 var(--color-charcoal); }
-.btn-purple { background: var(--color-purple); color: #fff; box-shadow: 0 3px 0 0 var(--color-charcoal); }
-.btn-purple:hover { box-shadow: 0 5px 0 0 var(--color-charcoal); }
-.btn-light { background: #fff; color: var(--color-deep); box-shadow: 0 3px 0 0 var(--color-lime); }
-.btn-light:hover { box-shadow: 0 5px 0 0 var(--color-lime); }
+.pill:hover { transform: translateY(-1px); }
+.pill-lg { height: 3.25rem; padding: 0 1.75rem; font-size: 1.0625rem; }
+.pill-olive { background: var(--color-olive); color: var(--color-cream); box-shadow: 0 6px 18px -6px rgb(94 107 33 / 0.6), inset 0 -2px 0 rgb(0 0 0 / 0.15); }
+.pill-olive:hover { background: var(--color-olive-dark); }
+.pill-dark { background: var(--color-black); color: var(--color-cream); box-shadow: 0 6px 18px -8px rgb(27 27 24 / 0.6); }
+.pill-light { background: #fff; color: var(--color-black); border: 1px solid rgb(27 27 24 / 0.12); box-shadow: 0 2px 6px -2px rgb(27 27 24 / 0.12); }
+.pill-sage { background: var(--color-sage); color: var(--color-black); box-shadow: 0 6px 20px -6px rgb(169 183 143 / 0.7); }
+.pill-sage:hover { background: var(--color-sage-light); }
+/* Gridded "graph paper" frame behind product cards. */
+.grid-frame {
+  background-color: var(--color-sage-light);
+  background-image: linear-gradient(to right, rgb(255 255 255 / 0.55) 1px, transparent 1px), linear-gradient(to bottom, rgb(255 255 255 / 0.55) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
 @media (prefers-reduced-motion: reduce) {
-  .btn:hover { transform: none; }
+  .pill:hover { transform: none; }
 }

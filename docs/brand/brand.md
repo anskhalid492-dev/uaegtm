@@ -13,26 +13,23 @@ Status: colours **Confirmed** (C-11, C-35) · design system v1 **built, awaiting
 
 Rules: red never carries body text or small labels; errors never use brand red. The full token set (greys, hovers, tints) lives in `src/lib/design/tokens.ts` and `src/app/globals.css`; a test keeps them identical and checks every text colour passes WCAG AA. `subtle` (3.22:1) is for decoration, placeholders and disabled controls only.
 
-## Website extension (C-98)
+## Website look (C-100)
 
-**Status:** Confirmed (founder, 2026-12-22). Public website only; the app, admin and emails keep the system above.
+**Status:** Confirmed (founder, 2026-12-22). Public website only; the app, admin and emails keep the system above. Replaces C-98 and C-99.
 
-- **Headlines:** Fraunces (soft, variable weight), self-hosted from `@fontsource-variable/fraunces` (OFL-1.1). Body, navigation and product previews stay IBM Plex Sans.
-- **Paint highlight:** a brush-stroke shape behind a few key words per section (`<Paint>` in `src/components/marketing/`), never behind body text.
-- **Supporting colours** (C-99, replaces C-98's): text uses the "text" value; paint values are fills behind ink text only.
-
-| Name | Fill / background | Text | Paint (ink on it) |
+| Name | Value | Use | Contrast |
 |---|---|---|---|
-| Ivory | `#FBF8F2` | — | — |
-| Sand | `#F6EFE3` (line `#E7DCC8`) | — | — |
-| Deep forest | `#0A4A30` (white text 10.3:1) | — | — |
-| Emerald | brand `#00843D` | `#0B6B3A` (6.2:1 on ivory) | `#9FDDB6` (11.5:1) |
-| Lime | — | `#B8EB7A` on deep forest only (7.5:1) | `#C3EC8E` (13.4:1) |
-| Warm yellow | — | — | `#F7D46A` (12.5:1) |
-| Muted purple | `#E9E4FB` | `#5B45C4` (6.8:1; white on it 6.8:1) | `#CDBFF5` (10.6:1) |
-| UAE red | — | — | `#F6B3B0` (10.2:1); logo red rule unchanged |
+| Cream | `#FAF5EA` | Page background | black on it 15.9:1 |
+| Olive | `#5E6B21` | Primary buttons, links, marks | cream on it 5.4:1; as text on cream 5.4:1 |
+| Olive dark | `#4A5419` | Button hover, text on sage | cream on it 7.5:1 |
+| Black | `#1B1B18` | Text, dark sections, footer | — |
+| Sage | `#A9B78F` | Accents on black, grid frames | on black 8.1:1 |
+| Sage light | `#DCE4CC` | Highlighter marks, frames | black on it 13.2:1 |
 
-- **Buttons (website):** 8px corners, hard offset shadow, lift on hover. Primary charcoal `#1C1F1D`, secondary white with a fine ink border, accent emerald or purple, text link with arrow.
+- **Type:** Outfit (variable, self-hosted from `@fontsource-variable/outfit`, OFL-1.1), extra-bold headlines with tight tracking; body Outfit regular.
+- **Highlighter:** a flat sage band behind the lower half of a few key words (`<Mark>`), never behind body text.
+- **Buttons:** pills. Primary olive with cream text, dark black with cream text, secondary cream with a fine border. Small lift on hover.
+- The logo, brand green and the red-only-for-marks rule are unchanged.
 
 ## Habibi and Home imagery (C-72)
 

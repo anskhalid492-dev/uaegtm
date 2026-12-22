@@ -8,7 +8,7 @@ test("homepage: one H1, metadata, accessible, and links only to real places", as
   await page.goto("/");
   await expect(page).toHaveTitle("UAEGTM | UAE Business Intelligence & B2B Data Platform");
   await expect(page.locator("h1")).toHaveCount(1);
-  await expect(page.locator("h1")).toContainText("Buy the UAE business data you need.");
+  await expect(page.locator("h1")).toContainText("Find UAE businesses.");
   expect(await page.locator('link[rel="canonical"]').getAttribute("href")).toBe("https://uaegtm.com");
   expect(await page.locator('meta[property="og:title"]').getAttribute("content")).toContain("UAEGTM");
 
@@ -16,7 +16,7 @@ test("homepage: one H1, metadata, accessible, and links only to real places", as
   expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
 
   // Product previews are labelled as samples; no live counts.
-  await expect(page.getByText("Sample data", { exact: true })).toHaveCount(1);
+  expect(await page.getByText("Sample data", { exact: true }).count()).toBeGreaterThanOrEqual(6);
   // Habibi is a preview: every action opens sign-in.
   for (const h of await page.getByRole("complementary", { name: "Habibi" }).locator("a").evaluateAll((as) => as.map((a) => a.getAttribute("href")))) expect(h).toBe("/sign-in");
 
@@ -42,19 +42,13 @@ test("homepage: one H1, metadata, accessible, and links only to real places", as
   if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/site-home-desktop.png", fullPage: true });
 });
 
-test("homepage: FAQ opens, hero search and the industry/emirate picker open the real search, menus work", async ({ page }) => {
+test("homepage: FAQ opens, the industry/emirate picker opens the real search, menus work", async ({ page }) => {
   await page.goto("/");
   await page.locator("#faq summary", { hasText: "Does UAEGTM require a subscription?" }).click();
   await expect(page.getByText("No. Credits come in one-time packages")).toBeVisible();
 
-  // Hero search submits to the app's local business search.
-  await page.getByLabel("Search UAE businesses").fill("dental clinic");
-  await page.getByRole("button", { name: "Search" }).click();
-  await expect(page).toHaveURL(/\/sign-in$|\/app\/search\?q=dental\+clinic$/);
-  await page.goto("/");
-
   // Picker: one industry, any emirates; the button carries both to the company search.
-  const picker = page.locator("#target");
+  const picker = page.locator("#emirates");
   await picker.getByRole("button", { name: "Healthcare" }).click();
   await expect(picker.getByRole("button", { name: "Healthcare" })).toHaveAttribute("aria-pressed", "true");
   await picker.getByRole("button", { name: "Sharjah" }).click();
@@ -62,8 +56,8 @@ test("homepage: FAQ opens, hero search and the industry/emirate picker open the 
   await expect(picker.getByRole("link", { name: "See matching companies" })).toHaveAttribute("href", "/app/companies?q=healthcare&emirate=AE-DU%2CAE-SH");
 
   await page.getByRole("button", { name: "Resources" }).click();
-  await page.getByRole("banner").getByRole("link", { name: /What you get/ }).click();
-  await expect(page).toHaveURL(/#included$/);
+  await page.getByRole("banner").getByRole("link", { name: /Use cases/ }).click();
+  await expect(page).toHaveURL(/#teams$/);
 });
 
 test("homepage on a phone: drawer menu, no sideways scrolling", async ({ browser }) => {
@@ -74,8 +68,8 @@ test("homepage on a phone: drawer menu, no sideways scrolling", async ({ browser
   await page.getByRole("button", { name: "Open menu" }).click();
   const drawer = page.getByRole("dialog", { name: "Menu" });
   await expect(drawer).toBeVisible();
-  await drawer.getByText("Locations").click();
-  await expect(drawer.getByRole("link", { name: "Fujairah" })).toBeVisible();
+  await drawer.getByText("Industries").click();
+  await expect(drawer.getByRole("link", { name: "Logistics" })).toBeVisible();
   await drawer.getByRole("link", { name: "Pricing" }).click();
   await expect(drawer).toBeHidden();
   await expect(page).toHaveURL(/#pricing$/);

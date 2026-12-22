@@ -1,33 +1,47 @@
-// Public homepage v2 (C-97, C-99). Server component: content in src/lib/marketing/home.ts, previews in
-// ./mocks (fictional, labelled), links only to sections of this page or real app routes.
-// Look: warm ivory and sand, deep forest sections, Fraunces headlines with painted-marker highlights,
-// tactile .btn buttons (globals.css). Nothing here searches, charges or calls an AI provider.
+// Public homepage v3 (C-97, look C-100: pipecorn.com structure in cream, olive, black and sage).
+// Server component: content in src/lib/marketing/home.ts, product cards in ./mocks (fictional, labelled),
+// links only to sections of this page or real app routes. Nothing here searches, charges or calls AI.
 
 /* eslint-disable @next/next/no-img-element -- small pre-sized brand image in public/home (C-72); next/image needs a paid image service on Workers (C-50) */
-import { ArrowRight, Building2, Check, CircleDollarSign, Download, Eye, Layers, ListChecks, MapPin, Minus, Search, SlidersHorizontal, Store, UserRound } from "lucide-react";
-import { fraunces } from "@/app/fonts";
+import { ArrowRight, Check, Globe, Store } from "lucide-react";
+import type { ReactNode } from "react";
+import { outfit } from "@/app/fonts";
 import { cx, Logo } from "@/components/ui";
-import { AUDIENCES, EMIRATES, faqs, INCLUDED, INDUSTRIES, NOT_INCLUDED, PACKS, ROLES, STARTERS, STEPS, SUGGESTIONS, WHY } from "@/lib/marketing/home";
-import { DataPreview } from "./mocks";
-import { Paint } from "./paint";
+import { AUDIENCES, EMIRATES, faqs, INDUSTRIES, PACKS, ROLES, STARTERS, TIMELINE } from "@/lib/marketing/home";
+import { FilterCard, Framed, HeroCard, ListCard, PreviewCard, RevealCard, SampleTag, SearchCard } from "./mocks";
 import { SiteHeader, type NavGroup } from "./site-header";
 import { TargetPicker } from "./target-picker";
 
 const WRAP = "mx-auto w-full max-w-[1200px] px-5 md:px-8";
-const SECTION = "py-20 md:py-28";
-const H2 = "font-cozy text-[34px] font-medium leading-[1.12] text-ink md:text-[44px]";
-const LEAD = "text-[17px] leading-8 text-muted";
+const H2 = "display text-[38px] text-black md:text-[54px]";
 const aed = (n: number) => `AED ${n.toLocaleString("en-US")}`;
 const num = (n: number) => n.toLocaleString("en-US");
 
-const KIND = {
-  Companies: { icon: Building2, tone: "bg-brand-green-tint text-forest" },
-  "Local businesses": { icon: Store, tone: "bg-paint-red/50 text-ink" },
-  People: { icon: UserRound, tone: "bg-purple-light text-purple" },
-} as const;
+/** Flat highlighter behind the lower half of a few key words (C-100). Repeats on each wrapped line. */
+function Mark({ children }: { children: ReactNode }) {
+  return (
+    <span className="px-[0.06em]" style={{ backgroundImage: "linear-gradient(transparent 58%, var(--color-sage-light) 58%, var(--color-sage-light) 92%, transparent 92%)", boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone" }}>
+      {children}
+    </span>
+  );
+}
 
-function Arrow() {
-  return <ArrowRight size={16} aria-hidden />;
+function Eyebrow({ children, dark, className }: { children: ReactNode; dark?: boolean; className?: string }) {
+  return (
+    <p className={cx("inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em]", dark ? "text-cream" : "text-cream-muted", className)}>
+      <span aria-hidden className={cx("size-2 rounded-full", dark ? "bg-sage" : "bg-olive")} />
+      {children}
+    </p>
+  );
+}
+
+function Underlink({ href, children, dark }: { href: string; children: ReactNode; dark?: boolean }) {
+  return (
+    <a href={href} className={cx("group inline-flex items-center gap-1.5 border-b-2 pb-0.5 text-sm font-semibold", dark ? "border-sage text-cream" : "border-olive text-black")}>
+      {children}
+      <ArrowRight size={15} aria-hidden className="transition-transform group-hover:translate-x-0.5" />
+    </a>
+  );
 }
 
 export function HomePage({ app, contactEmail }: { app: string; contactEmail: string }) {
@@ -37,377 +51,282 @@ export function HomePage({ app, contactEmail }: { app: string; contactEmail: str
 
   const groups: NavGroup[] = [
     {
-      label: "Platform",
+      label: "Products",
       links: [
         { label: "Companies", href: href("/app/companies"), hint: "Industry, size, emirate and channels on file" },
         { label: "Local businesses", href: href("/app/search"), hint: "By category, emirate and area" },
         { label: "Decision-makers", href: href("/app/people"), hint: "By job title, seniority and function" },
+        { label: "Opportunity Finder", href: href("/app/opportunities"), hint: "Businesses missing a website or channel" },
       ],
-      all: { label: "Ready-made searches", href: "#ready" },
+      all: { label: "How it works", href: "#how" },
     },
-    { label: "Industries", links: INDUSTRIES.slice(0, 8).map((i) => ({ label: i.name, href: href("/app/companies", { q: i.query }) })), all: { label: "Pick industry and emirate", href: "#target" } },
+    { label: "Industries", links: INDUSTRIES.slice(0, 8).map((i) => ({ label: i.name, href: href("/app/companies", { q: i.query }) })), all: { label: "Pick industry and emirate", href: "#emirates" } },
     { label: "Professionals", links: ROLES.map((r) => ({ label: r.name, href: href("/app/people", { title: r.titles.join(",") }) })), all: { label: "All decision-makers", href: href("/app/people", { seniority: "owner,founder,c_suite,director" }) } },
-    { label: "Locations", links: EMIRATES.map((e) => ({ label: e.name, href: href("/app/companies", { emirate: e.code }) })), all: { label: "Pick industry and emirate", href: "#target" } },
-    { label: "Resources", links: [{ label: "How it works", href: "#steps", hint: "From search to file in four steps" }, { label: "What you get", href: "#included", hint: "What's included, and what isn't" }, { label: "FAQ", href: "#faq", hint: "Data, credits and previews" }, { label: "Contact", href: mail, hint: contactEmail }] },
+    { label: "Resources", links: [{ label: "How it works", href: "#how", hint: "Five steps, from search to list" }, { label: "Use cases", href: "#teams", hint: "Who UAEGTM is built for" }, { label: "FAQ", href: "#faq", hint: "Data, credits and previews" }, { label: "Contact", href: mail, hint: contactEmail }] },
   ];
+  const cards = [<SearchCard key="1" />, <FilterCard key="2" />, <PreviewCard key="3" />, <RevealCard key="4" />, <ListCard key="5" />];
 
   return (
-    <div className={cx(fraunces.variable, "flex flex-1 flex-col bg-ivory")}>
+    <div className={cx(outfit.variable, "site flex flex-1 flex-col bg-cream text-black")}>
       <a href="#main" className="sr-only z-50 rounded bg-white px-3 py-2 text-sm focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Skip to content</a>
-      <SiteHeader groups={groups} extra={[{ label: "Pricing", href: "#pricing" }]} signIn={signIn} cta={{ label: "Get Started", href: signIn }} />
+      <SiteHeader groups={groups} extra={[{ label: "Pricing", href: "#pricing" }]} signIn={signIn} cta={{ label: "Get started", href: signIn }} />
       <main id="main" className="flex-1">
         {/* Hero */}
         <section id="top" className="relative overflow-hidden">
-          <div className={cx(WRAP, "relative pb-16 pt-16 text-center md:pt-24 xl:pb-32")}>
-            <h1 className="font-cozy mx-auto max-w-[17ch] text-[40px] font-medium leading-[1.1] text-ink sm:text-[56px] lg:text-[64px]">
-              Buy the UAE business data you need. Build your pipeline <Paint tone="lime" shape={1}>without subscriptions.</Paint>
+          <div className={cx(WRAP, "relative pt-12 text-center md:pt-16")}>
+            <p className="inline-flex items-center gap-2 rounded-full border border-black/10 bg-white px-4 py-1.5 text-sm font-medium text-black">
+              <span aria-hidden className="size-2 rounded-full bg-olive" />
+              Built for all seven emirates
+            </p>
+            <h1 className="display mx-auto mt-7 max-w-[14ch] text-[46px] sm:text-[68px] lg:text-[84px]">
+              Find UAE businesses. Reach <Mark>the people</Mark> behind them.
             </h1>
-            <p className={cx(LEAD, "mx-auto mt-7 max-w-[40rem]")}>Discover UAE companies, local businesses and decision-makers. Find the right audience, preview your data and choose what you need.</p>
+            <p className="mx-auto mt-7 max-w-[36rem] text-lg leading-8 text-cream-muted">
+              Search <strong className="font-semibold text-black">companies, local businesses and decision-makers</strong> across the UAE. <strong className="font-semibold text-black">Preview for free</strong>, pay once for what you reveal. <strong className="font-semibold text-black">No subscription.</strong>
+            </p>
+            <div className="mt-9 flex flex-wrap justify-center gap-3">
+              <a href={signIn} className="pill pill-olive pill-lg">Get started<ArrowRight size={17} aria-hidden /></a>
+              <a href="#how" className="pill pill-light pill-lg">See how it works</a>
+            </div>
+            <p className="mx-auto mt-5 max-w-[30rem] text-sm text-cream-muted">UAEGTM is preparing to launch. Customer accounts open soon.</p>
+          </div>
 
-            <form action={href("/app/search")} method="get" role="search" className="mx-auto mt-10 flex max-w-[640px] items-center gap-2 rounded-xl border border-ink/20 bg-white p-2 shadow-[0_3px_0_0_rgb(23_23_23/0.08)] focus-within:border-ink">
-              <Search size={20} aria-hidden className="ml-3 shrink-0 text-muted" />
-              <label htmlFor="hero-q" className="sr-only">Search UAE businesses</label>
-              <input id="hero-q" name="q" type="search" placeholder="Try “dental clinics in Dubai Marina”" className="h-12 min-w-0 flex-1 bg-transparent text-base text-ink placeholder:text-muted focus:outline-none" />
-              <button type="submit" className="btn btn-primary h-12">
-                Search
-                <Arrow />
-              </button>
-            </form>
-            <ul className="mx-auto mt-5 flex max-w-[640px] flex-wrap justify-center gap-2" aria-label="Suggested searches">
-              {SUGGESTIONS.map((s) => (
-                <li key={s}>
-                  <a href={href("/app/search", { q: s.toLowerCase() })} className="inline-flex h-8 items-center rounded-full border border-ink/15 bg-white px-3 text-sm text-ink transition-colors hover:border-ink">
-                    {s}
+          <div className="relative mx-auto mt-6 max-w-[1080px] px-5 md:px-8">
+            <Skyline />
+            <div className="hero-rise relative mx-auto max-w-[520px] pb-10 pt-10 sm:pt-16">
+              <HeroCard />
+            </div>
+            <div aria-hidden className="absolute left-2 top-16 hidden -rotate-3 rounded-2xl bg-black px-6 pb-4 pt-5 text-left text-cream shadow-[0_20px_40px_-20px_rgb(27_27_24/0.6)] lg:block xl:left-0">
+              <p className="display text-[52px] text-sage">AED 0</p>
+              <p className="mt-1 text-sm font-medium">to search and preview</p>
+            </div>
+            <HabibiCard signIn={signIn} />
+          </div>
+        </section>
+
+        {/* Emirates strip (in place of a logo wall: we show places, not invented customers) */}
+        <section aria-labelledby="strip-title" className="py-20">
+          <div className={cx(WRAP, "text-center")}>
+            <h2 id="strip-title" className="text-2xl font-semibold tracking-tight text-black md:text-3xl">Every emirate, one search</h2>
+            <ul className="mx-auto mt-10 grid max-w-[1000px] grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-4 lg:grid-cols-7">
+              {EMIRATES.map((e) => (
+                <li key={e.code} className="flex flex-col items-center gap-3">
+                  <span className="whitespace-nowrap text-lg font-semibold tracking-tight text-black/80">{e.name}</span>
+                  <a href={href("/app/companies", { emirate: e.code })} className="rounded-full border border-olive/30 bg-sage-faint px-3 py-1 text-xs font-semibold text-olive-dark hover:bg-sage-light">
+                    Companies<span className="sr-only"> in {e.name}</span>
                   </a>
                 </li>
               ))}
             </ul>
-            <ul className="mx-auto mt-10 flex max-w-[620px] flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-muted" aria-label="What UAEGTM covers">
-              {[["bg-brand-green", "All 7 emirates"], ["bg-purple", "Companies"], ["bg-paint-red", "Local businesses"], ["bg-paint-yellow", "Decision-makers"], ["bg-lime", "No subscription"]].map(([dot, label]) => (
-                <li key={label} className="inline-flex items-center gap-2"><span aria-hidden className={cx("size-2 rounded-full", dot)} />{label}</li>
-              ))}
-            </ul>
           </div>
-          <HabibiPreview signIn={signIn} />
         </section>
 
-        {/* 1. Business contacts. No subscription. */}
-        <section aria-labelledby="s1" className={cx(SECTION, "border-y border-sand-line bg-sand")}>
-          <div className={cx(WRAP, "grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start")}>
+        {/* Dark feature card: Opportunity Finder */}
+        <section aria-labelledby="opp-title" className="px-3 md:px-6">
+          <div className="mx-auto grid max-w-[1120px] gap-12 overflow-hidden rounded-[36px] bg-black px-7 py-14 text-cream md:px-14 md:py-16 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:items-center">
             <div>
-              <h2 id="s1" className={H2}>Business contacts. <Paint tone="yellow">No subscription.</Paint></h2>
-              <p className={cx(LEAD, "mt-5 max-w-[30rem]")}>Pay once for the records you choose. Search and preview for free, then reveal or export only what you need.</p>
+              <Eyebrow dark>Local business intelligence</Eyebrow>
+              <h2 id="opp-title" className="display mt-5 text-[38px] md:text-[54px]">
+                Find the businesses <span className="text-sage">without a website.</span>
+              </h2>
+              <p className="mt-5 max-w-[30rem] text-[17px] leading-8 text-cream/80">
+                Filter local businesses by what they don&apos;t have yet: a website, WhatsApp or social profiles. <strong className="font-semibold text-cream">A clear reason to start the conversation.</strong>
+              </p>
+              <a href={href("/app/opportunities")} className="pill pill-sage pill-lg mt-8">Open Opportunity Finder<ArrowRight size={17} aria-hidden /></a>
             </div>
-            <ul className="grid gap-4 sm:grid-cols-3">
-              {[
-                [CircleDollarSign, "One-time purchases", "Credits come in one-time packages. No renewals, no monthly fee.", "bg-paint-lime"],
-                [Layers, "Structured business intelligence", "The same fields for every record: industry, emirate, size, title.", "bg-paint-purple"],
-                [ListChecks, "Flexible data selection", "Pick the records and the fields. Pay for nothing else.", "bg-paint-yellow"],
-              ].map(([Glyph, title, line, tone]) => {
-                const G = Glyph as typeof Search;
-                return (
-                  <li key={title as string} className="rounded-xl border border-sand-line bg-ivory p-5">
-                    <span className={cx("flex size-10 items-center justify-center rounded-lg text-ink", tone as string)}><G size={18} aria-hidden /></span>
-                    <h3 className="mt-4 text-base font-semibold text-ink">{title as string}</h3>
-                    <p className="mt-1.5 text-sm leading-6 text-muted">{line as string}</p>
+            <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-5">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold text-cream">Doesn&apos;t have: Website</span>
+                <SampleTag />
+              </div>
+              <ul className="mt-4 space-y-2">
+                {[["Nakhla Coffee Roasters", "Café · Al Quoz, Dubai"], ["Bluefin Auto Care", "Car repair · Industrial Area 6, Sharjah"], ["Ghaf Tailoring House", "Tailor · Al Nuaimiya, Ajman"], ["Saffron Leaf Kitchen", "Restaurant · Al Nakheel, Ras Al Khaimah"]].map(([n, d]) => (
+                  <li key={n} className="flex items-center gap-3 rounded-2xl bg-white/[0.06] px-4 py-3 text-sm">
+                    <Store size={16} aria-hidden className="shrink-0 text-sage" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold text-cream">{n}</span>
+                      <span className="block truncate text-xs text-cream/70">{d}</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-full border border-white/15 px-2 py-0.5 text-[11px] text-cream/80"><Globe size={11} aria-hidden />No website</span>
                   </li>
-                );
-              })}
-            </ul>
+                ))}
+              </ul>
+            </div>
           </div>
         </section>
 
-        {/* 2. Ready-made starting searches */}
-        <section id="ready" aria-labelledby="s2" className={cx(SECTION, "scroll-mt-16")}>
-          <div className={WRAP}>
-            <div className="grid gap-5 lg:grid-cols-2 lg:items-end">
-              <h2 id="s2" className={H2}>Start with <Paint tone="emerald" shape={2}>a list that&apos;s ready.</Paint></h2>
-              <p className={cx(LEAD, "max-w-[30rem] lg:justify-self-end")}>Each one opens a ready-made search in UAEGTM. Refine it, preview the results and keep what fits.</p>
-            </div>
-            <ul className="mt-12 overflow-hidden rounded-xl border border-ink/15 bg-white">
-              {STARTERS.map((s) => {
-                const k = KIND[s.kind];
-                return (
-                  <li key={s.name} className="border-b border-line last:border-0">
-                    <a href={href(s.path, s.query)} className="group flex items-center gap-4 px-5 py-5 transition-colors hover:bg-ivory md:px-6">
-                      <span className={cx("flex size-11 shrink-0 items-center justify-center rounded-lg", k.tone)}><k.icon size={20} aria-hidden /></span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-base font-semibold text-ink">{s.name}</span>
-                        <span className="mt-0.5 block text-sm text-muted">{s.line}</span>
-                      </span>
-                      <span className="hidden rounded-full border border-line px-2.5 py-1 text-xs font-medium text-muted sm:inline">{s.kind}</span>
-                      <span className="inline-flex items-center gap-1 text-sm font-semibold text-forest">
-                        <span className="hidden md:inline">Open</span>
-                        <ArrowRight size={16} aria-hidden className="transition-transform group-hover:translate-x-0.5" />
-                      </span>
-                    </a>
-                  </li>
-                );
-              })}
-            </ul>
+        {/* How it works: five steps on a curved line */}
+        <section id="how" aria-labelledby="how-title" className="scroll-mt-20 py-28 md:py-36">
+          <div className={cx(WRAP, "text-center")}>
+            <Eyebrow>How it works</Eyebrow>
+            <h2 id="how-title" className={cx(H2, "mx-auto mt-5 max-w-[16ch]")}>Fuel your pipeline with <Mark>UAE data</Mark></h2>
+            <p className="mt-10 inline-flex rounded-full border border-black/10 bg-white px-5 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-black shadow-[0_4px_14px_-8px_rgb(27_27_24/0.3)]">Choose your market</p>
           </div>
-        </section>
-
-        {/* 3. Four steps */}
-        <section id="steps" aria-labelledby="s3" className={cx(SECTION, "scroll-mt-16 border-y border-sand-line bg-sand")}>
-          <div className={WRAP}>
-            <h2 id="s3" className={cx(H2, "max-w-[20ch]")}>From search to file in <Paint tone="lime">four steps.</Paint></h2>
-            <ol className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {STEPS.map((s, i) => {
-                const G = [Search, SlidersHorizontal, Eye, Download][i];
+          <div className={cx(WRAP, "relative mt-6")}>
+            <Wave />
+            <ol className="relative space-y-20 pt-10 md:space-y-28">
+              {TIMELINE.map((t, i) => {
+                const flip = i % 2 === 1;
                 return (
-                  <li key={s.title} className="rounded-xl border border-sand-line bg-ivory p-6">
-                    <div className="flex items-center justify-between">
-                      <span className="flex size-11 items-center justify-center rounded-lg bg-charcoal text-white"><G size={19} aria-hidden /></span>
-                      <span className="font-cozy text-3xl font-medium text-ink/25">{i + 1}</span>
+                  <li key={t.title} className="relative grid gap-10 lg:grid-cols-2 lg:items-center lg:gap-28">
+                    <span aria-hidden className="absolute left-1/2 top-1/2 z-10 hidden size-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-black/10 bg-white text-base font-bold text-black shadow-[0_6px_18px_-8px_rgb(27_27_24/0.35)] lg:flex">
+                      {String(i + 1).padStart(2, "0")}
+                    </span>
+                    <div className={cx("min-w-0", flip && "lg:order-2")}>
+                      <Eyebrow>{`${String(i + 1).padStart(2, "0")} · ${t.tag}`}</Eyebrow>
+                      <h3 className="display mt-4 max-w-[16ch] text-[32px] md:text-[42px]">{t.title}</h3>
+                      <p className="mt-4 max-w-[30rem] text-[17px] leading-8 text-cream-muted">{t.line}</p>
+                      <div className="mt-6"><Underlink href={t.link.path === "/sign-in" ? signIn : href(t.link.path)}>{t.link.label}</Underlink></div>
                     </div>
-                    <h3 className="mt-5 text-lg font-semibold text-ink">{s.title}</h3>
-                    <p className="mt-1.5 text-sm leading-6 text-muted">{s.line}</p>
+                    <Framed label={t.title} className={cx("min-w-0", flip && "lg:order-1")}>{cards[i]}</Framed>
                   </li>
                 );
               })}
             </ol>
+            <div className="relative mt-16 text-center">
+              <a href={signIn} className="pill pill-sage pill-lg uppercase tracking-[0.12em]">Start your list</a>
+            </div>
           </div>
         </section>
 
-        {/* 4. Why UAEGTM */}
-        <section aria-labelledby="s4" className={cx(SECTION, "bg-deep text-white")}>
-          <div className={cx(WRAP, "grid gap-12 lg:grid-cols-2 lg:items-center")}>
-            <div>
-              <h2 id="s4" className="font-cozy text-[38px] font-medium leading-[1.1] md:text-[52px]">Why <Paint tone="lime" under>UAEGTM?</Paint></h2>
-              <p className="mt-5 max-w-[30rem] text-[17px] leading-8 text-white/80">UAEGTM is built only for the United Arab Emirates: its seven emirates, the areas inside them and the businesses that work there.</p>
-              <a href={signIn} className="btn btn-light btn-lg mt-8">
-                Get Started
-                <Arrow />
-              </a>
+        {/* Teams and ready-made searches */}
+        <section id="teams" aria-labelledby="teams-title" className="scroll-mt-20 pb-28 md:pb-36">
+          <div className={WRAP}>
+            <div className="text-center">
+              <Eyebrow>Built for</Eyebrow>
+              <h2 id="teams-title" className={cx(H2, "mx-auto mt-5 max-w-[18ch]")}>Teams that <Mark>sell</Mark> in the UAE</h2>
             </div>
-            <ul className="grid gap-px overflow-hidden rounded-xl bg-white/15 sm:grid-cols-2">
-              {WHY.map((w, i) => {
-                const G = [MapPin, Layers, Eye, CircleDollarSign][i];
-                return (
-                  <li key={w.title} className="bg-deep p-6">
-                    <G size={22} aria-hidden className="text-lime" />
-                    <h3 className="mt-4 text-base font-semibold">{w.title}</h3>
-                    <p className="mt-1.5 text-sm leading-6 text-white/75">{w.line}</p>
-                  </li>
-                );
-              })}
+            <ul className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {AUDIENCES.map((a) => (
+                <li key={a.name} className="rounded-3xl border border-black/10 bg-white p-6 shadow-[0_10px_30px_-24px_rgb(27_27_24/0.5)]">
+                  <h3 className="text-lg font-bold tracking-tight text-black">{a.name}</h3>
+                  <p className="mt-2 text-sm leading-6 text-cream-muted">{a.line}</p>
+                </li>
+              ))}
+            </ul>
+            <h3 className="mt-20 text-center text-2xl font-bold tracking-tight text-black">Or start from a ready-made search</h3>
+            <ul className="mt-8 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+              {STARTERS.map((s) => (
+                <li key={s.name}>
+                  <a href={href(s.path, s.query)} className="group flex h-full flex-col rounded-3xl border border-black/10 bg-white p-6 transition-shadow hover:shadow-[0_14px_30px_-20px_rgb(27_27_24/0.5)]">
+                    <span className="self-start rounded-full bg-sage-light px-2.5 py-0.5 text-xs font-semibold text-olive-dark">{s.kind}</span>
+                    <span className="mt-4 text-lg font-bold tracking-tight text-black">{s.name}</span>
+                    <span className="mt-1.5 flex-1 text-sm leading-6 text-cream-muted">{s.line}</span>
+                    <span className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-olive">Open search<ArrowRight size={15} aria-hidden className="transition-transform group-hover:translate-x-0.5" /></span>
+                  </a>
+                </li>
+              ))}
             </ul>
           </div>
         </section>
 
-        {/* 5. Look inside before you buy */}
-        <section aria-labelledby="s5" className={SECTION}>
-          <div className={WRAP}>
-            <div className="grid gap-5 lg:grid-cols-2 lg:items-end">
-              <h2 id="s5" className={H2}>Look inside <Paint tone="purple" shape={1}>before you buy.</Paint></h2>
-              <p className={cx(LEAD, "max-w-[30rem] lg:justify-self-end")}>Every search shows you the records and which contact details are on file. The values stay hidden until you decide they&apos;re worth a credit.</p>
+        {/* Dark rounded section: industry x emirate */}
+        <section id="emirates" aria-labelledby="em-title" className="scroll-mt-20 px-3 md:px-6">
+          <div className="mx-auto max-w-[1200px] rounded-[40px] bg-black px-6 py-16 text-cream md:px-14 md:py-20">
+            <div className="text-center">
+              <Eyebrow dark>All seven emirates</Eyebrow>
+              <h2 id="em-title" className="display mx-auto mt-5 max-w-[16ch] text-[38px] md:text-[54px]">
+                Pick the industry. Then <span className="text-sage">the emirate.</span>
+              </h2>
+              <p className="mx-auto mt-5 max-w-[34rem] text-[17px] leading-8 text-cream/80">Every search can be limited to one emirate or several. Local business searches go further, down to the areas inside each one.</p>
             </div>
-            <div className="mt-12">
-              <DataPreview />
-            </div>
-            <div className="mt-8 flex flex-wrap items-center gap-4">
-              <a href={href("/app/people")} className="btn btn-purple btn-lg">
-                Open a free preview
-                <Arrow />
-              </a>
-              <p className="text-sm text-muted">Previews never use credits.</p>
-            </div>
-          </div>
-        </section>
-
-        {/* 6. Industry, then emirate */}
-        <section id="target" aria-labelledby="s6" className={cx(SECTION, "scroll-mt-16 border-y border-sand-line bg-sand")}>
-          <div className={WRAP}>
-            <h2 id="s6" className={cx(H2, "max-w-[22ch]")}>Pick the industry. Then pick <Paint tone="red" shape={2}>the emirate.</Paint></h2>
-            <div className="mt-12">
+            <div className="mx-auto mt-12 max-w-[960px]">
               <TargetPicker appBase={app} />
             </div>
           </div>
         </section>
 
-        {/* 7. Ready-made or custom */}
-        <section aria-labelledby="s7" className={SECTION}>
-          <div className={WRAP}>
-            <h2 id="s7" className={H2}>Ready-made or <Paint tone="yellow" shape={1}>custom.</Paint></h2>
-            <div className="mt-12 grid gap-5 lg:grid-cols-2">
-              <article className="flex flex-col rounded-2xl border border-ink/15 bg-white p-8">
-                <span className="flex size-11 items-center justify-center rounded-lg bg-paint-yellow text-ink"><ListChecks size={20} aria-hidden /></span>
-                <h3 className="font-cozy mt-6 text-[28px] font-medium text-ink">Ready-made searches</h3>
-                <p className="mt-2 text-sm leading-6 text-muted">Start from a search we&apos;ve set up and go.</p>
-                <ul className="mt-6 flex-1 space-y-3 text-sm text-ink">
-                  {["One click to open", "Already filtered by type, role or category", "Refine it if you want, or keep it as it is"].map((t) => (
-                    <li key={t} className="flex gap-3"><Check size={16} aria-hidden className="mt-0.5 shrink-0 text-forest" />{t}</li>
-                  ))}
-                </ul>
-                <a href="#ready" className="btn btn-secondary mt-8 self-start">Browse ready-made searches<Arrow /></a>
-              </article>
-              <article className="flex flex-col rounded-2xl bg-deep p-8 text-white">
-                <span className="flex size-11 items-center justify-center rounded-lg bg-lime text-deep"><SlidersHorizontal size={20} aria-hidden /></span>
-                <h3 className="font-cozy mt-6 text-[28px] font-medium">Custom list builder</h3>
-                <p className="mt-2 text-sm leading-6 text-white/75">Build exactly the list you need.</p>
-                <ul className="mt-6 flex-1 space-y-3 text-sm">
-                  {["Combine emirate, area, industry, size, title and channels on file", "Save records to lists your team shares", "Export only the records and fields you choose"].map((t) => (
-                    <li key={t} className="flex gap-3"><Check size={16} aria-hidden className="mt-0.5 shrink-0 text-lime" />{t}</li>
-                  ))}
-                </ul>
-                <a href={signIn} className="btn btn-light mt-8 self-start">Start building<Arrow /></a>
-              </article>
+        {/* Pricing card */}
+        <section id="pricing" aria-labelledby="pricing-title" className="scroll-mt-20 px-3 py-28 md:px-6 md:py-36">
+          <div className="mx-auto grid max-w-[1120px] gap-10 rounded-[36px] bg-olive px-7 py-14 text-cream shadow-[0_30px_60px_-30px_rgb(94_107_33/0.7)] md:px-14 md:py-16 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:items-center">
+            <div>
+              <Eyebrow dark>Pricing</Eyebrow>
+              <h2 id="pricing-title" className="display mt-5 text-[44px] md:text-[64px]">From AED 99. Once.</h2>
+              <p className="mt-5 max-w-[30rem] text-[17px] leading-8 text-cream/90">Credits come in one-time packages. Searching and previewing is free; credits are used only when you reveal a contact or export records. Packages become available when UAEGTM opens; checkout isn&apos;t open yet.</p>
+              <ul className="mt-7 grid gap-x-6 gap-y-3 text-sm font-medium sm:grid-cols-2">
+                {["No subscription or renewals", "Free to search, filter and preview", "Cost shown before you confirm", "Revealed details stay unlocked", "Emails and phones where on file", "CSV export of what you choose"].map((t) => (
+                  <li key={t} className="flex items-center gap-2.5"><span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-cream text-olive"><Check size={12} strokeWidth={3} aria-hidden /></span>{t}</li>
+                ))}
+              </ul>
             </div>
-          </div>
-        </section>
-
-        {/* 8. Audiences */}
-        <section aria-labelledby="s8" className={cx(SECTION, "border-y border-sand-line bg-sand")}>
-          <div className={WRAP}>
-            <h2 id="s8" className={H2}>Built for teams that <Paint tone="emerald">sell.</Paint></h2>
-            <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {AUDIENCES.map((a, i) => (
-                <li key={a.name} className="rounded-xl border border-sand-line bg-ivory p-6">
-                  <span aria-hidden className={cx("block h-1 w-10 rounded-full", ["bg-brand-green", "bg-purple", "bg-paint-red", "bg-paint-yellow"][i])} />
-                  <h3 className="mt-5 text-base font-semibold text-ink">{a.name}</h3>
-                  <p className="mt-1.5 text-sm leading-6 text-muted">{a.line}</p>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-
-        {/* 9. Know what you're buying */}
-        <section id="included" aria-labelledby="s9" className={cx(SECTION, "scroll-mt-16")}>
-          <div className={WRAP}>
-            <h2 id="s9" className={H2}>Know <Paint tone="yellow" shape={2}>what you&apos;re buying.</Paint></h2>
-            <div className="mt-12 grid gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-              <div className="rounded-2xl border border-ink/15 bg-white p-8">
-                <h3 className="text-base font-semibold text-ink">Included</h3>
-                <ul className="mt-5 space-y-3.5">
-                  {INCLUDED.map((t) => (
-                    <li key={t} className="flex gap-3 text-sm leading-6 text-ink"><span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-paint-emerald"><Check size={12} strokeWidth={3} aria-hidden /></span>{t}</li>
-                  ))}
-                </ul>
-              </div>
-              <div className="rounded-2xl border border-sand-line bg-sand p-8">
-                <h3 className="text-base font-semibold text-ink">Not included</h3>
-                <ul className="mt-5 space-y-3.5">
-                  {NOT_INCLUDED.map((t) => (
-                    <li key={t} className="flex gap-3 text-sm leading-6 text-ink"><span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-paint-red"><Minus size={12} strokeWidth={3} aria-hidden /></span>{t}</li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 10. Business data. Your way. (pricing) */}
-        <section id="pricing" aria-labelledby="s10" className={cx(SECTION, "scroll-mt-16 border-y border-sand-line bg-sand")}>
-          <div className={WRAP}>
-            <div className="grid gap-5 lg:grid-cols-2 lg:items-end">
-              <h2 id="s10" className={H2}>Business data. <Paint tone="purple">Your way.</Paint></h2>
-              <p className={cx(LEAD, "max-w-[30rem] lg:justify-self-end")}>Buy credits once, then spend them on the records you pick: from a ready-made search or a list you build. Packages become available when UAEGTM opens; checkout isn&apos;t open yet.</p>
-            </div>
-            <div className="mt-12 overflow-x-auto rounded-xl border border-sand-line bg-ivory" tabIndex={0} role="region" aria-label="Ready-made search compared with a custom list">
-              <table className="w-full min-w-[560px] text-left text-sm">
-                <caption className="sr-only">Ready-made search compared with a custom list</caption>
-                <thead>
-                  <tr className="border-b border-sand-line">
-                    <th scope="col" className="px-6 py-4 font-medium text-muted"><span className="sr-only">Compare</span></th>
-                    <th scope="col" className="px-6 py-4 text-base font-semibold text-ink">Ready-made search</th>
-                    <th scope="col" className="px-6 py-4 text-base font-semibold text-ink">Custom list</th>
-                  </tr>
-                </thead>
-                <tbody className="text-ink">
-                  {[
-                    ["Start from", "A search we've set up", "A blank search"],
-                    ["Filters", "Already applied; change any", "You choose every one"],
-                    ["Preview", "Free", "Free"],
-                    ["You pay for", "Contacts you reveal and records you export", "Contacts you reveal and records you export"],
-                    ["Subscription", "None", "None"],
-                  ].map(([k, a, b]) => (
-                    <tr key={k} className="border-b border-sand-line last:border-0">
-                      <th scope="row" className="px-6 py-3.5 font-medium text-muted">{k}</th>
-                      <td className="px-6 py-3.5">{a}</td>
-                      <td className="px-6 py-3.5">{b}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <ul className="mt-6 grid gap-4 md:grid-cols-3">
+            <ul className="grid gap-3">
               {PACKS.map((p) => {
                 const best = "bestValue" in p && p.bestValue;
                 return (
-                  <li key={p.name} className={cx("relative rounded-xl bg-white p-6", best ? "border-2 border-ink" : "border border-sand-line")}>
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-base font-semibold text-ink">{p.name}</h3>
-                      {best && <span className="rounded-full bg-paint-lime px-2.5 py-0.5 text-xs font-semibold text-ink">Best value</span>}
-                    </div>
-                    <p className="font-cozy mt-5 text-[40px] font-medium leading-none text-ink">{aed(p.priceAed)}</p>
-                    <p className="mt-2 text-sm font-semibold text-forest">{num(p.credits)} credits</p>
-                    <p className="mt-1 text-sm text-muted">{p.note} One-time purchase.</p>
+                  <li key={p.name} className={cx("flex items-center justify-between gap-4 rounded-3xl bg-cream px-6 py-5 text-black", best && "ring-2 ring-black")}>
+                    <span>
+                      <span className="flex items-center gap-2 text-base font-bold">{p.name}{best && <span className="rounded-full bg-black px-2 py-0.5 text-[11px] font-semibold text-cream">Best value</span>}</span>
+                      <span className="mt-0.5 block text-sm text-cream-muted">{num(p.credits)} credits · one-time purchase</span>
+                    </span>
+                    <span className="display text-[30px]">{aed(p.priceAed)}</span>
                   </li>
                 );
               })}
+              <li className="px-2 text-sm text-cream/90">Questions or a larger team? <a href={mail} className="font-semibold text-cream underline underline-offset-4">Email {contactEmail}</a></li>
             </ul>
-            <p className="mt-6 text-sm text-muted">Questions about pricing or larger teams? <a href={mail} className="font-semibold text-forest underline underline-offset-4">Email {contactEmail}</a></p>
           </div>
         </section>
 
-        {/* 11. FAQ */}
-        <section id="faq" aria-labelledby="s11" className={cx(SECTION, "scroll-mt-16")}>
-          <div className={cx(WRAP, "grid gap-12 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]")}>
+        {/* FAQ */}
+        <section id="faq" aria-labelledby="faq-title" className="scroll-mt-20 pb-28 md:pb-36">
+          <div className={cx(WRAP, "grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]")}>
             <div>
-              <h2 id="s11" className={H2}>Questions, <Paint tone="emerald" shape={1}>answered.</Paint></h2>
-              <p className={cx(LEAD, "mt-5")}>Anything else? <a href={mail} className="font-semibold text-forest underline underline-offset-4">{contactEmail}</a></p>
+              <Eyebrow>FAQ</Eyebrow>
+              <h2 id="faq-title" className={cx(H2, "mt-5 max-w-[14ch]")}>What teams ask before they <Mark>start</Mark></h2>
+              <p className="mt-5 max-w-[26rem] text-[17px] leading-8 text-cream-muted">Anything else? We read every email.</p>
+              <div className="mt-6"><Underlink href={mail}>Email {contactEmail}</Underlink></div>
             </div>
-            <div className="overflow-hidden rounded-xl border border-ink/15 bg-white">
+            <div className="space-y-3">
               {faqs(contactEmail).map((f) => (
-                <details key={f.q} className="group border-b border-line last:border-0">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-6 px-6 py-4 text-[15px] font-semibold text-ink hover:bg-ivory [&::-webkit-details-marker]:hidden">
+                <details key={f.q} className="group rounded-3xl border border-black/10 bg-white px-6 shadow-[0_8px_24px_-20px_rgb(27_27_24/0.5)] open:border-olive/40">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-5 text-[15px] font-semibold text-black [&::-webkit-details-marker]:hidden">
                     {f.q}
-                    <span aria-hidden className="relative flex size-7 shrink-0 items-center justify-center rounded-md border border-ink/15 bg-ivory group-open:bg-charcoal">
-                      <i className="absolute h-[1.5px] w-3 bg-ink group-open:bg-white" />
-                      <i className="absolute h-3 w-[1.5px] bg-ink transition-transform group-open:scale-y-0" />
+                    <span aria-hidden className="relative flex size-8 shrink-0 items-center justify-center rounded-full bg-sage text-black group-open:bg-black">
+                      <i className="absolute h-[2px] w-3 rounded bg-black group-open:bg-cream" />
+                      <i className="absolute h-3 w-[2px] rounded bg-black transition-transform group-open:scale-y-0" />
                     </span>
                   </summary>
-                  <p className="max-w-[44rem] px-6 pb-5 text-sm leading-7 text-muted">{f.a}</p>
+                  <p className="max-w-[44rem] pb-6 text-sm leading-7 text-cream-muted">{f.a}</p>
                 </details>
               ))}
             </div>
           </div>
         </section>
 
-        {/* 12. Final call to action */}
-        <section aria-labelledby="s12" className="bg-deep py-24 text-white md:py-28">
-          <div className={cx(WRAP, "text-center")}>
-            <h2 id="s12" className="font-cozy mx-auto max-w-[18ch] text-[40px] font-medium leading-[1.1] md:text-[58px]">
-              See a sample <Paint tone="lime" under shape={1}>before you spend a dirham.</Paint>
+        {/* Closing section: zig-zag edge into black */}
+        <section aria-labelledby="final-title" className="relative bg-black text-cream">
+          <svg aria-hidden viewBox="0 0 1200 80" preserveAspectRatio="none" className="absolute -top-[79px] left-0 h-20 w-full text-black">
+            <path fill="currentColor" d="M0 80 L0 40 L60 10 L130 45 L210 5 L300 42 L380 14 L470 48 L560 0 L650 44 L740 12 L830 46 L920 8 L1010 42 L1100 16 L1200 50 L1200 80 Z" />
+          </svg>
+          <div className={cx(WRAP, "py-24 text-center md:py-28")}>
+            <h2 id="final-title" className="display mx-auto max-w-[16ch] text-[42px] md:text-[68px]">
+              See your market before you spend <span className="text-sage">a dirham.</span>
             </h2>
-            <p className="mx-auto mt-6 max-w-[34rem] text-[17px] leading-8 text-white/80">Search and preview results for free. Credits are used only when you reveal a contact or export records.</p>
-            <div className="mt-10 flex flex-wrap justify-center gap-4">
-              <a href={signIn} className="btn btn-light btn-lg">Get Started<Arrow /></a>
-              <a href={mail} className="btn btn-lg border border-white/60 text-white hover:bg-white/10">Contact Sales</a>
+            <p className="mx-auto mt-6 max-w-[32rem] text-[17px] leading-8 text-cream/80">Search and preview results for free. Credits are used only when you reveal a contact or export records.</p>
+            <div className="mt-10 flex flex-wrap justify-center gap-3">
+              <a href={signIn} className="pill pill-sage pill-lg">Get started<ArrowRight size={17} aria-hidden /></a>
+              <a href={mail} className="pill pill-lg border border-white/25 text-cream hover:bg-white/10">Contact sales</a>
             </div>
           </div>
         </section>
       </main>
 
-      <footer className="border-t border-ink/10 bg-ivory">
-        <div className={cx(WRAP, "grid gap-10 py-16 sm:grid-cols-3 lg:grid-cols-[minmax(0,3fr)_repeat(6,minmax(0,1.5fr))]")}>
+      <footer className="border-t border-white/10 bg-black text-cream">
+        <div className={cx(WRAP, "grid gap-10 py-16 sm:grid-cols-3 lg:grid-cols-[minmax(0,3fr)_repeat(5,minmax(0,1.6fr))]")}>
           <div className="sm:col-span-3 lg:col-span-1">
-            <Logo size={20} />
-            <p className="mt-4 max-w-[20rem] text-sm leading-6 text-muted">UAE business intelligence: companies, local businesses and decision-makers across the seven emirates.</p>
+            <Logo size={20} tone="dark" />
+            <p className="mt-4 max-w-[18rem] text-sm leading-6 text-cream/70">UAE business intelligence: companies, local businesses and decision-makers across the seven emirates.</p>
           </div>
-          <FooterCol title="Platform" links={[["Companies", href("/app/companies")], ["Local businesses", href("/app/search")], ["Decision-makers", href("/app/people")], ["Pricing", "#pricing"]]} />
+          <FooterCol title="Product" links={[["Companies", href("/app/companies")], ["Local businesses", href("/app/search")], ["Decision-makers", href("/app/people")], ["Opportunity Finder", href("/app/opportunities")], ["Pricing", "#pricing"]]} />
           <FooterCol title="Industries" links={INDUSTRIES.slice(0, 5).map((i): [string, string] => [i.name, href("/app/companies", { q: i.query })])} />
           <FooterCol title="Locations" links={EMIRATES.slice(0, 5).map((e): [string, string] => [e.name, href("/app/companies", { emirate: e.code })])} />
-          <FooterCol title="Resources" links={[["How it works", "#steps"], ["What you get", "#included"], ["FAQ", "#faq"]]} />
-          <FooterCol title="Company" links={[["Contact", mail], ["Sign in", signIn]]} />
-          <FooterCol title="Legal" links={[["Privacy requests", mail]]} />
+          <FooterCol title="Resources" links={[["How it works", "#how"], ["Use cases", "#teams"], ["FAQ", "#faq"]]} />
+          <FooterCol title="Company" links={[["Contact", mail], ["Log in", signIn], ["Privacy requests", mail]]} />
         </div>
-        <div className="border-t border-ink/10">
-          <div className={cx(WRAP, "flex flex-col gap-2 py-6 text-xs text-muted sm:flex-row sm:items-center sm:justify-between")}>
+        <div className="border-t border-white/10">
+          <div className={cx(WRAP, "flex flex-col gap-2 py-6 text-xs text-cream/70 sm:flex-row sm:items-center sm:justify-between")}>
             <p>© {new Date().getUTCFullYear()} UAEGTM. All rights reserved.</p>
-            <p>Privacy and data removal requests: <a href={mail} className="text-ink underline underline-offset-4">{contactEmail}</a></p>
+            <p>Privacy and data removal requests: <a href={mail} className="text-cream underline underline-offset-4">{contactEmail}</a></p>
           </div>
         </div>
       </footer>
@@ -415,25 +334,47 @@ export function HomePage({ app, contactEmail }: { app: string; contactEmail: str
   );
 }
 
-/** Habibi in the hero (C-99): a preview only. Every action opens sign-in; no AI is called for visitors. */
-function HabibiPreview({ signIn }: { signIn: string }) {
+/** Gridded sage skyline behind the hero card (decorative). */
+function Skyline() {
   return (
-    <aside aria-labelledby="habibi-title" className="relative mx-auto mb-16 w-[calc(100%-2.5rem)] max-w-[340px] rounded-2xl border border-ink/15 bg-white text-left shadow-[0_4px_0_0_rgb(23_23_23/0.08),0_20px_40px_-20px_rgb(23_23_23/0.25)] xl:-mt-[210px] xl:mb-14 xl:ml-auto xl:mr-[max(2rem,calc((100%-1200px)/2+2rem))] xl:w-[300px]">
-      <div className="flex items-center gap-3 border-b border-line px-4 py-3">
-        <img src="/home/habibi-hero.webp" alt="" width={36} height={36} className="size-9 rounded-full bg-sand object-cover object-top" />
+    <svg aria-hidden viewBox="0 0 1000 300" preserveAspectRatio="none" className="absolute inset-x-5 bottom-0 h-[78%] w-[calc(100%-2.5rem)] md:inset-x-8 md:w-[calc(100%-4rem)]">
+      <defs>
+        <pattern id="sky-grid" width="26" height="26" patternUnits="userSpaceOnUse">
+          <rect width="26" height="26" fill="var(--color-sage-light)" />
+          <path d="M26 0V26M0 26H26" stroke="#ffffff" strokeOpacity="0.7" strokeWidth="1" />
+        </pattern>
+      </defs>
+      <path fill="url(#sky-grid)" d="M0 300V190h40v-40h30v60h40v-90h26v-30h8v30h26v80h40v-50h44v70h30V80h10V40h6v40h10v110h40v-60h50v90h36v-120h20v-60h12v60h20v130h40v-80h46v70h40V100h14V30h4v70h14v110h44v-70h36v90h40v-140h30v120h40v-60h46v80h44v-40h40v-30h40V300z" />
+    </svg>
+  );
+}
+
+/** Wavy olive line down the timeline (decorative, desktop only). */
+function Wave() {
+  return (
+    <svg aria-hidden viewBox="0 0 100 1000" preserveAspectRatio="none" className="pointer-events-none absolute inset-y-0 left-1/2 hidden h-full w-40 -translate-x-1/2 lg:block">
+      <path d="M50 0 C 90 100, 10 200, 50 300 S 90 500, 50 600 S 10 800, 50 900 S 70 980, 50 1000" fill="none" stroke="var(--color-olive)" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+/** Habibi in the hero (C-99): a preview only. Every action opens sign-in; no AI is called for visitors. */
+function HabibiCard({ signIn }: { signIn: string }) {
+  return (
+    <aside aria-labelledby="habibi-title" className="relative mx-auto mb-4 max-w-[340px] rounded-3xl border border-black/10 bg-white p-4 text-left shadow-[0_20px_40px_-24px_rgb(27_27_24/0.5)] lg:absolute lg:right-2 lg:top-20 lg:mb-0 lg:w-[290px] lg:rotate-2 xl:right-0">
+      <div className="flex items-center gap-3">
+        <img src="/home/habibi-hero.webp" alt="" width={36} height={36} className="size-9 rounded-full bg-cream object-cover object-top" />
         <div className="min-w-0 flex-1">
-          <p id="habibi-title" className="text-sm font-semibold text-ink">Habibi</p>
-          <p className="text-xs text-muted">Your UAE research assistant</p>
+          <p id="habibi-title" className="text-sm font-bold text-black">Habibi</p>
+          <p className="text-xs text-cream-muted">Ask in plain words · preview</p>
         </div>
-        <span className="rounded-full bg-purple-light px-2 py-0.5 text-[11px] font-medium text-purple">Preview</span>
       </div>
-      <div className="space-y-2 px-4 py-4">
-        <p className="rounded-xl rounded-tl-sm bg-ivory px-3 py-2 text-sm text-ink">Tell me who you&apos;re looking for, in plain words. I&apos;ll set up the search.</p>
+      <div className="mt-3 space-y-2">
         {["Founders of tech companies in Dubai", "Restaurants in Abu Dhabi without a website"].map((p) => (
-          <a key={p} href={signIn} className="block rounded-lg border border-ink/15 px-3 py-2 text-sm text-ink transition-colors hover:border-purple hover:bg-purple-light">{p}</a>
+          <a key={p} href={signIn} className="block rounded-2xl bg-cream px-3 py-2 text-sm text-black transition-colors hover:bg-sage-light">{p}</a>
         ))}
       </div>
-      <a href={signIn} className="flex items-center justify-between gap-2 border-t border-line px-4 py-3 text-sm text-muted hover:text-ink">
+      <a href={signIn} className="mt-3 flex items-center justify-between border-t border-black/10 pt-3 text-sm font-semibold text-olive">
         Sign in to ask Habibi
         <ArrowRight size={15} aria-hidden />
       </a>
@@ -444,10 +385,10 @@ function HabibiPreview({ signIn }: { signIn: string }) {
 function FooterCol({ title, links }: { title: string; links: [string, string][] }) {
   return (
     <nav aria-label={title}>
-      <h2 className="text-sm font-semibold text-ink">{title}</h2>
+      <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-cream/70">{title}</h2>
       <ul className="mt-4 space-y-2.5">
         {links.map(([l, h]) => (
-          <li key={l}><a href={h} className="text-sm text-muted hover:text-ink">{l}</a></li>
+          <li key={l}><a href={h} className="text-sm text-cream hover:text-sage">{l}</a></li>
         ))}
       </ul>
     </nav>

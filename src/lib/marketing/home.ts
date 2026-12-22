@@ -1,4 +1,4 @@
-// Content of the public homepage (C-97, v2 C-99). Plain data so copy and prices are edited in one place.
+// Content of the public homepage (C-97, look C-100). Plain data so copy and prices are edited in one place.
 // Rules: no invented counts, logos, testimonials or metrics; every sample record is fictional;
 // links go only to sections of this page or to real app routes (opened after sign-in).
 // "Ready-made" means a one-click starting search in the app, not a pre-built file for sale.
@@ -34,9 +34,6 @@ export const INDUSTRIES = [
   { name: "Education", query: "education" },
 ] as const;
 
-/** Hero suggestion chips: local business keywords. */
-export const SUGGESTIONS = ["Real Estate", "Healthcare", "Restaurants", "Construction", "Technology"] as const;
-
 /** Roles with the job titles the People search matches (any of them, at most 5). */
 export const ROLES = [
   { name: "CEOs", titles: ["CEO", "Chief Executive Officer"] },
@@ -57,18 +54,13 @@ export const STARTERS: { name: string; kind: "Companies" | "Local businesses" | 
   { name: "Decision-Makers", kind: "People", line: "Owners, founders, C-suite and directors across UAE companies.", path: "/app/people", query: { seniority: "owner,founder,c_suite,director" } },
 ];
 
-export const STEPS = [
-  { title: "Search", line: "Type a business type, company or job title." },
-  { title: "Filter", line: "Narrow by emirate, area, industry, size and the channels on file." },
-  { title: "Preview", line: "See the matching records for free. Contact details stay hidden." },
-  { title: "Download", line: "Reveal or export only what you choose, paying with credits." },
-] as const;
-
-export const WHY = [
-  { title: "Built for the UAE", line: "All seven emirates, with areas inside each one for local businesses." },
-  { title: "Companies, local businesses and people", line: "Three kinds of data in one place, searched the same way." },
-  { title: "See before you pay", line: "Results are free to browse; contact details stay hidden until you reveal them." },
-  { title: "One-time credits", line: "Buy a package once. No subscription and no renewals." },
+/** How it works: five steps, each shown with a product card. */
+export const TIMELINE = [
+  { tag: "One search", title: "Find companies, local businesses and people", line: "Search all three from one place: type a business type, a company name or a job title.", link: { label: "Try a search", path: "/app/companies" } },
+  { tag: "Filters", title: "Narrow it down to your market", line: "Emirate, area, industry, company size, job title, seniority, and the contact channels a business has or doesn't have.", link: { label: "Open the filters", path: "/app/search" } },
+  { tag: "Free preview", title: "See the records before you pay", line: "Results show every matching record and which contact details are on file. The values stay hidden until you reveal them.", link: { label: "Preview people", path: "/app/people" } },
+  { tag: "Credits", title: "Reveal or export only what you choose", line: "Confirm the cost first, then unlock the emails and phones you need or export the records and fields you pick.", link: { label: "Get started", path: "/sign-in" } },
+  { tag: "Lists", title: "Keep it with your team", line: "Save records to lists your workspace shares, with owner, admin and member roles.", link: { label: "Open lists", path: "/app/lists" } },
 ] as const;
 
 export const AUDIENCES = [
@@ -76,22 +68,6 @@ export const AUDIENCES = [
   { name: "Marketing agencies", line: "Spot local businesses without a website or social presence: a clear reason to reach out." },
   { name: "Recruiters", line: "Map companies and senior people by function and emirate." },
   { name: "Investors and researchers", line: "See how businesses spread across sectors, emirates and areas." },
-] as const;
-
-export const INCLUDED = [
-  "Company name, industry, size band and emirate where on file",
-  "The company website and which contact channels are on file, shown before you pay",
-  "Job title, seniority and company for professionals",
-  "Category and area for local businesses",
-  "Each email or phone you reveal, kept unlocked for your workspace",
-  "CSV export of the records and fields you choose",
-] as const;
-
-export const NOT_INCLUDED = [
-  "A promise that every field exists for every record: you see what's on file first",
-  "Our own verification of emails: any status shown is the source's",
-  "People who asked to be removed: they never appear",
-  "A subscription: credits are bought once",
 ] as const;
 
 export type Faq = { q: string; a: string };

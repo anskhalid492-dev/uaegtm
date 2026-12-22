@@ -20,10 +20,10 @@ export const plexMono = localFont({
   ],
 });
 
-// Website headlines only (C-98): Fraunces, soft axis. OFL-1.1, self-hosted.
-export const fraunces = localFont({
-  variable: "--font-fraunces",
+// Public website only (C-100): Outfit, variable weight. OFL-1.1, self-hosted.
+export const outfit = localFont({
+  variable: "--font-outfit",
   display: "swap",
-  weight: "300 900",
-  src: [{ path: "../../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-soft-normal.woff2", style: "normal" }],
+  weight: "100 900",
+  src: [{ path: "../../node_modules/@fontsource-variable/outfit/files/outfit-latin-wght-normal.woff2", style: "normal" }],
 });
