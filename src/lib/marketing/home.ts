@@ -1,7 +1,7 @@
 // Content of the public homepage (C-97, look C-100). Plain data so copy and prices are edited in one place.
 // Rules: no invented counts, logos, testimonials or metrics; every sample record is fictional;
 // links go only to sections of this page or to real app routes (opened after sign-in).
-// "Ready-made" means a one-click starting search in the app, not a pre-built file for sale.
+// UAEGTM is pay as you go: never call anything "ready-made" (founder, 2026-12-22). Shortcuts open a live search.
 
 /** One-time credit packs (C-86). Information only: checkout opens at launch. Edit here when prices change. */
 export const PACKS = [
@@ -45,7 +45,7 @@ export const ROLES = [
   { name: "COOs", titles: ["COO", "Chief Operating Officer"] },
 ] as const;
 
-/** Ready-made starting searches: each opens a real, pre-filtered search in the app. */
+/** Search shortcuts: each opens a real, pre-filtered search in the app (never a file for sale). */
 export const STARTERS: { name: string; kind: "Companies" | "Local businesses" | "People"; line: string; path: string; query: Record<string, string> }[] = [
   { name: "UAE Companies Database", kind: "Companies", line: "Published companies, filterable by industry, size and emirate.", path: "/app/companies", query: {} },
   { name: "UAE Local Businesses", kind: "Local businesses", line: "Shops, clinics, restaurants and services by category and area.", path: "/app/search", query: {} },
@@ -54,13 +54,51 @@ export const STARTERS: { name: string; kind: "Companies" | "Local businesses" | 
   { name: "Decision-Makers", kind: "People", line: "Owners, founders, C-suite and directors across UAE companies.", path: "/app/people", query: { seniority: "owner,founder,c_suite,director" } },
 ];
 
-/** How it works: five steps, each shown with a product card. */
+/**
+ * How it works: five steps, each shown with a product card. `points` are the reasons to trust the step;
+ * every one describes real product behaviour (no invented numbers). `proof` is the short sticker on the card.
+ */
 export const TIMELINE = [
-  { tag: "One search", title: "Find companies, local businesses and people", line: "Search all three from one place: type a business type, a company name or a job title.", link: { label: "Try a search", path: "/app/companies" } },
-  { tag: "Filters", title: "Narrow it down to your market", line: "Emirate, area, industry, company size, job title, seniority, and the contact channels a business has or doesn't have.", link: { label: "Open the filters", path: "/app/search" } },
-  { tag: "Free preview", title: "See the records before you pay", line: "Results show every matching record and which contact details are on file. The values stay hidden until you reveal them.", link: { label: "Preview people", path: "/app/people" } },
-  { tag: "Credits", title: "Reveal or export only what you choose", line: "Confirm the cost first, then unlock the emails and phones you need or export the records and fields you pick.", link: { label: "Get started", path: "/sign-in" } },
-  { tag: "Lists", title: "Keep it with your team", line: "Save records to lists your workspace shares, with owner, admin and member roles.", link: { label: "Open lists", path: "/app/lists" } },
+  {
+    tag: "Search",
+    title: "Find companies, local businesses and decision-makers",
+    line: "One search covers all three. Type a business type, a company name or a job title, then switch between companies, local businesses and people without starting over.",
+    points: ["Search and browse as much as you like: it costs nothing", "People search matches your own job titles, industries and places exactly", "All seven emirates in one place, not a corner of a global database"],
+    proof: "AED 0 to search",
+    link: { label: "Try a search", path: "/app/companies" },
+  },
+  {
+    tag: "Filters",
+    title: "Narrow it down to the market you sell to",
+    line: "Stack filters until the list looks like your ideal customer: emirate and area, industry, company size and headcount, job title, seniority, function and the technologies an employer uses.",
+    points: ["Find local businesses by what they don't have yet, like a website or WhatsApp", "Include and exclude, so the wrong segments stay out", "Counts follow your exact combination of filters"],
+    proof: "Include and exclude",
+    link: { label: "Open the filters", path: "/app/search" },
+  },
+  {
+    tag: "Free preview",
+    title: "Judge the list before you spend a dirham",
+    line: "Every match shows its company, role and location, plus which contact channels are on file. You check the quality first; the emails and phones stay hidden until you choose.",
+    points: ["See whether an email or phone exists before paying for it", "Save promising records to a list for free", "No subscription to start, no card to browse"],
+    proof: "Nothing charged",
+    link: { label: "Preview people", path: "/app/people" },
+  },
+  {
+    tag: "Pay as you go",
+    title: "Unlock only the contacts you'll actually use",
+    line: "Reveal a single email or phone, or export the records and fields you pick. The credit cost is shown before you confirm, and nothing is charged until you do.",
+    points: ["Details your workspace already unlocked are never charged twice", "Exports include only the fields you select", "One-time credit packs, no monthly fee"],
+    proof: "Cost shown first",
+    link: { label: "See pricing", path: "#pricing" },
+  },
+  {
+    tag: "Team lists",
+    title: "Work the list together",
+    line: "Save records to lists your whole workspace shares. Owners, admins and members each get the access they need, and every reveal and export is recorded.",
+    points: ["Owner, admin and member roles", "Monthly credit limits per member", "Removal requests are honoured in every list and export"],
+    proof: "Shared workspace",
+    link: { label: "Open lists", path: "/app/lists" },
+  },
 ] as const;
 
 export const AUDIENCES = [
@@ -75,7 +113,7 @@ export function faqs(contactEmail: string): Faq[] {
   return [
     { q: "What is UAEGTM?", a: "UAEGTM is a business intelligence platform for the United Arab Emirates. It helps sales, marketing and research teams find UAE companies, local businesses and the professionals who work at them, and turn them into focused prospect lists." },
     { q: "Is UAEGTM available now?", a: "We are preparing to launch. Customer accounts open soon; until then, sign-in shows that it isn't open yet." },
-    { q: "Do you sell ready-made list files?", a: "Not as fixed files. The ready-made lists on this page are starting searches: one click opens the search, you refine it, preview the results for free and export only the records and fields you want." },
+    { q: "Do you sell list files?", a: "No. UAEGTM is pay as you go: you search and preview for free, then use credits only for the contacts you reveal or the records you export. The search shortcuts on this page open a live, pre-filtered search that you refine yourself." },
     { q: "Can I see the data before I pay?", a: "Yes. Searching and browsing results is free. You see each record and which contact channels are on file; the email or phone itself stays hidden until you reveal it with credits." },
     { q: "Can I search by emirate and industry?", a: "Yes. Every search can be limited to one or more of the seven emirates and filtered by industry. Local business searches can also go down to areas within an emirate." },
     { q: "Can I find CEOs and founders?", a: "Yes. People searches filter by job title, seniority (for example founder, owner or C-suite) and function." },

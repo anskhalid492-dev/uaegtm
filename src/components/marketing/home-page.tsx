@@ -3,14 +3,15 @@
 // links only to sections of this page or real app routes. Nothing here searches, charges or calls AI.
 
 /* eslint-disable @next/next/no-img-element -- small pre-sized brand image in public/home (C-72); next/image needs a paid image service on Workers (C-50) */
-import { ArrowRight, Check, Globe, Store } from "lucide-react";
+import { ArrowRight, Check, Globe, MapPin, Store } from "lucide-react";
 import type { ReactNode } from "react";
 import { outfit } from "@/app/fonts";
 import { cx, Logo } from "@/components/ui";
 import { AUDIENCES, EMIRATES, faqs, INDUSTRIES, PACKS, ROLES, STARTERS, TIMELINE } from "@/lib/marketing/home";
-import { FilterCard, Framed, HeroCard, ListCard, PreviewCard, RevealCard, SampleTag, SearchCard } from "./mocks";
+import { FilterCard, Framed, HeroApp, ListCard, PreviewCard, RevealCard, SampleTag, SearchCard } from "./mocks";
 import { SiteHeader, type NavGroup } from "./site-header";
 import { TargetPicker } from "./target-picker";
+import { TimelineTrack } from "./timeline-track";
 
 const WRAP = "mx-auto w-full max-w-[1200px] px-5 md:px-8";
 const H2 = "display text-[38px] text-black md:text-[54px]";
@@ -91,29 +92,37 @@ export function HomePage({ app, contactEmail }: { app: string; contactEmail: str
             <p className="mx-auto mt-5 max-w-[30rem] text-sm text-cream-muted">UAEGTM is preparing to launch. Customer accounts open soon.</p>
           </div>
 
-          <div className="relative mx-auto mt-6 max-w-[1080px] px-5 md:px-8">
-            <Skyline />
-            <div className="hero-rise relative mx-auto max-w-[520px] pb-10 pt-10 sm:pt-16">
-              <HeroCard />
+          {/* Hero stage (recreated 2026-12-22): the product on a gridded sage stage over a UAE skyline. */}
+          <div className="relative mx-auto mt-14 max-w-[1180px] px-3 md:px-6">
+            <div className="relative overflow-hidden rounded-[40px] bg-sage-faint px-4 pb-0 pt-10 sm:px-8 md:pt-14" style={{ backgroundImage: "linear-gradient(rgb(255 255 255 / 0.75) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / 0.75) 1px, transparent 1px)", backgroundSize: "32px 32px" }}>
+              <Skyline />
+              <div className="relative grid gap-6 pb-10 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-center lg:gap-8 lg:pb-14">
+                <div className="hero-rise relative min-w-0">
+                  <HeroApp />
+                </div>
+                <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center lg:flex-col lg:items-stretch">
+                  <div className="w-fit -rotate-[4deg] self-center rounded-2xl bg-black px-6 pb-4 pt-5 text-cream shadow-[0_18px_36px_-18px_rgb(27_27_24/0.7)] lg:self-start">
+                    <p className="display text-[48px] leading-none text-sage">AED 0</p>
+                    <p className="mt-2 text-sm font-medium">to search and preview.<br />Pay as you go after that.</p>
+                  </div>
+                  <div className="min-w-0 flex-1"><HabibiCard signIn={signIn} /></div>
+                </div>
+              </div>
             </div>
-            <div aria-hidden className="absolute left-2 top-16 hidden -rotate-3 rounded-2xl bg-black px-6 pb-4 pt-5 text-left text-cream shadow-[0_20px_40px_-20px_rgb(27_27_24/0.6)] lg:block xl:left-0">
-              <p className="display text-[52px] text-sage">AED 0</p>
-              <p className="mt-1 text-sm font-medium">to search and preview</p>
-            </div>
-            <HabibiCard signIn={signIn} />
           </div>
         </section>
 
-        {/* Emirates strip (in place of a logo wall: we show places, not invented customers) */}
-        <section aria-labelledby="strip-title" className="py-20">
+        {/* Emirates rail (in place of a logo wall: we show places, not invented customers) */}
+        <section aria-labelledby="strip-title" className="py-16 md:py-20">
           <div className={cx(WRAP, "text-center")}>
             <h2 id="strip-title" className="text-2xl font-semibold tracking-tight text-black md:text-3xl">Every emirate, one search</h2>
-            <ul className="mx-auto mt-10 grid max-w-[1000px] grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-4 lg:grid-cols-7">
+            <p className="mt-3 text-[15px] text-cream-muted">Jump straight into the companies of any emirate.</p>
+            <ul className="mx-auto mt-8 flex max-w-[1060px] flex-wrap justify-center gap-2.5">
               {EMIRATES.map((e) => (
-                <li key={e.code} className="flex flex-col items-center gap-3">
-                  <span className="whitespace-nowrap text-lg font-semibold tracking-tight text-black/80">{e.name}</span>
-                  <a href={href("/app/companies", { emirate: e.code })} className="rounded-full border border-olive/30 bg-sage-faint px-3 py-1 text-xs font-semibold text-olive-dark hover:bg-sage-light">
-                    Companies<span className="sr-only"> in {e.name}</span>
+                <li key={e.code}>
+                  <a href={href("/app/companies", { emirate: e.code })} className="group inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-black/10 bg-white py-2 pl-2 pr-4 text-[15px] font-semibold text-black shadow-[0_2px_8px_-4px_rgb(27_27_24/0.2)] transition-colors hover:border-olive hover:bg-sage-faint">
+                    <span aria-hidden className="flex size-7 items-center justify-center rounded-full bg-sage-light text-olive-dark transition-colors group-hover:bg-olive group-hover:text-cream"><MapPin size={14} /></span>
+                    {e.name}<span className="sr-only">: companies</span>
                   </a>
                 </li>
               ))}
@@ -123,7 +132,7 @@ export function HomePage({ app, contactEmail }: { app: string; contactEmail: str
 
         {/* Dark feature card: Opportunity Finder */}
         <section aria-labelledby="opp-title" className="px-3 md:px-6">
-          <div className="mx-auto grid max-w-[1120px] gap-12 overflow-hidden rounded-[36px] bg-black px-7 py-14 text-cream md:px-14 md:py-16 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:items-center">
+          <div className="mx-auto grid max-w-[1120px] gap-12 overflow-hidden rounded-[36px] [&>*]:min-w-0 bg-black px-7 py-14 text-cream md:px-14 md:py-16 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:items-center">
             <div>
               <Eyebrow dark>Local business intelligence</Eyebrow>
               <h2 id="opp-title" className="display mt-5 text-[38px] md:text-[54px]">
@@ -155,41 +164,57 @@ export function HomePage({ app, contactEmail }: { app: string; contactEmail: str
           </div>
         </section>
 
-        {/* How it works: five steps on a curved line */}
+        {/* How it works: five steps on a line that draws itself as the visitor scrolls */}
         <section id="how" aria-labelledby="how-title" className="scroll-mt-20 py-28 md:py-36">
           <div className={cx(WRAP, "text-center")}>
             <Eyebrow>How it works</Eyebrow>
             <h2 id="how-title" className={cx(H2, "mx-auto mt-5 max-w-[16ch]")}>Fuel your pipeline with <Mark>UAE data</Mark></h2>
-            <p className="mt-10 inline-flex rounded-full border border-black/10 bg-white px-5 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-black shadow-[0_4px_14px_-8px_rgb(27_27_24/0.3)]">Choose your market</p>
+            <p className="mx-auto mt-5 max-w-[34rem] text-[17px] leading-8 text-cream-muted">From a blank search to a shared prospect list in five steps. You only pay at step four, and only for what you pick.</p>
           </div>
-          <div className={cx(WRAP, "relative mt-6")}>
-            <Wave />
-            <ol className="relative space-y-20 pt-10 md:space-y-28">
-              {TIMELINE.map((t, i) => {
-                const flip = i % 2 === 1;
-                return (
-                  <li key={t.title} className="relative grid gap-10 lg:grid-cols-2 lg:items-center lg:gap-28">
-                    <span aria-hidden className="absolute left-1/2 top-1/2 z-10 hidden size-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-black/10 bg-white text-base font-bold text-black shadow-[0_6px_18px_-8px_rgb(27_27_24/0.35)] lg:flex">
-                      {String(i + 1).padStart(2, "0")}
-                    </span>
-                    <div className={cx("min-w-0", flip && "lg:order-2")}>
-                      <Eyebrow>{`${String(i + 1).padStart(2, "0")} · ${t.tag}`}</Eyebrow>
-                      <h3 className="display mt-4 max-w-[16ch] text-[32px] md:text-[42px]">{t.title}</h3>
-                      <p className="mt-4 max-w-[30rem] text-[17px] leading-8 text-cream-muted">{t.line}</p>
-                      <div className="mt-6"><Underlink href={t.link.path === "/sign-in" ? signIn : href(t.link.path)}>{t.link.label}</Underlink></div>
-                    </div>
-                    <Framed label={t.title} className={cx("min-w-0", flip && "lg:order-1")}>{cards[i]}</Framed>
-                  </li>
-                );
-              })}
-            </ol>
-            <div className="relative mt-16 text-center">
-              <a href={signIn} className="pill pill-sage pill-lg uppercase tracking-[0.12em]">Start your list</a>
-            </div>
+          <div className={cx(WRAP, "mt-12")}>
+            <TimelineTrack>
+              <div className="relative text-left lg:text-center">
+                <p data-track-start className="inline-flex rounded-full border border-black/10 bg-white px-5 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-black shadow-[0_4px_14px_-8px_rgb(27_27_24/0.3)]">Choose your market</p>
+              </div>
+              <ol className="relative space-y-20 pt-16 md:space-y-28 lg:pt-24">
+                {TIMELINE.map((t, i) => {
+                  const flip = i % 2 === 1;
+                  const n = String(i + 1).padStart(2, "0");
+                  return (
+                    <li key={t.title} className="relative grid gap-8 pl-14 lg:grid-cols-2 lg:items-center lg:gap-28 lg:pl-0">
+                      <span aria-hidden data-dot className="absolute left-[22px] top-1 z-10 flex size-11 -translate-x-1/2 items-center justify-center rounded-full border border-black/10 bg-white text-sm font-bold text-black shadow-[0_6px_18px_-8px_rgb(27_27_24/0.35)] transition-[background-color,color,transform] duration-300 data-[on=true]:scale-110 data-[on=true]:border-olive data-[on=true]:bg-olive data-[on=true]:text-cream lg:left-1/2 lg:top-1/2 lg:size-14 lg:-translate-y-1/2 lg:text-base">
+                        {n}
+                      </span>
+                      <div className={cx("min-w-0", flip && "lg:order-2")}>
+                        <Eyebrow>{`Step ${n} · ${t.tag}`}</Eyebrow>
+                        <h3 className="display mt-4 max-w-[17ch] text-[30px] md:text-[40px]">{t.title}</h3>
+                        <p className="mt-4 max-w-[31rem] text-[17px] leading-8 text-cream-muted">{t.line}</p>
+                        <ul className="mt-5 max-w-[31rem] space-y-2.5">
+                          {t.points.map((pt) => (
+                            <li key={pt} className="flex gap-3 text-[15px] leading-6 text-black">
+                              <span aria-hidden className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-sage-light text-olive-dark"><Check size={12} strokeWidth={3} /></span>
+                              {pt}
+                            </li>
+                          ))}
+                        </ul>
+                        <div className="mt-7"><Underlink href={t.link.path.startsWith("#") ? t.link.path : href(t.link.path)}>{t.link.label}</Underlink></div>
+                      </div>
+                      <div className={cx("relative min-w-0", flip && "lg:order-1")}>
+                        <span aria-hidden className={cx("absolute -top-4 z-10 rotate-[-3deg] rounded-full bg-black px-4 py-1.5 text-xs font-semibold text-cream shadow-[0_10px_20px_-12px_rgb(27_27_24/0.7)]", flip ? "right-6" : "left-6")}>{t.proof}</span>
+                        <Framed label={t.title}>{cards[i]}</Framed>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+              <div className="relative mt-20 text-left lg:text-center">
+                <a data-track-end href={signIn} className="pill pill-sage pill-lg uppercase tracking-[0.12em]">Start your list</a>
+              </div>
+            </TimelineTrack>
           </div>
         </section>
 
-        {/* Teams and ready-made searches */}
+        {/* Teams and search shortcuts */}
         <section id="teams" aria-labelledby="teams-title" className="scroll-mt-20 pb-28 md:pb-36">
           <div className={WRAP}>
             <div className="text-center">
@@ -204,7 +229,7 @@ export function HomePage({ app, contactEmail }: { app: string; contactEmail: str
                 </li>
               ))}
             </ul>
-            <h3 className="mt-20 text-center text-2xl font-bold tracking-tight text-black">Or start from a ready-made search</h3>
+            <h3 className="mt-20 text-center text-2xl font-bold tracking-tight text-black">Or jump straight into a search</h3>
             <ul className="mt-8 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
               {STARTERS.map((s) => (
                 <li key={s.name}>
@@ -334,26 +359,12 @@ export function HomePage({ app, contactEmail }: { app: string; contactEmail: str
   );
 }
 
-/** Gridded sage skyline behind the hero card (decorative). */
+/** UAE skyline along the bottom of the hero stage, in two depths of sage (decorative). */
 function Skyline() {
   return (
-    <svg aria-hidden viewBox="0 0 1000 300" preserveAspectRatio="none" className="absolute inset-x-5 bottom-0 h-[78%] w-[calc(100%-2.5rem)] md:inset-x-8 md:w-[calc(100%-4rem)]">
-      <defs>
-        <pattern id="sky-grid" width="26" height="26" patternUnits="userSpaceOnUse">
-          <rect width="26" height="26" fill="var(--color-sage-light)" />
-          <path d="M26 0V26M0 26H26" stroke="#ffffff" strokeOpacity="0.7" strokeWidth="1" />
-        </pattern>
-      </defs>
-      <path fill="url(#sky-grid)" d="M0 300V190h40v-40h30v60h40v-90h26v-30h8v30h26v80h40v-50h44v70h30V80h10V40h6v40h10v110h40v-60h50v90h36v-120h20v-60h12v60h20v130h40v-80h46v70h40V100h14V30h4v70h14v110h44v-70h36v90h40v-140h30v120h40v-60h46v80h44v-40h40v-30h40V300z" />
-    </svg>
-  );
-}
-
-/** Wavy olive line down the timeline (decorative, desktop only). */
-function Wave() {
-  return (
-    <svg aria-hidden viewBox="0 0 100 1000" preserveAspectRatio="none" className="pointer-events-none absolute inset-y-0 left-1/2 hidden h-full w-40 -translate-x-1/2 lg:block">
-      <path d="M50 0 C 90 100, 10 200, 50 300 S 90 500, 50 600 S 10 800, 50 900 S 70 980, 50 1000" fill="none" stroke="var(--color-olive)" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
+    <svg aria-hidden viewBox="0 0 1200 260" preserveAspectRatio="xMidYMax slice" className="pointer-events-none absolute inset-x-0 bottom-0 h-[62%] w-full">
+      <path fill="var(--color-sage-light)" d="M0 260V170h50v-30h40v50h30v-80h20V90h12v20h20v60h50v-40h40v70h36V120h24v-30h10v30h24v100h46v-60h38v40h40V70h20V40h8v30h20v150h40v-70h50v50h44v-110h30v-30h14v30h30v140h40v-60h44v80h36V100h18V60h6v40h18v120h40v-50h50v60h40v-90h30v110h46v-40h40v-30h44V260z" />
+      <path fill="var(--color-sage)" fillOpacity="0.55" d="M0 260v-40h60v-30h50v40h40v-70h34v80h50v-50h46v60h40v-110h30v-40h12v40h30v150h44v-70h36v40h40V120h26V80h10V20h4l2-20 2 20h4v60h10v40h26v110h44v-60h40v50h50v-90h34v100h40v-40h44v-50h30v80h50v-60h40v70h36v-30h44v50z" />
     </svg>
   );
 }
@@ -361,7 +372,7 @@ function Wave() {
 /** Habibi in the hero (C-99): a preview only. Every action opens sign-in; no AI is called for visitors. */
 function HabibiCard({ signIn }: { signIn: string }) {
   return (
-    <aside aria-labelledby="habibi-title" className="relative mx-auto mb-4 max-w-[340px] rounded-3xl border border-black/10 bg-white p-4 text-left shadow-[0_20px_40px_-24px_rgb(27_27_24/0.5)] lg:absolute lg:right-2 lg:top-20 lg:mb-0 lg:w-[290px] lg:rotate-2 xl:right-0">
+    <aside aria-labelledby="habibi-title" className="relative rounded-3xl border border-black/10 bg-white p-4 text-left shadow-[0_20px_40px_-24px_rgb(27_27_24/0.5)] lg:rotate-[1.5deg]">
       <div className="flex items-center gap-3">
         <img src="/home/habibi-hero.webp" alt="" width={36} height={36} className="size-9 rounded-full bg-cream object-cover object-top" />
         <div className="min-w-0 flex-1">

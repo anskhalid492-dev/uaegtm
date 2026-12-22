@@ -13,8 +13,12 @@ export type PeopleQuery = {
   seniority?: IncludeExclude;
   function?: IncludeExclude;
   emirates?: IncludeExclude;
-  /** The company's industry (normalised term). */
+  /** The company's industry: exact match on the normalised term, so a typed "Real Estate" matches "real estate". */
   industries?: IncludeExclude;
+  /** Typed places, ANY of up to 5, exact: an emirate name, or an area's name or alias in the reference geography. */
+  locations?: string[];
+  /** Typed technologies, ANY of up to 5, exact on the technology name the employer lists. */
+  technologies?: string[];
   /** The company's size band. */
   sizeBands?: IncludeExclude;
   companyId?: string;

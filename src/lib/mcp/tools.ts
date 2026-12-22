@@ -25,6 +25,7 @@ import { existsIn } from "@/lib/lists/exists";
 import { resolveRefs } from "@/lib/lists/resolve";
 import { listItems, listLists } from "@/lib/lists/service";
 import { COMPANY_FLAGS, PEOPLE_FLAGS } from "@/lib/search/b2b-index";
+import { resolvePlaceIds } from "@/lib/reference/geography";
 import { handleB2BSearch } from "@/lib/search/b2b-handler";
 import { categoryWordsFor, privacyGuard, protectionFor, searchEnv } from "@/lib/search/env";
 import { handleSearch } from "@/lib/search/handler";
@@ -99,7 +100,7 @@ async function byName(m: McpCall, table: "geo_places" | "taxonomy_nodes", raw: s
 async function b2bSearch(m: McpCall, body: Json) {
   const env = await searchEnv();
   const guard = await privacyGuard(env);
-  const res = await handleB2BSearch({ ...body, workspaceId: m.workspaceId }, { db: env.B2B_DB, guard, protection: protectionFor(env, env.B2B_DB, "search_b2b_state"), userId: m.actor.userId, workspaceId: m.workspaceId });
+  const res = await handleB2BSearch({ ...body, workspaceId: m.workspaceId }, { db: env.B2B_DB, guard, protection: protectionFor(env, env.B2B_DB, "search_b2b_state"), userId: m.actor.userId, workspaceId: m.workspaceId, places: (names) => resolvePlaceIds(m.core, names) });
   const j = (await res.json()) as { ok?: boolean; data?: unknown; error?: string; message?: string };
   if (!res.ok || !j.ok) throw new ToolError(j.error ?? "search_failed", j.message ?? "Search is temporarily unavailable. Try again in a moment.");
   return j.data;

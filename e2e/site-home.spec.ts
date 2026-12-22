@@ -17,6 +17,8 @@ test("homepage: one H1, metadata, accessible, and links only to real places", as
 
   // Product previews are labelled as samples; no live counts.
   expect(await page.getByText("Sample data", { exact: true }).count()).toBeGreaterThanOrEqual(6);
+  // Pay as you go, never "ready-made" (founder, 2026-12-22).
+  expect(await page.locator("body").innerText()).not.toMatch(/ready[- ]made/i);
   // Habibi is a preview: every action opens sign-in.
   for (const h of await page.getByRole("complementary", { name: "Habibi" }).locator("a").evaluateAll((as) => as.map((a) => a.getAttribute("href")))) expect(h).toBe("/sign-in");
 
@@ -58,6 +60,26 @@ test("homepage: FAQ opens, the industry/emirate picker opens the real search, me
   await page.getByRole("button", { name: "Resources" }).click();
   await page.getByRole("banner").getByRole("link", { name: /Use cases/ }).click();
   await expect(page).toHaveURL(/#teams$/);
+});
+
+test("homepage: the How it works line draws as you scroll and lights each step", async ({ page, browser }) => {
+  // Reduced motion (this suite's default): the whole line and every step show at once.
+  await page.goto("/");
+  await expect(page.locator("#how [data-dot][data-on=true]")).toHaveCount(5);
+  const ctx = await browser.newContext({ reducedMotion: "no-preference" });
+  page = await ctx.newPage();
+  await page.goto("/");
+  const dots = page.locator("#how [data-dot]");
+  await expect(dots).toHaveCount(5);
+  await expect(dots.first()).toHaveAttribute("data-on", "false");
+  await dots.nth(1).scrollIntoViewIfNeeded();
+  await page.mouse.wheel(0, 200);
+  await expect(dots.first()).toHaveAttribute("data-on", "true");
+  await expect(dots.last()).toHaveAttribute("data-on", "false");
+  await page.getByRole("link", { name: "Start your list" }).scrollIntoViewIfNeeded();
+  await page.mouse.wheel(0, 400);
+  await expect(dots.last()).toHaveAttribute("data-on", "true");
+  await ctx.close();
 });
 
 test("homepage on a phone: drawer menu, no sideways scrolling", async ({ browser }) => {

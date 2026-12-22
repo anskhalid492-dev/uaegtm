@@ -27,7 +27,7 @@ Indexes: unique `(origin source, record key)`, `linkedin_slug`, `company_id`, `b
 Written only when a newer file shows a different company or title: `contact_id`, `seen_from`, `seen_until` (dates our files showed the earlier role), `company_id`, `title`, source. An older file imported later never replaces newer values; it only moves `first_seen_at` back.
 
 ### `tags`
-Keywords and technologies: `id` (small sequential number), `kind`, `name` (normalised), `label` (first spelling). Companies hold the ids; a filter later is one `INSERT … SELECT` from `tag_ids` into an index table.
+Keywords and technologies: `id` (small sequential number), `kind`, `name` (normalised), `label` (first spelling). Companies hold the ids; a filter later is one `INSERT … SELECT` from `tag_ids` into an index table. **People search (C-101):** each person's employer technologies are copied at publish into `search_people.tech` as `|id|id|` (b2b migration 0006) and matched exactly by tag name, without an index.
 
 ### Provenance and corrections
 - `b2b_provenance`: one row per contact and source record, plus one per company from the record that created or filled it; `link_method` (`own`, `linkedin`, `email`); per-field detail (source column + keyed value hash) in private R2.

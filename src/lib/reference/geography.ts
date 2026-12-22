@@ -397,3 +397,19 @@ export function matchPlace(idx: GeoIndex, value: string, emirateCode?: string | 
   if (sorted.length === 1 || order.indexOf(sorted[0].kind) < order.indexOf(sorted[1].kind)) return { status: "matched", place: sorted[0], via: "part" };
   return { status: "ambiguous", candidates: sorted };
 }
+
+/**
+ * Active places whose name or alias equals one of these names, normalised with normalizeName (exact,
+ * no partial matches). Used to resolve typed locations in People search.
+ */
+export async function resolvePlaceIds(core: Db, normalizedNames: string[]): Promise<string[]> {
+  if (!normalizedNames.length) return [];
+  const { results } = await core
+    .prepare(
+      `SELECT id FROM geo_places WHERE status = 'active' AND name_normalized IN (SELECT value FROM json_each(?1))
+       UNION SELECT a.place_id FROM geo_aliases a JOIN geo_places p ON p.id = a.place_id WHERE p.status = 'active' AND a.alias_normalized IN (SELECT value FROM json_each(?1))`,
+    )
+    .bind(JSON.stringify(normalizedNames.slice(0, 20)))
+    .all<{ id: string }>();
+  return results.map((r) => r.id);
+}

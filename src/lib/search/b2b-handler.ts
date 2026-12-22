@@ -3,12 +3,13 @@
 import { metered, newMeter } from "@/lib/db/metered";
 import type { Db } from "@/lib/db/types";
 import { parseB2BOp } from "./b2b-request";
-import { D1CompanySearch, D1PeopleSearch, type B2BLimits } from "./d1-b2b";
+import { D1CompanySearch, D1PeopleSearch, type B2BLimits, type PlaceResolver } from "./d1-b2b";
 import type { PrivacyGuard } from "./d1-local";
 import { errorResponse, protect, type ProtectDeps } from "./protect";
 import { opKey } from "./request";
 
-export type B2BSearchCtx = { db: Db; guard: PrivacyGuard; protection: ProtectDeps; limits?: Partial<B2BLimits>; userId: string; workspaceId: string };
+/** `places` resolves typed People locations to reference areas (core DB); without it only emirate names match. */
+export type B2BSearchCtx = { db: Db; guard: PrivacyGuard; protection: ProtectDeps; limits?: Partial<B2BLimits>; userId: string; workspaceId: string; places?: PlaceResolver };
 
 export async function handleB2BSearch(body: unknown, ctx: B2BSearchCtx): Promise<Response> {
   const t0 = Date.now();
@@ -25,7 +26,7 @@ export async function handleB2BSearch(body: unknown, ctx: B2BSearchCtx): Promise
       { kind: op.op, key: opKey(op as never), userId: ctx.userId, workspaceId: ctx.workspaceId },
       async () => {
         if (op.product === "people") {
-          const s = new D1PeopleSearch(db, ctx.guard.begin?.() ?? ctx.guard, { limits: ctx.limits });
+          const s = new D1PeopleSearch(db, ctx.guard.begin?.() ?? ctx.guard, { limits: ctx.limits, places: ctx.places });
           return op.op === "results" ? s.search(op.query) : s.counts(op.query, op.facets);
         }
         const s = new D1CompanySearch(db, { limits: ctx.limits });

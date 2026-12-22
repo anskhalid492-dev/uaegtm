@@ -2,6 +2,7 @@
 // launch controls (requireCustomerApi), then workspace membership on the server (authorize) before
 // the workspace's rate limit is touched. Only published records are in the index.
 import { json, readJson } from "@/lib/http";
+import { resolvePlaceIds } from "@/lib/reference/geography";
 import { handleB2BSearch } from "@/lib/search/b2b-handler";
 import { privacyGuard, protectionFor, searchEnv } from "@/lib/search/env";
 import { authorize } from "@/lib/workspaces/service";
@@ -22,5 +23,5 @@ export async function POST(request: Request) {
   } catch {
     return json({ error: "unavailable", message: "Search is temporarily unavailable. Your filters are kept: try again in a moment." }, 503);
   }
-  return handleB2BSearch(body, { db: env.B2B_DB, guard, protection: protectionFor(env, env.B2B_DB, "search_b2b_state"), userId: c.actor.userId, workspaceId: body.workspaceId });
+  return handleB2BSearch(body, { db: env.B2B_DB, guard, protection: protectionFor(env, env.B2B_DB, "search_b2b_state"), userId: c.actor.userId, workspaceId: body.workspaceId, places: (names) => resolvePlaceIds(c.core, names) });
 }

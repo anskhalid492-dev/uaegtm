@@ -60,7 +60,7 @@ export async function b2bPublicationReadiness(deps: { core: Db; b2b: Db; identit
 }
 
 type ContactRow = { id: string; full_name: string; title: string | null; company_id: string | null; seniority: string | null; function: string | null; department: string | null; country: string | null; emirate: string | null; place_id: string | null; email_status_source: string | null; origin_source_id: string; origin_record_key: string; duplicate_of: string | null; publish_status: string; linkedin_slug: string | null };
-type CompanyRow = { id: string; name: string; domain: string | null; website: string | null; linkedin_slug: string | null; industry: string | null; size_band: string | null; employees: number | null; annual_revenue: number | null; founded_year: number | null; company_type: string | null; hq_country: string | null; hq_emirate: string | null; hq_place_id: string | null; socials: string | null; duplicate_of: string | null; publish_status: string };
+type CompanyRow = { id: string; name: string; domain: string | null; website: string | null; linkedin_slug: string | null; industry: string | null; size_band: string | null; employees: number | null; annual_revenue: number | null; founded_year: number | null; company_type: string | null; hq_country: string | null; hq_emirate: string | null; hq_place_id: string | null; socials: string | null; tag_ids: string | null; duplicate_of: string | null; publish_status: string };
 
 /** `readiness` must come from b2bPublicationReadiness for the same batch (tests may force it). */
 export async function publishB2BBatch(
@@ -89,7 +89,7 @@ export async function publishB2BBatch(
     const [refs, { results: cos }] = await Promise.all([
       sourceRefForms(deps.core, cs.map((c) => `${c.origin_source_id}:${c.origin_record_key}`)),
       deps.b2b
-        .prepare("SELECT id, name, domain, website, linkedin_slug, industry, size_band, employees, annual_revenue, founded_year, company_type, hq_country, hq_emirate, hq_place_id, socials, duplicate_of, publish_status FROM companies WHERE id IN (SELECT value FROM json_each(?))")
+        .prepare("SELECT id, name, domain, website, linkedin_slug, industry, size_band, employees, annual_revenue, founded_year, company_type, hq_country, hq_emirate, hq_place_id, socials, tag_ids, duplicate_of, publish_status FROM companies WHERE id IN (SELECT value FROM json_each(?))")
         .bind(j(companyIds))
         .all<CompanyRow>(),
     ]);
@@ -107,6 +107,17 @@ export async function publishB2BBatch(
     ]);
     const has = new Set(kinds.map((k) => `${k.owner_ref}|${k.role}`));
     const company = new Map(cos.map((c) => [c.id, c]));
+    // Technologies filter (b2b/0006): which of these companies' tags are technologies. One read per page.
+    const tagIds = [...new Set(cos.flatMap((c) => tagList(c.tag_ids)))];
+    const techIds = new Set(
+      tagIds.length
+        ? (await deps.b2b.prepare("SELECT id FROM tags WHERE kind = 'technology' AND id IN (SELECT value FROM json_each(?))").bind(j(tagIds)).all<{ id: number }>()).results.map((t) => t.id)
+        : [],
+    );
+    const techOf = (co: CompanyRow | undefined) => {
+      const ids = co ? tagList(co.tag_ids).filter((id) => techIds.has(id)) : [];
+      return ids.length ? `|${ids.join("|")}|` : "";
+    };
     const at = now().toISOString();
     const out: PersonDoc[] = [];
     const remove: string[] = [];
@@ -126,7 +137,7 @@ export async function publishB2BBatch(
         ...(co && has.has(`${companyRef(co.id)}|switchboard`) ? ["company_phone"] : []),
         ...(c.email_status_source === "verified" ? ["email_reported_verified"] : []),
       ];
-      out.push({ contactId: c.id, name: c.full_name, title: c.title, companyId: co && !co.duplicate_of ? co.id : null, companyName: co?.name ?? null, seniority: c.seniority, function: c.function, department: c.department, country: c.country, emirate: c.emirate, placeId: c.place_id, industry: co?.industry ? normalizeTerm(co.industry) : null, sizeBand: co?.size_band ?? null, companyEmployees: co?.employees ?? null, flags: bitsOf(PEOPLE_FLAG_BITS, present) });
+      out.push({ contactId: c.id, name: c.full_name, title: c.title, companyId: co && !co.duplicate_of ? co.id : null, companyName: co?.name ?? null, seniority: c.seniority, function: c.function, department: c.department, country: c.country, emirate: c.emirate, placeId: c.place_id, industry: co?.industry ? normalizeTerm(co.industry) : null, sizeBand: co?.size_band ?? null, companyEmployees: co?.employees ?? null, flags: bitsOf(PEOPLE_FLAG_BITS, present), tech: techOf(co) });
     }
     const coDocs: CompanyDoc[] = cos
       .filter((co) => !co.duplicate_of && co.publish_status !== "withdrawn" && !companiesDone.has(co.id))
@@ -153,4 +164,15 @@ export async function publishB2BBatch(
   await deps.b2b.prepare("UPDATE normalize_batches SET status = 'published', preview = ?, updated_at = ? WHERE batch_id = ?").bind(readiness.preview ? 1 : 0, at, batchId).run();
   await auditStatement(deps.core, { actor, action: "datamgmt.batch_published", targetType: "normalize_batch", targetId: batchId, detail: { product: "b2b", people, companies: companiesDone.size, excluded, preview: readiness.preview } }, at).run();
   return { ok: true, people, companies: companiesDone.size, excluded };
+}
+
+/** A company's tag ids (stored as a JSON list); anything malformed counts as none. */
+function tagList(raw: string | null): number[] {
+  if (!raw) return [];
+  try {
+    const v: unknown = JSON.parse(raw);
+    return Array.isArray(v) ? v.filter((x): x is number => Number.isInteger(x)) : [];
+  } catch {
+    return [];
+  }
 }

@@ -270,3 +270,68 @@ describe("C-71 search capabilities", () => {
     await expect(ctx.companies.search({ cursor: p1.nextCursor! })).rejects.toThrow(/Invalid cursor/);
   });
 });
+
+describe("Typed People keywords (C-101): industry, location, technologies, exact", () => {
+  const ids = (r: { items: { id: string }[] }) => r.items.map((x) => x.id).sort();
+  const everyPage = async (search: (cursor?: string) => Promise<{ items: { id: string }[]; nextCursor: string | null }>) => {
+    const out: string[] = [];
+    let cursor: string | undefined;
+    for (let i = 0; i < 20; i++) {
+      const r = await search(cursor);
+      out.push(...r.items.map((x) => x.id));
+      if (!r.nextCursor) break;
+      cursor = r.nextCursor;
+    }
+    return out.sort();
+  };
+  // Expected sets go through the same privacy check: an earlier test suppressed someone after publishing.
+  let shown: Set<string> | undefined;
+  const sql = async (q: string, ...args: unknown[]) => {
+    shown ??= new Set(await everyPage((cursor) => ctx.people.search({ limit: 100, cursor })));
+    return (await ctx.intake.prepare(q).bind(...args).all<{ contact_id: string }>()).results.map((r) => r.contact_id).filter((id) => shown!.has(id)).sort();
+  };
+
+  it("industry: the user's own words match the stored industry exactly, whatever the case", async () => {
+    const row = await ctx.intake.prepare("SELECT industry FROM search_people WHERE industry IS NOT NULL AND visible = 1 LIMIT 1").first<{ industry: string }>();
+    const typed = row!.industry.replace(/\b\w/g, (c) => c.toUpperCase());
+    const all = await everyPage((cursor) => ctx.people.search({ industries: { in: [typed] }, limit: 100, cursor }));
+    expect(all).toEqual(await sql("SELECT contact_id FROM search_people WHERE industry = ? AND visible = 1", row!.industry));
+    // A word of the industry is not the industry: exact, not partial.
+    expect((await ctx.people.search({ industries: { in: [row!.industry.split(" ")[0] + "zz"] }, limit: 100 })).items).toEqual([]);
+  });
+
+  it("location: an emirate name matches that emirate; an unknown place matches nothing", async () => {
+    const all = await everyPage((cursor) => ctx.people.search({ locations: ["dubai"], limit: 100, cursor }));
+    expect(all).toEqual(await sql("SELECT contact_id FROM search_people WHERE emirate = 'AE-DU' AND visible = 1"));
+    expect((await ctx.people.search({ locations: ["Atlantis"], limit: 100 })).items).toEqual([]);
+  });
+
+  it("location: an area resolves through the reference geography, and ANY of the typed places match", async () => {
+    const row = await ctx.intake.prepare("SELECT contact_id FROM search_people WHERE (emirate IS NULL OR emirate <> 'AE-DU') AND visible = 1 LIMIT 1").first<{ contact_id: string }>();
+    await ctx.intake.prepare("UPDATE search_people SET place_id = 'pl_test_area' WHERE contact_id = ?").bind(row!.contact_id).run();
+    const seen: string[][] = [];
+    const people = new D1PeopleSearch(ctx.intake, ctx.guard, { places: async (names) => (seen.push(names), names.includes("business bay") ? ["pl_test_area"] : []) });
+    expect(ids(await people.search({ locations: ["Business Bay"], limit: 100 }))).toEqual([row!.contact_id]);
+    expect(seen.at(-1)).toEqual(["business bay"]); // emirate names never go to the resolver
+    const both = await everyPage((cursor) => people.search({ locations: ["Dubai", "Business Bay"], limit: 100, cursor }));
+    expect(both).toEqual([...(await sql("SELECT contact_id FROM search_people WHERE emirate = 'AE-DU' AND visible = 1")), row!.contact_id].sort());
+    await ctx.intake.prepare("UPDATE search_people SET place_id = NULL WHERE contact_id = ?").bind(row!.contact_id).run();
+  });
+
+  it("technologies: published from the employer's technology tags; matched exactly by name", async () => {
+    const t = await ctx.intake.prepare("SELECT t.id, t.label FROM tags t WHERE t.kind = 'technology' AND EXISTS (SELECT 1 FROM search_people p WHERE instr(p.tech, '|' || t.id || '|') > 0) LIMIT 1").first<{ id: number; label: string }>();
+    expect(t).not.toBeNull();
+    const all = await everyPage((cursor) => ctx.people.search({ technologies: [t!.label.toUpperCase()], limit: 100, cursor }));
+    expect(all).toEqual(await sql("SELECT contact_id FROM search_people WHERE instr(tech, ?) > 0 AND visible = 1", `|${t!.id}|`));
+    expect(all.length).toBeGreaterThan(0);
+    // Only technologies: a keyword tag never sits in the technologies column.
+    const kw = await ctx.intake.prepare("SELECT COUNT(*) AS n FROM search_people p, tags k WHERE k.kind = 'keyword' AND instr(p.tech, '|' || k.id || '|') > 0").first<{ n: number }>();
+    expect(kw!.n).toBe(0);
+    expect((await ctx.people.search({ technologies: ["No Such Tech Stack"], limit: 100 })).items).toEqual([]);
+  });
+
+  it("refuses more than five typed values", async () => {
+    await expect(ctx.people.search({ technologies: ["a", "b", "c", "d", "e", "f"] })).rejects.toThrow(/at most 5/);
+    await expect(ctx.people.search({ locations: ["a", "b", "c", "d", "e", "f"] })).rejects.toThrow(/at most 5/);
+  });
+});

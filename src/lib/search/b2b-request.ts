@@ -56,7 +56,7 @@ function common(o: Record<string, unknown>) {
 export function parsePeopleQuery(v: unknown): PeopleQuery {
   const o = obj(v, "query") ?? {};
   if (o.companyId !== undefined && typeof o.companyId !== "string") throw new InvalidQuery("Invalid company");
-  return { ...common(o), seniority: inOut(o.seniority, "seniority"), function: inOut(o.function, "job function"), emirates: inOut(o.emirates, "emirates"), industries: inOut(o.industries, "industries"), sizeBands: inOut(o.sizeBands, "company sizes"), companyId: o.companyId as string | undefined, titles: strings(o.titles, "job titles"), employees: range(o.employees, "employees"), flags: flags(o.flags, PEOPLE_FLAGS) };
+  return { ...common(o), seniority: inOut(o.seniority, "seniority"), function: inOut(o.function, "job function"), emirates: inOut(o.emirates, "emirates"), industries: inOut(o.industries, "industries"), sizeBands: inOut(o.sizeBands, "company sizes"), companyId: o.companyId as string | undefined, titles: strings(o.titles, "job titles"), locations: strings(o.locations, "locations"), technologies: strings(o.technologies, "technologies"), employees: range(o.employees, "employees"), flags: flags(o.flags, PEOPLE_FLAGS) };
 }
 
 export function parseCompanyQuery(v: unknown): CompanyQuery {

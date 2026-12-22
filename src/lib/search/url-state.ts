@@ -68,6 +68,8 @@ export function peopleQueryFromParams<K extends string>(p: Params, flagIds: read
     sizeBands: readFacet(p, "size"),
     companyId: p.get("company") || undefined,
     titles: titlesOf(p),
+    locations: keywordsOf(p, "location"),
+    technologies: keywordsOf(p, "tech"),
     employees: parseRange(p.get("employees")),
     flags: flags(p, flagIds) as PeopleQuery["flags"],
   };
@@ -76,8 +78,12 @@ export function peopleQueryFromParams<K extends string>(p: Params, flagIds: read
 /** Job titles to match (any of them): at most 5, trimmed, duplicates removed. */
 export const MAX_TITLES = 5;
 export function titlesOf(p: Params): string[] | undefined {
+  return keywordsOf(p, "title");
+}
+/** Typed keywords of one filter (job titles, locations, technologies): at most 5, trimmed, duplicates removed. */
+export function keywordsOf(p: Params, key: string): string[] | undefined {
   const seen = new Set<string>();
-  for (const t of (p.get("title") ?? "").split(",")) {
+  for (const t of (p.get(key) ?? "").split(",")) {
     const v = t.trim().replace(/\s+/g, " ");
     if (v && v.length <= 60) seen.add(v);
   }

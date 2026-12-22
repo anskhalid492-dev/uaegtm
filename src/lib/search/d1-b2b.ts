@@ -11,7 +11,7 @@
 //   time); companies carry no personal data.
 
 import type { Db } from "@/lib/db/types";
-import { normalizeName } from "@/lib/reference/normalize";
+import { normalizeName, normalizeTerm } from "@/lib/reference/normalize";
 import { isTerm } from "./local-index";
 import { COMPANY_FLAG_BITS, listOf, PEOPLE_FLAG_BITS } from "./b2b-index";
 import type { B2BCounts, CompanyFacet, CompanyHit, CompanyQuery, CompanySearchService, FacetCounts, Page, PeopleFacet, PeopleQuery, PeopleSearchService, PersonHit, Range } from "./b2b-types";
@@ -32,7 +32,16 @@ const FACET_VALUES = 50;
 const READS_PER_ROW = 3;
 
 type Cond = { col: string; in?: string[]; out?: string[] };
-type Filters = { conds: Cond[]; ranges: { col: string; r: Range }[]; equals: { col: string; v: string }[]; all: number; none: number; words: string[]; anyOf: string[][] };
+/**
+ * `either`: ANY of these column conditions (typed locations: an emirate OR an area). `tech`: ANY of
+ * these technology ids in the row's "|id|id|" list. `never`: a typed keyword matched nothing, so
+ * the search is exact and returns nothing (rather than ignoring the keyword).
+ */
+type Filters = { conds: Cond[]; ranges: { col: string; r: Range }[]; equals: { col: string; v: string }[]; all: number; none: number; words: string[]; anyOf: string[][]; either?: Cond[]; tech?: string[]; never?: boolean };
+/** Area ids in the reference geography whose name or alias equals one of these normalised names (exact). */
+export type PlaceResolver = (normalizedNames: string[]) => Promise<string[]>;
+/** Typed keywords resolved to stored values before the query is built. */
+type Resolved = { location?: { emirates: string[]; places: string[] }; tech?: string[] };
 type Driver = { kind: "words"; word: string } | { kind: "anyWords"; words: string[] } | { kind: "equals"; col: string; v: string } | { kind: "sort" };
 type Dir = "asc" | "desc";
 const MAX_TITLES = 5;
@@ -96,6 +105,15 @@ function phrasesOf(titles: string[] | undefined): string[][] {
 function residual(f: Filters, skipCol?: string): { sql: string; args: unknown[] } {
   const parts = ["x.visible = 1"];
   const args: unknown[] = [];
+  if (f.never) parts.push("0");
+  if (f.either?.length) {
+    parts.push(`(${f.either.map((c) => `instr(?, '|' || x.${c.col} || '|') > 0`).join(" OR ")})`);
+    for (const c of f.either) args.push(`|${c.in!.join("|")}|`);
+  }
+  if (f.tech?.length) {
+    parts.push(`(${f.tech.map(() => "instr(x.tech, ?) > 0").join(" OR ")})`);
+    for (const id of f.tech) args.push(`|${id}|`);
+  }
   for (const c of f.conds) {
     if (c.col === skipCol) continue;
     if (c.in) {
@@ -279,10 +297,51 @@ async function runCounts<F extends string>(b: Base<unknown>, f: Filters, facets:
 type PersonRow = { doc: number; sort_key: string; contact_id: string; name: string; title: string | null; company_id: string | null; company_name: string | null; seniority: string | null; function: string | null; department: string | null; emirate: string | null; country: string | null; company_employees: number | null; flags: number; sr: string };
 const PEOPLE_FACETS: Record<PeopleFacet, string> = { seniority: "seniority", function: "function", emirate: "emirate", industry: "industry", size_band: "size_band" };
 
-function peopleFilters(q: PeopleQuery): Filters {
+/** Emirate names (English and Arabic, normalised) to their codes, for typed locations. */
+const EMIRATE_NAMES = new Map(
+  ([
+    ["AE-AZ", "Abu Dhabi", "أبوظبي"],
+    ["AE-DU", "Dubai", "دبي"],
+    ["AE-SH", "Sharjah", "الشارقة"],
+    ["AE-AJ", "Ajman", "عجمان"],
+    ["AE-UQ", "Umm Al Quwain", "أم القيوين"],
+    ["AE-RK", "Ras Al Khaimah", "رأس الخيمة"],
+    ["AE-FU", "Fujairah", "الفجيرة"],
+  ] as const).flatMap(([code, en, ar]) => [[normalizeName(en), code], [normalizeName(ar), code]] as [string, string][]),
+);
+
+/** Typed keywords of one filter: at most MAX_TITLES, each at most 60 characters. */
+function typed(v: string[] | undefined, what: string): string[] | undefined {
+  if (!v?.length) return undefined;
+  if (v.length > MAX_TITLES || v.some((t) => typeof t !== "string" || t.length > 60)) throw new InvalidQuery(`Use at most ${MAX_TITLES} ${what}`);
+  return v;
+}
+
+/** Industry values are stored normalised (normalizeTerm), so a typed value matches exactly once normalised. */
+function industryValues(v: IncludeExclude | undefined): IncludeExclude | undefined {
+  if (!v) return undefined;
+  const n = (xs: string[] | undefined) => (xs ? [...new Set(xs.map((x) => (typeof x === "string" ? normalizeTerm(x) : x)).filter(Boolean))] : undefined);
+  return { in: n(v.in), out: n(v.out) };
+}
+
+function peopleFilters(q: PeopleQuery, r: Resolved = {}): Filters {
   if (q.companyId !== undefined && (typeof q.companyId !== "string" || !SAFE.test(q.companyId))) throw new InvalidQuery("Invalid company");
+  const conds = [...cond("seniority", q.seniority, "seniority"), ...cond("function", q.function, "job function"), ...cond("emirate", q.emirates, "emirates"), ...cond("industry", industryValues(q.industries), "industries"), ...cond("size_band", q.sizeBands, "company sizes")];
+  let never = false;
+  let either: Cond[] | undefined;
+  if (r.location) {
+    const { emirates, places } = r.location;
+    if (!emirates.length && !places.length) never = true;
+    // Emirates alone stay an ordinary condition, so one emirate can still drive through its index.
+    else if (!places.length) conds.push({ col: "emirate", in: values(emirates, "locations") });
+    else either = [...(emirates.length ? [{ col: "emirate", in: values(emirates, "locations") }] : []), { col: "place_id", in: values(places, "locations") }];
+  }
+  if (r.tech && !r.tech.length) never = true;
   return {
-    conds: [...cond("seniority", q.seniority, "seniority"), ...cond("function", q.function, "job function"), ...cond("emirate", q.emirates, "emirates"), ...cond("industry", q.industries, "industries"), ...cond("size_band", q.sizeBands, "company sizes")],
+    never,
+    either,
+    tech: r.tech?.length ? r.tech : undefined,
+    conds,
     ranges: range("company_employees", q.employees),
     equals: q.companyId ? [{ col: "company_id", v: q.companyId }] : [],
     all: flagBits(PEOPLE_FLAG_BITS, q.flags?.all),
@@ -294,7 +353,9 @@ function peopleFilters(q: PeopleQuery): Filters {
 
 export class D1PeopleSearch implements PeopleSearchService {
   private base: Base<PersonRow>;
-  constructor(db: Db, private guard: PrivacyGuard, opts: { limits?: Partial<B2BLimits> } = {}) {
+  private places?: PlaceResolver;
+  constructor(db: Db, private guard: PrivacyGuard, opts: { limits?: Partial<B2BLimits>; places?: PlaceResolver } = {}) {
+    this.places = opts.places;
     this.base = {
       db,
       spec: PEOPLE,
@@ -304,14 +365,40 @@ export class D1PeopleSearch implements PeopleSearchService {
       hit: (r) => r,
     };
   }
+  /** Resolves typed locations and technologies to stored values (exact). One small indexed read each. */
+  private async resolve(q: PeopleQuery): Promise<Resolved> {
+    const out: Resolved = {};
+    const locations = typed(q.locations, "locations");
+    const tech = typed(q.technologies, "technologies");
+    const work: Promise<void>[] = [];
+    if (locations) {
+      const names = [...new Set(locations.map(normalizeName).filter(Boolean))];
+      const emirates = [...new Set(names.map((n) => EMIRATE_NAMES.get(n)).filter((c): c is string => !!c))];
+      const rest = names.filter((n) => !EMIRATE_NAMES.has(n));
+      out.location = { emirates, places: [] };
+      if (rest.length && this.places) work.push(this.places(rest).then((ids) => void (out.location!.places = [...new Set(ids)].slice(0, MAX_VALUES))));
+    }
+    if (tech) {
+      const names = [...new Set(tech.map(normalizeTerm).filter(Boolean))];
+      work.push(
+        this.base.db
+          .prepare("SELECT id FROM tags WHERE kind = 'technology' AND name IN (SELECT value FROM json_each(?))")
+          .bind(JSON.stringify(names))
+          .all<{ id: number }>()
+          .then(({ results }) => void (out.tech = results.map((x) => String(x.id)))),
+      );
+    }
+    await Promise.all(work);
+    return out;
+  }
   async search(q: PeopleQuery): Promise<Page<PersonHit>> {
-    const r = await runSorted<PersonRow>(this.base, "people", peopleFilters(q), q);
+    const r = await runSorted<PersonRow>(this.base, "people", peopleFilters(q, await this.resolve(q)), q);
     const blocked = r.rows.length ? await this.guard(r.rows.map((x) => ({ id: x.contact_id, sourceRecord: x.sr, contactId: `b2b:contact:${x.contact_id}` }))) : new Set<string>();
     const items = r.rows.filter((x) => !blocked.has(x.contact_id)).map((x) => ({ id: x.contact_id, name: x.name, title: x.title, companyId: x.company_id, companyName: x.company_name, seniority: x.seniority, function: x.function, department: x.department, emirate: x.emirate, country: x.country, companyEmployees: x.company_employees, flags: listOf(PEOPLE_FLAG_BITS, x.flags) }));
     return { items, nextCursor: r.nextCursor, partial: r.partial, exhaustive: r.exhaustive, withheld: r.rows.length - items.length };
   }
-  counts(q: PeopleQuery, facets: PeopleFacet[]): Promise<B2BCounts<PeopleFacet>> {
-    return runCounts(this.base as Base<unknown>, peopleFilters({ ...q, cursor: undefined }), facets, PEOPLE_FACETS);
+  async counts(q: PeopleQuery, facets: PeopleFacet[]): Promise<B2BCounts<PeopleFacet>> {
+    return runCounts(this.base as Base<unknown>, peopleFilters({ ...q, cursor: undefined }, await this.resolve(q)), facets, PEOPLE_FACETS);
   }
 }
 

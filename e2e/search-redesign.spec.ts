@@ -108,6 +108,21 @@ test("Search redesign: toolbar, new filters, sort, page size, columns, saved sea
   await expect(page.getByText(/Check the search|Search is temporarily unavailable/)).toHaveCount(0);
   await page.getByRole("button", { name: /^Clear all/ }).click();
 
+  // Typed keywords (C-101): technology, industry and place reach the URL as chips; exact names only.
+  for (const [group, value, param] of [["Technologies", "Salesforce", "tech=Salesforce"], ["Industry", "Real estate", "industry=Real"], ["Location", "Dubai", "location=Dubai"]] as const) {
+    const g = filters.getByRole("group", { name: group });
+    const input = g.getByRole("textbox");
+    if (!(await input.isVisible())) await g.getByRole("button", { name: new RegExp(`^${group}`) }).click();
+    await input.fill(value);
+    await input.press("Enter");
+    await expect(page).toHaveURL(new RegExp(param));
+  }
+  await expect(page.getByRole("button", { name: /Remove.*Salesforce|Salesforce/ }).first()).toBeVisible();
+  await settled(page);
+  await expect(page.getByText(/Check the search|Search is temporarily unavailable/)).toHaveCount(0);
+  await page.getByRole("button", { name: /^Clear all/ }).click();
+  await expect(page).not.toHaveURL(/tech=/);
+
   // Columns: optional columns come and go; the choice is this browser's.
   await main.getByRole("button", { name: "Columns" }).click();
   await page.getByRole("region", { name: "Columns" }).getByRole("checkbox", { name: "Job function" }).check();

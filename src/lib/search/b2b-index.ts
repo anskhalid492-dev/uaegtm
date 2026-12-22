@@ -50,6 +50,8 @@ export type PersonDoc = {
   /** The company's own headcount, copied as is (null = unknown, never estimated from the band). */
   companyEmployees: number | null;
   flags: number;
+  /** The company's technology tag ids as "|id|id|" ('' when none), for the technologies filter (b2b/0006). */
+  tech: string;
 };
 export type CompanyDoc = {
   companyId: string;
@@ -68,7 +70,7 @@ export type CompanyDoc = {
 };
 
 type Spec = { table: string; words: string; id: string; columns: string[] };
-const PEOPLE: Spec = { table: "search_people", words: "search_people_words", id: "contact_id", columns: ["name", "sort_key", "title", "company_id", "company_name", "seniority", "function", "department", "country", "emirate", "place_id", "industry", "size_band", "company_employees", "flags"] };
+const PEOPLE: Spec = { table: "search_people", words: "search_people_words", id: "contact_id", columns: ["name", "sort_key", "title", "company_id", "company_name", "seniority", "function", "department", "country", "emirate", "place_id", "industry", "size_band", "company_employees", "flags", "tech"] };
 const COMPANIES: Spec = { table: "search_companies", words: "search_companies_words", id: "company_id", columns: ["name", "sort_key", "domain", "industry", "size_band", "employees", "annual_revenue", "founded_year", "company_type", "hq_country", "hq_emirate", "hq_place_id", "flags"] };
 
 async function hash(values: unknown[]): Promise<string> {
@@ -114,7 +116,7 @@ export function peopleStatements(db: Db, docs: PersonDoc[], at: string): Promise
     PEOPLE,
     docs.map((d) => ({
       id: d.contactId,
-      values: [d.name, sortKey(d.name), d.title, d.companyId, d.companyName, d.seniority, d.function, d.department, d.country, d.emirate, d.placeId, d.industry, d.sizeBand, d.companyEmployees, d.flags],
+      values: [d.name, sortKey(d.name), d.title, d.companyId, d.companyName, d.seniority, d.function, d.department, d.country, d.emirate, d.placeId, d.industry, d.sizeBand, d.companyEmployees, d.flags, d.tech],
       terms: termsOf(d.name, d.title ? [d.title] : []),
     })),
     at,

@@ -3,7 +3,7 @@
 // as sample data. They mirror real UAEGTM behaviour: filters, channels on file, contacts hidden until
 // revealed, the cost shown before confirming, lists shared in a workspace.
 
-import { Building2, Check, Globe, Lock, Mail, MapPin, MessageCircle, Phone, Search, Share2, Store, UserRound, Users } from "lucide-react";
+import { Briefcase, Building2, Check, Cpu, Globe, Lock, Mail, MapPin, MessageCircle, Phone, Search, Share2, SlidersHorizontal, Store, Tag, UserRound, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { cx } from "@/components/ui";
 
@@ -51,32 +51,59 @@ const Hidden = () => (
   </span>
 );
 
-/** Hero: a result page with filters applied and contacts still hidden. */
-export function HeroCard() {
-  const rows: [string, string, string, Channel[]][] = [
-    ["Marsa Key Realty", "Real estate", "Dubai", ["website", "phone", "email", "social"]],
-    ["Qamar Build Partners", "Construction", "Abu Dhabi", ["website", "phone", "social"]],
-    ["Falaj Family Clinics", "Healthcare", "Sharjah", ["website", "phone", "whatsapp"]],
-    ["Mirqab Cloud Systems", "Technology", "Dubai", ["website", "email", "social"]],
+/** Hero: the People search as a customer sees it: typed filters on the left, contacts hidden on the right. */
+export function HeroApp() {
+  const filters: [typeof MapPin, string, string][] = [
+    [MapPin, "Location", "Dubai"],
+    [Tag, "Industry", "Real estate"],
+    [Briefcase, "Seniority", "Director +"],
+    [Cpu, "Technologies", "Salesforce"],
+  ];
+  const rows: [string, string, string, string][] = [
+    ["Khalid A.", "Managing Director", "Marsa Key Realty", "Business Bay"],
+    ["Mariam K.", "Sales Director", "Dune Harbour Homes", "Dubai Marina"],
+    ["Omar F.", "Founder", "Saffa Living", "Jumeirah"],
+    ["Priya N.", "Head of Leasing", "Creekside Estates", "Al Jaddaf"],
   ];
   return (
-    <div className="overflow-hidden rounded-2xl border border-black/10 bg-white text-left shadow-[0_24px_50px_-24px_rgb(27_27_24/0.45)]">
-      <div className="flex items-center gap-2 border-b border-black/10 px-4 py-3">
-        <span className="flex h-8 flex-1 items-center gap-2 rounded-full bg-cream px-3 text-xs text-cream-muted"><Search size={13} aria-hidden />Companies in Dubai, Abu Dhabi, Sharjah</span>
+    <div className="overflow-hidden rounded-[22px] border border-black/10 bg-white text-left shadow-[0_30px_60px_-30px_rgb(27_27_24/0.55)]">
+      <div className="flex items-center gap-3 border-b border-black/10 bg-cream/70 px-4 py-2.5">
+        <span aria-hidden className="flex gap-1.5">{[0, 1, 2].map((i) => <span key={i} className="size-2.5 rounded-full bg-black/15" />)}</span>
+        <span className="flex h-7 flex-1 items-center gap-2 rounded-full bg-white px-3 text-[11px] text-cream-muted"><Lock size={11} aria-hidden />app.uaegtm.com/app/people</span>
         <SampleTag />
       </div>
-      <ul className="divide-y divide-black/5">
-        {rows.map(([n, i, e, on]) => (
-          <li key={n} className="flex items-center gap-3 px-4 py-3 text-xs">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sage-faint text-olive"><Building2 size={15} aria-hidden /></span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-semibold text-black">{n}</span>
-              <span className="block truncate text-cream-muted">{i} · {e}</span>
-            </span>
-            <Channels on={on} size={12} />
-          </li>
-        ))}
-      </ul>
+      <div className="grid sm:grid-cols-[190px_minmax(0,1fr)]">
+        <div className="hidden border-r border-black/10 p-4 sm:block">
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold text-black"><SlidersHorizontal size={12} aria-hidden />Filters</p>
+          <ul className="mt-3 space-y-3">
+            {filters.map(([G, l, v]) => (
+              <li key={l}>
+                <p className="flex items-center gap-1.5 text-[11px] text-cream-muted"><G size={11} aria-hidden />{l}</p>
+                <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-olive px-2.5 py-0.5 text-[11px] font-medium text-cream">{v}<span aria-hidden className="opacity-70">×</span></span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="min-w-0">
+          <div className="flex items-center justify-between border-b border-black/10 px-4 py-2.5 text-[11px]">
+            <span className="font-semibold text-black">People</span>
+            <span className="flex items-center gap-1 text-cream-muted"><Check size={11} aria-hidden className="text-olive" />Preview, nothing charged</span>
+          </div>
+          <ul className="divide-y divide-black/5">
+            {rows.map(([n, t, c, a]) => (
+              <li key={n} className="flex items-center gap-3 px-4 py-3 text-xs">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-sage-light text-[11px] font-bold text-olive-dark">{n[0]}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold text-black">{n} <span className="font-normal text-cream-muted">· {t}</span></span>
+                  <span className="block truncate text-cream-muted">{c} · {a}</span>
+                </span>
+                <span className="hidden items-center gap-1 rounded-full border border-black/10 px-2 py-0.5 text-[11px] text-cream-muted md:inline-flex"><Mail size={10} aria-hidden />Hidden</span>
+                <span className="inline-flex items-center gap-1 rounded-full border border-olive/40 bg-sage-faint px-2 py-0.5 text-[11px] font-semibold text-olive-dark"><Lock size={10} aria-hidden />Reveal</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
     </div>
   );
 }
@@ -104,10 +131,14 @@ export function SearchCard() {
         {[["Sahil Freightworks", "sahilfreight.example · Logistics"], ["Tide Line Couriers", "tideline.example · Logistics"], ["Jebel Cargo Partners", "jebelcargo.example · Logistics"]].map(([n, d]) => (
           <li key={n} className="flex items-center justify-between rounded-xl border border-black/5 bg-cream/60 px-3 py-2 text-xs">
             <span><span className="block font-semibold text-black">{n}</span><span className="text-cream-muted">{d}</span></span>
-            <span className="rounded-full bg-sage-light px-2 py-0.5 text-[11px] font-medium text-olive-dark">Match</span>
+            <span className="flex items-center gap-2"><Channels on={["website", "phone", "email"]} size={11} /><span className="rounded-full bg-sage-light px-2 py-0.5 text-[11px] font-medium text-olive-dark">Match</span></span>
           </li>
         ))}
       </ul>
+      <p className="mt-3 flex items-center justify-between rounded-xl bg-sage-faint px-3 py-2 text-[11px] text-olive-dark">
+        <span className="font-semibold">Searching is free</span>
+        <span>Switch to People in one click</span>
+      </p>
     </div>
   );
 }
@@ -122,6 +153,10 @@ export function FilterCard() {
   ];
   return (
     <div className="space-y-4 p-5">
+      <div className="flex items-center justify-between">
+        <p className="flex items-center gap-1.5 text-xs font-semibold text-black"><SlidersHorizontal size={13} aria-hidden />Local businesses · 4 filters</p>
+        <SampleTag />
+      </div>
       {groups.map(([label, items, on]) => (
         <div key={label}>
           <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-cream-muted">{label}</p>
@@ -135,6 +170,11 @@ export function FilterCard() {
           </div>
         </div>
       ))}
+      <div className="flex items-center gap-2 border-t border-black/10 pt-3 text-[11px]">
+        <span className="rounded-full bg-black px-2.5 py-1 font-semibold text-cream">Include</span>
+        <span className="rounded-full border border-black/10 px-2.5 py-1 text-black">Exclude</span>
+        <span className="ml-auto text-cream-muted">Exact counts for this combination</span>
+      </div>
     </div>
   );
 }
@@ -175,6 +215,10 @@ export function PreviewCard() {
           ))}
         </tbody>
       </table>
+      <p className="flex items-center justify-between border-t border-black/10 bg-cream/60 px-4 py-2.5 text-[11px]">
+        <span className="flex items-center gap-1 font-semibold text-olive-dark"><Check size={12} aria-hidden />Save to list: free</span>
+        <span className="text-cream-muted">Values unlock only when you choose</span>
+      </p>
     </div>
   );
 }
@@ -189,8 +233,12 @@ export function RevealCard() {
         <SampleTag className="ml-auto" />
       </div>
       <div className="mt-4 rounded-2xl border border-black/10 bg-cream p-4">
-        <p className="font-semibold text-black">Reveal email and phone?</p>
-        <p className="mt-1 text-xs leading-5 text-cream-muted">The credit cost appears here before anything is charged. Details your workspace already unlocked are free.</p>
+        <p className="font-semibold text-black">Reveal contact details?</p>
+        <ul className="mt-3 space-y-1.5 text-xs">
+          <li className="flex items-center gap-2 rounded-lg bg-white px-2.5 py-1.5"><span className="flex size-4 items-center justify-center rounded bg-olive text-cream"><Check size={10} strokeWidth={3} aria-hidden /></span><Mail size={12} aria-hidden className="text-cream-muted" />Work email<span className="ml-auto text-cream-muted">credits shown here</span></li>
+          <li className="flex items-center gap-2 rounded-lg bg-white px-2.5 py-1.5"><span className="flex size-4 items-center justify-center rounded bg-olive text-cream"><Check size={10} strokeWidth={3} aria-hidden /></span><Phone size={12} aria-hidden className="text-cream-muted" />Direct phone<span className="ml-auto font-semibold text-olive-dark">Already unlocked: free</span></li>
+        </ul>
+        <p className="mt-2 text-[11px] leading-5 text-cream-muted">Nothing is charged until you confirm.</p>
         <div className="mt-3 flex gap-2">
           <span className="pill pill-olive h-8 px-4 text-xs">Confirm</span>
           <span className="pill pill-light h-8 px-4 text-xs">Cancel</span>
@@ -224,7 +272,10 @@ export function ListCard() {
           </li>
         ))}
       </ul>
-      <SampleTag className="mt-3 inline-block" />
+      <div className="mt-3 flex items-center justify-between border-t border-black/10 pt-3 text-[11px] text-cream-muted">
+        <span className="flex gap-1.5">{["Owner", "Admin", "Member"].map((r) => <span key={r} className="rounded-full border border-black/10 px-2 py-0.5 text-black">{r}</span>)}</span>
+        <SampleTag />
+      </div>
     </div>
   );
 }

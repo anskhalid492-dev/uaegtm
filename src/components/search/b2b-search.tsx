@@ -5,7 +5,7 @@
 // per page (C-66). Bulk actions reuse the existing list, reveal and export flows, which quote first
 // and are checked again on the server.
 
-import { AtSign, Briefcase, Building2, CalendarDays, CircleCheck, Gauge, Globe, Landmark, Mail, MapPin, Network, Phone, Tag, Users, type LucideIcon } from "lucide-react";
+import { AtSign, Briefcase, Building2, CalendarDays, CircleCheck, Cpu, Gauge, Globe, Landmark, Mail, MapPin, Network, Phone, Tag, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -22,7 +22,7 @@ import { ResultCard, ResultCards } from "./result-cards";
 import { Cell, ResultsTable, type ResultColumn } from "./results-table";
 import { FUNCTIONS, SENIORITY, SIZE_BANDS } from "@/lib/b2b/labels";
 import type { CompanyHit, PersonHit } from "@/lib/search/b2b-types";
-import { companyQueryFromParams, formatRange, list, MAX_TITLES, normalizeDomain, DEFAULT_PAGE_SIZE, parseRange, peopleQueryFromParams, perPage, sortOf, titlesOf, toggleFacet } from "@/lib/search/url-state";
+import { companyQueryFromParams, formatRange, keywordsOf, list, MAX_TITLES, normalizeDomain, DEFAULT_PAGE_SIZE, parseRange, peopleQueryFromParams, perPage, sortOf, titlesOf, toggleFacet } from "@/lib/search/url-state";
 import { countLabel, pageSummary, rangeLabel } from "./count-label";
 import { FacetFilter, FlagFilter, RangeFilter, rankOptions, TextFilter, TitlesFilter, type FacetOption } from "./filters";
 import { SearchFrame } from "./search-frame";
@@ -139,21 +139,12 @@ export function B2BSearch({
           title: "Job function",
           fixed: FUNCTIONS,
         },
-        { icon: MapPin, key: "emirate", facet: "emirate", title: "Location", fixed: emirates },
         {
           icon: Users,
           key: "size",
           facet: "size_band",
           title: "Employer size",
           fixed: SIZE_BANDS,
-        },
-        {
-          icon: Tag,
-          key: "industry",
-          facet: "industry",
-          title: "Industry",
-          fixed: null,
-          label: capital,
         },
       ]
     : [
@@ -194,7 +185,6 @@ export function B2BSearch({
           icon: Building2,
           key: "employees",
           title: "Headcount",
-          hint: "Exact employee counts of the employer; people whose employer has none on file are left out.",
           limits: [0, 10_000_000],
           placeholder: ["e.g. 50", "e.g. 1000"],
         },
@@ -289,6 +279,21 @@ export function B2BSearch({
   if (domain) chips.push(<FilterChip key="domain" label="Domain" value={domain} onRemove={() => set("domain", "")} />);
   const titles = people ? (titlesOf(current) ?? []) : [];
   for (const t of titles) chips.push(<FilterChip key={`title-${t}`} label="Job title" value={t} onRemove={() => set("title", titles.filter((x) => x !== t).join(","))} />);
+  // Typed keywords (People): industry, location, technologies. Exact matches, any of up to 5 each.
+  const typedKeys = people ? ([["industry", "Industry"], ["location", "Location"], ["tech", "Technology"]] as const) : [];
+  const typedValues = (key: string) => keywordsOf(current, key) ?? [];
+  // Emirate codes still arrive from Habibi and links (?emirate=AE-DU): shown and removable here too.
+  const emirateCodes = people ? list(current.get("emirate")) : [];
+  for (const code of emirateCodes) chips.push(<FilterChip key={`emirate-${code}`} label="Location" value={emirates.find((e) => e.id === code)?.label ?? code} onRemove={() => set("emirate", emirateCodes.filter((x) => x !== code).join(","))} />);
+  // Exclusions arrive from Habibi ("not in Sharjah") and saved searches; the server applies them, so show them.
+  for (const [key, label] of people ? ([["emirate_not", "Location"], ["industry_not", "Industry"]] as const) : []) {
+    const out = list(current.get(key));
+    for (const v of out) chips.push(<FilterChip key={`${key}-${v}`} label={label} mode="exclude" value={key === "emirate_not" ? emirates.find((e) => e.id === v)?.label ?? v : capital(v)} onRemove={() => set(key, out.filter((x) => x !== v).join(","))} />);
+  }
+  for (const [key, label] of typedKeys) {
+    const vs = typedValues(key);
+    for (const v of vs) chips.push(<FilterChip key={`${key}-${v}`} label={label} value={key === "industry" ? capital(v) : v} onRemove={() => set(key, vs.filter((x) => x !== v).join(","))} />);
+  }
   const has = list(current.get("has")).filter((h) => flagIds.includes(h));
   for (const h of has) chips.push(<FilterChip key={`has-${h}`} label="Has" value={hasOptions.find((o) => o.id === h)!.label} onRemove={() => set("has", has.filter((x) => x !== h).join(","))} />);
   const companyFilter = people ? current.get("company") : null;
@@ -324,9 +329,12 @@ export function B2BSearch({
   const panel = people ? (
     <>
       <TitlesFilter title="Job titles" icon={Briefcase} values={titles} max={MAX_TITLES} defaultOpen onChange={(next) => set("title", next.join(","))} />
-      {facets.slice(0, 4).map((f, i) => facetFilter(f, i === 0))}
+      {facets.slice(0, 2).map((f, i) => facetFilter(f, i === 0))}
+      <TitlesFilter title="Location" icon={MapPin} noun="location" example="e.g. Dubai or Business Bay" hint="An emirate or an area, matched exactly by its name." values={typedValues("location")} max={MAX_TITLES} onChange={(next) => set("location", next.join(","))} />
+      {facets.slice(2).map((f) => facetFilter(f))}
       {ranges.map(rangeFilter)}
-      {facets.slice(4).map((f) => facetFilter(f))}
+      <TitlesFilter title="Industry" icon={Tag} noun="industry" example="e.g. Real estate" hint="The employer's industry, matched exactly." values={typedValues("industry")} max={MAX_TITLES} onChange={(next) => set("industry", next.join(","))} />
+      <TitlesFilter title="Technologies" icon={Cpu} noun="technology" example="e.g. Salesforce" hint="Technologies the employer uses, matched exactly by name." values={typedValues("tech")} max={MAX_TITLES} onChange={(next) => set("tech", next.join(","))} />
       {flagGroup("Email", Mail, PEOPLE_EMAIL)}
       {flagGroup("Contact details", Phone, PEOPLE_CONTACT)}
     </>
