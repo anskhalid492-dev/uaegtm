@@ -51,6 +51,12 @@ export function siteHome(env: HostEnv): string {
   return plan.split ? `${plan.site}/` : "/";
 }
 
+/** Where the customer app lives, for links from the website: its own address when split, else "" (same address). */
+export function appBase(env: HostEnv): string {
+  const plan = hostPlan(env);
+  return plan.split ? plan.app : "";
+}
+
 /** Which part an address serves. Unknown addresses (e.g. www) behave like the website. */
 export function surfaceOfHost(plan: HostPlan, host: string): Surface {
   if (!plan.split) return "site";

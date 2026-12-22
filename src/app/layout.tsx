@@ -3,17 +3,17 @@ import { ToastProvider } from "@/components/ui";
 import { plexMono, plexSans } from "./fonts";
 import "./globals.css";
 
-const description = "UAEGTM is building B2B, local business and creator intelligence for the UAE. Coming soon.";
+const description = "UAE business intelligence: companies, local businesses and decision-makers across the seven emirates.";
 
 // Icons: src/app/favicon.ico, icon.svg (follows light/dark tabs) and apple-icon.png are picked up by Next.js.
 export const metadata: Metadata = {
   metadataBase: new URL("https://uaegtm.com"),
-  title: "UAEGTM — Market intelligence for the UAE",
+  title: "UAEGTM — UAE business intelligence",
   description,
   openGraph: {
     type: "website",
     siteName: "UAEGTM",
-    title: "UAEGTM — Market intelligence for the UAE",
+    title: "UAEGTM — UAE business intelligence",
     description,
     images: [{ url: "/brand/og-image.png", width: 1200, height: 630, alt: "UAEGTM: sales and market intelligence for the UAE" }],
   },
