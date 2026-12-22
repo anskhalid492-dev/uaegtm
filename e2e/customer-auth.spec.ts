@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { blockTurnstile, onboard, outboxLinkOrNull, requestLink, setControls, WCAG } from "./helpers";
+import { blockTurnstile, onboard, outboxLink, outboxLinkOrNull, requestLink, setControls, WCAG } from "./helpers";
 
 // Customer sign-in (C-38) and launch controls (C-39) in the guarded local test mode.
 test.describe.configure({ mode: "serial" });
@@ -9,13 +9,32 @@ test("signed-out visitors are sent to sign-in; the page is accessible and valida
   await blockTurnstile(page);
   await page.goto("/app");
   await expect(page).toHaveURL(/\/sign-in$/);
-  await expect(page.getByRole("heading", { name: "Sign in to UAEGTM" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Log in", exact: true })).toBeVisible();
   const axe = await new AxeBuilder({ page }).withTags(WCAG).exclude(".cf-turnstile").analyze();
   expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.getByRole("button", { name: "Email me a link" }).click();
   await expect(page.getByText("Enter your work email, like name@company.ae.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Continue with Google" })).toHaveCount(0); // no Google credentials locally
   if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/sign-in.png" });
+});
+
+test("sign up (C-103): accessible, linked from log in, and its email link creates the account", async ({ page }) => {
+  await blockTurnstile(page);
+  await page.goto("/sign-in");
+  await page.getByRole("link", { name: "Create an account" }).click();
+  await expect(page).toHaveURL(/\/sign-up$/);
+  await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+  const axe = await new AxeBuilder({ page }).withTags(WCAG).exclude(".cf-turnstile").analyze();
+  expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+  if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/sign-up.png" });
+  await expect(page.getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/sign-in");
+  await page.getByLabel("Work email").fill("new.signup@example.com");
+  await page.getByRole("button", { name: "Create my account" }).click();
+  await expect(page.getByText("We sent your sign-up link to")).toBeVisible();
+  await page.goto(outboxLink("new.signup@example.com"));
+  await expect(page).toHaveURL(/\/onboarding$/);
+  await expect(page.getByLabel("Work email")).toHaveValue("new.signup@example.com");
 });
 
 test("a magic link signs in once, and a customer session never opens the admin panel", async ({ page, browser }) => {
@@ -131,6 +150,11 @@ test("launch controls: closing sign-in is enforced on the server, including dire
   await cpage.goto("/app");
   await expect(cpage).toHaveURL(/\/sign-in$/);
   await expect(cpage.getByText("Sign-in isn't open yet")).toBeVisible();
+  // Sign up follows the same switches: closed means no form, just the notice.
+  await cpage.goto("/sign-up");
+  await expect(cpage.getByText("Sign-ups open soon")).toBeVisible();
+  await expect(cpage.getByRole("button", { name: "Create my account" })).toHaveCount(0);
+  await cpage.goto("/sign-in");
   await customer.close();
 
   // Admin is unaffected by customer launch controls.
@@ -149,7 +173,7 @@ test("launch controls: invitation-only registration sends links only to addresse
   await blockTurnstile(vpage);
   await vpage.goto("/sign-in");
   await vpage.getByLabel("Work email").fill("not-invited@example.com");
-  await vpage.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await vpage.getByRole("button", { name: "Email me a link" }).click();
   await expect(vpage.getByText("If this address has access")).toBeVisible(); // same answer, no promise
   expect(outboxLinkOrNull("not-invited@example.com")).toBeNull();
 

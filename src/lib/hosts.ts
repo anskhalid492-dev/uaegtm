@@ -30,7 +30,7 @@ const under = (path: string, prefixes: readonly string[]) => prefixes.some((p) =
 
 const ADMIN_PREFIXES = ["/admin", "/api/admin"];
 // The customer app, its sign-in and everything signed-in customers or connected apps call.
-const APP_PREFIXES = ["/app", "/api/app", "/sign-in", "/onboarding", "/invite", "/api/auth", "/oauth", "/api/integrations", "/mcp", "/api/mcp-internal"];
+const APP_PREFIXES = ["/app", "/api/app", "/sign-in", "/sign-up", "/onboarding", "/invite", "/api/auth", "/oauth", "/api/integrations", "/mcp", "/api/mcp-internal"];
 // Served on every address: Next.js assets, health, provider webhooks (a webhook registered with an
 // older address keeps working; it is signature-checked).
 const SHARED_PREFIXES = ["/_next", "/api/health", "/api/billing/webhooks"];

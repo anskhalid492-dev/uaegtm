@@ -7,8 +7,10 @@ import { ArrowRight, Check, Globe, MapPin, Store } from "lucide-react";
 import type { ReactNode } from "react";
 import { outfit, plexArabic } from "@/app/fonts";
 import { cx, Logo } from "@/components/ui";
+import { copyFor } from "@/lib/marketing/inventory";
 import { AUDIENCES, EMIRATES, faqs, INDUSTRIES, PACKS, ROLES, STARTERS, TIMELINE } from "@/lib/marketing/home";
-import { FilterCard, Framed, HeroApp, ListCard, PreviewCard, RevealCard, SampleTag, SearchCard } from "./mocks";
+import { HeroRoute } from "./hero-route";
+import { FilterCard, Framed, ListCard, PreviewCard, RevealCard, SampleTag, SearchCard } from "./mocks";
 import { SiteHeader, type NavGroup } from "./site-header";
 import { TargetPicker } from "./target-picker";
 import { TimelineTrack } from "./timeline-track";
@@ -51,6 +53,8 @@ function Underlink({ href, children, dark }: { href: string; children: ReactNode
 
 export function HomePage({ app, contactEmail }: { app: string; contactEmail: string }) {
   const signIn = `${app}/sign-in`;
+  const signUp = `${app}/sign-up`;
+  const home = copyFor("home");
   const href = (path: string, q: Record<string, string> = {}) => `${app}${path}${Object.keys(q).length ? `?${new URLSearchParams(q)}` : ""}`;
   const mail = `mailto:${contactEmail}`;
 
@@ -74,7 +78,7 @@ export function HomePage({ app, contactEmail }: { app: string; contactEmail: str
   return (
     <div className={cx(outfit.variable, plexArabic.variable, "site flex flex-1 flex-col bg-cream text-black")}>
       <a href="#main" className="sr-only z-50 rounded bg-white px-3 py-2 text-sm focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Skip to content</a>
-      <SiteHeader groups={groups} extra={[{ label: "Pricing", href: "#pricing" }]} signIn={signIn} cta={{ label: "Get started", href: signIn }} />
+      <SiteHeader groups={groups} extra={[{ label: "Pricing", href: "#pricing" }]} signIn={signIn} cta={{ label: "Get started", href: signUp }} />
       <main id="main" className="flex-1">
         {/* Hero */}
         <section id="top" className="relative overflow-hidden">
@@ -86,11 +90,11 @@ export function HomePage({ app, contactEmail }: { app: string; contactEmail: str
             <h1 className="display mx-auto mt-7 max-w-[15ch] text-[44px] leading-[1.08] sm:text-[66px] lg:text-[82px]">
               The UAE is your market. Let&rsquo;s <Mark>find your buyers.</Mark>
             </h1>
-            <p className="mx-auto mt-7 max-w-[36rem] text-lg leading-8 text-cream-muted">
-              Search <strong className="font-semibold text-black">companies, local businesses and decision-makers</strong> across the UAE. <strong className="font-semibold text-black">Preview for free</strong>, pay once for what you reveal. <strong className="font-semibold text-black">No subscription.</strong>
+            <p className="mx-auto mt-7 max-w-[38rem] text-lg leading-8 text-cream-muted">
+              <strong className="font-semibold text-black">{home.tagline}</strong> {home.body}
             </p>
             <div className="mt-9 flex flex-wrap justify-center gap-3">
-              <a href={signIn} className="pill pill-olive pill-lg">Get started<ArrowRight size={17} aria-hidden /></a>
+              <a href={signUp} className="pill pill-olive pill-lg">{home.cta}<ArrowRight size={17} aria-hidden /></a>
               <a href="#how" className="pill pill-light pill-lg">See how it works</a>
             </div>
             <p className="mx-auto mt-5 max-w-[30rem] text-sm text-cream-muted">UAEGTM is preparing to launch. Customer accounts open soon.</p>
@@ -103,7 +107,7 @@ export function HomePage({ app, contactEmail }: { app: string; contactEmail: str
               <Heritage />
               <div className="relative grid gap-6 pb-36 sm:pb-40 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-end lg:gap-8 lg:pb-44">
                 <div className="hero-rise relative min-w-0">
-                  <HeroApp />
+                  <HeroRoute />
                 </div>
                 <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center lg:flex-col lg:items-stretch">
                   <MarhabaCard />
@@ -117,8 +121,8 @@ export function HomePage({ app, contactEmail }: { app: string; contactEmail: str
         {/* Emirates rail (in place of a logo wall: we show places, not invented customers) */}
         <section aria-labelledby="strip-title" className="py-16 md:py-20">
           <div className={cx(WRAP, "text-center")}>
-            <h2 id="strip-title" className="text-2xl font-semibold tracking-tight text-black md:text-3xl">Every emirate, one search</h2>
-            <p className="mt-3 text-[15px] text-cream-muted">Jump straight into the companies of any emirate.</p>
+            <h2 id="strip-title" className="text-2xl font-semibold tracking-tight text-black md:text-3xl">Dubai isn&rsquo;t the whole market.</h2>
+            <p className="mt-3 text-[15px] text-cream-muted">Pick an emirate and see who&rsquo;s doing business there.</p>
             <ul className="mx-auto mt-8 flex max-w-[1060px] flex-wrap justify-center gap-2.5">
               {EMIRATES.map((e) => (
                 <li key={e.code}>
@@ -210,7 +214,7 @@ export function HomePage({ app, contactEmail }: { app: string; contactEmail: str
                 })}
               </ol>
               <div className="relative mt-20 text-left lg:text-center">
-                <a data-track-end href={signIn} className="pill pill-sage pill-lg uppercase tracking-[0.12em]">Start your list</a>
+                <a data-track-end href={signUp} className="pill pill-sage pill-lg uppercase tracking-[0.12em]">Start your list</a>
               </div>
             </TimelineTrack>
           </div>
@@ -331,7 +335,7 @@ export function HomePage({ app, contactEmail }: { app: string; contactEmail: str
             </h2>
             <p className="mx-auto mt-6 max-w-[32rem] text-[17px] leading-8 text-cream/80">Search and preview results for free. Credits are used only when you reveal a contact or export records.</p>
             <div className="mt-10 flex flex-wrap justify-center gap-3">
-              <a href={signIn} className="pill pill-sage pill-lg">Get started<ArrowRight size={17} aria-hidden /></a>
+              <a href={signUp} className="pill pill-sage pill-lg">Get started<ArrowRight size={17} aria-hidden /></a>
               <a href={mail} className="pill pill-lg border border-white/25 text-cream hover:bg-white/10">Contact sales</a>
             </div>
           </div>

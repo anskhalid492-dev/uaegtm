@@ -4,7 +4,7 @@ import type { MetadataRoute } from "next";
 // X-Robots-Tag: noindex on every response (src/lib/security-headers.ts).
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: { userAgent: "*", allow: "/", disallow: ["/app", "/admin", "/api", "/sign-in", "/onboarding", "/invite", "/oauth"] },
+    rules: { userAgent: "*", allow: "/", disallow: ["/app", "/admin", "/api", "/sign-in", "/sign-up", "/onboarding", "/invite", "/oauth"] },
     sitemap: "https://uaegtm.com/sitemap.xml",
   };
 }

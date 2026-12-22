@@ -3,7 +3,7 @@
 // as sample data. They mirror real UAEGTM behaviour: filters, channels on file, contacts hidden until
 // revealed, the cost shown before confirming, lists shared in a workspace.
 
-import { Briefcase, Building2, Check, Cpu, Globe, Lock, Mail, MapPin, MessageCircle, Phone, Search, Share2, SlidersHorizontal, Store, Tag, UserRound, Users } from "lucide-react";
+import { Building2, Check, Globe, Lock, Mail, MapPin, MessageCircle, Phone, Search, Share2, SlidersHorizontal, Store, UserRound, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { cx } from "@/components/ui";
 
@@ -50,63 +50,6 @@ const Hidden = () => (
     Hidden
   </span>
 );
-
-/** Hero: the People search as a customer sees it: typed filters on the left, contacts hidden on the right. */
-export function HeroApp() {
-  const filters: [typeof MapPin, string, string][] = [
-    [MapPin, "Location", "Dubai"],
-    [Tag, "Industry", "Real estate"],
-    [Briefcase, "Seniority", "Director +"],
-    [Cpu, "Technologies", "Salesforce"],
-  ];
-  const rows: [string, string, string, string][] = [
-    ["Khalid A.", "Managing Director", "Marsa Key Realty", "Business Bay"],
-    ["Mariam K.", "Sales Director", "Dune Harbour Homes", "Dubai Marina"],
-    ["Omar F.", "Founder", "Saffa Living", "Jumeirah"],
-    ["Priya N.", "Head of Leasing", "Creekside Estates", "Al Jaddaf"],
-  ];
-  return (
-    <div className="overflow-hidden rounded-[22px] border border-black/10 bg-white text-left shadow-[0_30px_60px_-30px_rgb(48_52_45/0.55)]">
-      <div className="flex items-center gap-3 border-b border-black/10 bg-cream/70 px-4 py-2.5">
-        <span aria-hidden className="flex gap-1.5">{[0, 1, 2].map((i) => <span key={i} className="size-2.5 rounded-full bg-black/15" />)}</span>
-        <span className="flex h-7 flex-1 items-center gap-2 rounded-full bg-white px-3 text-[11px] text-cream-muted"><Lock size={11} aria-hidden />app.uaegtm.com/app/people</span>
-        <SampleTag />
-      </div>
-      <div className="grid sm:grid-cols-[190px_minmax(0,1fr)]">
-        <div className="hidden border-r border-black/10 p-4 sm:block">
-          <p className="flex items-center gap-1.5 text-[11px] font-semibold text-black"><SlidersHorizontal size={12} aria-hidden />Filters</p>
-          <ul className="mt-3 space-y-3">
-            {filters.map(([G, l, v]) => (
-              <li key={l}>
-                <p className="flex items-center gap-1.5 text-[11px] text-cream-muted"><G size={11} aria-hidden />{l}</p>
-                <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-olive px-2.5 py-0.5 text-[11px] font-medium text-cream">{v}<span aria-hidden className="opacity-70">×</span></span>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className="min-w-0">
-          <div className="flex items-center justify-between border-b border-black/10 px-4 py-2.5 text-[11px]">
-            <span className="font-semibold text-black">People</span>
-            <span className="flex items-center gap-1 text-cream-muted"><Check size={11} aria-hidden className="text-olive" />Preview, nothing charged</span>
-          </div>
-          <ul className="divide-y divide-black/5">
-            {rows.map(([n, t, c, a]) => (
-              <li key={n} className="flex items-center gap-3 px-4 py-3 text-xs">
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-sage-light text-[11px] font-bold text-olive-dark">{n[0]}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold text-black">{n} <span className="font-normal text-cream-muted">· {t}</span></span>
-                  <span className="block truncate text-cream-muted">{c} · {a}</span>
-                </span>
-                <span className="hidden items-center gap-1 rounded-full border border-black/10 px-2 py-0.5 text-[11px] text-cream-muted md:inline-flex"><Mail size={10} aria-hidden />Hidden</span>
-                <span className="inline-flex items-center gap-1 rounded-full border border-olive/40 bg-sage-faint px-2 py-0.5 text-[11px] font-semibold text-olive-dark"><Lock size={10} aria-hidden />Reveal</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 /** 01: one search across companies, local businesses and people. */
 export function SearchCard() {

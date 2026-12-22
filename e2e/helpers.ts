@@ -50,7 +50,7 @@ export async function requestLink(page: Page, email: string, from = "/sign-in") 
   await blockTurnstile(page);
   await page.goto(from);
   await page.getByLabel("Work email").fill(email);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.getByRole("button", { name: "Email me a link" }).click();
   await expect(page.getByText("Check your email")).toBeVisible();
   await expect(page.getByText(email)).toBeVisible();
   return outboxLink(email);

@@ -1,3 +1,4 @@
+import { copyFor } from "../src/lib/marketing/inventory";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { WCAG } from "./helpers";
@@ -6,7 +7,8 @@ import { WCAG } from "./helpers";
 
 test("homepage: one H1, metadata, accessible, and links only to real places", async ({ page }) => {
   await page.goto("/");
-  await expect(page).toHaveTitle("UAEGTM | UAE Business Intelligence & B2B Data Platform");
+  await expect(page).toHaveTitle(copyFor("home").seoTitle);
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", copyFor("home").meta);
   await expect(page.locator("h1")).toHaveCount(1);
   await expect(page.locator("h1")).toContainText("The UAE is your market.");
   expect(await page.locator('link[rel="canonical"]').getAttribute("href")).toBe("https://uaegtm.com");
@@ -26,11 +28,11 @@ test("homepage: one H1, metadata, accessible, and links only to real places", as
   const hrefs = await page.locator("a[href]").evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? ""));
   for (const h of hrefs) {
     if (h.startsWith("#")) expect(await page.locator(`[id="${h.slice(1)}"]`).count(), h).toBe(1);
-    else expect(h, h).toMatch(/^(mailto:[^@]+@[^@]+$|\/sign-in$|\/app(\/[a-z-]+)?(\?.*)?$)/);
+    else expect(h, h).toMatch(/^(mailto:[^@]+@[^@]+$|\/sign-(in|up)$|\/app(\/[a-z-]+)?(\?.*)?$)/);
   }
 
   // App routes linked from the homepage exist (they send signed-out visitors to sign-in).
-  for (const path of ["/app/companies", "/app/people", "/app/search", "/sign-in"]) {
+  for (const path of ["/app/companies", "/app/people", "/app/search", "/sign-in", "/sign-up"]) {
     const r = await page.request.get(path);
     expect(r.status(), path).toBe(200);
   }
@@ -76,7 +78,7 @@ test("homepage: the How it works line draws as you scroll and lights each step",
   await page.mouse.wheel(0, 200);
   await expect(dots.first()).toHaveAttribute("data-on", "true");
   await expect(dots.last()).toHaveAttribute("data-on", "false");
-  await page.getByRole("link", { name: "Start your list" }).scrollIntoViewIfNeeded();
+  await page.getByRole("link", { name: "Start your list" }).last().scrollIntoViewIfNeeded();
   await page.mouse.wheel(0, 400);
   await expect(dots.last()).toHaveAttribute("data-on", "true");
   await ctx.close();

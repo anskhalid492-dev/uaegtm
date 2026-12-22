@@ -36,6 +36,8 @@ export function SignInForm({
   gated,
   initialError,
   next = "/app",
+  mode = "log-in",
+  cta,
 }: {
   siteKey: string;
   magicLinkEnabled: boolean;
@@ -45,7 +47,12 @@ export function SignInForm({
   initialError: string | null;
   /** Already checked by safeNext on the server. */
   next?: string;
+  /** Same secure email link either way (the first link creates the account); only the words differ. */
+  mode?: "log-in" | "sign-up";
+  /** Button label from the content inventory. */
+  cta?: string;
 }) {
+  const back = mode === "sign-up" ? "/sign-up" : "/sign-in";
   const form = useRef<HTMLFormElement>(null);
   const [email, setEmail] = useState("");
   const [fieldError, setFieldError] = useState<string | null>(null);
@@ -64,7 +71,7 @@ export function SignInForm({
     }
     setFieldError(null);
     setBusy("email");
-    const r = await post("/sign-in/magic-link", { email: email.trim(), callbackURL: next, errorCallbackURL: "/sign-in" }, captcha());
+    const r = await post("/sign-in/magic-link", { email: email.trim(), callbackURL: next, errorCallbackURL: back }, captcha());
     window.turnstile?.reset(); // a token works once
     setBusy(null);
     if (r.ok) setSentTo(email.trim());
@@ -74,7 +81,7 @@ export function SignInForm({
   async function google() {
     setError(null);
     setBusy("google");
-    const r = await post("/sign-in/social", { provider: "google", callbackURL: next, errorCallbackURL: "/sign-in" }, captcha());
+    const r = await post("/sign-in/social", { provider: "google", callbackURL: next, errorCallbackURL: back }, captcha());
     window.turnstile?.reset();
     if (r.ok && r.data.url) {
       window.location.assign(r.data.url);
@@ -88,7 +95,7 @@ export function SignInForm({
     return (
       <div className="space-y-4" role="status">
         <Notice tone="success" title="Check your email">
-          {gated ? "If this address has access, we've sent a sign-in link to " : "We sent a sign-in link to "}
+          {gated ? "If this address has access, we've sent a link to " : mode === "sign-up" ? "We sent your sign-up link to " : "We sent a sign-in link to "}
           <strong className="font-medium">{sentTo}</strong>. It works once and expires in {MAGIC_LINK_TTL_SECONDS / 60} minutes.
         </Notice>
         <p className="text-sm text-muted">Nothing arrived after a few minutes? Check your spam folder, or send a new link.</p>
@@ -109,7 +116,7 @@ export function SignInForm({
             <Input type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.ae" />
           </Field>
           <Button type="submit" busy={busy === "email"} disabled={busy !== null} className="w-full">
-            Email me a sign-in link
+            {cta ?? "Email me a sign-in link"}
           </Button>
         </>
       )}
@@ -129,7 +136,7 @@ export function SignInForm({
               <path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.8l7.9-6.2z" />
               <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.1 1.4-4.9 2.3-8.2 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.2C6.6 42.6 14.6 48 24 48z" />
             </svg>
-            Continue with Google
+            {mode === "sign-up" ? "Sign up with Google" : "Continue with Google"}
           </Button>
         </>
       )}

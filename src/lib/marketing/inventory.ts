@@ -1,0 +1,272 @@
+/**
+ * Central content inventory (C-103): every public page's headline, tagline, supporting copy, CTA, SEO title
+ * and meta description, written as one collection so no two pages sound interchangeable.
+ *
+ * Voice: a sharp UAE go-to-market operator. Sales-floor language, real prospecting problems, UAE context,
+ * short sentences, the odd bit of wit. Every claim describes something the product really does today
+ * (search, filters, channels on file, free preview, pay-as-you-go credits, shared lists, Opportunity Finder,
+ * Habibi). No invented numbers, customers or results.
+ *
+ * `status: "planned"` pages don't exist yet: their copy is ready for when they're built. Review copy:
+ * docs/marketing/content-inventory.md (generated: node --experimental-strip-types scripts/marketing/inventory-md.ts).
+ * Guarded by inventory.test.ts (unique, sensible lengths, banned phrases).
+ */
+
+export type PageCopy = {
+  key: string;
+  group: "Core" | "Product" | "Industry" | "Decision-maker" | "Account";
+  /** Where the page lives (website address unless it's an app page). */
+  path: string;
+  status: "live" | "planned";
+  /** Main search intent the page answers (for the SEO title and body, never forced into the H1). */
+  keyword: string;
+  h1: string;
+  tagline: string;
+  body: string;
+  cta: string;
+  seoTitle: string;
+  meta: string;
+};
+
+export const INVENTORY: readonly PageCopy[] = [
+  // ---------------------------------------------------------------- Core
+  {
+    key: "home", group: "Core", path: "/", status: "live", keyword: "UAE B2B leads",
+    h1: "The UAE is your market. Let's find your buyers.",
+    tagline: "Seven emirates, one search, and the name of the person who signs off.",
+    body: "Search companies, local businesses and the people who run them across every emirate. Searching and previewing cost nothing. You pay credits only for the contacts you decide to keep.",
+    cta: "Start your list",
+    seoTitle: "UAE B2B Leads, Companies & Decision-Makers | UAEGTM",
+    meta: "Search UAE companies, local businesses and decision-makers by emirate, industry and role. Preview free, then pay as you go for the contacts you keep.",
+  },
+  {
+    key: "pricing", group: "Core", path: "/pricing", status: "planned", keyword: "UAE leads pricing",
+    h1: "Pay for contacts, not for seats.",
+    tagline: "Searching is free. Credits start at AED 99, bought once, with no subscription behind them.",
+    body: "Credits are spent when you reveal a contact or export records, and the cost is shown before you confirm. A detail your workspace already unlocked is never charged again, whoever on your team asks for it.",
+    cta: "Compare credit packs",
+    seoTitle: "Pricing: Pay-As-You-Go UAE Lead Credits | UAEGTM",
+    meta: "No subscription and no seat fees. Search and preview UAE businesses for free, then buy credits from AED 99 for the emails and phones you actually use.",
+  },
+
+  // ---------------------------------------------------------------- Product
+  {
+    key: "companies", group: "Product", path: "/companies", status: "planned", keyword: "UAE companies database",
+    h1: "Your territory, company by company.",
+    tagline: "Slice the UAE by emirate, industry and size until the list looks like your best customer.",
+    body: "Stop scrolling directories that treat Dubai and Fujairah as the same market. Filter UAE companies by emirate, industry, headcount and the channels they have on file, then save the ones worth a call to a shared list.",
+    cta: "Search companies",
+    seoTitle: "UAE Companies Database by Emirate & Industry | UAEGTM",
+    meta: "A UAE companies database you can actually filter: emirate, industry, size and channels on file. Build a territory list in minutes, free to search.",
+  },
+  {
+    key: "local", group: "Product", path: "/local-businesses", status: "planned", keyword: "UAE local business list",
+    h1: "The shop-front economy, searchable.",
+    tagline: "Clinics, salons, cafés, garages and gyms, by category and neighbourhood.",
+    body: "Local businesses rarely show up in corporate databases, yet they buy software, marketing and supplies every month. Search them by category, emirate and area, and see which have a phone, website or WhatsApp on file before you spend anything.",
+    cta: "Browse local businesses",
+    seoTitle: "UAE Local Business List by Category & Area | UAEGTM",
+    meta: "Restaurants in Al Barsha, clinics in Sharjah, salons in Ajman: search UAE local businesses by category and area and see their channels on file.",
+  },
+  {
+    key: "people", group: "Product", path: "/decision-makers", status: "planned", keyword: "UAE decision makers contacts",
+    h1: "Found the company? Now meet the person who decides.",
+    tagline: "Job titles, seniority and function, matched exactly to the words you type.",
+    body: "The receptionist can't approve your proposal. Search UAE professionals by title, seniority, function, industry and the technologies their employer runs. Preview who they are for free, and reveal an email or phone only when you're ready to reach out.",
+    cta: "Search decision-makers",
+    seoTitle: "UAE Decision-Maker Contacts by Title & Seniority | UAEGTM",
+    meta: "Reach the UAE decision-makers behind the companies on your list. Filter by exact job title, seniority and function, then reveal contacts as you need them.",
+  },
+  {
+    key: "opportunity", group: "Product", path: "/opportunity-finder", status: "planned", keyword: "businesses without website UAE",
+    h1: "No website? That's your opening.",
+    tagline: "Find UAE businesses missing exactly the thing you sell.",
+    body: "Filter local businesses by what they don't have yet, like a website or WhatsApp, and by their rating and review count. For agencies and service sellers, the gap is the pitch: you already know what to say in the first line.",
+    cta: "Open Opportunity Finder",
+    seoTitle: "Find UAE Businesses Without a Website | UAEGTM",
+    meta: "Agencies, this one's yours: list UAE businesses with no website or missing channels, filter by rating and reviews, and open with the gap you can fix.",
+  },
+
+  // ---------------------------------------------------------------- Industries
+  {
+    key: "real-estate", group: "Industry", path: "/industries/real-estate", status: "planned", keyword: "real estate companies UAE",
+    h1: "Get in front of the people moving UAE property.",
+    tagline: "Developers, brokerages and property managers, by emirate and community.",
+    body: "Whether you sell CRM seats to brokerages, fit-outs to developers or photography to listing agents, start with the firms working the communities you cover. Then reach the sales directors and founders who run them, before the next launch.",
+    cta: "Search real estate firms",
+    seoTitle: "Real Estate Companies & Brokers in the UAE | UAEGTM",
+    meta: "Brokerages in Dubai Marina, developers in Abu Dhabi, property managers in Sharjah. Find UAE real estate firms and the directors who buy from you.",
+  },
+  {
+    key: "construction", group: "Industry", path: "/industries/construction", status: "planned", keyword: "construction companies UAE",
+    h1: "Win the contractor before the project goes to tender.",
+    tagline: "Contractors, MEP firms, fit-out specialists and building suppliers, emirate by emirate.",
+    body: "Construction is sold through relationships built before the job, not during it. Map contractors and suppliers in your emirate by size, then find the procurement heads, project directors and owners who decide who gets on the vendor list.",
+    cta: "Search construction firms",
+    seoTitle: "UAE Construction Companies & Contractors List | UAEGTM",
+    meta: "Contractors, MEP and fit-out firms across the UAE, by emirate and size. Reach procurement heads and project directors before the vendor list closes.",
+  },
+  {
+    key: "healthcare", group: "Industry", path: "/industries/healthcare", status: "planned", keyword: "healthcare companies UAE",
+    h1: "Selling into UAE healthcare starts at the right desk.",
+    tagline: "Clinics, medical centres, pharmacies and healthcare companies, by area.",
+    body: "A two-chair dental clinic and a hospital group don't buy the same way. Search both kinds by emirate and area, see which channels each has on file, and reach the owner, operations head or medical director who actually approves the order.",
+    cta: "Search healthcare",
+    seoTitle: "UAE Clinics & Healthcare Companies List | UAEGTM",
+    meta: "Medical centres, clinics, pharmacies and healthcare firms across the UAE. Search by area and reach the owners and operations heads who approve purchases.",
+  },
+  {
+    key: "hospitality", group: "Industry", path: "/industries/hospitality", status: "planned", keyword: "hotels and restaurants UAE list",
+    h1: "New venues open every month. Be their first supplier.",
+    tagline: "Hotels, restaurants, cafés and venues by emirate and neighbourhood.",
+    body: "Hospitality buyers switch suppliers when a new concept opens or a new general manager arrives. Search venues by type and area, then reach owners, GMs and F&B heads while the opening checklist is still being written.",
+    cta: "Search hospitality",
+    seoTitle: "UAE Hotels, Restaurants & Cafés List | UAEGTM",
+    meta: "Sell to UAE hospitality: hotels, restaurants and cafés by neighbourhood, with the owners, GMs and F&B heads who choose suppliers. Free to search.",
+  },
+  {
+    key: "technology", group: "Industry", path: "/industries/technology", status: "planned", keyword: "tech companies UAE",
+    h1: "Tech teams get pitched daily. Be worth the reply.",
+    tagline: "Software, IT services and tech firms, plus the tools they already run.",
+    body: "Generic pitches die in a tech buyer's inbox. Filter people by the technologies their employer uses, so your first line references their actual stack, then reach the CTOs, founders and engineering heads who own the budget.",
+    cta: "Search tech companies",
+    seoTitle: "UAE Tech Companies & IT Firms by Tech Stack | UAEGTM",
+    meta: "Find UAE software and IT companies, filter their people by the technologies the company uses, and open with a pitch that mentions their real stack.",
+  },
+  {
+    key: "logistics", group: "Industry", path: "/industries/logistics", status: "planned", keyword: "logistics companies UAE",
+    h1: "Freight moves through the UAE. So should your pitch.",
+    tagline: "Freight forwarders, 3PLs, couriers and warehousing firms.",
+    body: "From the ports to the inland hubs, logistics runs on operations people who hate wasted time. Search forwarders, couriers and warehousing companies by emirate and size, then reach the operations and managing directors who choose partners.",
+    cta: "Search logistics firms",
+    seoTitle: "UAE Logistics, Freight & Courier Companies | UAEGTM",
+    meta: "Forwarders, 3PLs, couriers and warehouses across the UAE. Build a logistics prospect list and reach the operations directors who pick their partners.",
+  },
+  {
+    key: "retail", group: "Industry", path: "/industries/retail", status: "planned", keyword: "retail companies UAE",
+    h1: "Retail decisions get made above the shop floor.",
+    tagline: "Retailers, chains and independent stores, by category and area.",
+    body: "The store manager can't sign off on your POS system or your packaging. Search retailers by category and emirate, then go past the counter to the owners, category heads and operations leads who can.",
+    cta: "Search retailers",
+    seoTitle: "UAE Retail Companies & Store Owners List | UAEGTM",
+    meta: "Chains, independents and specialty stores across the UAE. Skip the shop floor and reach the owners and category heads who make retail buying decisions.",
+  },
+  {
+    key: "manufacturing", group: "Industry", path: "/industries/manufacturing", status: "planned", keyword: "manufacturing companies UAE",
+    h1: "Factories don't buy on impulse. Start talking early.",
+    tagline: "Manufacturers and industrial firms across the emirates.",
+    body: "Industrial sales cycles are long and technical, so the first conversation matters most. Build a list of manufacturers by sector, emirate and size, then reach plant managers, procurement and owners before next year's budget is set.",
+    cta: "Search manufacturers",
+    seoTitle: "UAE Manufacturing Companies & Industrial Firms | UAEGTM",
+    meta: "Manufacturers and industrial companies across the UAE, by sector and emirate. Reach plant managers and procurement early in a long sales cycle.",
+  },
+  {
+    key: "finance", group: "Industry", path: "/industries/financial-services", status: "planned", keyword: "financial services companies UAE",
+    h1: "Banks have gatekeepers. Fintechs have founders.",
+    tagline: "Banks, fintechs, insurers, exchange houses and advisory firms.",
+    body: "Selling into finance means two playbooks: patient multi-stakeholder deals and fast founder decisions. Search the sector by industry, size and emirate, then reach the CFOs, COOs and founders behind each kind of firm.",
+    cta: "Search financial firms",
+    seoTitle: "UAE Banks, Fintechs & Financial Services Firms | UAEGTM",
+    meta: "From established banks to young fintechs: map UAE financial services companies and reach the finance and operations chiefs who approve new vendors.",
+  },
+  {
+    key: "education", group: "Industry", path: "/industries/education", status: "planned", keyword: "schools and education companies UAE",
+    h1: "From one nursery to a school group, know who buys.",
+    tagline: "Schools, nurseries, universities and training centres by emirate.",
+    body: "Education buyers range from a nursery owner who decides alone to a school group with a procurement team. Search institutions by type and area, then reach principals, owners and operations heads with an offer that fits their size.",
+    cta: "Search education",
+    seoTitle: "UAE Schools, Nurseries & Training Centres List | UAEGTM",
+    meta: "Schools, nurseries, universities and training centres across the UAE. Find the principals, owners and operations heads who choose suppliers.",
+  },
+
+  // ---------------------------------------------------------------- Decision-makers
+  {
+    key: "ceos", group: "Decision-maker", path: "/decision-makers/ceos", status: "planned", keyword: "CEO contacts UAE",
+    h1: "The CEO's inbox is full. Make yours the one they open.",
+    tagline: "UAE chief executives by industry, company size and emirate.",
+    body: "Reaching a CEO is about relevance and timing, not volume. Filter chief executives by the company they lead, check which channels are on file before you spend a credit, and write one message instead of fifty.",
+    cta: "Search CEOs",
+    seoTitle: "UAE CEO Contact List by Industry & Emirate | UAEGTM",
+    meta: "Chief executives of UAE companies, filtered by industry, company size and emirate. See which contact channels exist before you pay to reveal them.",
+  },
+  {
+    key: "founders", group: "Decision-maker", path: "/decision-makers/founders", status: "planned", keyword: "founders UAE contacts",
+    h1: "Founders decide in one meeting. Get the meeting.",
+    tagline: "Founders and co-founders of UAE companies, from startups to family-run firms.",
+    body: "In a founder-led company there's no committee to get past, just one person who says yes or no on the spot. Search founders by industry, emirate and company size, and pitch the person who owns the outcome.",
+    cta: "Search founders",
+    seoTitle: "UAE Startup & Company Founders Contact List | UAEGTM",
+    meta: "Founders and co-founders across the UAE, from startups to family businesses. Skip the committee and pitch the person who decides on the spot.",
+  },
+  {
+    key: "managing-directors", group: "Decision-maker", path: "/decision-makers/managing-directors", status: "planned", keyword: "managing directors UAE",
+    h1: "In many UAE firms, the MD is the deal.",
+    tagline: "Managing directors by industry, company size and emirate.",
+    body: "In a lot of UAE companies the managing director runs the business day to day and signs the contracts too. Find MDs by industry and emirate, and spend your first call with the person who can close it.",
+    cta: "Search managing directors",
+    seoTitle: "UAE Managing Directors Contact List | UAEGTM",
+    meta: "Managing directors of UAE companies by industry and emirate. In many firms they run operations and sign contracts, so start your outreach there.",
+  },
+  {
+    key: "ctos", group: "Decision-maker", path: "/decision-makers/ctos", status: "planned", keyword: "CTO contacts UAE",
+    h1: "Your pitch, meet their stack.",
+    tagline: "CTOs and technology leaders, filtered by the tools their company runs.",
+    body: "Technical buyers can spot a template from the subject line. Search technology leaders by the technologies their employer uses, so you open with their reality: the migration they're dreading, the tool they've outgrown.",
+    cta: "Search CTOs",
+    seoTitle: "UAE CTO & Technology Leader Contacts | UAEGTM",
+    meta: "Find CTOs and technology heads at UAE companies, filtered by the technologies their employer uses. Pitch the stack they have, not a generic demo.",
+  },
+  {
+    key: "cfos", group: "Decision-maker", path: "/decision-makers/cfos", status: "planned", keyword: "CFO contacts UAE",
+    h1: "Every deal ends on a CFO's desk. Start there.",
+    tagline: "CFOs and finance chiefs across UAE companies.",
+    body: "When budget is the blocker, the finance chief is the one who unblocks it. Search CFOs by industry and company size, and bring the numbers to the person who reads them first.",
+    cta: "Search CFOs",
+    seoTitle: "UAE CFO & Finance Director Contact List | UAEGTM",
+    meta: "CFOs and finance directors at UAE companies by industry and size. When the budget is the objection, talk to the person who controls it.",
+  },
+  {
+    key: "cmos", group: "Decision-maker", path: "/decision-makers/cmos", status: "planned", keyword: "CMO contacts UAE",
+    h1: "Marketing leaders buy what makes their numbers move.",
+    tagline: "CMOs and marketing heads across UAE brands and companies.",
+    body: "A CMO's calendar is full of agencies promising growth. Search marketing leaders by industry, company size and emirate, and lead with a specific idea for their market instead of another capabilities deck.",
+    cta: "Search CMOs",
+    seoTitle: "UAE CMO & Marketing Head Contact List | UAEGTM",
+    meta: "CMOs and marketing heads at UAE brands, by industry and emirate. Skip the capabilities deck and pitch one specific idea for their market.",
+  },
+  {
+    key: "coos", group: "Decision-maker", path: "/decision-makers/coos", status: "planned", keyword: "COO contacts UAE",
+    h1: "Operations leaders buy fixes, not features.",
+    tagline: "COOs and operations heads at UAE companies.",
+    body: "COOs care about what breaks on a Tuesday morning. Search operations leaders by industry, size and emirate, and pitch the problem you remove from their week, not the dashboard you add to it.",
+    cta: "Search COOs",
+    seoTitle: "UAE COO & Operations Director Contacts | UAEGTM",
+    meta: "COOs and operations directors across UAE companies, by industry and size. Pitch the problem you take off their plate, not another dashboard.",
+  },
+
+  // ---------------------------------------------------------------- Account
+  {
+    key: "log-in", group: "Account", path: "/sign-in", status: "live", keyword: "UAEGTM log in",
+    h1: "Back to the pipeline.",
+    tagline: "We'll email you a one-time link. No password to forget, nothing to reset.",
+    body: "Use the address you signed up with, or continue with Google.",
+    cta: "Email me a link",
+    seoTitle: "Log in | UAEGTM",
+    meta: "Log in to UAEGTM with a one-time email link or Google and get back to your UAE companies, people and saved prospect lists.",
+  },
+  {
+    key: "sign-up", group: "Account", path: "/sign-up", status: "live", keyword: "UAEGTM sign up",
+    h1: "One email, and the UAE is open for business.",
+    tagline: "Create your account with a one-time link. Search and preview for free from the first minute.",
+    body: "No card, no subscription. Credits only come into it when you reveal a contact or export a list.",
+    cta: "Create my account",
+    seoTitle: "Create Your Account | UAEGTM",
+    meta: "Create a free UAEGTM account with one email. Search UAE companies, local businesses and decision-makers, and pay only for the contacts you keep.",
+  },
+];
+
+export const copyFor = (key: string): PageCopy => {
+  const page = INVENTORY.find((p) => p.key === key);
+  if (!page) throw new Error(`No copy for ${key}`);
+  return page;
+};
