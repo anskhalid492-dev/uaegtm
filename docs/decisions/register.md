@@ -6,6 +6,7 @@ Last updated: 2026-12-13 (Phase 2 start). Only the founder moves items to **Conf
 
 | ID | Decision | Date |
 |---|---|---|
+| C-95 | **Backup frequency is a setting; production daily during the initial period** (founder, 2026-12-22; amends C-52): Admin → Backup management chooses **daily** (every night, 02:00 UAE) or **monthly** (1st of the month, 02:00 UAE) backup files, plus retention (7–365 days; the 2 newest always kept). Defaults by environment: **production daily, 14 days**; staging and development monthly, 62 days (C-52). Saved settings override the defaults; changes are audit-logged. Switch production to monthly (or weekly) once a full set of files nears ~1 GB or before real-data imports scale up. D1 Time Travel (30 days) unchanged. Also confirmed the same day: production phone reveal 2 credits, email 1, both test values and disabled; privacy encryption/de-duplication keys not needed for this release (only with the production identity database) |
 | C-01 | Long-term commercial SaaS; three products (B2B: People + Companies; Local Business; Creator) on one shared platform | 2026-12-12 |
 | C-02 | Cloudflare-first on **Workers Paid**; keep the existing Next.js 16 + OpenNext + Workers setup, no rebuild | 2026-12-12 |
 | C-03 | Production deploys via push to `main` → Cloudflare Workers Builds (GitHub repo connected in Cloudflare). No GitHub Actions deploy | 2026-12-11 |

@@ -10,7 +10,7 @@ import type { D1Api, ExportPoll, ImportPoll } from "./d1-api";
 import { createDrill, emptyDatabase, emptyDrillDatabase, finishDrill, listDrills, startImport, verifyCounts, waitForImport } from "./drill";
 import { InsertCounter } from "./dump";
 import { backupNotificationSource } from "./notifications";
-import { getBackupSettings, saveBackupSettings, validateBackupSettings } from "./settings";
+import { getBackupSettings, saveBackupSettings, scheduledBackupId, validateBackupSettings } from "./settings";
 
 const enc = new TextEncoder();
 const nodeHasher: HasherFactory = (alg) => {
@@ -141,20 +141,64 @@ describe("runs, retention and alerts", () => {
       await markSucceeded(core, id, { r2Key: `k${day}`, sizeBytes: 1, sha256: "a".repeat(64), tables: {} });
       bucket.objects.set(`k${day}`, enc.encode("x"));
     }
-    expect(await applyRetention(core, bucket, { enabled: true, retentionDays: 30 }, now)).toBe(4);
+    expect(await applyRetention(core, bucket, { enabled: true, frequency: "daily", retentionDays: 30 }, now)).toBe(4);
     expect([...bucket.objects.keys()].sort()).toEqual(["k5", "k6"]);
     expect((await listRuns(core)).filter((r) => r.status === "expired")).toHaveLength(4);
   });
 
-  it("settings: defaults, validation, saving with audit", async () => {
-    expect(await getBackupSettings(core)).toEqual({ enabled: true, retentionDays: 62 }); // monthly backups: two months
-    expect(validateBackupSettings({ enabled: true, retentionDays: 3 })).toMatch(/7 to 365/);
-    expect(validateBackupSettings({ enabled: "yes", retentionDays: 30 })).toMatch(/Choose/);
-    const v = validateBackupSettings({ enabled: false, retentionDays: 90 });
+  it("settings: defaults by environment, validation, saving with audit", async () => {
+    // C-95: production daily for 14 days; staging and development monthly for ~two months (C-52).
+    expect(await getBackupSettings(core, "production")).toEqual({ enabled: true, frequency: "daily", retentionDays: 14 });
+    expect(await getBackupSettings(core, "staging")).toEqual({ enabled: true, frequency: "monthly", retentionDays: 62 });
+    expect(await getBackupSettings(core, "development")).toEqual({ enabled: true, frequency: "monthly", retentionDays: 62 });
+    expect(validateBackupSettings({ enabled: true, frequency: "daily", retentionDays: 3 })).toMatch(/7 to 365/);
+    expect(validateBackupSettings({ enabled: "yes", frequency: "daily", retentionDays: 30 })).toMatch(/Choose whether/);
+    expect(validateBackupSettings({ enabled: true, retentionDays: 30 })).toMatch(/daily or monthly/);
+    expect(validateBackupSettings({ enabled: true, frequency: "weekly", retentionDays: 30 })).toMatch(/daily or monthly/);
+    const v = validateBackupSettings({ enabled: false, frequency: "monthly", retentionDays: 90 });
     if (typeof v === "string") throw new Error(v);
     await saveBackupSettings(core, v, { email: "a@b.co" });
-    expect(await getBackupSettings(core)).toEqual({ enabled: false, retentionDays: 90 });
+    // Saved settings win over the environment's defaults, in every environment.
+    expect(await getBackupSettings(core, "production")).toEqual({ enabled: false, frequency: "monthly", retentionDays: 90 });
     expect((await listAudit(core)).rows[0].action).toBe("backup.settings_changed");
+    expect(JSON.parse(String((await listAudit(core)).rows[0].detail))).toMatchObject({ frequency: "monthly", retentionDays: 90 });
+  });
+
+  it("settings saved before frequency existed keep their values and get the environment's frequency", async () => {
+    await core.prepare("INSERT INTO app_settings (key, value, updated_at, updated_by) VALUES ('backups', ?, ?, 'a@b.co')").bind(JSON.stringify({ enabled: true, retentionDays: 30 }), new Date().toISOString()).run();
+    expect(await getBackupSettings(core, "production")).toEqual({ enabled: true, frequency: "daily", retentionDays: 30 });
+    expect(await getBackupSettings(core, "staging")).toEqual({ enabled: true, frequency: "monthly", retentionDays: 30 });
+  });
+
+  it("schedule: daily starts every night, monthly only on the 1st (UAE dates), with one id per period", () => {
+    // The cron runs at 22:00 UTC, which is 02:00 the next day in the UAE.
+    const at = (utc: string) => Date.parse(utc);
+    expect(scheduledBackupId("daily", at("2026-12-22T22:00:00Z"))).toBe("backup-2026-12-23");
+    expect(scheduledBackupId("daily", at("2026-12-31T22:00:00Z"))).toBe("backup-2027-01-01");
+    expect(scheduledBackupId("monthly", at("2026-12-22T22:00:00Z"))).toBeNull();
+    expect(scheduledBackupId("monthly", at("2026-12-31T22:00:00Z"))).toBe("backup-2027-01");
+    expect(scheduledBackupId("monthly", at("2027-01-01T22:00:00Z"))).toBeNull(); // 2 January in the UAE
+    // The same tick twice gives the same id, so the workflow refuses a second instance.
+    expect(scheduledBackupId("daily", at("2026-12-22T22:00:00Z"))).toBe(scheduledBackupId("daily", at("2026-12-22T22:00:30Z")));
+    // A month of daily ticks: one backup per night, 31 distinct ids; monthly: exactly one.
+    const ticks = Array.from({ length: 31 }, (_, i) => at("2026-12-31T22:00:00Z") + i * 86_400_000);
+    expect(new Set(ticks.map((t) => scheduledBackupId("daily", t))).size).toBe(31);
+    expect(ticks.map((t) => scheduledBackupId("monthly", t)).filter(Boolean)).toEqual(["backup-2027-01"]);
+  });
+
+  it("retention with 14-day daily backups keeps two weeks of files and always the 2 newest", async () => {
+    const bucket = memBucket();
+    const now = new Date("2026-12-31T00:00:00Z");
+    for (let day = 1; day <= 20; day++) {
+      const id = await createRun(core, "core", "scheduled", "system");
+      await core.prepare("UPDATE backup_runs SET started_at = ? WHERE id = ?").bind(`2026-12-${String(day + 10).padStart(2, "0")}T22:00:00.000Z`, id).run();
+      await markSucceeded(core, id, { r2Key: `d${day}`, sizeBytes: 1, sha256: "a".repeat(64), tables: {} });
+      bucket.objects.set(`d${day}`, enc.encode("x"));
+    }
+    // Files from 11–30 Dec: older than 14 days before 31 Dec (before 17 Dec) are removed.
+    const removed = await applyRetention(core, bucket, { enabled: true, frequency: "daily", retentionDays: 14 }, now);
+    expect(removed).toBe(6);
+    expect(bucket.objects.size).toBe(14);
   });
 
   it("keys are grouped by environment, database and date", () => {

@@ -45,13 +45,15 @@ export function BackupsPanel(props: {
   configured: boolean;
   missing: string[];
   drillAvailable: boolean;
-  settings: { enabled: boolean; retentionDays: number };
+  settings: { enabled: boolean; frequency: "daily" | "monthly"; retentionDays: number };
   backups: BackupRow[];
   drills: DrillRow[];
 }) {
   const router = useRouter();
   const [enabled, setEnabled] = useState(props.settings.enabled);
+  const [frequency, setFrequency] = useState(props.settings.frequency);
   const [days, setDays] = useState(String(props.settings.retentionDays));
+  const saved = props.settings;
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const active = props.backups.some((b) => b.status === "running") || props.drills.some((d) => d.status === "running");
@@ -91,7 +93,8 @@ export function BackupsPanel(props: {
           the fastest way to undo a mistake.
         </p>
         <p>
-          <span className="font-medium">Monthly backup files</span> (this page): a SQL copy of each database on the 1st of every month at 02:00 UAE time, stored privately with row counts and a checksum.
+          <span className="font-medium">{saved.frequency === "daily" ? "Daily" : "Monthly"} backup files</span> (this page): a SQL copy of each database{" "}
+          {saved.frequency === "daily" ? "every night" : "on the 1st of every month"} at 02:00 UAE time, stored privately with row counts and a checksum.
           Restore drills prove they work. They&apos;re in the same Cloudflare account, so download one now and then to keep a copy elsewhere.
         </p>
       </section>
@@ -101,8 +104,19 @@ export function BackupsPanel(props: {
         <div className="flex flex-wrap items-end gap-6 text-sm">
           <label className="flex items-center gap-2">
             <input type="checkbox" className="h-4 w-4 accent-brand-green" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
-            Monthly backups on
+            Scheduled backups on
           </label>
+          <fieldset className="space-y-1">
+            <legend className="block text-muted">How often</legend>
+            <div className="flex gap-4">
+              {(["daily", "monthly"] as const).map((f) => (
+                <label key={f} className="flex items-center gap-2">
+                  <input type="radio" name="backup-frequency" className="h-4 w-4 accent-brand-green" checked={frequency === f} onChange={() => setFrequency(f)} />
+                  {f === "daily" ? "Daily (every night)" : "Monthly (the 1st)"}
+                </label>
+              ))}
+            </div>
+          </fieldset>
           <label className="space-y-1">
             <span className="block text-muted">Keep backup files for (days)</span>
             <input type="number" min={7} max={365} className="w-24 rounded border border-line-strong px-2 py-1.5 tabular-nums" value={days} onChange={(e) => setDays(e.target.value)} />
@@ -111,11 +125,14 @@ export function BackupsPanel(props: {
             type="button"
             className={primary}
             disabled={busy !== null}
-            onClick={() => act("settings", () => api("/api/admin/backups/settings", { method: "PUT", json: { enabled, retentionDays: Number(days) } }), "Settings saved.")}
+            onClick={() => act("settings", () => api("/api/admin/backups/settings", { method: "PUT", json: { enabled, frequency, retentionDays: Number(days) } }), "Settings saved.")}
           >
             Save settings
           </button>
         </div>
+        <p className="text-sm">
+          Now: {saved.enabled ? `${saved.frequency === "daily" ? "daily" : "monthly"} backups at 02:00 UAE, kept ${saved.retentionDays} days` : "scheduled backups are off (manual backups still work)"}.
+        </p>
         <p className="text-xs text-muted">The 2 newest successful backups of each database are always kept, whatever their age.</p>
       </section>
 

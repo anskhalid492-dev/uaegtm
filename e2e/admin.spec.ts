@@ -111,6 +111,19 @@ test("audit log records the imports and the export; backups page explains its se
   await page.goto("/admin/backups");
   await expect(page.getByText("Backups aren't set up in this environment yet.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Back up now" })).toBeDisabled();
+  // C-95: frequency and retention are saved through the admin API and shown (development defaults: monthly, 62 days).
+  await expect(page.getByText("Now: monthly backups at 02:00 UAE, kept 62 days.")).toBeVisible();
+  await page.getByLabel("Daily (every night)").check();
+  await page.getByLabel("Keep backup files for (days)").fill("14");
+  await page.getByRole("button", { name: "Save settings" }).click();
+  await expect(page.getByText("Settings saved.")).toBeVisible();
+  await expect(page.getByText("Now: daily backups at 02:00 UAE, kept 14 days.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Backup management" }).locator("..")).toContainText("Daily database backups");
+  // Put the defaults back for other tests.
+  await page.getByLabel("Monthly (the 1st)").check();
+  await page.getByLabel("Keep backup files for (days)").fill("62");
+  await page.getByRole("button", { name: "Save settings" }).click();
+  await expect(page.getByText("Now: monthly backups at 02:00 UAE, kept 62 days.")).toBeVisible();
 });
 
 test("design system page: every component passes automated accessibility checks", async ({ page }) => {

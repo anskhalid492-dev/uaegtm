@@ -9,23 +9,25 @@ Status: **Confirmed** · Last reviewed: 2026-12-13 · Plan: Workers **Paid** · 
 | Deploys | Failed builds never deploy | `npm run build` runs lint + typecheck + tests first |
 | Worker versions | Cloudflare keeps previous versions | Dashboard rollback (below) |
 | D1 layer 1 | **Time Travel**: restore any minute of the last **30 days** | Automatic on Paid ([D1 limits](https://developers.cloudflare.com/d1/platform/limits/), checked 2026-12-12). A restore can itself be undone |
-| D1 layer 2 | **Nightly SQL backups** of core, B2B and local DBs into private R2 | 02:00 UAE (cron `0 22 * * *` UTC). Admin → Backups. SHA-256 + per-table row counts recorded |
+| D1 layer 2 | **Scheduled SQL backup files** of core, B2B and local (and identity where it exists) into private R2 | **Daily or monthly** at 02:00 UAE (cron `0 22 * * *` UTC), set in Admin → Backups (C-95). Defaults: production daily / 14 days; staging and development monthly (1st) / 62 days (C-52). SHA-256 + per-table row counts recorded |
 | D1 (before migrations) | Production build logs a Time Travel bookmark before migrating | Restore to just before a bad migration |
 | R2 | Raw import files are written once, never overwritten | Import IDs in the key |
 | KV | None | Caches and limits only; rebuildable |
 
-### Nightly backups (Admin → Backups)
+### Scheduled backups (Admin → Backups)
 - Each database is exported with Cloudflare's D1 export API, streamed into R2 at `backups/{env}/{db}/{date}/…sql`, checksummed and its INSERT rows counted per table.
 - ⚠️ A database is **unavailable for the few seconds to minutes its export runs** (Cloudflare limitation). That's why it runs at 02:00 UAE.
-- **Retention:** default 30 days (7–365, set in Admin → Backups). The 3 newest successful backups per database are always kept.
+- **Frequency (C-95):** *Daily* starts a backup every night; *Monthly* only on the 1st (UAE date). One workflow instance per period (`backup-YYYY-MM-DD` or `backup-YYYY-MM`), so a repeated cron tick never starts a second one. The nightly maintenance (auth cleanup, identity checks) runs every night either way.
+- **Retention:** 7–365 days, set in Admin → Backups (defaults above). The **2** newest successful backups per database are always kept.
+- **Cost:** R2 includes 10 GB-month of storage and 1M Class A operations/month; then $0.015/GB-month (R2 pricing, checked 2026-12-22). Production today: ~70 KB per set, so 14 daily sets ≈ 1 MB. Revisit (monthly or weekly) once a full set nears ~1 GB or before real-data imports scale up.
 - **Failure:** admin notification + email to `ADMIN_EMAILS` (production only). A failed export is retried twice.
-- **Restore drill:** Admin → Backups → *Restore drill* imports a backup into the empty drill database and compares row counts per table. Run one after setup and then monthly. The drill database is wiped at the start of each drill; it's never a live database (enforced in code).
+- **Restore drill:** Admin → Backups → *Restore drill* imports a backup into the empty drill database and compares row counts per table. Run one after setup and then monthly. The drill database is emptied at the start of each drill (incrementally and paced to D1's limits, resumable; release audit H-4/H-5), and each drill also checks that no restored row points at a missing row; it's never a live database (enforced in code).
 - **Off-platform copy:** download one backup a month (audit-logged) and keep it offline.
 
 ### Setup (one time per environment)
 | Item | Where | Value |
 |---|---|---|
-| `CF_API_TOKEN` | Worker → Settings → Variables and Secrets, type **Secret** | Account API token `uaegtm-backups`, permission **Account → D1 → Edit** only |
+| `CF_API_TOKEN` | Worker → Settings → Variables and Secrets, type **Secret** | One user API token per environment: `uaegtm-production-backup` / `uaegtm-staging-backup` (UAEGTM account only, **D1 → Edit** only, 1-year expiry, rotated 2026-12-21; the old shared `uaegtm-backup` was deleted). Never share one token between environments |
 | `CF_ACCOUNT_ID` | `wrangler.jsonc` var | Cloudflare account ID |
 | `D1_DATABASE_IDS` | `wrangler.jsonc` var | Already set per environment |
 | `RESTORE_DRILL_DB` + `RESTORE_DRILL_DB_ID` | `wrangler.jsonc` binding + var | `uaegtm-restore-drill-db` / `uaegtm-staging-restore-drill-db` (EU, empty, no migrations) |

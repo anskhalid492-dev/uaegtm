@@ -21,6 +21,8 @@ import { getOAuthApi, OAuthProvider } from "@cloudflare/workers-oauth-provider";
 import { handOff, INTERNAL_HEADER, INTERNAL_PATH } from "./src/lib/mcp/bridge";
 import { isOAuthMachinePath, oauthOptions, type McpProps } from "./src/lib/mcp/oauth";
 import type { BackupParams } from "./src/workflows/backup-workflow";
+import { getBackupSettings, scheduledBackupId } from "./src/lib/backups/settings";
+import { getAppEnv } from "./src/lib/app-env";
 
 // Cloudflare Workflow classes must be exported from the Worker entry.
 export { ImportWorkflow } from "./src/workflows/import-workflow";
@@ -105,14 +107,19 @@ export default {
     // Identity checks (Phase 3.1, staging and previews only): privacy sweep, retention, reconciliation.
     const nw = (env as unknown as { NORMALIZE_WORKFLOW?: { create(o: { id: string; params: { kind: "maintenance"; actor: string } }): Promise<unknown> } }).NORMALIZE_WORKFLOW;
     if (nw) ctx.waitUntil(nw.create({ id: `maintenance-${new Date(controller.scheduledTime).toISOString().slice(0, 10)}`, params: { kind: "maintenance", actor: "system" } }).catch(() => undefined));
-    // Backup files: monthly (founder, 2026-12-16), on the 1st at 02:00 UAE time. Time Travel keeps
-    // 30 days of point-in-time recovery on top; the nightly checks above still run every night.
+    // Backup files (C-95, amends C-52): daily (every night) or monthly (the 1st), at 02:00 UAE, as set
+    // in Admin → Backup management; production defaults to daily, staging and development to monthly.
+    // Time Travel keeps 30 days of point-in-time recovery on top; the nightly checks above always run.
     const wf = (env as unknown as { BACKUP_WORKFLOW?: BackupStarter }).BACKUP_WORKFLOW;
-    if (!wf) return;
-    const uae = new Date(controller.scheduledTime + 4 * 3_600_000);
-    if (uae.getUTCDate() !== 1) return;
-    const month = uae.toISOString().slice(0, 7);
-    ctx.waitUntil(wf.create({ id: `backup-${month}`, params: { kind: "backup", trigger: "scheduled", actor: "system" } }).catch(() => undefined));
+    if (!wf || !db) return;
+    ctx.waitUntil(
+      getBackupSettings(db, getAppEnv(env as { APP_ENV?: string }))
+        .then((s) => {
+          const id = s.enabled ? scheduledBackupId(s.frequency, controller.scheduledTime) : null;
+          return id ? wf.create({ id, params: { kind: "backup", trigger: "scheduled", actor: "system" } }).then(() => undefined) : undefined;
+        })
+        .catch((e) => console.error("scheduled backup not started", { error: String(e) })),
+    );
   },
 } satisfies ExportedHandler<CloudflareEnv, JobMessage>;
 

@@ -29,7 +29,7 @@ export class BackupWorkflow extends WorkflowEntrypoint<Env, BackupParams> {
     const p = event.payload;
     if (p.kind === "drill") return this.drill(p, step);
 
-    const settings = await step.do("settings", () => getBackupSettings(env.DB));
+    const settings = await step.do("settings", () => getBackupSettings(env.DB, getAppEnv(env as { APP_ENV?: string })));
     if (p.trigger === "scheduled" && !settings.enabled) return;
     // Default: every database this environment has (identity only where it exists).
     const configured = backupConfig(env);

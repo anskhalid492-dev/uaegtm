@@ -5,7 +5,7 @@ import { clientIp, json, readJson } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
 
-// Save backup settings: { enabled: boolean, retentionDays: 7..365 }.
+// Save backup settings: { enabled: boolean, frequency: "daily" | "monthly", retentionDays: 7..365 }.
 export async function PUT(request: Request) {
   const auth = await requireAdminApi(request);
   if (!auth.ok) return auth.response;
