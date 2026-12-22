@@ -8,32 +8,36 @@ const dir = join(import.meta.dirname, "../../public/brand");
 const svg = (f) => readFileSync(join(dir, f), "utf8");
 const img = (f, style) => `<img src="data:image/svg+xml;base64,${Buffer.from(svg(f)).toString("base64")}" style="${style}">`;
 
+// C-102 palette: Olive Forest #244B3B, Sage #DCE5D5, Warm Charcoal #30342D, Cream #F5EFE3.
+const W = 1200, LH = 293; // lockup PNG height for 1200 px width (viewBox 4098.8 x 974 → 1200 x 285, rounded up)
 const jobs = [
   // [file, width, height, background, inner html]
   ["app-icon-512.png", 512, 512, "transparent", img("app-icon.svg", "width:512px;height:512px")],
   ["app-icon-192.png", 192, 192, "transparent", img("app-icon.svg", "width:192px;height:192px")],
-  // iOS rounds the corners itself: full-bleed white square, symbol at 60%
-  ["apple-touch-icon.png", 180, 180, "#FFFFFF", img("symbol.svg", "width:108px;height:108px")],
+  // iOS rounds the corners itself: full-bleed Olive Forest square, sage arch at 60%
+  ["apple-touch-icon.png", 180, 180, "#244B3B", img("symbol-on-dark.svg", "width:112px;height:112px")],
   // Social avatars are cropped to a circle: keep the symbol inside the safe circle
-  ["social-avatar.png", 800, 800, "#FFFFFF", img("symbol.svg", "width:400px;height:400px")],
-  ["social-avatar-dark.png", 800, 800, "#171717", img("symbol-on-dark.svg", "width:400px;height:400px")],
+  ["social-avatar.png", 800, 800, "#244B3B", img("symbol-on-dark.svg", "width:440px;height:440px")],
+  ["social-avatar-dark.png", 800, 800, "#30342D", img("symbol-on-dark.svg", "width:440px;height:440px")],
   // Email clients don't show SVG: 2x PNG, shown at 28px tall
   ["lockup-email@2x.png", 0, 56, "transparent", img("lockup.svg", "height:56px")],
   // Transparent lockups for slides, documents and partners (1200 px wide)
-  ["lockup-1200.png", 1200, 217, "transparent", img("lockup.svg", "width:1200px;height:217px")],
-  ["lockup-on-dark-1200.png", 1200, 217, "transparent", img("lockup-on-dark.svg", "width:1200px;height:217px")],
-  ["lockup-black-1200.png", 1200, 217, "transparent", img("lockup-black.svg", "width:1200px;height:217px")],
-  ["lockup-white-1200.png", 1200, 217, "transparent", img("lockup-white.svg", "width:1200px;height:217px")],
+  ["lockup-1200.png", W, LH, "transparent", img("lockup.svg", "width:1200px;height:auto")],
+  ["lockup-on-dark-1200.png", W, LH, "transparent", img("lockup-on-dark.svg", "width:1200px;height:auto")],
+  ["lockup-black-1200.png", W, LH, "transparent", img("lockup-black.svg", "width:1200px;height:auto")],
+  ["lockup-white-1200.png", W, LH, "transparent", img("lockup-white.svg", "width:1200px;height:auto")],
+  ["lockup-stacked-800.png", 800, 640, "transparent", img("lockup-stacked.svg", "width:auto;height:600px")],
+  ["lockup-stacked-on-dark-800.png", 800, 640, "transparent", img("lockup-stacked-on-dark.svg", "width:auto;height:600px")],
   ["symbol-48@2x.png", 96, 96, "transparent", img("symbol.svg", "width:96px;height:96px")],
   ["favicon-16.png", 16, 16, "transparent", img("favicon-16.svg", "width:16px;height:16px")],
   ["favicon-32.png", 32, 32, "transparent", img("favicon-32.svg", "width:32px;height:32px")],
-  ["favicon-48.png", 48, 48, "transparent", img("symbol.svg", "width:48px;height:48px")],
-  // Link preview (Open Graph): lockup and one line of real positioning
-  ["og-image.png", 1200, 630, "#FFFFFF",
-    `<div style="position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:40px;padding:0 120px;box-sizing:border-box">
-       ${img("lockup.svg", "height:120px;width:auto;align-self:flex-start")}
-       <p style="margin:0;font:500 40px/1.3 'IBM Plex Sans',sans-serif;color:#5A615E;max-width:860px">Sales and market intelligence for the UAE.</p>
-     </div><div style="position:absolute;left:0;top:0;bottom:0;width:24px;background:#FF0000"></div>`],
+  ["favicon-48.png", 48, 48, "transparent", img("favicon.svg", "width:48px;height:48px")],
+  // Link preview (Open Graph): cream, lockup and one line of real positioning
+  ["og-image.png", 1200, 630, "#F5EFE3",
+    `<div style="position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:44px;padding:0 120px;box-sizing:border-box">
+       ${img("lockup.svg", "height:112px;width:auto;align-self:flex-start")}
+       <p style="margin:0;font:500 42px/1.3 'IBM Plex Sans',sans-serif;color:#30342D;max-width:900px">The UAE is your market. Let's find your buyers.</p>
+     </div><div style="position:absolute;left:0;top:0;bottom:0;width:24px;background:#244B3B"></div>`],
 ];
 
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, args: ["--no-sandbox"] } : {});

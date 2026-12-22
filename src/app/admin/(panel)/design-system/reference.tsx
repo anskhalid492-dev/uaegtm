@@ -120,12 +120,12 @@ export function DesignSystemReference() {
 
   return (
     <div className="max-w-5xl space-y-10 pb-16">
-      <Section id="ds-logo" title="Logo" rule="The Hoist Monogram symbol (C-37) with the custom lowercase uaegtm wordmark (C-42): uae in ink, gtm in green, a red triangle inside the open a. Use the files as they are: never recolour, stretch, retype, outline, add effects or rebuild them.">
+      <Section id="ds-logo" title="Logo" rule="The Arch symbol (C-102) with the custom lowercase uaegtm wordmark (C-42 letters): uae in Warm Charcoal, gtm and the triangle inside the open a in Olive Forest. Use the files as they are: never recolour, stretch, retype, outline, add effects or rebuild them.">
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="flex h-36 items-center justify-center rounded border border-line">
             <Logo size={30} />
           </div>
-          <div className="flex h-36 items-center justify-center rounded bg-ink">
+          <div className="flex h-36 items-center justify-center rounded bg-[#244B3B]">
             <Logo size={30} tone="dark" />
           </div>
           <div className="flex h-28 items-center justify-center rounded border border-line">
@@ -149,9 +149,9 @@ export function DesignSystemReference() {
           </div>
         </div>
         <ul className="grid gap-x-8 gap-y-1.5 text-sm text-muted sm:grid-cols-2">
-          <li>Construction: the symbol is as tall as the t&apos;s ascender to just below the baseline; the gap to the u is one third of the symbol&apos;s height.</li>
-          <li>Colours: ink #171717 (uae), green #00843D (gtm), red #FF0000 (triangle). On dark, ink turns white; red and green stay.</li>
-          <li>Clear space on every side: at least the width of the red stem.</li>
+          <li>Construction: the arch sits on the baseline and rises just above the t; the gap to the u is 0.3 of the arch&apos;s height. A stacked version centres a larger arch above the wordmark.</li>
+          <li>Colours: Olive Forest #244B3B (arch, gtm, triangle), Sage #DCE5D5 (point), Warm Charcoal #30342D (uae). On Olive Forest or charcoal: Sage arch, Cream uae, Sage gtm.</li>
+          <li>Clear space on every side: at least half the arch&apos;s width.</li>
           <li>Smallest sizes: full logo 96px wide on screen (25mm in print), symbol 16px. Smaller than that, use the symbol alone.</li>
           <li>One-colour versions (black, white) only where colour isn&apos;t possible.</li>
           <li>The symbol may stand alone (favicon, app icon, avatar); the wordmark never appears without the symbol in product UI.</li>
@@ -176,6 +176,7 @@ export function DesignSystemReference() {
           {[
             "lockup.svg", "lockup-on-dark.svg", "lockup-black.svg", "lockup-white.svg",
             "lockup-1200.png", "lockup-on-dark-1200.png", "lockup-black-1200.png", "lockup-white-1200.png",
+            "lockup-stacked.svg", "lockup-stacked-on-dark.svg", "lockup-stacked-black.svg", "lockup-stacked-white.svg", "lockup-stacked-800.png", "lockup-stacked-on-dark-800.png",
             "wordmark.svg", "wordmark-on-dark.svg", "wordmark-black.svg", "wordmark-white.svg",
             "symbol.svg", "symbol-on-dark.svg", "symbol-black.svg", "symbol-white.svg",
             "app-icon.svg", "favicon.svg", "lockup-email@2x.png", "social-avatar.png", "og-image.png",

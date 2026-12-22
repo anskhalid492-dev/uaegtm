@@ -1,11 +1,11 @@
-// Public homepage v3 (C-97, look C-100: pipecorn.com structure in cream, olive, black and sage).
+// Public homepage v3 (C-97, look C-100, palette and highlight C-102: Olive Forest, Sage, Warm Charcoal, Cream).
 // Server component: content in src/lib/marketing/home.ts, product cards in ./mocks (fictional, labelled),
 // links only to sections of this page or real app routes. Nothing here searches, charges or calls AI.
 
 /* eslint-disable @next/next/no-img-element -- small pre-sized brand image in public/home (C-72); next/image needs a paid image service on Workers (C-50) */
 import { ArrowRight, Check, Globe, MapPin, Store } from "lucide-react";
 import type { ReactNode } from "react";
-import { outfit } from "@/app/fonts";
+import { outfit, plexArabic } from "@/app/fonts";
 import { cx, Logo } from "@/components/ui";
 import { AUDIENCES, EMIRATES, faqs, INDUSTRIES, PACKS, ROLES, STARTERS, TIMELINE } from "@/lib/marketing/home";
 import { FilterCard, Framed, HeroApp, ListCard, PreviewCard, RevealCard, SampleTag, SearchCard } from "./mocks";
@@ -18,10 +18,17 @@ const H2 = "display text-[38px] text-black md:text-[54px]";
 const aed = (n: number) => `AED ${n.toLocaleString("en-US")}`;
 const num = (n: number) => n.toLocaleString("en-US");
 
-/** Flat highlighter behind the lower half of a few key words (C-100). Repeats on each wrapped line. */
+/**
+ * Highlight (C-102, founder 2026-12-22): a hand-cut box in UAE flag red #FF0000 with slightly wavy edges and white
+ * text. Headlines only: white on this red is 4.0:1, enough for large text, not for body text. Each wrapped line gets its own box.
+ */
+const MARK_SHAPE = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 40" preserveAspectRatio="none"><path fill="#FF0000" d="M2.5 4.5C18 1.5 35 3 52 1.8S83 .6 97.6 2.4C99.4 14 98.4 26 99 37.6 82 39.4 66 37.8 49 38.8S15 39.6 1.2 38.2C.4 27 1.6 15 2.5 4.5Z"/></svg>')}")`;
 function Mark({ children }: { children: ReactNode }) {
   return (
-    <span className="px-[0.06em]" style={{ backgroundImage: "linear-gradient(transparent 58%, var(--color-sage-light) 58%, var(--color-sage-light) 92%, transparent 92%)", boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone" }}>
+    <span
+      className="mx-[0.04em] px-[0.16em] pb-[0.04em] text-white"
+      style={{ backgroundImage: MARK_SHAPE, backgroundSize: "100% 100%", backgroundRepeat: "no-repeat", boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone" }}
+    >
       {children}
     </span>
   );
@@ -68,7 +75,7 @@ export function HomePage({ app, contactEmail }: { app: string; contactEmail: str
   const cards = [<SearchCard key="1" />, <FilterCard key="2" />, <PreviewCard key="3" />, <RevealCard key="4" />, <ListCard key="5" />];
 
   return (
-    <div className={cx(outfit.variable, "site flex flex-1 flex-col bg-cream text-black")}>
+    <div className={cx(outfit.variable, plexArabic.variable, "site flex flex-1 flex-col bg-cream text-black")}>
       <a href="#main" className="sr-only z-50 rounded bg-white px-3 py-2 text-sm focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Skip to content</a>
       <SiteHeader groups={groups} extra={[{ label: "Pricing", href: "#pricing" }]} signIn={signIn} cta={{ label: "Get started", href: signIn }} />
       <main id="main" className="flex-1">
@@ -79,8 +86,8 @@ export function HomePage({ app, contactEmail }: { app: string; contactEmail: str
               <span aria-hidden className="size-2 rounded-full bg-olive" />
               Built for all seven emirates
             </p>
-            <h1 className="display mx-auto mt-7 max-w-[14ch] text-[46px] sm:text-[68px] lg:text-[84px]">
-              Find UAE businesses. Reach <Mark>the people</Mark> behind them.
+            <h1 className="display mx-auto mt-7 max-w-[15ch] text-[44px] leading-[1.08] sm:text-[66px] lg:text-[82px]">
+              The UAE is your market. Let&rsquo;s <Mark>find your buyers.</Mark>
             </h1>
             <p className="mx-auto mt-7 max-w-[36rem] text-lg leading-8 text-cream-muted">
               Search <strong className="font-semibold text-black">companies, local businesses and decision-makers</strong> across the UAE. <strong className="font-semibold text-black">Preview for free</strong>, pay once for what you reveal. <strong className="font-semibold text-black">No subscription.</strong>
@@ -92,19 +99,17 @@ export function HomePage({ app, contactEmail }: { app: string; contactEmail: str
             <p className="mx-auto mt-5 max-w-[30rem] text-sm text-cream-muted">UAEGTM is preparing to launch. Customer accounts open soon.</p>
           </div>
 
-          {/* Hero stage (recreated 2026-12-22): the product on a gridded sage stage over a UAE skyline. */}
+          {/* Hero stage (C-102): a UAE scene. City skyline above the product, heritage creek below it. */}
           <div className="relative mx-auto mt-14 max-w-[1180px] px-3 md:px-6">
-            <div className="relative overflow-hidden rounded-[40px] bg-sage-faint px-4 pb-0 pt-10 sm:px-8 md:pt-14" style={{ backgroundImage: "linear-gradient(rgb(255 255 255 / 0.75) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / 0.75) 1px, transparent 1px)", backgroundSize: "32px 32px" }}>
-              <Skyline />
-              <div className="relative grid gap-6 pb-10 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-center lg:gap-8 lg:pb-14">
+            <div className="relative overflow-hidden rounded-[40px] bg-sage-faint px-4 pt-40 sm:px-8 sm:pt-52 lg:pt-60" style={{ backgroundImage: "radial-gradient(rgb(36 75 59 / 0.10) 1.2px, transparent 1.4px)", backgroundSize: "26px 26px" }}>
+              <CitySkyline />
+              <Heritage />
+              <div className="relative grid gap-6 pb-36 sm:pb-40 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-end lg:gap-8 lg:pb-44">
                 <div className="hero-rise relative min-w-0">
                   <HeroApp />
                 </div>
                 <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center lg:flex-col lg:items-stretch">
-                  <div className="w-fit -rotate-[4deg] self-center rounded-2xl bg-black px-6 pb-4 pt-5 text-cream shadow-[0_18px_36px_-18px_rgb(27_27_24/0.7)] lg:self-start">
-                    <p className="display text-[48px] leading-none text-sage">AED 0</p>
-                    <p className="mt-2 text-sm font-medium">to search and preview.<br />Pay as you go after that.</p>
-                  </div>
+                  <MarhabaCard />
                   <div className="min-w-0 flex-1"><HabibiCard signIn={signIn} /></div>
                 </div>
               </div>
@@ -120,7 +125,7 @@ export function HomePage({ app, contactEmail }: { app: string; contactEmail: str
             <ul className="mx-auto mt-8 flex max-w-[1060px] flex-wrap justify-center gap-2.5">
               {EMIRATES.map((e) => (
                 <li key={e.code}>
-                  <a href={href("/app/companies", { emirate: e.code })} className="group inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-black/10 bg-white py-2 pl-2 pr-4 text-[15px] font-semibold text-black shadow-[0_2px_8px_-4px_rgb(27_27_24/0.2)] transition-colors hover:border-olive hover:bg-sage-faint">
+                  <a href={href("/app/companies", { emirate: e.code })} className="group inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-black/10 bg-white py-2 pl-2 pr-4 text-[15px] font-semibold text-black shadow-[0_2px_8px_-4px_rgb(48_52_45/0.2)] transition-colors hover:border-olive hover:bg-sage-faint">
                     <span aria-hidden className="flex size-7 items-center justify-center rounded-full bg-sage-light text-olive-dark transition-colors group-hover:bg-olive group-hover:text-cream"><MapPin size={14} /></span>
                     {e.name}<span className="sr-only">: companies</span>
                   </a>
@@ -174,7 +179,7 @@ export function HomePage({ app, contactEmail }: { app: string; contactEmail: str
           <div className={cx(WRAP, "mt-12")}>
             <TimelineTrack>
               <div className="relative text-left lg:text-center">
-                <p data-track-start className="inline-flex rounded-full border border-black/10 bg-white px-5 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-black shadow-[0_4px_14px_-8px_rgb(27_27_24/0.3)]">Choose your market</p>
+                <p data-track-start className="inline-flex rounded-full border border-black/10 bg-white px-5 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-black shadow-[0_4px_14px_-8px_rgb(48_52_45/0.3)]">Choose your market</p>
               </div>
               <ol className="relative space-y-20 pt-16 md:space-y-28 lg:pt-24">
                 {TIMELINE.map((t, i) => {
@@ -182,7 +187,7 @@ export function HomePage({ app, contactEmail }: { app: string; contactEmail: str
                   const n = String(i + 1).padStart(2, "0");
                   return (
                     <li key={t.title} className="relative grid gap-8 pl-14 lg:grid-cols-2 lg:items-center lg:gap-28 lg:pl-0">
-                      <span aria-hidden data-dot className="absolute left-[22px] top-1 z-10 flex size-11 -translate-x-1/2 items-center justify-center rounded-full border border-black/10 bg-white text-sm font-bold text-black shadow-[0_6px_18px_-8px_rgb(27_27_24/0.35)] transition-[background-color,color,transform] duration-300 data-[on=true]:scale-110 data-[on=true]:border-olive data-[on=true]:bg-olive data-[on=true]:text-cream lg:left-1/2 lg:top-1/2 lg:size-14 lg:-translate-y-1/2 lg:text-base">
+                      <span aria-hidden data-dot className="absolute left-[22px] top-1 z-10 flex size-11 -translate-x-1/2 items-center justify-center rounded-full border border-black/10 bg-white text-sm font-bold text-black shadow-[0_6px_18px_-8px_rgb(48_52_45/0.35)] transition-[background-color,color,transform] duration-300 data-[on=true]:scale-110 data-[on=true]:border-olive data-[on=true]:bg-olive data-[on=true]:text-cream lg:left-1/2 lg:top-1/2 lg:size-14 lg:-translate-y-1/2 lg:text-base">
                         {n}
                       </span>
                       <div className={cx("min-w-0", flip && "lg:order-2")}>
@@ -200,7 +205,7 @@ export function HomePage({ app, contactEmail }: { app: string; contactEmail: str
                         <div className="mt-7"><Underlink href={t.link.path.startsWith("#") ? t.link.path : href(t.link.path)}>{t.link.label}</Underlink></div>
                       </div>
                       <div className={cx("relative min-w-0", flip && "lg:order-1")}>
-                        <span aria-hidden className={cx("absolute -top-4 z-10 rotate-[-3deg] rounded-full bg-black px-4 py-1.5 text-xs font-semibold text-cream shadow-[0_10px_20px_-12px_rgb(27_27_24/0.7)]", flip ? "right-6" : "left-6")}>{t.proof}</span>
+                        <span aria-hidden className={cx("absolute -top-4 z-10 rotate-[-3deg] rounded-full bg-black px-4 py-1.5 text-xs font-semibold text-cream shadow-[0_10px_20px_-12px_rgb(48_52_45/0.7)]", flip ? "right-6" : "left-6")}>{t.proof}</span>
                         <Framed label={t.title}>{cards[i]}</Framed>
                       </div>
                     </li>
@@ -223,7 +228,7 @@ export function HomePage({ app, contactEmail }: { app: string; contactEmail: str
             </div>
             <ul className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {AUDIENCES.map((a) => (
-                <li key={a.name} className="rounded-3xl border border-black/10 bg-white p-6 shadow-[0_10px_30px_-24px_rgb(27_27_24/0.5)]">
+                <li key={a.name} className="rounded-3xl border border-black/10 bg-white p-6 shadow-[0_10px_30px_-24px_rgb(48_52_45/0.5)]">
                   <h3 className="text-lg font-bold tracking-tight text-black">{a.name}</h3>
                   <p className="mt-2 text-sm leading-6 text-cream-muted">{a.line}</p>
                 </li>
@@ -233,7 +238,7 @@ export function HomePage({ app, contactEmail }: { app: string; contactEmail: str
             <ul className="mt-8 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
               {STARTERS.map((s) => (
                 <li key={s.name}>
-                  <a href={href(s.path, s.query)} className="group flex h-full flex-col rounded-3xl border border-black/10 bg-white p-6 transition-shadow hover:shadow-[0_14px_30px_-20px_rgb(27_27_24/0.5)]">
+                  <a href={href(s.path, s.query)} className="group flex h-full flex-col rounded-3xl border border-black/10 bg-white p-6 transition-shadow hover:shadow-[0_14px_30px_-20px_rgb(48_52_45/0.5)]">
                     <span className="self-start rounded-full bg-sage-light px-2.5 py-0.5 text-xs font-semibold text-olive-dark">{s.kind}</span>
                     <span className="mt-4 text-lg font-bold tracking-tight text-black">{s.name}</span>
                     <span className="mt-1.5 flex-1 text-sm leading-6 text-cream-muted">{s.line}</span>
@@ -303,7 +308,7 @@ export function HomePage({ app, contactEmail }: { app: string; contactEmail: str
             </div>
             <div className="space-y-3">
               {faqs(contactEmail).map((f) => (
-                <details key={f.q} className="group rounded-3xl border border-black/10 bg-white px-6 shadow-[0_8px_24px_-20px_rgb(27_27_24/0.5)] open:border-olive/40">
+                <details key={f.q} className="group rounded-3xl border border-black/10 bg-white px-6 shadow-[0_8px_24px_-20px_rgb(48_52_45/0.5)] open:border-olive/40">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-5 text-[15px] font-semibold text-black [&::-webkit-details-marker]:hidden">
                     {f.q}
                     <span aria-hidden className="relative flex size-8 shrink-0 items-center justify-center rounded-full bg-sage text-black group-open:bg-black">
@@ -359,12 +364,82 @@ export function HomePage({ app, contactEmail }: { app: string; contactEmail: str
   );
 }
 
-/** UAE skyline along the bottom of the hero stage, in two depths of sage (decorative). */
-function Skyline() {
+/** Greeting card (replaces the old price sticker): Arabic and English, and how paying works. */
+function MarhabaCard() {
   return (
-    <svg aria-hidden viewBox="0 0 1200 260" preserveAspectRatio="xMidYMax slice" className="pointer-events-none absolute inset-x-0 bottom-0 h-[62%] w-full">
-      <path fill="var(--color-sage-light)" d="M0 260V170h50v-30h40v50h30v-80h20V90h12v20h20v60h50v-40h40v70h36V120h24v-30h10v30h24v100h46v-60h38v40h40V70h20V40h8v30h20v150h40v-70h50v50h44v-110h30v-30h14v30h30v140h40v-60h44v80h36V100h18V60h6v40h18v120h40v-50h50v60h40v-90h30v110h46v-40h40v-30h44V260z" />
-      <path fill="var(--color-sage)" fillOpacity="0.55" d="M0 260v-40h60v-30h50v40h40v-70h34v80h50v-50h46v60h40v-110h30v-40h12v40h30v150h44v-70h36v40h40V120h26V80h10V20h4l2-20 2 20h4v60h10v40h26v110h44v-60h40v50h50v-90h34v100h40v-40h44v-50h30v80h50v-60h40v70h36v-30h44v50z" />
+    <div className="w-fit -rotate-[3deg] self-center rounded-2xl bg-olive px-6 pb-4 pt-4 text-cream shadow-[0_18px_36px_-18px_rgb(36_75_59/0.8)] lg:self-start">
+      <p className="flex items-baseline gap-3">
+        <span lang="ar" dir="rtl" className="text-[38px] font-semibold leading-none" style={{ fontFamily: "var(--font-arabic), var(--font-outfit), sans-serif" }}>مرحبا</span>
+        <span className="display text-[28px] leading-none text-sage">Marhaba.</span>
+      </p>
+      <p className="mt-2.5 max-w-[15rem] text-sm leading-5">Search every emirate free. Pay as you go for the contacts you keep.</p>
+    </div>
+  );
+}
+
+/**
+ * The city line across the top of the hero stage (decorative): a desert sun, a supertall needle, a sail
+ * hotel, a ring-shaped museum, twin towers with sloped crowns and a twisting tower, among plain towers.
+ * Generic silhouettes in the approved sage tones, not logos or artworks.
+ */
+function CitySkyline() {
+  const plain: [number, number, number][] = [
+    [40, 170, 34], [82, 120, 26], [116, 150, 40], [214, 128, 30], [252, 160, 24], [392, 140, 34], [434, 175, 22],
+    [548, 150, 30], [662, 132, 30], [700, 165, 24], [906, 150, 34], [948, 120, 26], [1046, 158, 30], [1084, 130, 34], [1126, 168, 40],
+  ];
+  return (
+    <svg aria-hidden viewBox="0 0 1200 300" preserveAspectRatio="xMidYMax slice" className="pointer-events-none absolute inset-x-0 top-0 h-[300px] w-full">
+      <circle cx="1010" cy="96" r="54" fill="var(--color-cream)" />
+      <circle cx="1010" cy="96" r="78" fill="none" stroke="var(--color-cream)" strokeWidth="2" opacity="0.7" />
+      <g fill="var(--color-sage)">
+        {plain.map(([x, h, w]) => <rect key={x} x={x} y={300 - h} width={w} height={h} rx="2" />)}
+      </g>
+      <g fill="var(--color-sage-deep)">
+        {/* supertall needle: stepped setbacks */}
+        <path d="M584 300V170h14v-46h10V82h7V40h4V2h2v38h4v42h7v42h10v46h14v130Z" />
+        {/* sail hotel on its island */}
+        <path d="M842 300V118c40 18 62 74 66 182Z" />
+        <path d="M838 300V104h5v196Z" />
+        {/* ring museum on a low base */}
+        <path fillRule="evenodd" d="M296 300v-26h96v26ZM344 186c34 0 58 20 58 46s-24 46-58 46-58-20-58-46 24-46 58-46Zm0 22c-20 0-34 11-34 24s14 24 34 24 34-11 34-24-14-24-34-24Z" />
+        {/* twin towers with sloped crowns */}
+        <path d="M466 300V150l26-22v172ZM498 300V168l22-18v150Z" />
+        {/* twisting tower */}
+        <path d="M744 300c-4-50 6-96 2-150 9-8 18-8 27 0-4 54 6 100 2 150Z" />
+        <rect x="140" y="190" width="56" height="110" rx="3" />
+        <rect x="1160" y="200" width="40" height="100" rx="2" />
+      </g>
+    </svg>
+  );
+}
+
+/** Old-town creek along the bottom of the hero stage: dunes, wind-tower houses, palms and a dhow. */
+function Heritage() {
+  const palm = (x: number, h: number) => (
+    <g key={x}>
+      <path d={`M${x} 150c2-${h / 2} -2-${h} 1-${h}h2c-1 ${h / 2} 3 ${h / 2} 1 ${h}Z`} />
+      <path d={`M${x + 2} ${150 - h}c-14-8-26-4-34 6 12-4 22-4 34-2Zm0 0c12-10 26-8 34 2-12-5-22-5-34-2Zm0 0c-6-12-18-16-28-14 10 2 20 8 28 14Zm0 0c6-12 18-16 28-14-10 2-20 8-28 14Z`} />
+    </g>
+  );
+  return (
+    <svg aria-hidden viewBox="0 0 1200 170" preserveAspectRatio="xMidYMax slice" className="pointer-events-none absolute inset-x-0 bottom-0 h-[170px] w-full">
+      <path fill="var(--color-sage)" d="M0 120C140 92 260 104 380 116S640 96 780 108s300-16 420 2v60H0Z" />
+      <g fill="var(--color-olive)">
+        {/* wind-tower (barjeel) houses */}
+        <path d="M40 150V98h70v52Zm8-52V66h22v32Zm4-28h14v-8H52Zm-4 0v6h22v-6ZM118 150v-38h54v38Z" />
+        <path d="M180 150V104h60v46Zm30-46V76h20v28Z" />
+        <path fill="var(--color-sage-faint)" d="M54 80h4v12h-4Zm6 0h4v12h-4ZM214 84h3v12h-3Zm5 0h3v12h-3Z" />
+        {palm(268, 52)}
+        {palm(300, 40)}
+        {palm(1150, 56)}
+        {/* dhow on the creek */}
+        <path d="M940 140h150l-18 14h-118Z" />
+        <path d="M1004 138V70l3 0v68Z" />
+        <path d="M1008 74c30 18 44 40 48 62h-48Z" />
+        <path d="M1002 84c-22 12-32 30-36 52h36Z" />
+      </g>
+      <path fill="var(--color-olive)" opacity="0.9" d="M0 150h1200v20H0Z" />
+      <path fill="none" stroke="var(--color-sage)" strokeWidth="2" strokeLinecap="round" strokeDasharray="18 14" d="M360 160h520M920 162h200" opacity="0.8" />
     </svg>
   );
 }
@@ -372,7 +447,7 @@ function Skyline() {
 /** Habibi in the hero (C-99): a preview only. Every action opens sign-in; no AI is called for visitors. */
 function HabibiCard({ signIn }: { signIn: string }) {
   return (
-    <aside aria-labelledby="habibi-title" className="relative rounded-3xl border border-black/10 bg-white p-4 text-left shadow-[0_20px_40px_-24px_rgb(27_27_24/0.5)] lg:rotate-[1.5deg]">
+    <aside aria-labelledby="habibi-title" className="relative rounded-3xl border border-black/10 bg-white p-4 text-left shadow-[0_20px_40px_-24px_rgb(48_52_45/0.5)] lg:rotate-[1.5deg]">
       <div className="flex items-center gap-3">
         <img src="/home/habibi-hero.webp" alt="" width={36} height={36} className="size-9 rounded-full bg-cream object-cover object-top" />
         <div className="min-w-0 flex-1">

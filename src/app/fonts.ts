@@ -27,3 +27,11 @@ export const outfit = localFont({
   weight: "100 900",
   src: [{ path: "../../node_modules/@fontsource-variable/outfit/files/outfit-latin-wght-normal.woff2", style: "normal" }],
 });
+
+// Website Arabic touches (C-102): IBM Plex Sans Arabic SemiBold, OFL-1.1, self-hosted. Arabic glyphs only.
+export const plexArabic = localFont({
+  variable: "--font-arabic",
+  display: "swap",
+  preload: false,
+  src: [{ path: "../../node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-600-normal.woff2", weight: "600", style: "normal" }],
+});

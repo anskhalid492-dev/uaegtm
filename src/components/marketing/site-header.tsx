@@ -38,7 +38,7 @@ export function SiteHeader({ groups, extra, signIn, cta }: { groups: NavGroup[];
         <a href="#top" aria-label="UAEGTM home" className="shrink-0">
           <Logo size={20} />
         </a>
-        <nav aria-label="Main" className="mx-auto hidden items-center gap-0.5 rounded-full border border-black/10 bg-white px-2 py-1 shadow-[0_4px_14px_-8px_rgb(27_27_24/0.25)] lg:flex">
+        <nav aria-label="Main" className="mx-auto hidden items-center gap-0.5 rounded-full border border-black/10 bg-white px-2 py-1 shadow-[0_4px_14px_-8px_rgb(48_52_45/0.25)] lg:flex">
           {groups.map((g) => (
             <Dropdown key={g.label} group={g} open={open === g.label} onToggle={() => setOpen(open === g.label ? null : g.label)} onPick={() => setOpen(null)} />
           ))}

@@ -27,16 +27,20 @@
   --color-warn: #8a5a00;
   --color-warn-tint: #fff4db;
 
-  /* Website palette (C-100): public website only. */
-  --color-cream: #faf5ea;
-  --color-cream-deep: #f2ebdb;
-  --color-black: #1b1b18;
-  --color-olive: #5e6b21;
-  --color-olive-dark: #4a5419;
-  --color-sage: #a9b78f;
-  --color-sage-light: #dce4cc;
-  --color-sage-faint: #eef2e4;
-  --color-cream-muted: #5f5b4f;
+  /* Website palette (C-102, approved brand palette): Olive Forest #244B3B, Sage #DCE5D5,
+     Warm Charcoal #30342D, Cream #F5EFE3, White. Token names are kept from C-100 so pages don't change:
+     "olive" = Olive Forest, "black" = Warm Charcoal. The tints below are derived from the approved
+     colours (hover, quiet backgrounds, secondary text, decoration) and never replace them. */
+  --color-cream: #f5efe3;
+  --color-cream-deep: #ece4d3;
+  --color-black: #30342d;
+  --color-olive: #244b3b;
+  --color-olive-dark: #1a3a2d;
+  --color-sage: #dce5d5;
+  --color-sage-light: #dce5d5;
+  --color-sage-faint: #ebf0e6;
+  --color-sage-deep: #b9cbbd;
+  --color-cream-muted: #596055;
 
   --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, monospace;
@@ -111,12 +115,12 @@ html {
 }
 .pill:hover { transform: translateY(-1px); }
 .pill-lg { height: 3.25rem; padding: 0 1.75rem; font-size: 1.0625rem; }
-.pill-olive { background: var(--color-olive); color: var(--color-cream); box-shadow: 0 6px 18px -6px rgb(94 107 33 / 0.6), inset 0 -2px 0 rgb(0 0 0 / 0.15); }
+.pill-olive { background: var(--color-olive); color: var(--color-cream); box-shadow: 0 6px 18px -6px rgb(36 75 59 / 0.45), inset 0 -2px 0 rgb(0 0 0 / 0.15); }
 .pill-olive:hover { background: var(--color-olive-dark); }
-.pill-dark { background: var(--color-black); color: var(--color-cream); box-shadow: 0 6px 18px -8px rgb(27 27 24 / 0.6); }
-.pill-light { background: #fff; color: var(--color-black); border: 1px solid rgb(27 27 24 / 0.12); box-shadow: 0 2px 6px -2px rgb(27 27 24 / 0.12); }
-.pill-sage { background: var(--color-sage); color: var(--color-black); box-shadow: 0 6px 20px -6px rgb(169 183 143 / 0.7); }
-.pill-sage:hover { background: var(--color-sage-light); }
+.pill-dark { background: var(--color-black); color: var(--color-cream); box-shadow: 0 6px 18px -8px rgb(48 52 45 / 0.6); }
+.pill-light { background: #fff; color: var(--color-black); border: 1px solid rgb(48 52 45 / 0.12); box-shadow: 0 2px 6px -2px rgb(48 52 45 / 0.12); }
+.pill-sage { background: var(--color-sage); color: var(--color-black); box-shadow: 0 6px 20px -6px rgb(36 75 59 / 0.18); }
+.pill-sage:hover { background: var(--color-sage-deep); }
 /* Gridded "graph paper" frame behind product cards. */
 .grid-frame {
   background-color: var(--color-sage-light);

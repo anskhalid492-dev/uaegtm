@@ -13,21 +13,23 @@ Status: colours **Confirmed** (C-11, C-35) · design system v1 **built, awaiting
 
 Rules: red never carries body text or small labels; errors never use brand red. The full token set (greys, hovers, tints) lives in `src/lib/design/tokens.ts` and `src/app/globals.css`; a test keeps them identical and checks every text colour passes WCAG AA. `subtle` (3.22:1) is for decoration, placeholders and disabled controls only.
 
-## Website look (C-100)
+## Approved brand palette and website look (C-102, layout C-100)
 
-**Status:** Confirmed (founder, 2026-12-22). Public website only; the app, admin and emails keep the system above. Replaces C-98 and C-99.
+**Status:** Confirmed (founder, 2026-12-22). The approved brand palette is the single source of truth for the website and the logo. The customer app, admin and emails still use the system above until they are moved over (open follow-up).
 
-| Name | Value | Use | Contrast |
-|---|---|---|---|
-| Cream | `#FAF5EA` | Page background | black on it 15.9:1 |
-| Olive | `#5E6B21` | Primary buttons, links, marks | cream on it 5.4:1; as text on cream 5.4:1 |
-| Olive dark | `#4A5419` | Button hover, text on sage | cream on it 7.5:1 |
-| Black | `#1B1B18` | Text, dark sections, footer | — |
-| Sage | `#A9B78F` | Accents on black, grid frames | on black 8.1:1 |
-| Sage light | `#DCE4CC` | Highlighter marks, frames | black on it 13.2:1 |
+| Name | Value | Token | Use | Contrast |
+|---|---|---|---|---|
+| Olive Forest | `#244B3B` | `olive` | Primary buttons, links, highlight boxes, logo arch | cream on it 8.6:1; on white 9.8:1 |
+| Sage | `#DCE5D5` | `sage`, `sage-light` | Quiet panels, chips, logo point, accents on dark | charcoal on it 9.8:1; on forest 7.6:1 |
+| Warm Charcoal | `#30342D` | `black` | Text, dark sections, footer, wordmark | on cream 11.1:1 |
+| Cream | `#F5EFE3` | `cream` | Page background, text on dark | — |
+| White | `#FFFFFF` | — | Cards, product windows | — |
+
+Derived tints (never replace the five above): forest hover `#1A3A2D`, sage faint `#EBF0E6` (stage backgrounds), sage deep `#B9CBBD` (decoration only), cream deep `#ECE4D3`, secondary text `#596055` (5.7:1 on cream, 5.0:1 on sage).
 
 - **Type:** Outfit (variable, self-hosted from `@fontsource-variable/outfit`, OFL-1.1), extra-bold headlines with tight tracking; body Outfit regular.
-- **Highlighter:** a flat sage band behind the lower half of a few key words (`<Mark>`), never behind body text.
+- **Highlight (`<Mark>`, C-102):** a box in **UAE flag red `#FF0000`** with slightly hand-cut wavy edges and white text behind a few key words. Every highlight, now and in future, uses this red (founder, 2026-12-22). Headline phrases only, never body text: white on `#FF0000` is 4.0:1, which passes for large text only. Each wrapped line gets its own box.
+- **Arabic touches:** IBM Plex Sans Arabic SemiBold (OFL-1.1, self-hosted), used only for short Arabic words such as the hero greeting.
 - **Buttons:** pills. Primary olive with cream text, dark black with cream text, secondary cream with a fine border. Small lift on hover.
 - The logo, brand green and the red-only-for-marks rule are unchanged.
 
@@ -44,18 +46,18 @@ Premium, precise, data-confident, built for the UAE. Not a government portal (no
 - One system across the marketing site, app, admin and emails.
 - English-only UI (C-36). Layouts still use logical CSS (start/end) because it costs nothing.
 
-## Logo (symbol C-37, wordmark C-42; confirmed 2026-12-13)
-**Symbol: Hoist Monogram.** A U drawn in three strokes: the red hoist stem (from the UAE flag's hoist band), a green base and an ink stem whose top is cut at a rising angle (growth). Unchanged since C-37; it is also the favicon and app icon.
+## Logo (symbol and colours C-102, 2026-12-22; wordmark letters C-42)
+**Symbol: the Arch.** A pointed two-centred arch, the shape of UAE doorways, arcades and courtyards, holding one point: the buyer you found. Olive Forest arch with a Sage point (on dark: Sage arch, Forest point; one-colour: the point is cut out). On a rounded Olive Forest tile it is the favicon and app icon. It replaces the C-37 Hoist Monogram, whose flag red and green left the approved palette.
 
-**Wordmark: custom lowercase `uaegtm`** (C-42), drawn by the founder and rebuilt as vector paths. `uae` in ink, `gtm` in green, and a red triangle inside the open `a` (no crossbar). Letters are geometric: straight stems, rounded outer corners, and angled cuts on the stroke ends of a, e, g and t. It is not a font, so it can't be typed; use the files or `<Logo>`. Reference drawing: [`docs/brand/reference/wordmark-reference.png`](reference/wordmark-reference.png). Earlier explorations: [design canvas](https://claude.ai/artifact/93AeD4ssD5Eok18bMrETGc).
+**Wordmark: custom lowercase `uaegtm`** (C-42 letter shapes, unchanged at the founder's request), drawn by the founder and rebuilt as vector paths. Colours (C-102): `uae` in Warm Charcoal; `gtm` and the triangle inside the open `a` (no crossbar) in Olive Forest. On dark backgrounds: `uae` Cream, `gtm` and triangle Sage. Letters are geometric: straight stems, rounded outer corners, and angled cuts on the stroke ends of a, e, g and t. It is not a font, so it can't be typed; use the files or `<Logo>`. Reference drawing: [`docs/brand/reference/wordmark-reference.png`](reference/wordmark-reference.png). Earlier explorations: [design canvas](https://claude.ai/artifact/93AeD4ssD5Eok18bMrETGc).
 
-- **Construction:** the symbol runs from the t's ascender to just below the baseline; the gap from symbol to u is about one third of the symbol's height; the g's descender is the only part below the symbol. Geometry lives in `scripts/brand/wordmark.py` (fitted to the reference: 97–99% overlap per letter). The symbol was kept at its square C-37 proportions; the reference sketch drew it slightly wider.
-- **Colours:** ink `#171717` (uae and the symbol's ink stem), green `#00843D` (gtm, symbol base), red `#FF0000` (triangle, symbol stem). On dark backgrounds ink becomes white; red and green stay. One-colour black or white only where colour is impossible (embossing, single-colour print, partner logo walls).
-- **Clear space:** at least the width of the red stem on every side.
+- **Construction:** the arch sits on the baseline and rises just above the t; the gap from arch to u is 0.3 of the arch's height; the g's descender is the only part below. Stacked version: a larger arch centred above the wordmark. Letter geometry lives in `scripts/brand/wordmark.py`, arch geometry in `scripts/brand/generate.py`.
+- **Versions:** horizontal, stacked, symbol only, wordmark only, each in colour (cream/white backgrounds), on-dark (Olive Forest or charcoal), one-colour charcoal and one-colour white.
+- **Clear space:** at least half the arch's width on every side.
 - **Minimum size:** full logo 96px wide on screen (25mm in print); symbol 16px. Below that, use the symbol alone.
-- **Don't:** recolour, stretch, retype in a font, outline, rotate, add shadows or effects, rearrange the letters, or remove the red triangle. In product UI the wordmark always appears with the symbol. The design system page shows these as examples.
+- **Don't:** recolour, stretch, retype in a font, outline, rotate, add shadows or effects, rearrange the letters, or remove the triangle in the a. In product UI the wordmark always appears with the symbol. The design system page shows these as examples.
 - **Files:** `public/brand/` (served at `/brand/...`), generated by `scripts/brand/generate.py` (SVG and `src/components/ui/logo-paths.ts`) and `scripts/brand/rasterize.mjs` (PNG). Rebuild, never hand-edit. In the app use `<Logo>` / `<LogoSymbol>` from `@/components/ui`; `<Logo>` draws the same paths inline and lines up with text by the symbol (the g's descender hangs below).
-- **Set (downloads on Admin → System → Design system):** lockup SVG (light, on-dark, black, white) and transparent 1200px PNGs of each · wordmark only (light, on-dark, black, white) · symbol (light, on-dark, black, white) · app icon (light, dark; 192/512 PNG) · favicon (`.ico` 16/32/48, SVG that follows the browser theme, pixel-snapped 16/32) · Apple touch icon · social avatars (light, dark) · email lockup PNG @2x (show at 28px tall) · Open Graph image 1200×630.
+- **Set (downloads on Admin → System → Design system):** lockup SVG (light, on-dark, black, white) and transparent 1200px PNGs of each · stacked lockup SVG (light, on-dark, black, white) and 800px PNGs (light, on-dark) · wordmark only (light, on-dark, black, white) · symbol (light, on-dark, black, white) · app icon (light, dark; 192/512 PNG) · favicon (`.ico` 16/32/48, SVG and PNG 16/32/48 on the Olive Forest tile) · Apple touch icon · social avatars (light, dark) · email lockup PNG @2x (show at 28px tall) · Open Graph image 1200×630.
 - **Before registering or printing:** trademark search on the mark.
 
 ## Design system v1 (Phase 2.1)

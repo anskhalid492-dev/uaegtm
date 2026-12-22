@@ -38,7 +38,7 @@ export function SampleTag({ className }: { className?: string }) {
 export function Framed({ children, className, label }: { children: ReactNode; className?: string; label: string }) {
   return (
     <figure className={cx("grid-frame rounded-[28px] p-4 sm:p-6", className)}>
-      <div className="overflow-hidden rounded-2xl border border-black/10 bg-white shadow-[0_12px_30px_-18px_rgb(27_27_24/0.45)]">{children}</div>
+      <div className="overflow-hidden rounded-2xl border border-black/10 bg-white shadow-[0_12px_30px_-18px_rgb(48_52_45/0.45)]">{children}</div>
       <figcaption className="sr-only">{label}. Sample data with fictional businesses and people.</figcaption>
     </figure>
   );
@@ -66,7 +66,7 @@ export function HeroApp() {
     ["Priya N.", "Head of Leasing", "Creekside Estates", "Al Jaddaf"],
   ];
   return (
-    <div className="overflow-hidden rounded-[22px] border border-black/10 bg-white text-left shadow-[0_30px_60px_-30px_rgb(27_27_24/0.55)]">
+    <div className="overflow-hidden rounded-[22px] border border-black/10 bg-white text-left shadow-[0_30px_60px_-30px_rgb(48_52_45/0.55)]">
       <div className="flex items-center gap-3 border-b border-black/10 bg-cream/70 px-4 py-2.5">
         <span aria-hidden className="flex gap-1.5">{[0, 1, 2].map((i) => <span key={i} className="size-2.5 rounded-full bg-black/15" />)}</span>
         <span className="flex h-7 flex-1 items-center gap-2 rounded-full bg-white px-3 text-[11px] text-cream-muted"><Lock size={11} aria-hidden />app.uaegtm.com/app/people</span>

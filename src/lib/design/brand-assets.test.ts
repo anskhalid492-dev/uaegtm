@@ -4,13 +4,15 @@ import { describe, expect, it } from "vitest";
 
 const root = join(__dirname, "../../..");
 const brand = join(root, "public/brand");
-const BRAND_COLOURS = new Set(["#171717", "#FFFFFF", "#FF0000", "#00843D"]);
+// Approved brand palette (C-102): Olive Forest, Sage, Warm Charcoal, Cream, White.
+const BRAND_COLOURS = new Set(["#244B3B", "#DCE5D5", "#30342D", "#F5EFE3", "#FFFFFF"]);
 
-describe("brand assets (C-37)", () => {
+describe("brand assets (C-102)", () => {
   it("ships the complete set", () => {
     const expected = [
       "symbol.svg", "symbol-on-dark.svg", "symbol-black.svg", "symbol-white.svg",
-      "wordmark.svg", "wordmark-on-dark.svg", "lockup.svg", "lockup-on-dark.svg",
+      "wordmark.svg", "wordmark-on-dark.svg", "lockup.svg", "lockup-on-dark.svg", "lockup-black.svg", "lockup-white.svg",
+      "lockup-stacked.svg", "lockup-stacked-on-dark.svg", "lockup-stacked-black.svg", "lockup-stacked-white.svg",
       "app-icon.svg", "app-icon-dark.svg", "favicon.svg", "favicon-16.svg", "favicon-32.svg",
       "app-icon-192.png", "app-icon-512.png", "apple-touch-icon.png", "social-avatar.png", "social-avatar-dark.png",
       "lockup-email@2x.png", "symbol-48@2x.png", "og-image.png",
@@ -22,19 +24,16 @@ describe("brand assets (C-37)", () => {
   it("SVGs use only brand colours, have a viewBox and contain no scripts, fonts or external links", () => {
     for (const f of readdirSync(brand).filter((x) => x.endsWith(".svg"))) {
       const s = readFileSync(join(brand, f), "utf8");
-      expect(s, f).toMatch(/viewBox="0 0 [\d.]+ [\d.]+"/);
+      expect(s, f).toMatch(/viewBox="-?[\d.]+ -?[\d.]+ [\d.]+ [\d.]+"/);
       expect(s, f).not.toMatch(/<script|<text|font-family|href=|<image/i);
       for (const c of s.match(/#[0-9a-f]{6}\b/gi) ?? []) expect(BRAND_COLOURS.has(c.toUpperCase()), `${f}: ${c}`).toBe(true);
     }
   });
 
-  it("the in-app symbol matches the asset geometry", () => {
-    const asset = readFileSync(join(brand, "symbol.svg"), "utf8");
-    const component = readFileSync(join(root, "src/components/ui/logo.tsx"), "utf8");
-    for (const shape of ['width="13" height="48"', 'x="13" y="35" width="35" height="13"', 'points="35,9 48,0 48,35 35,35"']) {
-      expect(asset).toContain(shape);
-      expect(component).toContain(shape);
-    }
+  it("the in-app symbol matches the asset geometry", async () => {
+    const { ARCH } = await import("@/components/ui/logo-paths");
+    expect(readFileSync(join(brand, "symbol.svg"), "utf8")).toContain(ARCH);
+    expect(readFileSync(join(root, "src/components/ui/logo.tsx"), "utf8")).toContain("d={ARCH}");
   });
 
   it("the app favicon is the brand favicon", () => {

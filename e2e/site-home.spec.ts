@@ -8,7 +8,7 @@ test("homepage: one H1, metadata, accessible, and links only to real places", as
   await page.goto("/");
   await expect(page).toHaveTitle("UAEGTM | UAE Business Intelligence & B2B Data Platform");
   await expect(page.locator("h1")).toHaveCount(1);
-  await expect(page.locator("h1")).toContainText("Find UAE businesses.");
+  await expect(page.locator("h1")).toContainText("The UAE is your market.");
   expect(await page.locator('link[rel="canonical"]').getAttribute("href")).toBe("https://uaegtm.com");
   expect(await page.locator('meta[property="og:title"]').getAttribute("content")).toContain("UAEGTM");
 

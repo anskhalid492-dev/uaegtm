@@ -1,96 +1,147 @@
-"""Generates the UAEGTM SVG brand assets: Hoist Monogram symbol (C-37) + custom lowercase wordmark (C-42).
+"""Generates the UAEGTM brand assets (C-102): the Arch symbol + the founder's custom "uaegtm" wordmark
+(C-42 letter shapes, unchanged), in the approved palette (Olive Forest, Sage, Warm Charcoal, Cream, White).
+"uae" is Warm Charcoal; "gtm" and the cut in the "a" are Olive Forest (Sage on dark backgrounds).
 
 Run: python3 scripts/brand/generate.py
-Then: node scripts/brand/rasterize.mjs   (PNG and ICO files)
+Then: node scripts/brand/rasterize.mjs        (PNG and ICO files)
 
-The wordmark is custom drawn (scripts/brand/wordmark.py), so the files never depend on a font.
+Symbol: a pointed arch (UAE architecture: doorways, arcades, wind-tower courtyards) holding one point,
+the buyer you found. 48-unit grid; the arch fills x 10-38, y 4-44, so it sits on the text baseline.
 """
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from wordmark import GLYPHS, WM_X, WM_Y, WM_W, WM_H, SYM_SIZE, SYM_X, SYM_Y, LOCK_X, LOCK_Y, LOCK_W, LOCK_H  # noqa: E402
+from wordmark import BASELINE, GLYPHS, WM_H, WM_W, WM_X, WM_Y  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "public" / "brand"
 
-INK, WHITE, RED, GREEN = "#171717", "#FFFFFF", "#FF0000", "#00843D"
+FOREST, SAGE, CHARCOAL, CREAM, WHITE = "#244B3B", "#DCE5D5", "#30342D", "#F5EFE3", "#FFFFFF"
 
-# --- symbol: 48-unit grid. Red hoist stem, green base, ink stem with a rising cut. ---
-def symbol_shapes(ink, red=RED, green=GREEN, s=1.0):
-    return (f'<rect x="0" y="0" width="{13*s:g}" height="{48*s:g}" fill="{red}"/>'
-            f'<rect x="{13*s:g}" y="{35*s:g}" width="{35*s:g}" height="{13*s:g}" fill="{green}"/>'
-            f'<polygon points="{35*s:g},{9*s:g} {48*s:g},0 {48*s:g},{35*s:g} {35*s:g},{35*s:g}" fill="{ink}"/>')
+# --- symbol geometry (48 grid) ---
+R = 18.57  # each side of the arch is an arc centred on the springing line (y 22): a two-centred arch
+ARCH = f"M10 44V22A{R} {R} 0 0 1 24 4A{R} {R} 0 0 1 38 22V44Z"
+DOT = (24, 31, 6)
+DOT_PATH = "M18 31a6 6 0 1 0 12 0a6 6 0 1 0 -12 0Z"
+ARCH_TOP, ARCH_BOTTOM, ARCH_LEFT, ARCH_RIGHT = 4, 44, 10, 38
 
-# Pixel-snapped versions for tiny favicons (edges land on whole pixels).
-def symbol_snapped(px, ink):
-    stem = round(px * 13 / 48)
-    base = px - stem if px >= 32 else stem  # keep stem and base equally thick
-    base = stem
-    cut = max(1, round(px * 9 / 48))
-    return (f'<rect x="0" y="0" width="{stem}" height="{px}" fill="{RED}"/>'
-            f'<rect x="{stem}" y="{px-base}" width="{px-stem}" height="{base}" fill="{GREEN}"/>'
-            f'<polygon points="{px-stem},{cut} {px},0 {px},{px-base} {px-stem},{px-base}" fill="{ink}"/>')
 
-def svg(w, h, body, title):
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w:g} {h:g}" width="{w:g}" height="{h:g}" role="img" aria-label="{title}">'
-            f'<title>{title}</title>{body}</svg>\n')
+def word(ink, accent):
+    """The wordmark at x 0 (reference y kept: "t" top 266, baseline 471). accent colours "gtm" and the a's cut."""
+    fill = {"ink": ink, "red": accent, "green": accent}
+    return (f'<g transform="translate({-WM_X} 0)">'
+            + "".join(f'<path fill-rule="evenodd" fill="{fill[role]}" d="{d}"/>' for _, role, d in GLYPHS) + "</g>")
 
-# --- wordmark: custom paths in reference pixels, moved so the box starts at 0,0 ---
-def word_paths(ink, red=RED, green=GREEN, dx=0.0, dy=0.0):
-    colour = {"ink": ink, "red": red, "green": green}
-    paths = "".join(f'<path fill-rule="evenodd" fill="{colour[role]}" d="{d}"/>' for _, role, d in GLYPHS)
-    return f'<g transform="translate({dx:g} {dy:g})">{paths}</g>'
 
-def write(name, text):
-    (OUT / name).write_text(text)
-    print(f"{name:32s} {len(text):6d} bytes")
+def symbol_shapes(arch, dot):
+    """Two colours: the arch and the point. dot=None cuts the point out (one-colour versions)."""
+    if dot is None:
+        return f'<path fill="{arch}" fill-rule="evenodd" d="{ARCH}{DOT_PATH}"/>'
+    return f'<path fill="{arch}" d="{ARCH}"/><circle cx="{DOT[0]}" cy="{DOT[1]}" r="{DOT[2]}" fill="{dot}"/>'
+
+
+def tile(bg, arch, dot, size=48, radius=11, scale=0.7):
+    """App icon / favicon: the symbol centred on a rounded square."""
+    k = size / 48 * scale
+    off = (size - 48 * k) / 2
+    return (f'<rect width="{size:g}" height="{size:g}" rx="{radius * size / 48:g}" fill="{bg}"/>'
+            f'<g transform="translate({off:g} {off:g}) scale({k:g})">{symbol_shapes(arch, dot)}</g>')
+
+
+def svg(w, h, body, title="UAEGTM", x=0, y=0):
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x:g} {y:g} {w:g} {h:g}" width="{w:g}" height="{h:g}" '
+            f'role="img" aria-label="{title}"><title>{title}</title>{body}</svg>\n')
+
+
+def write(name, text, where=OUT):
+    (where / name).write_text(text)
+    print(f"{name:34s} {len(text):6d} bytes")
+
 
 OUT.mkdir(parents=True, exist_ok=True)
+WORD_W, WORD_TOP = WM_W, WM_Y
+DESC = WM_Y + WM_H - BASELINE  # the g's descender below the baseline
 
-# Symbol
-for name, ink, title in [("symbol.svg", INK, "UAEGTM"), ("symbol-on-dark.svg", WHITE, "UAEGTM")]:
-    write(name, svg(48, 48, symbol_shapes(ink), title))
-write("symbol-black.svg", svg(48, 48, symbol_shapes(INK, INK, INK), "UAEGTM"))
-write("symbol-white.svg", svg(48, 48, symbol_shapes(WHITE, WHITE, WHITE), "UAEGTM"))
+# Colour sets (arch, point, "uae", accent): light backgrounds (cream, white), dark forest backgrounds,
+# one-colour charcoal / white.
+SETS = {
+    "": (FOREST, SAGE, CHARCOAL, FOREST),
+    "-on-dark": (SAGE, FOREST, CREAM, SAGE),
+    "-black": (CHARCOAL, None, CHARCOAL, CHARCOAL),
+    "-white": (WHITE, None, WHITE, WHITE),
+}
 
-# Wordmark only: full colour (light, on dark) and one colour (black, white)
-WORDMARKS = [("wordmark.svg", (INK, RED, GREEN)), ("wordmark-on-dark.svg", (WHITE, RED, GREEN)),
-             ("wordmark-black.svg", (INK, INK, INK)), ("wordmark-white.svg", (WHITE, WHITE, WHITE))]
-for name, (ink, red, green) in WORDMARKS:
-    write(name, svg(WM_W, WM_H, word_paths(ink, red, green, -WM_X, -WM_Y), "UAEGTM"))
+# --- symbol only ---
+for suffix, (arch, dot, _, _) in SETS.items():
+    write(f"symbol{suffix}.svg", svg(48, 48, symbol_shapes(arch, dot)))
 
-# Lockup: the unchanged symbol + wordmark, placed as in the approved reference
-LOCKUPS = [("lockup.svg", (INK, RED, GREEN)), ("lockup-on-dark.svg", (WHITE, RED, GREEN)),
-           ("lockup-black.svg", (INK, INK, INK)), ("lockup-white.svg", (WHITE, WHITE, WHITE))]
-k = SYM_SIZE / 48
-for name, (ink, red, green) in LOCKUPS:
-    body = (f'<g transform="translate({SYM_X - LOCK_X:g} {SYM_Y - LOCK_Y:g}) scale({k:.6f})">{symbol_shapes(ink, red, green)}</g>'
-            + word_paths(ink, red, green, -LOCK_X, -LOCK_Y))
-    write(name, svg(LOCK_W, LOCK_H, body, "UAEGTM"))
+# --- wordmark only (reference pixels) ---
+for suffix, (_, _, ink, accent) in SETS.items():
+    write(f"wordmark{suffix}.svg", svg(WORD_W, WM_H, word(ink, accent), y=WORD_TOP))
 
-# App icon: symbol at 62% on a rounded tile (light and dark)
-for name, bg, ink in [("app-icon.svg", WHITE, INK), ("app-icon-dark.svg", INK, WHITE)]:
-    k = 0.62 * 512 / 48
-    off = (512 - 48 * k) / 2
-    body = f'<rect width="512" height="512" rx="112" fill="{bg}"/><g transform="translate({off:g} {off:g}) scale({k:g})">{symbol_shapes(ink)}</g>'
-    write(name, svg(512, 512, body, "UAEGTM"))
+# --- horizontal lockup: arch as tall as the "t" plus a little, sitting on the baseline ---
+H = 215                      # arch height: from the baseline to just above the "t"
+K = H / (ARCH_BOTTOM - ARCH_TOP)
+GAP = round(0.3 * H)
+SYM_W = (ARCH_RIGHT - ARCH_LEFT) * K
+LOCK_TOP = BASELINE - H      # top of the arch
+LOCK_W = round(SYM_W + GAP + WORD_W, 1)
+LOCK_H = H + DESC
+SYM_X, SYM_Y = -ARCH_LEFT * K, LOCK_TOP - ARCH_TOP * K  # where the 48 grid's origin lands
+WORD_X = SYM_W + GAP
 
-# Favicon SVG: follows the browser's light/dark theme
-fav = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">'
-       '<style>.k{fill:#171717}@media (prefers-color-scheme:dark){.k{fill:#FFFFFF}}</style>'
-       f'<rect x="0" y="0" width="13" height="48" fill="{RED}"/><rect x="13" y="35" width="35" height="13" fill="{GREEN}"/>'
-       '<polygon class="k" points="35,9 48,0 48,35 35,35"/></svg>\n')
-write("favicon.svg", fav)
-for px in (16, 32):
-    write(f"favicon-{px}.svg", svg(px, px, symbol_snapped(px, INK), "UAEGTM"))
 
-# The <Logo> component draws the same paths inline (no image request, crisp at any size).
-ts = ["// Generated by scripts/brand/generate.py from scripts/brand/wordmark.py. Don't edit by hand.",
-      f"export const LOCKUP = {{ x: {LOCK_X}, y: {LOCK_Y}, width: {LOCK_W}, height: {LOCK_H}, symbol: {{ x: {SYM_X}, y: {SYM_Y}, size: {SYM_SIZE} }} }} as const;",
-      f"export const WORDMARK_BOX = {{ x: {WM_X}, y: {WM_Y}, width: {WM_W}, height: {WM_H} }} as const;",
-      "export const WORDMARK_GLYPHS: readonly { glyph: string; role: \"ink\" | \"red\" | \"green\"; d: string }[] = ["]
-ts += [f'  {{ glyph: "{g}", role: "{r}", d: "{d}" }},' for g, r, d in GLYPHS]
-ts += ["];", ""]
+def lockup(arch, dot, ink, accent):
+    return (f'<g transform="translate({SYM_X:g} {SYM_Y:g}) scale({K:g})">{symbol_shapes(arch, dot)}</g>'
+            f'<g transform="translate({WORD_X:g} 0)">{word(ink, accent)}</g>')
+
+
+for suffix, cols in SETS.items():
+    write(f"lockup{suffix}.svg", svg(LOCK_W, LOCK_H, lockup(*cols), x=0, y=LOCK_TOP))
+
+# --- stacked lockup: larger arch centred over the wordmark ---
+SH = 300
+SK = SH / (ARCH_BOTTOM - ARCH_TOP)
+S_SYM_W = (ARCH_RIGHT - ARCH_LEFT) * SK
+S_GAP = 64
+S_W = max(WORD_W, S_SYM_W)
+S_H = SH + S_GAP + WM_H
+
+
+def stacked(arch, dot, ink, accent):
+    sx = (S_W - S_SYM_W) / 2 - ARCH_LEFT * SK
+    wx = (S_W - WORD_W) / 2
+    return (f'<g transform="translate({sx:g} {-ARCH_TOP * SK:g}) scale({SK:g})">{symbol_shapes(arch, dot)}</g>'
+            f'<g transform="translate({wx:g} {SH + S_GAP - WORD_TOP:g})">{word(ink, accent)}</g>')
+
+
+for suffix, cols in SETS.items():
+    write(f"lockup-stacked{suffix}.svg", svg(S_W, S_H, stacked(*cols)))
+
+# --- app icons and favicons: the symbol on a rounded Olive Forest tile (works on any background) ---
+write("app-icon.svg", svg(512, 512, tile(FOREST, SAGE, FOREST, 512, 11)))
+write("app-icon-dark.svg", svg(512, 512, tile(CREAM, FOREST, SAGE, 512, 11)))
+fav = svg(48, 48, tile(FOREST, SAGE, FOREST, 48, 11, 0.76))
+for name in ("favicon.svg", "favicon-32.svg"):
+    write(name, fav)
+write("favicon-16.svg", svg(16, 16, tile(FOREST, SAGE, FOREST, 16, 11, 0.8)))
+write("icon.svg", fav, ROOT / "src" / "app")
+
+# --- the <Logo> component draws the same paths inline ---
+ts = [
+    "// Generated by scripts/brand/generate.py (C-102). Don't edit by hand.",
+    f'export const ARCH = "{ARCH}";',
+    f'export const DOT_PATH = "{DOT_PATH}";',
+    f"export const DOT = {{ cx: {DOT[0]}, cy: {DOT[1]}, r: {DOT[2]} }} as const;",
+    f"export const SYMBOL_BOX = {{ x: {ARCH_LEFT}, y: {ARCH_TOP}, width: {ARCH_RIGHT - ARCH_LEFT}, height: {ARCH_BOTTOM - ARCH_TOP} }} as const;",
+    f"export const LOCKUP = {{ x: 0, y: {LOCK_TOP}, width: {LOCK_W}, height: {LOCK_H}, archHeight: {H}, descender: {DESC}, "
+    f"symbol: {{ x: {SYM_X:g}, y: {SYM_Y:g}, scale: {K:g} }}, wordX: {WORD_X:g} }} as const;",
+    "export const WORDMARK_GLYPHS: readonly { glyph: string; role: \"ink\" | \"accent\"; d: string }[] = [",
+    *[f'  {{ glyph: "{g}", role: "{"ink" if r == "ink" else "accent"}", d: "{d}" }},' for g, r, d in GLYPHS],
+    "];",
+    f"export const WORDMARK_SHIFT = {-WM_X};",
+    "",
+]
 (ROOT / "src/components/ui/logo-paths.ts").write_text("\n".join(ts))
 print("src/components/ui/logo-paths.ts")
