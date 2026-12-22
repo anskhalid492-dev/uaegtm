@@ -1,0 +1,58 @@
+import { copyFor } from "../src/lib/marketing/inventory";
+import { PRODUCTS } from "../src/lib/marketing/products";
+import { LIVE_PATHS } from "../src/lib/marketing/site-map";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+import { WCAG } from "./helpers";
+
+// Core product landing pages (C-105): metadata from the inventory, one H1, structured data, labelled samples,
+// accessible, every link real, and no sideways scrolling on a phone.
+for (const c of PRODUCTS) {
+  const copy = copyFor(c.key);
+
+  test(`${copy.path}: metadata, one H1, structured data, demo label, accessible, real links`, async ({ page }) => {
+    const res = await page.goto(copy.path);
+    expect(res?.status()).toBe(200);
+    await expect(page).toHaveTitle(copy.seoTitle);
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", copy.meta);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `https://uaegtm.com${copy.path}`);
+    await expect(page.locator("h1")).toHaveCount(1);
+    await expect(page.locator("h1")).toHaveText(copy.h1);
+    await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(c.crumb);
+    const ld = await page.locator('script[type="application/ld+json"]').allTextContents();
+    expect(ld.map((j) => JSON.parse(j)["@type"]).sort()).toEqual(["BreadcrumbList", "FAQPage"]);
+    await expect(page.getByText("Demonstration data").first()).toBeVisible();
+    await expect(page.getByRole("link", { name: /Explore the data/ }).first()).toHaveAttribute("href", "/sign-up");
+
+    const axe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+    expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+
+    // Every link: a section of this page, a homepage section, a live site page, contact, sign-in/up or an app route.
+    const hrefs = [...new Set(await page.locator("a[href]").evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? "")))];
+    for (const h of hrefs) {
+      if (h.startsWith("#")) expect(await page.locator(`[id="${h.slice(1)}"]`).count(), h).toBe(1);
+      else if (h.startsWith("/#")) expect(["how", "teams", "faq", "pricing", "emirates"], h).toContain(h.slice(2));
+      else if (LIVE_PATHS.includes(h)) expect((await page.request.get(h)).status(), h).toBe(200);
+      else expect(h, h).toMatch(/^(mailto:[^@]+@[^@]+$|\/sign-(in|up)$|\/app(\/[a-z-]+)?(\?.*)?$)/);
+    }
+    if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: `test-results/product-${c.key}.png`, fullPage: true });
+  });
+}
+
+test("product pages on a phone: no sideways scrolling, menu reaches every product page", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const c of PRODUCTS) {
+    await page.goto(copyFor(c.key).path);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), c.key).toBeLessThanOrEqual(0);
+  }
+  if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/product-people-mobile.png", fullPage: true });
+  await page.getByRole("button", { name: "Open menu" }).click();
+  const drawer = page.getByRole("dialog", { name: "Menu" });
+  await drawer.getByText("Platform", { exact: true }).click();
+  for (const c of PRODUCTS) await expect(drawer.getByRole("link", { name: c.crumb, exact: true })).toHaveAttribute("href", copyFor(c.key).path);
+});
+
+test("sitemap lists the live product pages", async ({ page }) => {
+  const xml = await (await page.request.get("/sitemap.xml")).text();
+  for (const c of PRODUCTS) expect(xml).toContain(`https://uaegtm.com${copyFor(c.key).path}`);
+});

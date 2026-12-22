@@ -51,7 +51,16 @@ export const INVENTORY: readonly PageCopy[] = [
 
   // ---------------------------------------------------------------- Product
   {
-    key: "companies", group: "Product", path: "/companies", status: "planned", keyword: "UAE companies database",
+    key: "b2b", group: "Product", path: "/uae-b2b-database", status: "live", keyword: "UAE B2B database",
+    h1: "Boardrooms and shop-fronts. One search.",
+    tagline: "The UAE B2B database that covers the head office and the high street.",
+    body: "Most databases stop at registered companies. UAEGTM puts companies, the decision-makers who run them and the local businesses on every street into one search, so a single list can cover a whole market.",
+    cta: "Explore the data",
+    seoTitle: "UAE B2B Database: Companies, People & Local Firms | UAEGTM",
+    meta: "One UAE B2B database for companies, decision-makers and local businesses. Filter by emirate, industry and role, preview free, pay only for what you use.",
+  },
+  {
+    key: "companies", group: "Product", path: "/uae-company-database", status: "live", keyword: "UAE companies database",
     h1: "Your territory, company by company.",
     tagline: "Slice the UAE by emirate, industry and size until the list looks like your best customer.",
     body: "Stop scrolling directories that treat Dubai and Fujairah as the same market. Filter UAE companies by emirate, industry, headcount and the channels they have on file, then save the ones worth a call to a shared list.",
@@ -60,7 +69,7 @@ export const INVENTORY: readonly PageCopy[] = [
     meta: "A UAE companies database you can actually filter: emirate, industry, size and channels on file. Build a territory list in minutes, free to search.",
   },
   {
-    key: "local", group: "Product", path: "/local-businesses", status: "planned", keyword: "UAE local business list",
+    key: "local", group: "Product", path: "/uae-local-business-database", status: "live", keyword: "UAE local business list",
     h1: "The shop-front economy, searchable.",
     tagline: "Clinics, salons, cafés, garages and gyms, by category and neighbourhood.",
     body: "Local businesses rarely show up in corporate databases, yet they buy software, marketing and supplies every month. Search them by category, emirate and area, and see which have a phone, website or WhatsApp on file before you spend anything.",
@@ -69,7 +78,7 @@ export const INVENTORY: readonly PageCopy[] = [
     meta: "Restaurants in Al Barsha, clinics in Sharjah, salons in Ajman: search UAE local businesses by category and area and see their channels on file.",
   },
   {
-    key: "people", group: "Product", path: "/decision-makers", status: "planned", keyword: "UAE decision makers contacts",
+    key: "people", group: "Product", path: "/uae-decision-maker-database", status: "live", keyword: "UAE decision makers contacts",
     h1: "Found the company? Now meet the person who decides.",
     tagline: "Job titles, seniority and function, matched exactly to the words you type.",
     body: "The receptionist can't approve your proposal. Search UAE professionals by title, seniority, function, industry and the technologies their employer runs. Preview who they are for free, and reveal an email or phone only when you're ready to reach out.",

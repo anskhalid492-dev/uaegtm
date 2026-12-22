@@ -28,9 +28,19 @@ Voice: a sharp UAE go-to-market operator. Sales-floor language, real prospecting
 
 ## Product pages
 
+### Boardrooms and shop-fronts. One search.
+
+`/uae-b2b-database` · live · search intent: *UAE B2B database*
+
+- **Tagline:** The UAE B2B database that covers the head office and the high street.
+- **Supporting copy:** Most databases stop at registered companies. UAEGTM puts companies, the decision-makers who run them and the local businesses on every street into one search, so a single list can cover a whole market.
+- **CTA:** Explore the data
+- **SEO title** (58): UAE B2B Database: Companies, People & Local Firms | UAEGTM
+- **Meta description** (152): One UAE B2B database for companies, decision-makers and local businesses. Filter by emirate, industry and role, preview free, pay only for what you use.
+
 ### Your territory, company by company.
 
-`/companies` · planned · search intent: *UAE companies database*
+`/uae-company-database` · live · search intent: *UAE companies database*
 
 - **Tagline:** Slice the UAE by emirate, industry and size until the list looks like your best customer.
 - **Supporting copy:** Stop scrolling directories that treat Dubai and Fujairah as the same market. Filter UAE companies by emirate, industry, headcount and the channels they have on file, then save the ones worth a call to a shared list.
@@ -40,7 +50,7 @@ Voice: a sharp UAE go-to-market operator. Sales-floor language, real prospecting
 
 ### The shop-front economy, searchable.
 
-`/local-businesses` · planned · search intent: *UAE local business list*
+`/uae-local-business-database` · live · search intent: *UAE local business list*
 
 - **Tagline:** Clinics, salons, cafés, garages and gyms, by category and neighbourhood.
 - **Supporting copy:** Local businesses rarely show up in corporate databases, yet they buy software, marketing and supplies every month. Search them by category, emirate and area, and see which have a phone, website or WhatsApp on file before you spend anything.
@@ -50,7 +60,7 @@ Voice: a sharp UAE go-to-market operator. Sales-floor language, real prospecting
 
 ### Found the company? Now meet the person who decides.
 
-`/decision-makers` · planned · search intent: *UAE decision makers contacts*
+`/uae-decision-maker-database` · live · search intent: *UAE decision makers contacts*
 
 - **Tagline:** Job titles, seniority and function, matched exactly to the words you type.
 - **Supporting copy:** The receptionist can't approve your proposal. Search UAE professionals by title, seniority, function, industry and the technologies their employer runs. Preview who they are for free, and reveal an email or phone only when you're ready to reach out.

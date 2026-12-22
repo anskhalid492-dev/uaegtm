@@ -4,52 +4,18 @@
 
 /* eslint-disable @next/next/no-img-element -- small pre-sized brand image in public/home (C-72); next/image needs a paid image service on Workers (C-50) */
 import { ArrowRight, Check, Globe, MapPin, Store } from "lucide-react";
-import type { ReactNode } from "react";
-import { outfit, plexArabic } from "@/app/fonts";
-import { cx, Logo } from "@/components/ui";
+import { cx } from "@/components/ui";
 import { copyFor } from "@/lib/marketing/inventory";
-import { AUDIENCES, EMIRATES, faqs, INDUSTRIES, PACKS, ROLES, STARTERS, TIMELINE } from "@/lib/marketing/home";
+import { AUDIENCES, EMIRATES, faqs, PACKS, STARTERS, TIMELINE } from "@/lib/marketing/home";
 import { HeroRoute } from "./hero-route";
 import { FilterCard, Framed, ListCard, PreviewCard, RevealCard, SampleTag, SearchCard } from "./mocks";
-import { SiteHeader, type NavGroup } from "./site-header";
+import { Eyebrow, H2, Mark, Underlink, WRAP } from "./kit";
+import { SiteShell } from "./site-shell";
 import { TargetPicker } from "./target-picker";
 import { TimelineTrack } from "./timeline-track";
 
-const WRAP = "mx-auto w-full max-w-[1200px] px-5 md:px-8";
-const H2 = "display text-[38px] text-black md:text-[54px]";
 const aed = (n: number) => `AED ${n.toLocaleString("en-US")}`;
 const num = (n: number) => n.toLocaleString("en-US");
-
-/** Highlight (C-102): a hand-cut Olive Forest box with slightly wavy edges and cream text. Each wrapped line gets its own box. */
-const MARK_SHAPE = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 40" preserveAspectRatio="none"><path fill="#244B3B" d="M2.5 4.5C18 1.5 35 3 52 1.8S83 .6 97.6 2.4C99.4 14 98.4 26 99 37.6 82 39.4 66 37.8 49 38.8S15 39.6 1.2 38.2C.4 27 1.6 15 2.5 4.5Z"/></svg>')}")`;
-function Mark({ children }: { children: ReactNode }) {
-  return (
-    <span
-      className="mx-[0.04em] px-[0.16em] pb-[0.04em] text-cream"
-      style={{ backgroundImage: MARK_SHAPE, backgroundSize: "100% 100%", backgroundRepeat: "no-repeat", boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone" }}
-    >
-      {children}
-    </span>
-  );
-}
-
-function Eyebrow({ children, dark, className }: { children: ReactNode; dark?: boolean; className?: string }) {
-  return (
-    <p className={cx("inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em]", dark ? "text-cream" : "text-cream-muted", className)}>
-      <span aria-hidden className={cx("size-2 rounded-full", dark ? "bg-sage" : "bg-olive")} />
-      {children}
-    </p>
-  );
-}
-
-function Underlink({ href, children, dark }: { href: string; children: ReactNode; dark?: boolean }) {
-  return (
-    <a href={href} className={cx("group inline-flex items-center gap-1.5 border-b-2 pb-0.5 text-sm font-semibold", dark ? "border-sage text-cream" : "border-olive text-black")}>
-      {children}
-      <ArrowRight size={15} aria-hidden className="transition-transform group-hover:translate-x-0.5" />
-    </a>
-  );
-}
 
 export function HomePage({ app, contactEmail }: { app: string; contactEmail: string }) {
   const signIn = `${app}/sign-in`;
@@ -58,28 +24,10 @@ export function HomePage({ app, contactEmail }: { app: string; contactEmail: str
   const href = (path: string, q: Record<string, string> = {}) => `${app}${path}${Object.keys(q).length ? `?${new URLSearchParams(q)}` : ""}`;
   const mail = `mailto:${contactEmail}`;
 
-  const groups: NavGroup[] = [
-    {
-      label: "Products",
-      links: [
-        { label: "Companies", href: href("/app/companies"), hint: "Industry, size, emirate and channels on file" },
-        { label: "Local businesses", href: href("/app/search"), hint: "By category, emirate and area" },
-        { label: "Decision-makers", href: href("/app/people"), hint: "By job title, seniority and function" },
-        { label: "Opportunity Finder", href: href("/app/opportunities"), hint: "Businesses missing a website or channel" },
-      ],
-      all: { label: "How it works", href: "#how" },
-    },
-    { label: "Industries", links: INDUSTRIES.slice(0, 8).map((i) => ({ label: i.name, href: href("/app/companies", { q: i.query }) })), all: { label: "Pick industry and emirate", href: "#emirates" } },
-    { label: "Professionals", links: ROLES.map((r) => ({ label: r.name, href: href("/app/people", { title: r.titles.join(",") }) })), all: { label: "All decision-makers", href: href("/app/people", { seniority: "owner,founder,c_suite,director" }) } },
-    { label: "Resources", links: [{ label: "How it works", href: "#how", hint: "Five steps, from search to list" }, { label: "Use cases", href: "#teams", hint: "Who UAEGTM is built for" }, { label: "FAQ", href: "#faq", hint: "Data, credits and previews" }, { label: "Contact", href: mail, hint: contactEmail }] },
-  ];
   const cards = [<SearchCard key="1" />, <FilterCard key="2" />, <PreviewCard key="3" />, <RevealCard key="4" />, <ListCard key="5" />];
 
   return (
-    <div className={cx(outfit.variable, plexArabic.variable, "site flex flex-1 flex-col bg-cream text-black")}>
-      <a href="#main" className="sr-only z-50 rounded bg-white px-3 py-2 text-sm focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Skip to content</a>
-      <SiteHeader groups={groups} extra={[{ label: "Pricing", href: "#pricing" }]} signIn={signIn} cta={{ label: "Get started", href: signUp }} />
-      <main id="main" className="flex-1">
+    <SiteShell app={app} contactEmail={contactEmail} home>
         {/* Hero */}
         <section id="top" className="relative overflow-hidden">
           <div className={cx(WRAP, "relative pt-12 text-center md:pt-16")}>
@@ -340,28 +288,7 @@ export function HomePage({ app, contactEmail }: { app: string; contactEmail: str
             </div>
           </div>
         </section>
-      </main>
-
-      <footer className="border-t border-white/10 bg-black text-cream">
-        <div className={cx(WRAP, "grid gap-10 py-16 sm:grid-cols-3 lg:grid-cols-[minmax(0,3fr)_repeat(5,minmax(0,1.6fr))]")}>
-          <div className="sm:col-span-3 lg:col-span-1">
-            <Logo size={20} tone="dark" />
-            <p className="mt-4 max-w-[18rem] text-sm leading-6 text-cream/70">UAE business intelligence: companies, local businesses and decision-makers across the seven emirates.</p>
-          </div>
-          <FooterCol title="Product" links={[["Companies", href("/app/companies")], ["Local businesses", href("/app/search")], ["Decision-makers", href("/app/people")], ["Opportunity Finder", href("/app/opportunities")], ["Pricing", "#pricing"]]} />
-          <FooterCol title="Industries" links={INDUSTRIES.slice(0, 5).map((i): [string, string] => [i.name, href("/app/companies", { q: i.query })])} />
-          <FooterCol title="Locations" links={EMIRATES.slice(0, 5).map((e): [string, string] => [e.name, href("/app/companies", { emirate: e.code })])} />
-          <FooterCol title="Resources" links={[["How it works", "#how"], ["Use cases", "#teams"], ["FAQ", "#faq"]]} />
-          <FooterCol title="Company" links={[["Contact", mail], ["Log in", signIn], ["Privacy requests", mail]]} />
-        </div>
-        <div className="border-t border-white/10">
-          <div className={cx(WRAP, "flex flex-col gap-2 py-6 text-xs text-cream/70 sm:flex-row sm:items-center sm:justify-between")}>
-            <p>© {new Date().getUTCFullYear()} UAEGTM. All rights reserved.</p>
-            <p>Privacy and data removal requests: <a href={mail} className="text-cream underline underline-offset-4">{contactEmail}</a></p>
-          </div>
-        </div>
-      </footer>
-    </div>
+    </SiteShell>
   );
 }
 
@@ -466,18 +393,5 @@ function HabibiCard({ signIn }: { signIn: string }) {
         <ArrowRight size={15} aria-hidden />
       </a>
     </aside>
-  );
-}
-
-function FooterCol({ title, links }: { title: string; links: [string, string][] }) {
-  return (
-    <nav aria-label={title}>
-      <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-cream/70">{title}</h2>
-      <ul className="mt-4 space-y-2.5">
-        {links.map(([l, h]) => (
-          <li key={l}><a href={h} className="text-sm text-cream hover:text-sage">{l}</a></li>
-        ))}
-      </ul>
-    </nav>
   );
 }

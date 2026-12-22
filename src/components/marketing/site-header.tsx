@@ -8,7 +8,7 @@ export type NavLink = { label: string; href: string; hint?: string };
 export type NavGroup = { label: string; links: NavLink[]; all?: NavLink };
 
 /** Sticky header of the public site: compact menus on desktop, a drawer on small screens. */
-export function SiteHeader({ groups, extra, signIn, cta }: { groups: NavGroup[]; extra: NavLink[]; signIn: string; cta: NavLink }) {
+export function SiteHeader({ groups, extra, signIn, cta, homeHref = "#top" }: { groups: NavGroup[]; extra: NavLink[]; signIn: string; cta: NavLink; homeHref?: string }) {
   const [open, setOpen] = useState<string | null>(null);
   const [drawer, setDrawer] = useState(false);
   const bar = useRef<HTMLDivElement>(null);
@@ -35,7 +35,7 @@ export function SiteHeader({ groups, extra, signIn, cta }: { groups: NavGroup[];
   return (
     <header className="sticky top-0 z-40 bg-cream/90 backdrop-blur-md">
       <div ref={bar} className="mx-auto flex h-[72px] max-w-[1240px] items-center gap-6 px-5 md:px-8">
-        <a href="#top" aria-label="UAEGTM home" className="shrink-0">
+        <a href={homeHref} aria-label="UAEGTM home" className="shrink-0">
           <Logo size={20} />
         </a>
         <nav aria-label="Main" className="mx-auto hidden items-center gap-0.5 rounded-full border border-black/10 bg-white px-2 py-1 shadow-[0_4px_14px_-8px_rgb(48_52_45/0.25)] lg:flex">

@@ -1,4 +1,5 @@
 import { copyFor } from "../src/lib/marketing/inventory";
+import { LIVE_PATHS } from "../src/lib/marketing/site-map";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { WCAG } from "./helpers";
@@ -28,6 +29,7 @@ test("homepage: one H1, metadata, accessible, and links only to real places", as
   const hrefs = await page.locator("a[href]").evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? ""));
   for (const h of hrefs) {
     if (h.startsWith("#")) expect(await page.locator(`[id="${h.slice(1)}"]`).count(), h).toBe(1);
+    else if (LIVE_PATHS.includes(h)) expect((await page.request.get(h)).status(), h).toBe(200);
     else expect(h, h).toMatch(/^(mailto:[^@]+@[^@]+$|\/sign-(in|up)$|\/app(\/[a-z-]+)?(\?.*)?$)/);
   }
 
