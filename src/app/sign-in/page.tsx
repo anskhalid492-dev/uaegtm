@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ListChecks, LockOpen, MapPinned } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Notice } from "@/components/ui";
@@ -31,12 +32,16 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
     <AuthShell
       copy={copy}
       home={siteHome(env)}
-      points={["Your saved lists, right where you left them", "Contacts your workspace unlocked stay unlocked", "Every emirate in one search"]}
-      switcher={<>New to UAEGTM? <Link href={next === "/app" ? "/sign-up" : `/sign-up?next=${encodeURIComponent(next)}`} className="font-semibold text-olive underline underline-offset-4">Create an account</Link></>}
+      heading="Log in"
+      intro={copy.body}
+      benefits={[
+        { icon: ListChecks, text: "Your saved lists, right where you left them." },
+        { icon: LockOpen, text: "Contacts your workspace unlocked stay unlocked." },
+        { icon: MapPinned, text: "Every emirate in one search." },
+      ]}
+      switcher={<>New to UAEGTM? <Link href={next === "/app" ? "/sign-up" : `/sign-up?next=${encodeURIComponent(next)}`} className="font-semibold text-olive underline decoration-olive/40 underline-offset-4 hover:decoration-olive">Create an account</Link></>}
     >
-      <h2 className="display text-[28px]">Log in</h2>
-      <p className="mt-2 text-[15px] leading-6 text-cream-muted">{copy.body}</p>
-      <div className="mt-6">
+      <div>
         {controls.maintenance ? (
           <Notice tone="warn" title="Down for maintenance">UAEGTM is being updated. Please try again shortly.</Notice>
         ) : !cfg.ok || !controls.customerSignIn ? (

@@ -30,7 +30,7 @@ test("sign up (C-103): accessible, linked from log in, and its email link create
   if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/sign-up.png" });
   await expect(page.getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/sign-in");
   await page.getByLabel("Work email").fill("new.signup@example.com");
-  await page.getByRole("button", { name: "Create my account" }).click();
+  await page.getByRole("button", { name: "Create account", exact: true }).click();
   await expect(page.getByText("We sent your sign-up link to")).toBeVisible();
   await page.goto(outboxLink("new.signup@example.com"));
   await expect(page).toHaveURL(/\/onboarding$/);
@@ -153,7 +153,7 @@ test("launch controls: closing sign-in is enforced on the server, including dire
   // Sign up follows the same switches: closed means no form, just the notice.
   await cpage.goto("/sign-up");
   await expect(cpage.getByText("Sign-ups open soon")).toBeVisible();
-  await expect(cpage.getByRole("button", { name: "Create my account" })).toHaveCount(0);
+  await expect(cpage.getByRole("button", { name: "Create account", exact: true })).toHaveCount(0);
   await cpage.goto("/sign-in");
   await customer.close();
 

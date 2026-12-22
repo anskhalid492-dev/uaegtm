@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Contact, ScanSearch, Wallet } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Notice } from "@/components/ui";
@@ -35,12 +36,16 @@ export default async function SignUpPage({ searchParams }: { searchParams: Promi
     <AuthShell
       copy={copy}
       home={siteHome(env)}
-      points={["Search and preview every emirate for free", "Credits only for the contacts you keep", "No card, no subscription, no seat fees"]}
-      switcher={<>Already have an account? <Link href={logIn} className="font-semibold text-olive underline underline-offset-4">Log in</Link></>}
+      heading="Create your account"
+      intro={copy.body}
+      benefits={[
+        { icon: ScanSearch, text: "Search and preview before spending credits." },
+        { icon: Contact, text: "Reveal only the contacts you actually need." },
+        { icon: Wallet, text: "No card details. No monthly subscriptions." },
+      ]}
+      switcher={<>Already have an account? <Link href={logIn} className="font-semibold text-olive underline decoration-olive/40 underline-offset-4 hover:decoration-olive">Log in</Link></>}
     >
-      <h2 className="display text-[28px]">Create your account</h2>
-      <p className="mt-2 text-[15px] leading-6 text-cream-muted">{copy.body}</p>
-      <div className="mt-6">
+      <div>
         {controls.maintenance ? (
           <Notice tone="warn" title="Down for maintenance">UAEGTM is being updated. Please try again shortly.</Notice>
         ) : !cfg.ok || !controls.customerSignIn || controls.registration === "closed" ? (

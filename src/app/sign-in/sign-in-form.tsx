@@ -107,15 +107,15 @@ export function SignInForm({
   }
 
   return (
-    <form ref={form} onSubmit={sendLink} noValidate className="space-y-4">
+    <form ref={form} onSubmit={sendLink} noValidate className="space-y-5">
       <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer />
       {error && <Notice tone="error" title={error} />}
       {magicLinkEnabled && (
         <>
           <Field label="Work email" error={fieldError}>
-            <Input type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.ae" />
+            <Input type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.ae" className="h-12 rounded-lg px-4 text-[15px]" />
           </Field>
-          <Button type="submit" busy={busy === "email"} disabled={busy !== null} className="w-full">
+          <Button type="submit" busy={busy === "email"} disabled={busy !== null} className="h-12 w-full rounded-lg text-[15px] font-semibold shadow-[inset_0_-2px_0_rgb(0_0_0/0.15)]">
             {cta ?? "Email me a sign-in link"}
           </Button>
         </>
@@ -129,7 +129,7 @@ export function SignInForm({
               <span className="h-px flex-1 bg-line" />
             </div>
           )}
-          <Button variant="secondary" onClick={google} busy={busy === "google"} disabled={busy !== null} className="w-full">
+          <Button variant="secondary" onClick={google} busy={busy === "google"} disabled={busy !== null} className="h-12 w-full rounded-lg text-[15px] font-semibold">
             <svg aria-hidden width="16" height="16" viewBox="0 0 48 48">
               <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z" />
               <path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.7 6C44 38 46.5 31.8 46.5 24.5z" />

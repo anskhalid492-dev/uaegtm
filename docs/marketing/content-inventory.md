@@ -254,12 +254,12 @@ Voice: a sharp UAE go-to-market operator. Sales-floor language, real prospecting
 - **SEO title** (15): Log in | UAEGTM
 - **Meta description** (122): Log in to UAEGTM with a one-time email link or Google and get back to your UAE companies, people and saved prospect lists.
 
-### One email, and the UAE is open for business.
+### One email. And you’re closer to the UAE market.
 
 `/sign-up` · live · search intent: *UAEGTM sign up*
 
-- **Tagline:** Create your account with a one-time link. Search and preview for free from the first minute.
-- **Supporting copy:** No card, no subscription. Credits only come into it when you reveal a contact or export a list.
-- **CTA:** Create my account
+- **Tagline:** Create your UAEGTM account and start exploring businesses, companies and decision-makers across the Emirates.
+- **Supporting copy:** Start exploring the UAE business landscape.
+- **CTA:** Create account
 - **SEO title** (28): Create Your Account | UAEGTM
 - **Meta description** (144): Create a free UAEGTM account with one email. Search UAE companies, local businesses and decision-makers, and pay only for the contacts you keep.
