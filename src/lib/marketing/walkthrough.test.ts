@@ -10,18 +10,16 @@ describe("How UAEGTM works (C-110)", () => {
     for (const s of WALKTHROUGH) expect(s.title, s.n).toContain(s.mark);
   });
 
-  it("explains each step in 60 to 100 words, with an example and three or four details", () => {
+  it("keeps each step short: one line of at most 22 words and three short details (C-112)", () => {
     for (const s of WALKTHROUGH) {
-      expect(words(s.body), s.n).toBeGreaterThanOrEqual(60);
-      expect(words(s.body), s.n).toBeLessThanOrEqual(100);
-      expect(s.example.length, s.n).toBeGreaterThan(40);
-      expect(s.details.length, s.n).toBeGreaterThanOrEqual(3);
-      expect(s.details.length, s.n).toBeLessThanOrEqual(4);
+      expect(words(s.body), s.n).toBeLessThanOrEqual(22);
+      expect(s.details, s.n).toHaveLength(3);
+      for (const d of s.details) expect(words(d), d).toBeLessThanOrEqual(4);
     }
   });
 
   it("names no prices or invented numbers, and no banned phrases", () => {
-    const all = WALKTHROUGH.flatMap((s) => [s.title, s.body, s.example, ...s.details]).join(" ");
+    const all = WALKTHROUGH.flatMap((s) => [s.title, s.body, ...s.details]).join(" ");
     expect(all).not.toMatch(/AED|\d+\s*credits?\b|\d+%|discover|unlock(?!ed)|empower|supercharge|transform|ready-made/i);
   });
 
