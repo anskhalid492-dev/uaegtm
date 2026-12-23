@@ -14,8 +14,6 @@ export type FunnelContent = {
   key: string;
   /** Headline phrase to paint (must be in the inventory H1). */
   mark: string;
-  /** Who the page is for, shown above the hero headline (none on the B2B page). */
-  label?: string;
   /** The hero's second button (to the sample section), worded for the page. */
   sampleCta: string;
   get: { title: string; mark: string; intro: string; groups: { name: string; fields: [string, Availability][] }[] };
@@ -89,7 +87,6 @@ export const FUNNELS: FunnelContent[] = [
   },
   {
     key: "companies",
-    label: "For account research and ABM teams",
     sampleCta: "See sample companies",
     mark: "company by company.",
     get: {
@@ -150,7 +147,6 @@ export const FUNNELS: FunnelContent[] = [
   },
   {
     key: "local",
-    label: "For high-street sellers",
     sampleCta: "See sample businesses",
     mark: "searchable.",
     get: {
@@ -211,7 +207,6 @@ export const FUNNELS: FunnelContent[] = [
   },
   {
     key: "people",
-    label: "For SDRs, AEs and recruiters",
     sampleCta: "See sample people",
     mark: "the person who decides.",
     get: {

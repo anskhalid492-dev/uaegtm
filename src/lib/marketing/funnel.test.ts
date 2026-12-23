@@ -3,7 +3,6 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FUNNELS } from "./funnel";
 import * as SHOTS from "./app-shots";
-import * as HERO from "./hero-previews";
 import { copyFor } from "./inventory";
 
 const text = (v: unknown): string[] => (typeof v === "string" ? [v] : Array.isArray(v) ? v.flatMap(text) : v && typeof v === "object" ? Object.values(v).flatMap(text) : []);
@@ -35,12 +34,11 @@ describe("full-funnel pages (C-106)", () => {
     });
   }
 
-  it("hero previews (C-108) carry no contact values and only reserved example domains", () => {
-    const all = [...text(HERO), ...text(SHOTS)].join("\n");
+  it("app screenshots (C-111) carry no contact values and only reserved example domains", () => {
+    const all = text(SHOTS).join("\n");
     expect(all).not.toMatch(/@/);
     expect(all).not.toMatch(/\+971|\b05\d[\s-]?\d{3}/);
     for (const d of all.match(/\b[a-z0-9-]+\.[a-z]{2,}\b/gi) ?? []) expect(d, d).toMatch(/\.example$/);
-    for (const f of FUNNELS) expect((f.label ?? "").length).toBeLessThanOrEqual(44);
     expect(new Set(FUNNELS.map((f) => f.sampleCta)).size).toBe(FUNNELS.length);
   });
 

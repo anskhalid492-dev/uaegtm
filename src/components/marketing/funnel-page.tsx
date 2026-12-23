@@ -10,7 +10,7 @@ import { copyFor } from "@/lib/marketing/inventory";
 import type { ProductContent } from "@/lib/marketing/products";
 import { INDUSTRY_MENU, INDUSTRY_PAGES, LOCATION_PAGES } from "@/lib/marketing/site-map";
 import { FunnelDemo } from "./funnel-demo";
-import { ProductHero } from "./hero-previews";
+import { ProductHero } from "./product-hero";
 import { breadcrumbLd, Eyebrow, FaqList, faqLd, H2, JsonLd, Mark, Painted, Underlink, WRAP } from "./kit";
 import { SiteShell } from "./site-shell";
 
@@ -100,7 +100,7 @@ export function FunnelPage({ funnel: f, product: p, app, contactEmail }: { funne
       <JsonLd data={breadcrumbLd([{ name: "Home", url: `${SITE}/` }, { name: p.crumb, url: `${SITE}${copy.path}` }])} />
       <JsonLd data={faqLd(f.faqs)} />
 
-      {/* 1. Hero (C-108, C-109): one of four compositions, each with its own product screen. */}
+      {/* 1. Hero (C-113): the same layout on every product page, opening on the page's own search screen. */}
       <ProductHero f={f} copy={copy} crumb={p.crumb} signUp={signUp} />
 
       {/* 2. What you get: the fields per record type, as chips (solid on every record, outlined when on file). */}
