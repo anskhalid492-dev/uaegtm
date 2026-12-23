@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FUNNELS, SHARED } from "./funnel";
+import * as HERO from "./hero-previews";
 import { copyFor } from "./inventory";
 
 const text = (v: unknown): string[] => (typeof v === "string" ? [v] : Array.isArray(v) ? v.flatMap(text) : v && typeof v === "object" ? Object.values(v).flatMap(text) : []);
@@ -19,7 +20,7 @@ describe("full-funnel pages (C-106)", () => {
     });
 
     it(`${f.key}: samples carry no contact values`, () => {
-      const all = [...text({ ...f.preview, csvName: "" }), ...text(f.heroWindow), ...text(f.demo)].join("\n");
+      const all = [...text({ ...f.preview, csvName: "" }), ...text(f.demo)].join("\n");
       expect(all).not.toMatch(/@/);
       expect(all).not.toMatch(/\+971|\b05\d[\s-]?\d{3}/);
       for (const d of all.match(/\b[a-z0-9-]+\.[a-z]{2,}\b/gi) ?? []) expect(d, d).toMatch(/\.example$/);
@@ -32,6 +33,14 @@ describe("full-funnel pages (C-106)", () => {
       expect(qs.some((q) => /export/i.test(q))).toBe(true);
     });
   }
+
+  it("hero previews (C-108) carry no contact values and only reserved example domains", () => {
+    const all = text(HERO).join("\n");
+    expect(all).not.toMatch(/@/);
+    expect(all).not.toMatch(/\+971|\b05\d[\s-]?\d{3}/);
+    for (const d of all.match(/\b[a-z0-9-]+\.[a-z]{2,}\b/gi) ?? []) expect(d, d).toMatch(/\.example$/);
+    for (const f of FUNNELS) expect(f.label.length).toBeLessThanOrEqual(24);
+  });
 
   it("shared facts avoid banned words", () => {
     for (const t of text(SHARED)) expect(t, t).not.toMatch(BANNED);

@@ -4,26 +4,13 @@
 // these pages only, so the shared Button/Input/Notice components match. UI only: no auth logic lives here.
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { outfit } from "@/app/fonts";
 import { cx, Logo } from "@/components/ui";
+import { APP_PALETTE as PALETTE } from "@/lib/design/approved-palette";
 import type { PageCopy } from "@/lib/marketing/inventory";
 
-const PALETTE = {
-  "--color-brand-green": "#244B3B",
-  "--color-brand-green-hover": "#1A3A2D",
-  "--color-brand-green-tint": "#DCE5D5",
-  "--color-forest": "#244B3B",
-  "--color-forest-hover": "#1A3A2D",
-  "--color-mint": "#EBF0E6",
-  "--color-mint-line": "#DCE5D5",
-  "--color-ink": "#30342D",
-  "--color-muted": "#596055",
-  "--color-subtle": "#7D8278",
-  "--color-surface": "#F5EFE3",
-  "--color-line": "#E2DCCF",
-  "--color-line-strong": "#CFC8B8",
-} as CSSProperties;
+
 
 const HEAD = "font-[family-name:var(--font-outfit)] font-semibold tracking-[-0.025em]";
 

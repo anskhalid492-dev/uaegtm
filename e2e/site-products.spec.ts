@@ -80,10 +80,15 @@ for (const f of FUNNELS) {
     expect(csv).not.toMatch(/@/);
     await expect(page.getByRole("link", { name: "Request a Sample" })).toHaveAttribute("href", /^mailto:.+\?subject=Sample%20request/);
     await expect(page.getByText(/purchases open at launch/)).toBeVisible();
+    if (process.env.E2E_SCREENSHOTS) {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.waitForTimeout(2500);
+    }
     if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: `test-results/funnel-${f.key}-desktop.png`, fullPage: true });
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
+    if (process.env.E2E_SCREENSHOTS) await page.waitForTimeout(2500);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     const axe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
     expect(axe.violations.map((v) => v.id)).toEqual([]);

@@ -3,7 +3,7 @@
 // page's filters from products.ts and headline/SEO copy from the content inventory. Every highlight is the
 // Olive Forest box. Pre-launch honesty: buttons go to sign-up (which states whether registration is open),
 // page anchors, real landing pages or an email to the contact address; nothing says checkout is open.
-import { ArrowRight, Check, Download, Lock, Mail, MapPin, Sparkles } from "lucide-react";
+import { ArrowRight, Check, Download, Lock, Mail, MapPin } from "lucide-react";
 import { cx } from "@/components/ui";
 import { type Availability, type FunnelContent, SHARED } from "@/lib/marketing/funnel";
 import { PACKS } from "@/lib/marketing/home";
@@ -11,7 +11,8 @@ import { copyFor } from "@/lib/marketing/inventory";
 import type { ProductContent } from "@/lib/marketing/products";
 import { INDUSTRY_MENU, INDUSTRY_PAGES, LOCATION_PAGES } from "@/lib/marketing/site-map";
 import { FunnelDemo } from "./funnel-demo";
-import { Breadcrumbs, breadcrumbLd, DemoTag, Eyebrow, FaqList, faqLd, H2, JsonLd, Mark, Painted, SampleCell, SearchWindow, Underlink, WRAP } from "./kit";
+import { HERO_PREVIEWS } from "./hero-previews";
+import { Breadcrumbs, breadcrumbLd, DemoTag, Eyebrow, FaqList, faqLd, H2, JsonLd, Mark, Painted, SampleCell, Underlink, WRAP } from "./kit";
 import { SiteShell } from "./site-shell";
 
 const SITE = "https://uaegtm.com";
@@ -44,6 +45,7 @@ export function FunnelPage({ funnel: f, product: p, app, contactEmail }: { funne
   const copy = copyFor(f.key);
   const signUp = `${app}/sign-up`;
   const mail = (subject: string) => `mailto:${contactEmail}?subject=${encodeURIComponent(subject)}`;
+  const Preview = HERO_PREVIEWS[f.key];
   const markets = [...INDUSTRY_MENU.map((k) => INDUSTRY_PAGES.find((x) => x.key === k)!), ...LOCATION_PAGES];
 
   return (
@@ -51,36 +53,20 @@ export function FunnelPage({ funnel: f, product: p, app, contactEmail }: { funne
       <JsonLd data={breadcrumbLd([{ name: "Home", url: `${SITE}/` }, { name: p.crumb, url: `${SITE}${copy.path}` }])} />
       <JsonLd data={faqLd(f.faqs)} />
 
-      {/* 1. Hero */}
+      {/* 1. Hero (C-108): an editorial headline (about 40%) beside the real product screen it describes. */}
       <section className="pb-16 pt-10 md:pb-24 md:pt-14">
-        <div className={cx(WRAP, "grid gap-12 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:items-center lg:gap-16")}>
+        <div className={cx(WRAP, "grid gap-12 lg:grid-cols-[minmax(0,0.86fr)_minmax(0,1.14fr)] lg:items-center lg:gap-12")}>
           <div className="min-w-0">
             <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: p.crumb }]} />
-            <Eyebrow className="mt-8">{p.crumb}</Eyebrow>
-            <h1 className="display mt-5 max-w-[17ch] text-[40px] leading-[1.06] sm:text-[54px] lg:text-[62px]"><Painted text={copy.h1} mark={f.mark} /></h1>
-            <p className="mt-6 max-w-[34rem] text-lg leading-8 text-cream-muted">{copy.tagline}</p>
+            <Eyebrow className="mt-8">{f.label}</Eyebrow>
+            <h1 className="display mt-4 max-w-[14ch] text-[38px] leading-[1.06] sm:text-[46px] lg:text-[50px]"><Painted text={copy.h1} mark={f.mark} /></h1>
+            <p className="mt-5 max-w-[30rem] text-[17px] leading-8 text-cream-muted">{copy.tagline}</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <a href={signUp} className="pill pill-olive pill-lg">Explore the Database<ArrowRight size={17} aria-hidden /></a>
               <a href="#sample" className="pill pill-light pill-lg">See Sample Data</a>
             </div>
-            <p className="mt-4 text-sm text-cream-muted">Searching and previewing are free. We&apos;re opening access in stages; sign-up shows whether registration is open.</p>
-            <dl className="mt-10 grid max-w-[34rem] gap-4 border-t border-black/10 pt-6" style={{ gridTemplateColumns: `repeat(${f.indicators.length}, minmax(0, 1fr))` }}>
-              {f.indicators.map(([n, l]) => (
-                <div key={l}>
-                  <dt className="sr-only">{l}</dt>
-                  <dd><span className="display block text-[28px] text-olive md:text-[34px]">{n}</span><span className="block text-xs leading-5 text-cream-muted md:text-sm">{l}</span></dd>
-                </div>
-              ))}
-            </dl>
           </div>
-          <div className="relative min-w-0">
-            <SearchWindow {...f.heroWindow} />
-            <div className="relative z-10 -mt-6 ml-auto mr-4 max-w-[19rem] rounded-2xl bg-black p-4 text-cream shadow-xl sm:-mt-10">
-              <p className="flex items-center gap-1.5 text-xs font-semibold"><Sparkles size={13} aria-hidden />Habibi</p>
-              <p className="mt-1.5 text-sm leading-6">&ldquo;{f.habibi}&rdquo;</p>
-              <p className="mt-2 text-xs text-cream/70">Habibi turns a sentence into filters. You still see and edit every one.</p>
-            </div>
-          </div>
+          <div className="hero-rise min-w-0"><Preview /></div>
         </div>
       </section>
 

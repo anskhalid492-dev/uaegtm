@@ -17,10 +17,8 @@ export type FunnelContent = {
   key: string;
   /** Headline phrase to paint (must be in the inventory H1). */
   mark: string;
-  /** Hero coverage indicators: structural facts only. */
-  indicators: [string, string][];
-  heroWindow: { tab: string; query: string; chips: string[]; rows: [string, string][] };
-  habibi: string;
+  /** Small product label above the hero headline. */
+  label: string;
   get: { title: string; mark: string; intro: string; groups: { name: string; fields: [string, Availability, string][] }[]; notYet: string[] };
   demo: { title: string; mark: string; steps: { label: string; query: string; chips: string[]; rows: [string, string, boolean][]; note: string }[] };
   preview: { columns: string[]; rows: Cell[][]; csvName: string; csv: string[][] };
@@ -38,10 +36,8 @@ export const SHARED = {
 export const FUNNELS: FunnelContent[] = [
   {
     key: "b2b",
-    mark: "put some names against it.",
-    indicators: [["7", "emirates"], ["3", "record types"], ["11", "seniority levels"], ["20", "job functions"]],
-    heroWindow: { tab: "All of UAEGTM", query: "Hospitality in Dubai", chips: ["Emirate: Dubai", "Industry: Hospitality", "Has: website"], rows: [["Coral Gate Hotels", "Company · 51–200 people · Dubai"], ["Layla H. · General Manager", "Person · Coral Gate Hotels"], ["Saffron Lane Café", "Local business · Jumeirah"]] },
-    habibi: "Hotels in Dubai with a general manager on file",
+    label: "B2B data",
+    mark: "some names",
     get: {
       title: "Not just a list of names. A clearer picture of who you're targeting.",
       mark: "who you're targeting.",
@@ -109,10 +105,8 @@ export const FUNNELS: FunnelContent[] = [
   },
   {
     key: "companies",
+    label: "Company data",
     mark: "company by company.",
-    indicators: [["7", "emirates"], ["6", "channels on file"], ["2", "ways on every filter: include or exclude"]],
-    heroWindow: { tab: "Companies", query: "Logistics", chips: ["Emirate: Dubai, Abu Dhabi", "Size: 51–200", "Has: website"], rows: [["Falcon Route Freight", "Logistics · 51–200 · Dubai"], ["Qasr Cargo Services", "Logistics · 51–200 · Abu Dhabi"], ["Bluewater 3PL", "Logistics · 51–200 · Dubai"]] },
-    habibi: "Logistics companies in Dubai or Abu Dhabi with 51 to 200 people",
     get: {
       title: "The facts that decide whether a company is worth a call.",
       mark: "worth a call.",
@@ -180,10 +174,8 @@ export const FUNNELS: FunnelContent[] = [
   },
   {
     key: "local",
+    label: "Local business data",
     mark: "searchable.",
-    indicators: [["7", "emirates"], ["13", "channels on file"], ["2", "ways per channel: has it or doesn't"]],
-    heroWindow: { tab: "Local businesses", query: "Dental clinics", chips: ["Emirate: Sharjah", "Doesn't have: website", "Rating: 4+"], rows: [["Pearl Smile Dental", "Dental clinic · Al Majaz"], ["Bright Arch Dental Centre", "Dental clinic · Al Nahda"], ["Al Khan Family Dental", "Dental clinic · Al Khan"]] },
-    habibi: "Well-rated dental clinics in Sharjah with no website",
     get: {
       title: "The businesses corporate databases skip.",
       mark: "corporate databases skip.",
@@ -251,10 +243,8 @@ export const FUNNELS: FunnelContent[] = [
   },
   {
     key: "people",
+    label: "Decision-maker data",
     mark: "the person who decides.",
-    indicators: [["7", "emirates"], ["11", "seniority levels"], ["20", "job functions"], ["5", "titles per search"]],
-    heroWindow: { tab: "People", query: "Head of Procurement", chips: ["Emirate: Abu Dhabi", "Industry: Construction", "Seniority: Head +"], rows: [["Rashid M. · Head of Procurement", "Gulfstone Contracting · Abu Dhabi"], ["Noura K. · Head of Procurement", "Saadiyat Build Co. · Abu Dhabi"], ["Imran S. · Procurement Director", "Delma Infrastructure · Abu Dhabi"]] },
-    habibi: "Procurement heads at construction companies in Abu Dhabi",
     get: {
       title: "The person, the company, and how to reach them.",
       mark: "how to reach them.",
