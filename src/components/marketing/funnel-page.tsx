@@ -11,8 +11,8 @@ import { copyFor } from "@/lib/marketing/inventory";
 import type { ProductContent } from "@/lib/marketing/products";
 import { INDUSTRY_MENU, INDUSTRY_PAGES, LOCATION_PAGES } from "@/lib/marketing/site-map";
 import { FunnelDemo } from "./funnel-demo";
-import { HERO_PREVIEWS } from "./hero-previews";
-import { Breadcrumbs, breadcrumbLd, DemoTag, Eyebrow, FaqList, faqLd, H2, JsonLd, Mark, Painted, SampleCell, Underlink, WRAP } from "./kit";
+import { ProductHero } from "./hero-previews";
+import { breadcrumbLd, DemoTag, Eyebrow, FaqList, faqLd, H2, JsonLd, Mark, Painted, SampleCell, Underlink, WRAP } from "./kit";
 import { SiteShell } from "./site-shell";
 
 const SITE = "https://uaegtm.com";
@@ -45,7 +45,6 @@ export function FunnelPage({ funnel: f, product: p, app, contactEmail }: { funne
   const copy = copyFor(f.key);
   const signUp = `${app}/sign-up`;
   const mail = (subject: string) => `mailto:${contactEmail}?subject=${encodeURIComponent(subject)}`;
-  const Preview = HERO_PREVIEWS[f.key];
   const markets = [...INDUSTRY_MENU.map((k) => INDUSTRY_PAGES.find((x) => x.key === k)!), ...LOCATION_PAGES];
 
   return (
@@ -53,25 +52,11 @@ export function FunnelPage({ funnel: f, product: p, app, contactEmail }: { funne
       <JsonLd data={breadcrumbLd([{ name: "Home", url: `${SITE}/` }, { name: p.crumb, url: `${SITE}${copy.path}` }])} />
       <JsonLd data={faqLd(f.faqs)} />
 
-      {/* 1. Hero (C-108): an editorial headline (about 40%) beside the real product screen it describes. */}
-      <section className="pb-16 pt-10 md:pb-24 md:pt-14">
-        <div className={cx(WRAP, "grid gap-12 lg:grid-cols-[minmax(0,0.86fr)_minmax(0,1.14fr)] lg:items-center lg:gap-12")}>
-          <div className="min-w-0">
-            <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: p.crumb }]} />
-            <Eyebrow className="mt-8">{f.label}</Eyebrow>
-            <h1 className="display mt-4 max-w-[14ch] text-[38px] leading-[1.06] sm:text-[46px] lg:text-[50px]"><Painted text={copy.h1} mark={f.mark} /></h1>
-            <p className="mt-5 max-w-[30rem] text-[17px] leading-8 text-cream-muted">{copy.tagline}</p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <a href={signUp} className="pill pill-olive pill-lg">Explore the Database<ArrowRight size={17} aria-hidden /></a>
-              <a href="#sample" className="pill pill-light pill-lg">See Sample Data</a>
-            </div>
-          </div>
-          <div className="hero-rise min-w-0"><Preview /></div>
-        </div>
-      </section>
+      {/* 1. Hero (C-108, C-109): one of four compositions, each with its own product screen. */}
+      <ProductHero f={f} copy={copy} crumb={p.crumb} signUp={signUp} />
 
       {/* 2. What you get */}
-      <section id="fields" aria-labelledby="get-title" className={BLOCK}>
+      <section id="fields" aria-labelledby="get-title" className="scroll-mt-20 border-t border-black/[0.06] bg-white pb-24 pt-16 md:pb-28 md:pt-20">
         <div className={WRAP}>
           <Head id="get-title" eyebrow="What you get" title={f.get.title} mark={f.get.mark}>{f.get.intro}</Head>
           <div className="mt-14 grid gap-4 lg:grid-cols-3">

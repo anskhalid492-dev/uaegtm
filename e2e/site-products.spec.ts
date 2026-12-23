@@ -19,7 +19,7 @@ for (const c of PRODUCTS) {
     await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", copy.meta);
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `https://uaegtm.com${copy.path}`);
     await expect(page.locator("h1")).toHaveCount(1);
-    await expect(page.locator("h1")).toHaveText(copy.h1);
+    expect((await page.locator("h1").textContent())?.replace(/\u2011/g, "-")).toBe(copy.h1);
     await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(c.crumb);
     const ld = await page.locator('script[type="application/ld+json"]').allTextContents();
     expect(ld.map((j) => JSON.parse(j)["@type"]).sort()).toEqual(["BreadcrumbList", "FAQPage"]);

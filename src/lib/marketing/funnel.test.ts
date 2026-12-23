@@ -39,7 +39,8 @@ describe("full-funnel pages (C-106)", () => {
     expect(all).not.toMatch(/@/);
     expect(all).not.toMatch(/\+971|\b05\d[\s-]?\d{3}/);
     for (const d of all.match(/\b[a-z0-9-]+\.[a-z]{2,}\b/gi) ?? []) expect(d, d).toMatch(/\.example$/);
-    for (const f of FUNNELS) expect(f.label.length).toBeLessThanOrEqual(24);
+    for (const f of FUNNELS) expect(f.label.length).toBeLessThanOrEqual(44);
+    expect(new Set(FUNNELS.map((f) => f.sampleCta)).size).toBe(FUNNELS.length);
   });
 
   it("shared facts avoid banned words", () => {

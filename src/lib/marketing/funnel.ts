@@ -17,8 +17,10 @@ export type FunnelContent = {
   key: string;
   /** Headline phrase to paint (must be in the inventory H1). */
   mark: string;
-  /** Small product label above the hero headline. */
+  /** Who the page is for, shown above the hero headline. */
   label: string;
+  /** The hero's second button (to the sample section), worded for the page. */
+  sampleCta: string;
   get: { title: string; mark: string; intro: string; groups: { name: string; fields: [string, Availability, string][] }[]; notYet: string[] };
   demo: { title: string; mark: string; steps: { label: string; query: string; chips: string[]; rows: [string, string, boolean][]; note: string }[] };
   preview: { columns: string[]; rows: Cell[][]; csvName: string; csv: string[][] };
@@ -36,7 +38,8 @@ export const SHARED = {
 export const FUNNELS: FunnelContent[] = [
   {
     key: "b2b",
-    label: "B2B data",
+    label: "For sales teams and agencies",
+    sampleCta: "See sample records",
     mark: "some names",
     get: {
       title: "Not just a list of names. A clearer picture of who you're targeting.",
@@ -105,7 +108,8 @@ export const FUNNELS: FunnelContent[] = [
   },
   {
     key: "companies",
-    label: "Company data",
+    label: "For account research and ABM teams",
+    sampleCta: "See sample companies",
     mark: "company by company.",
     get: {
       title: "The facts that decide whether a company is worth a call.",
@@ -174,7 +178,8 @@ export const FUNNELS: FunnelContent[] = [
   },
   {
     key: "local",
-    label: "Local business data",
+    label: "For high-street sellers",
+    sampleCta: "See sample businesses",
     mark: "searchable.",
     get: {
       title: "The businesses corporate databases skip.",
@@ -243,7 +248,8 @@ export const FUNNELS: FunnelContent[] = [
   },
   {
     key: "people",
-    label: "Decision-maker data",
+    label: "For SDRs, AEs and recruiters",
+    sampleCta: "See sample people",
     mark: "the person who decides.",
     get: {
       title: "The person, the company, and how to reach them.",
