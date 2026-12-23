@@ -52,10 +52,10 @@ export const INVENTORY: readonly PageCopy[] = [
   // ---------------------------------------------------------------- Product
   {
     key: "b2b", group: "Product", path: "/uae-b2b-database", status: "live", keyword: "UAE B2B database",
-    h1: "Boardrooms and shop-fronts. One search.",
-    tagline: "The UAE B2B database that covers the head office and the high street.",
-    body: "Most databases stop at registered companies. UAEGTM puts companies, the decision-makers who run them and the local businesses on every street into one search, so a single list can cover a whole market.",
-    cta: "Explore the data",
+    h1: "Got a UAE sales target? Let's put some names against it.",
+    tagline: "Explore UAE companies, understand who's behind them and build a prospect list around the businesses you actually want to reach.",
+    body: "Companies, the decision-makers who run them and the local businesses on every street, in one search across all seven emirates.",
+    cta: "Explore the Database",
     seoTitle: "UAE B2B Database: Companies, People & Local Firms | UAEGTM",
     meta: "One UAE B2B database for companies, decision-makers and local businesses. Filter by emirate, industry and role, preview free, pay only for what you use.",
   },

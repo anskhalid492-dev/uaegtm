@@ -22,7 +22,7 @@ for (const c of PRODUCTS) {
     const ld = await page.locator('script[type="application/ld+json"]').allTextContents();
     expect(ld.map((j) => JSON.parse(j)["@type"]).sort()).toEqual(["BreadcrumbList", "FAQPage"]);
     await expect(page.getByText("Demonstration data").first()).toBeVisible();
-    await expect(page.getByRole("link", { name: /Explore the data/ }).first()).toHaveAttribute("href", "/sign-up");
+    await expect(page.getByRole("link", { name: /Explore the (data|Database)/ }).first()).toHaveAttribute("href", "/sign-up");
 
     const axe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
     expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
@@ -33,7 +33,7 @@ for (const c of PRODUCTS) {
       if (h.startsWith("#")) expect(await page.locator(`[id="${h.slice(1)}"]`).count(), h).toBe(1);
       else if (h.startsWith("/#")) expect(["how", "teams", "faq", "pricing", "emirates"], h).toContain(h.slice(2));
       else if (LIVE_PATHS.includes(h)) expect((await page.request.get(h)).status(), h).toBe(200);
-      else expect(h, h).toMatch(/^(mailto:[^@]+@[^@]+$|\/sign-(in|up)$|\/app(\/[a-z-]+)?(\?.*)?$)/);
+      else expect(h, h).toMatch(/^(data:text\/csv;|mailto:[^@?]+@[^@?]+(\?subject=[^&]+)?$|\/sign-(in|up)$|\/app(\/[a-z-]+)?(\?.*)?$)/);
     }
     if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: `test-results/product-${c.key}.png`, fullPage: true });
   });
@@ -55,4 +55,32 @@ test("product pages on a phone: no sideways scrolling, menu reaches every produc
 test("sitemap lists the live product pages", async ({ page }) => {
   const xml = await (await page.request.get("/sitemap.xml")).text();
   for (const c of PRODUCTS) expect(xml).toContain(`https://uaegtm.com${copyFor(c.key).path}`);
+});
+
+// Full funnel (C-106): the B2B page's sixteen sections, the step-through search, the sample download and the phone layout.
+test("/uae-b2b-database: full funnel sections, demo steps, sample CSV, phone layout", async ({ page }) => {
+  await page.goto("/uae-b2b-database");
+  for (const h of ["Finding companies isn't the hard part", "Start broad. Get specific.", "Don't take our word for it.", "One market. Seven Emirates.", "Buy the data you need.", "Got your target market in mind?"]) {
+    await expect(page.getByRole("heading", { level: 2, name: new RegExp(h.replace(/[.?]/g, "\\$&")) })).toBeVisible();
+  }
+  await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveCount(15);
+  await page.getByRole("button", { name: /Narrow to people/ }).click();
+  await expect(page.getByText("Step 3: Narrow to people")).toBeVisible();
+  const dl = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Download sample CSV" }).click();
+  const file = await dl;
+  expect(file.suggestedFilename()).toBe("uaegtm-b2b-demonstration-data.csv");
+  const csv = await (await import("node:fs/promises")).readFile((await file.path())!, "utf8");
+  expect(csv).toContain("FICTIONAL DEMONSTRATION DATA");
+  expect(csv).not.toMatch(/@/);
+  await expect(page.getByRole("link", { name: "Request a Sample" })).toHaveAttribute("href", /^mailto:.+\?subject=Sample%20request/);
+  await expect(page.getByText(/purchases open at launch/)).toBeVisible();
+  if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/funnel-b2b-desktop.png", fullPage: true });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  const axe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+  expect(axe.violations.map((v) => v.id)).toEqual([]);
+  if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/funnel-b2b-mobile.png", fullPage: true });
 });

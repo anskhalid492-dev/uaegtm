@@ -34,7 +34,7 @@ export const PRODUCTS: ProductContent[] = [
     key: "b2b",
     crumb: "UAE B2B Database",
     category: "Platform",
-    mark: "One search.",
+    mark: "put some names against it.",
     visual: {
       tab: "All of UAEGTM",
       query: "Hospitality in Dubai",

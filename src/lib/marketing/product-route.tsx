@@ -4,11 +4,13 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { Metadata } from "next";
 import { IndustryPage, LocationPage, ProfessionalPage } from "@/components/marketing/audience-pages";
+import { FunnelPage } from "@/components/marketing/funnel-page";
 import { ProductPage } from "@/components/marketing/product-page";
 import type { Db } from "@/lib/db/types";
 import { appBase } from "@/lib/hosts";
 import { DEFAULT_CONTACT_EMAIL, getContactEmail } from "@/lib/settings/contact";
 import { industryFor, INDUSTRY_CONTENT } from "./industries";
+import { funnelFor } from "./funnel";
 import { copyFor } from "./inventory";
 import { locationFor, LOCATION_CONTENT } from "./locations";
 import { productFor, type ProductContent } from "./products";
@@ -28,6 +30,9 @@ async function site() {
 }
 
 export async function renderProduct(key: ProductContent["key"]) {
+  // Pages upgraded to the full funnel (C-106) use it; the rest keep the ten-section template until rolled out.
+  const funnel = funnelFor(key);
+  if (funnel) return <FunnelPage funnel={funnel} product={productFor(key)} {...await site()} />;
   return <ProductPage content={productFor(key)} {...await site()} />;
 }
 
