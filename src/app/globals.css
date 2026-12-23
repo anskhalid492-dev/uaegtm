@@ -124,3 +124,8 @@ html {
 @media (prefers-reduced-motion: reduce) {
   .pill:hover { transform: none; }
 }
+
+/* Website menus (C-114): a short, quiet opening; none when the visitor prefers reduced motion. */
+@keyframes menu-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.menu-in { animation: menu-in 160ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .menu-in { animation: none; } }

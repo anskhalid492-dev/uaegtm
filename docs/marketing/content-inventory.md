@@ -26,6 +26,36 @@ Voice: a sharp UAE go-to-market operator. Sales-floor language, real prospecting
 - **SEO title** (48): Pricing: Pay-As-You-Go UAE Lead Credits | UAEGTM
 - **Meta description** (150): No subscription and no seat fees. Search and preview UAE businesses for free, then buy credits from AED 99 for the emails and phones you actually use.
 
+### Every UAE sector has a buyer. Pick yours.
+
+`/industries` · live · search intent: *UAE companies by industry*
+
+- **Tagline:** Twelve industries, each with its own segments, decision-makers and searches to start from.
+- **Supporting copy:** Choose the sector you sell into and see how its companies split up, who usually signs off and which filters narrow the list.
+- **CTA:** Start searching
+- **SEO title** (46): UAE Companies by Industry: 12 Sectors | UAEGTM
+- **Meta description** (154): Browse UAE companies by industry, from real estate and construction to healthcare and logistics, and see the roles and filters that matter in each sector.
+
+### Pick the title. We'll show you where they sit.
+
+`/professionals` · live · search intent: *UAE decision-makers by job title*
+
+- **Tagline:** From CEOs to procurement managers: the roles that sign, approve and push UAE deals.
+- **Supporting copy:** Every role page explains what that person owns, when they are worth contacting and how to search for the exact title across the emirates.
+- **CTA:** Search people
+- **SEO title** (41): UAE Decision-Makers by Job Title | UAEGTM
+- **Meta description** (153): Browse UAE decision-makers by role: CEOs, founders, CFOs, CTOs, HR and procurement heads. Search by exact title, seniority and emirate, and preview free.
+
+### Seven emirates, seven different markets.
+
+`/uae` · live · search intent: *UAE companies by emirate*
+
+- **Tagline:** Abu Dhabi to Fujairah, each with its own business mix and its own way of buying.
+- **Supporting copy:** Start from the emirate you cover and see which industries cluster there, how to search its areas and which local businesses you can reach.
+- **CTA:** Search by emirate
+- **SEO title** (49): UAE Companies by Emirate: All 7 Emirates | UAEGTM
+- **Meta description** (152): Browse UAE companies and local businesses by emirate: Abu Dhabi, Dubai, Sharjah, Ajman, Umm Al Quwain, Ras Al Khaimah and Fujairah, with a free preview.
+
 ## Product pages
 
 ### Got a UAE sales target? Let's put some names against it.

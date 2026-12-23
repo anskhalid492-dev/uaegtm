@@ -71,3 +71,64 @@ test("sitemap lists every industry, professional and emirate page", async ({ pag
   const xml = await (await page.request.get("/sitemap.xml")).text();
   for (const p of pages) expect(xml).toContain(`https://uaegtm.com${copyFor(p.key).path}`);
 });
+
+// Mega menu (C-114): one wide panel with five columns and the Habibi banner; real links only.
+test("mega menu: opens on click, five columns, real links, closes on Escape and outside click", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto("/industries/real-estate");
+  const nav = page.getByRole("navigation", { name: "Main" }).first();
+  // The section the visitor is in is highlighted.
+  await expect(nav.getByRole("button", { name: "Industries" })).toHaveClass(/bg-olive/);
+  await nav.getByRole("button", { name: "Platform" }).click();
+  const panel = page.locator("#site-mega");
+  await expect(panel).toBeVisible();
+  await expect(nav.getByRole("button", { name: "Platform" })).toHaveAttribute("aria-expanded", "true");
+  await expect(panel.getByRole("link", { name: "Explore the Platform" })).toHaveAttribute("href", "/uae-b2b-database");
+  await expect(panel.getByRole("link", { name: /UAE Company Database/ })).toHaveAttribute("href", "/uae-company-database");
+  // Held until L3: named, never a link.
+  await expect(panel.getByText("Business Email Database")).toBeVisible();
+  await expect(panel.getByRole("link", { name: /Business Email Database/ })).toHaveCount(0);
+  await expect(panel.getByRole("link", { name: "Business Owners" })).toHaveAttribute("href", "/professionals/owners");
+  await expect(panel.getByRole("link", { name: "Managing Directors" })).toHaveAttribute("href", "/professionals/managing-directors");
+  await expect(panel.getByRole("link", { name: "Fujairah" })).toHaveAttribute("href", "/uae/fujairah");
+  await expect(panel.getByRole("link", { name: "Try Habibi" })).toHaveAttribute("href", "/app");
+  for (const [name, href] of [["View all industries", "/industries"], ["View all professionals", "/professionals"], ["Explore all locations", "/uae"]]) {
+    await expect(panel.getByRole("link", { name })).toHaveAttribute("href", href);
+  }
+  const axe = await new AxeBuilder({ page }).include("header").withTags(WCAG).analyze();
+  expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => `${n.target.join(" ")} ${n.any.map((a) => a.message).join(" ")}`).join(", ")}`)).toEqual([]);
+  if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/mega-menu.png" });
+  // Clicking another item keeps the panel open; Escape and an outside click close it.
+  await nav.getByRole("button", { name: "Locations" }).click();
+  await expect(panel).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await nav.getByRole("button", { name: "Professionals" }).click();
+  await expect(panel).toBeVisible();
+  await page.mouse.click(4, 896);
+  await expect(panel).toBeHidden();
+  // Keyboard: Enter on the focused item opens it, Tab reaches the panel's links.
+  await nav.getByRole("button", { name: "Industries" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(panel).toBeVisible();
+  await panel.getByRole("link", { name: "View all industries" }).click();
+  await expect(page).toHaveURL(/\/industries$/);
+});
+
+for (const key of ["industries", "professionals", "locations"]) {
+  const copy = copyFor(key);
+  test(`${copy.path}: index page with metadata, one H1, every page in its group, the homepage closing section`, async ({ page }) => {
+    const res = await page.goto(copy.path);
+    expect(res?.status()).toBe(200);
+    await expect(page).toHaveTitle(copy.seoTitle);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `https://uaegtm.com${copy.path}`);
+    await expect(page.locator("h1")).toHaveText(copy.h1);
+    const group = { industries: INDUSTRY_CONTENT, professionals: PROFESSIONAL_CONTENT, locations: LOCATION_CONTENT }[key]!;
+    for (const c of group) expect(await page.locator(`main a[href="${copyFor(c.key).path}"]`).count(), c.key).toBeGreaterThanOrEqual(1);
+    await expect(page.getByRole("heading", { name: "See your market before you spend a dirham." })).toBeVisible();
+    const axe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+    expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+    await linksAreReal(page);
+    if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: `test-results/index-${key}.png`, fullPage: true });
+  });
+}

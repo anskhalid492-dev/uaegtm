@@ -93,7 +93,7 @@ test("homepage on a phone: drawer menu, no sideways scrolling", async ({ browser
   await page.getByRole("button", { name: "Open menu" }).click();
   const drawer = page.getByRole("dialog", { name: "Menu" });
   await expect(drawer).toBeVisible();
-  await drawer.getByText("Industries").click();
+  await drawer.getByText("Industries", { exact: true }).click();
   await expect(drawer.getByRole("link", { name: "Logistics" })).toBeVisible();
   await drawer.getByRole("link", { name: "Pricing" }).click();
   await expect(drawer).toBeHidden();

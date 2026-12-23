@@ -3,9 +3,14 @@
 import type { ReactNode } from "react";
 import { outfit, plexArabic } from "@/app/fonts";
 import { cx, Logo } from "@/components/ui";
-import { INDUSTRY_MENU, INDUSTRY_PAGES, LOCATION_PAGES, PRODUCT_PAGES, PROFESSIONAL_MENU, pageFor } from "@/lib/marketing/site-map";
+import { Building2, Layers, Mail, Store, UserRound } from "lucide-react";
+import { INDUSTRY_PAGES, LOCATION_PAGES, MEGA_INDUSTRIES, MEGA_PROFESSIONALS, PRODUCT_PAGES, pageFor } from "@/lib/marketing/site-map";
 import { WRAP } from "./kit";
-import { SiteHeader, type NavGroup } from "./site-header";
+import { SiteHeader, type Mega, type NavLink } from "./site-header";
+
+const DB_ICON = { b2b: <Layers size={16} />, companies: <Building2 size={16} />, local: <Store size={16} />, people: <UserRound size={16} /> } as const;
+/** Menu wording where the brief names a role differently from its page title. */
+const MENU_LABEL: Record<string, string> = { owners: "Business Owners" };
 
 export function SiteShell({ app, contactEmail, home = false, children }: { app: string; contactEmail: string; home?: boolean; children: ReactNode }) {
   const signIn = `${app}/sign-in`;
@@ -15,18 +20,35 @@ export function SiteShell({ app, contactEmail, home = false, children }: { app: 
   // Homepage sections: same page on the homepage, the homepage section anywhere else.
   const at = (id: string) => (home ? `#${id}` : `/#${id}`);
 
-  const groups: NavGroup[] = [
-    { label: "Platform", links: PRODUCT_PAGES.map((p) => ({ label: p.label, href: p.path, hint: p.hint })), all: { label: "How it works", href: at("how") } },
-    { label: "Industries", links: INDUSTRY_MENU.map((k) => ({ label: pageFor(k).label, href: pageFor(k).path })), all: { label: "Pick industry and emirate", href: at("emirates") } },
-    { label: "Professionals", links: PROFESSIONAL_MENU.map((k) => ({ label: pageFor(k).label, href: pageFor(k).path })), all: { label: "All decision-makers", href: "/uae-decision-maker-database" } },
-    { label: "Locations", links: LOCATION_PAGES.map((p) => ({ label: p.label, href: p.path })), all: { label: "Pick industry and emirate", href: at("emirates") } },
-    { label: "Resources", links: [{ label: "How it works", href: at("how"), hint: "Five steps, from search to list" }, { label: "Use cases", href: at("teams"), hint: "Who UAEGTM is built for" }, { label: "FAQ", href: at("faq"), hint: "Data, credits and previews" }, { label: "Contact", href: mail, hint: contactEmail }] },
+  const mega: Mega = {
+    intro: { title: "UAE Business Intelligence Platform", line: "Companies, local businesses and the decision-makers behind them, across all seven emirates. Search and preview free.", cta: { label: "Explore the Platform", href: "/uae-b2b-database" } },
+    columns: [
+      {
+        key: "databases", title: "Databases",
+        items: [
+          ...PRODUCT_PAGES.map((p) => ({ label: p.label, href: p.path, hint: p.hint, icon: DB_ICON[p.key as keyof typeof DB_ICON] })),
+          // Held until legal review L3 (C-105): named, never linked.
+          { label: "Business Email Database", href: "", hint: "Its own page is on the way", icon: <Mail size={16} />, soon: true },
+        ],
+      },
+      { key: "industries", title: "Industries", prefix: "/industries", items: MEGA_INDUSTRIES.map((k) => ({ label: pageFor(k).label, href: pageFor(k).path })), all: { label: "View all industries", href: "/industries" } },
+      { key: "professionals", title: "Professionals", prefix: "/professionals", items: MEGA_PROFESSIONALS.map((k) => ({ label: MENU_LABEL[k] ?? pageFor(k).label, href: pageFor(k).path })), all: { label: "View all professionals", href: "/professionals" } },
+      { key: "locations", title: "Locations", prefix: "/uae", items: LOCATION_PAGES.map((p) => ({ label: p.label, href: p.path })), all: { label: "Explore all locations", href: "/uae" } },
+    ],
+    // Habibi lives on the app home; signed-out visitors are taken to sign-in first.
+    banner: { title: "Not sure where to start?", line: "Tell us your target market and we'll guide you to the right database, filters and workflow.", cta: { label: "Try Habibi", href: href("/app") } },
+  };
+  const resources: NavLink[] = [
+    { label: "How it works", href: at("how"), hint: "Five steps, from search to list" },
+    { label: "Use cases", href: at("teams"), hint: "Who UAEGTM is built for" },
+    { label: "FAQ", href: at("faq"), hint: "Data, credits and previews" },
+    { label: "Contact", href: mail, hint: contactEmail },
   ];
 
   return (
     <div className={cx(outfit.variable, plexArabic.variable, "site flex flex-1 flex-col bg-cream text-black")}>
       <a href="#main" className="sr-only z-50 rounded bg-white px-3 py-2 text-sm focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Skip to content</a>
-      <SiteHeader groups={groups} extra={[{ label: "Pricing", href: at("pricing") }]} signIn={signIn} cta={{ label: "Get started", href: signUp }} homeHref={home ? "#top" : "/"} />
+      <SiteHeader mega={mega} resources={resources} extra={[{ label: "Pricing", href: at("pricing") }]} signIn={signIn} cta={{ label: "Get started", href: signUp }} homeHref={home ? "#top" : "/"} />
       <main id="main" className="flex-1">{children}</main>
       <footer className="border-t border-white/10 bg-black text-cream">
         <div className={cx(WRAP, "grid gap-10 py-16 sm:grid-cols-3 lg:grid-cols-[minmax(0,3fr)_repeat(5,minmax(0,1.6fr))]")}>

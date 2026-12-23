@@ -162,3 +162,27 @@ export function SearchWindow({ tab, query, chips, rows }: { tab: string; query: 
   );
 }
 
+
+/**
+ * The homepage's closing section (zig-zag edge into black). The one final call to action on the homepage, the
+ * index pages and every industry page (founder, 2026-12-23: "use home page cta, don't create any other").
+ */
+export function HomeClosing({ signUp, mail }: { signUp: string; mail: string }) {
+  return (
+    <section aria-labelledby="final-title" className="relative bg-black text-cream">
+      <svg aria-hidden viewBox="0 0 1200 80" preserveAspectRatio="none" className="absolute -top-[79px] left-0 h-20 w-full text-black">
+        <path fill="currentColor" d="M0 80 L0 40 L60 10 L130 45 L210 5 L300 42 L380 14 L470 48 L560 0 L650 44 L740 12 L830 46 L920 8 L1010 42 L1100 16 L1200 50 L1200 80 Z" />
+      </svg>
+      <div className={cx(WRAP, "py-24 text-center md:py-28")}>
+        <h2 id="final-title" className="display mx-auto max-w-[16ch] text-[42px] md:text-[68px]">
+          See your market before you spend <Mark dark>a dirham.</Mark>
+        </h2>
+        <p className="mx-auto mt-6 max-w-[32rem] text-[17px] leading-8 text-cream/80">Search and preview results for free. Credits are used only when you reveal a contact or export records.</p>
+        <div className="mt-10 flex flex-wrap justify-center gap-3">
+          <a href={signUp} className="pill pill-sage pill-lg">Get started<ArrowRight size={17} aria-hidden /></a>
+          <a href={mail} className="pill pill-lg border border-white/25 text-cream hover:bg-white/10">Contact sales</a>
+        </div>
+      </div>
+    </section>
+  );
+}

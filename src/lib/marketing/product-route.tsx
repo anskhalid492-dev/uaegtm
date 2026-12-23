@@ -5,6 +5,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { Metadata } from "next";
 import { IndustryPage, LocationPage, ProfessionalPage } from "@/components/marketing/audience-pages";
 import { FunnelPage } from "@/components/marketing/funnel-page";
+import { IndustriesIndex, LocationsIndex, ProfessionalsIndex } from "@/components/marketing/index-pages";
 import { ProductPage } from "@/components/marketing/product-page";
 import type { Db } from "@/lib/db/types";
 import { appBase } from "@/lib/hosts";
@@ -53,4 +54,10 @@ export const locationSlugs = () => LOCATION_CONTENT.map((l) => ({ emirate: slug(
 export const locationKey = (s: string) => LOCATION_CONTENT.find((l) => slug(l.key) === s)?.key;
 export async function renderLocation(key: string) {
   return <LocationPage content={locationFor(key)} {...await site()} />;
+}
+
+/** Index pages behind the menu's "View all" links (C-114). */
+export async function renderIndex(key: "industries" | "professionals" | "locations") {
+  const Page = { industries: IndustriesIndex, professionals: ProfessionalsIndex, locations: LocationsIndex }[key];
+  return <Page {...await site()} />;
 }

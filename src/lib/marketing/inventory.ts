@@ -49,6 +49,35 @@ export const INVENTORY: readonly PageCopy[] = [
     meta: "No subscription and no seat fees. Search and preview UAE businesses for free, then buy credits from AED 99 for the emails and phones you actually use.",
   },
 
+  // Index pages behind the menu's "View all" links (C-114).
+  {
+    key: "industries", group: "Core", path: "/industries", status: "live", keyword: "UAE companies by industry",
+    h1: "Every UAE sector has a buyer. Pick yours.",
+    tagline: "Twelve industries, each with its own segments, decision-makers and searches to start from.",
+    body: "Choose the sector you sell into and see how its companies split up, who usually signs off and which filters narrow the list.",
+    cta: "Start searching",
+    seoTitle: "UAE Companies by Industry: 12 Sectors | UAEGTM",
+    meta: "Browse UAE companies by industry, from real estate and construction to healthcare and logistics, and see the roles and filters that matter in each sector.",
+  },
+  {
+    key: "professionals", group: "Core", path: "/professionals", status: "live", keyword: "UAE decision-makers by job title",
+    h1: "Pick the title. We'll show you where they sit.",
+    tagline: "From CEOs to procurement managers: the roles that sign, approve and push UAE deals.",
+    body: "Every role page explains what that person owns, when they are worth contacting and how to search for the exact title across the emirates.",
+    cta: "Search people",
+    seoTitle: "UAE Decision-Makers by Job Title | UAEGTM",
+    meta: "Browse UAE decision-makers by role: CEOs, founders, CFOs, CTOs, HR and procurement heads. Search by exact title, seniority and emirate, and preview free.",
+  },
+  {
+    key: "locations", group: "Core", path: "/uae", status: "live", keyword: "UAE companies by emirate",
+    h1: "Seven emirates, seven different markets.",
+    tagline: "Abu Dhabi to Fujairah, each with its own business mix and its own way of buying.",
+    body: "Start from the emirate you cover and see which industries cluster there, how to search its areas and which local businesses you can reach.",
+    cta: "Search by emirate",
+    seoTitle: "UAE Companies by Emirate: All 7 Emirates | UAEGTM",
+    meta: "Browse UAE companies and local businesses by emirate: Abu Dhabi, Dubai, Sharjah, Ajman, Umm Al Quwain, Ras Al Khaimah and Fujairah, with a free preview.",
+  },
+
   // ---------------------------------------------------------------- Product
   {
     key: "b2b", group: "Product", path: "/uae-b2b-database", status: "live", keyword: "UAE B2B database",
