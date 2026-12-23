@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { FUNNELS } from "../src/lib/marketing/funnel";
 import { copyFor } from "../src/lib/marketing/inventory";
 import { PRODUCTS } from "../src/lib/marketing/products";
 import { LIVE_PATHS } from "../src/lib/marketing/site-map";
@@ -57,30 +59,34 @@ test("sitemap lists the live product pages", async ({ page }) => {
   for (const c of PRODUCTS) expect(xml).toContain(`https://uaegtm.com${copyFor(c.key).path}`);
 });
 
-// Product page in the homepage style (C-106/C-107): the B2B page's eight sections, the step-through search, the sample download and the phone layout.
-test("/uae-b2b-database: full funnel sections, demo steps, sample CSV, phone layout", async ({ page }) => {
-  await page.goto("/uae-b2b-database");
-  for (const h of ["Not just a list of names.", "Start broad. Get specific.", "Don't take our word for it.", "Built for people whose job", "Buy the data you need.", "What buyers ask", "Got your target market in mind?"]) {
-    await expect(page.getByRole("heading", { level: 2, name: new RegExp(h.replace(/[.?]/g, "\\$&")) })).toBeVisible();
-  }
-  await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveCount(7);
-  await page.getByRole("button", { name: /Narrow to people/ }).click();
-  await expect(page.getByText("Step 3: Narrow to people")).toBeVisible();
-  const dl = page.waitForEvent("download");
-  await page.getByRole("link", { name: "Download sample CSV" }).click();
-  const file = await dl;
-  expect(file.suggestedFilename()).toBe("uaegtm-b2b-demonstration-data.csv");
-  const csv = await (await import("node:fs/promises")).readFile((await file.path())!, "utf8");
-  expect(csv).toContain("FICTIONAL DEMONSTRATION DATA");
-  expect(csv).not.toMatch(/@/);
-  await expect(page.getByRole("link", { name: "Request a Sample" })).toHaveAttribute("href", /^mailto:.+\?subject=Sample%20request/);
-  await expect(page.getByText(/purchases open at launch/)).toBeVisible();
-  if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/funnel-b2b-desktop.png", fullPage: true });
+// Product pages in the homepage style (C-106/C-107): eight sections, the step-through search, the sample
+// download and the phone layout, for every page with funnel content.
+for (const f of FUNNELS) {
+  const copy = copyFor(f.key);
+  test(`${copy.path}: eight sections, demo steps, sample CSV, phone layout`, async ({ page }) => {
+    await page.goto(copy.path);
+    const main = page.getByRole("main");
+    await expect(main.getByRole("heading", { level: 2 })).toHaveCount(7);
+    for (const t of [f.get.title, f.demo.title, f.audiences.title, f.final.title]) await expect(main.getByRole("heading", { level: 2, name: t })).toBeVisible();
+    const step = f.demo.steps[2];
+    await page.getByRole("button", { name: new RegExp(step.label) }).click();
+    await expect(page.getByText(`Step 3: ${step.label}`)).toBeVisible();
+    const dl = page.waitForEvent("download");
+    await page.getByRole("link", { name: "Download sample CSV" }).click();
+    const file = await dl;
+    expect(file.suggestedFilename()).toBe(f.preview.csvName);
+    const csv = await readFile((await file.path())!, "utf8");
+    expect(csv).toContain("FICTIONAL DEMONSTRATION DATA");
+    expect(csv).not.toMatch(/@/);
+    await expect(page.getByRole("link", { name: "Request a Sample" })).toHaveAttribute("href", /^mailto:.+\?subject=Sample%20request/);
+    await expect(page.getByText(/purchases open at launch/)).toBeVisible();
+    if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: `test-results/funnel-${f.key}-desktop.png`, fullPage: true });
 
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.reload();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
-  const axe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
-  expect(axe.violations.map((v) => v.id)).toEqual([]);
-  if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/funnel-b2b-mobile.png", fullPage: true });
-});
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    const axe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+    expect(axe.violations.map((v) => v.id)).toEqual([]);
+    if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: `test-results/funnel-${f.key}-mobile.png`, fullPage: true });
+  });
+}

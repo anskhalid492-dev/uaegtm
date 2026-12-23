@@ -64,7 +64,7 @@ export function FunnelPage({ funnel: f, product: p, app, contactEmail }: { funne
               <a href="#sample" className="pill pill-light pill-lg">See Sample Data</a>
             </div>
             <p className="mt-4 text-sm text-cream-muted">Searching and previewing are free. We&apos;re opening access in stages; sign-up shows whether registration is open.</p>
-            <dl className="mt-10 grid max-w-[34rem] grid-cols-4 gap-4 border-t border-black/10 pt-6">
+            <dl className="mt-10 grid max-w-[34rem] gap-4 border-t border-black/10 pt-6" style={{ gridTemplateColumns: `repeat(${f.indicators.length}, minmax(0, 1fr))` }}>
               {f.indicators.map(([n, l]) => (
                 <div key={l}>
                   <dt className="sr-only">{l}</dt>
