@@ -3,72 +3,22 @@
 // label names and its own `Handles` and `AvailabilityIcons`, inside the approved palette. Fictional records
 // from src/lib/marketing/hero-previews.ts; contact values never appear, only whether one is on file. Static.
 //
-//   B2B          headline centred, the full prospecting screen wide underneath
+//   B2B          headline centred, the app's three search screens (tabbed, app-shot.tsx) wide underneath
 //   Companies    headline left, an account list beside the open company profile
 //   Local        screen left (areas as its spine), headline right
 //   People       editorial band (headline | copy + buttons), the people table full width underneath
-import { ArrowRight, Check, ChevronDown, ChevronRight, ListPlus, Lock, MapPin, SlidersHorizontal, Users, X } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, ChevronRight, ListPlus, Lock, MapPin, Users, X } from "lucide-react";
 import { cx } from "@/components/ui";
 import { AvailabilityIcons, COMPANY_AVAILABILITY } from "@/components/search/availability";
 import { Handles } from "@/components/search/handles";
 import type { FunnelContent } from "@/lib/marketing/funnel";
-import { B2B_PREVIEW, COMPANY_PREVIEW, LOCAL_PREVIEW, PEOPLE_PREVIEW, size } from "@/lib/marketing/hero-previews";
+import { COMPANY_PREVIEW, LOCAL_PREVIEW, PEOPLE_PREVIEW } from "@/lib/marketing/hero-previews";
 import type { PageCopy } from "@/lib/marketing/inventory";
+import { AppShot } from "./app-shot";
 import { AppWindow, Box, Chip, FacetBlock, Monogram, OnFile, ROW, SearchBox, TD, TH } from "./app-screen";
 import { Breadcrumbs, Eyebrow, Painted, WRAP } from "./kit";
 
 /* ------------------------------------------------------------------ previews */
-
-function B2BScreen() {
-  const p = B2B_PREVIEW;
-  return (
-    <AppWindow section="Search" label="Example: a UAEGTM search for hospitality companies in Dubai, with filters and results (fictional data).">
-      <div className="border-b border-black/[0.08] px-4 pt-2">
-        <ul className="flex" aria-label="Record types">
-          {p.tabs.map((t, i) => <li key={t} className={cx("px-3 py-2 text-[12.5px] font-semibold", i === 0 ? "border-b-2 border-olive text-black" : "text-cream-muted")}>{t}</li>)}
-        </ul>
-      </div>
-      <div className="grid md:grid-cols-[12.5rem_minmax(0,1fr)]">
-        <aside className="hidden border-r border-black/[0.08] bg-[#FBF8F2] p-3.5 md:block">
-          <p className="mb-2.5 flex items-center gap-1.5 text-[12px] font-semibold text-black"><SlidersHorizontal size={13} aria-hidden className="text-olive" />Filters</p>
-          {p.facets.map((f) => <FacetBlock key={f.title} f={f} />)}
-        </aside>
-        <div className="min-w-0">
-          <div className="space-y-2 p-3.5">
-            <SearchBox value={p.query} />
-            <p className="flex flex-wrap gap-1.5" aria-label="Filters applied">{p.chips.map((c) => <Chip key={c.value} {...c} />)}</p>
-          </div>
-          <table className="w-full table-fixed text-left text-[12.5px]">
-            <thead className="border-y border-black/[0.08] bg-[#FBF8F2]">
-              <tr>
-                <th scope="col" className={cx(TH, "w-[40%] sm:w-[30%]")}>Company</th>
-                <th scope="col" className={cx(TH, "hidden w-[16%] sm:table-cell")}>Industry</th>
-                <th scope="col" className={cx(TH, "w-[24%] text-end sm:w-[13%]")}>Employees</th>
-                <th scope="col" className={cx(TH, "hidden w-[11%] lg:table-cell")}>Size</th>
-                <th scope="col" className={cx(TH, "hidden w-[9%] text-end xl:table-cell")}>People</th>
-                <th scope="col" className={cx(TH, "hidden w-[13%] sm:table-cell")}>Email</th>
-                <th scope="col" className={cx(TH, "w-[36%] sm:w-[15%]")}>Handles</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-black/[0.06]">
-              {p.rows.map((r) => (
-                <tr key={r.name} className={cx(r.state && ROW[r.state])}>
-                  <th scope="row" className={cx(TD, "font-semibold text-black")}><span className="flex min-w-0 items-center gap-2"><Monogram name={r.name} /><span className="truncate">{r.name}</span></span></th>
-                  <td className={cx(TD, "hidden sm:table-cell")}><span className="rounded-full bg-cream px-2 py-0.5 text-[11px] font-semibold">{r.industry}</span></td>
-                  <td className={cx(TD, "text-end tabular-nums")}>{r.employees}</td>
-                  <td className={cx(TD, "hidden truncate text-cream-muted lg:table-cell")}>{size(r.size).replace(" employees", "")}</td>
-                  <td className={cx(TD, "hidden text-end font-semibold tabular-nums text-olive xl:table-cell")}>{r.people}</td>
-                  <td className={cx(TD, "hidden sm:table-cell")}><OnFile on={r.email} what="general email" /></td>
-                  <td className={TD}><Handles items={r.handles} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </AppWindow>
-  );
-}
 
 function CompanyScreen() {
   const p = COMPANY_PREVIEW;
@@ -275,7 +225,7 @@ export function ProductHero(props: HeroProps) {
   const head = (
     <>
       <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: crumb }]} />
-      <Eyebrow className="mt-7">{f.label}</Eyebrow>
+      {f.label && <Eyebrow className="mt-7">{f.label}</Eyebrow>}
     </>
   );
 
@@ -288,7 +238,7 @@ export function ProductHero(props: HeroProps) {
           <h1 className={cx(H1, "mx-auto mt-4 max-w-[22ch]")}><Painted text={copy.h1} mark={f.mark} /></h1>
           <p className={cx(LEAD, "mx-auto mt-5 max-w-[38rem]")}>{copy.tagline}</p>
           <div className="mt-8"><Ctas {...props} center /></div>
-          <div className="hero-rise mx-auto mt-12 max-w-[1080px] text-left md:mt-14"><B2BScreen /></div>
+          <div className="hero-rise mx-auto mt-12 max-w-[1140px] text-left md:mt-14"><AppShot /></div>
         </div>
       </section>
     );

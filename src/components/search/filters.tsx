@@ -403,7 +403,7 @@ export function TextFilter({
  * `max`. Each added title is a removable tag. Follows the URL (back button, "Clear all").
  */
 /** Typed keywords (job titles, industries, locations, technologies): the user's own words, ANY of up to `max`. */
-export function TitlesFilter({ title, values, max, onChange, icon, defaultOpen, noun = "title", hint = "Matches any of these titles.", example }: { title: string; values: string[]; max: number; onChange: (next: string[]) => void; icon?: LucideIcon; defaultOpen?: boolean; noun?: string; hint?: string; example?: string }) {
+export function TitlesFilter({ title, values, max, onChange, icon, defaultOpen, noun = "title", example }: { title: string; values: string[]; max: number; onChange: (next: string[]) => void; icon?: LucideIcon; defaultOpen?: boolean; noun?: string; example?: string }) {
   const [draft, setDraft] = useState("");
   const id = useId();
   const add = (raw = draft) => {
@@ -443,7 +443,6 @@ export function TitlesFilter({ title, values, max, onChange, icon, defaultOpen, 
           className="h-7 min-w-24 flex-1 bg-transparent px-1 text-sm outline-none placeholder:text-muted disabled:cursor-not-allowed"
         />
       </div>
-      <p className="text-xs text-muted">{hint}</p>
     </FilterGroup>
   );
 }

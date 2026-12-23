@@ -79,7 +79,7 @@ for (const f of FUNNELS) {
     expect(csv).toContain("FICTIONAL DEMONSTRATION DATA");
     expect(csv).not.toMatch(/@/);
     await expect(page.getByRole("link", { name: "Request a Sample" })).toHaveAttribute("href", /^mailto:.+\?subject=Sample%20request/);
-    await expect(page.getByText(/purchases open at launch/)).toBeVisible();
+    await expect(page.getByText(/AED \d/)).toHaveCount(0);
     if (process.env.E2E_SCREENSHOTS) {
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.waitForTimeout(2500);

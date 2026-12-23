@@ -13,26 +13,6 @@ export const seniority = (id: string) => label(SENIORITY, id);
 export const fn = (id: string) => label(FUNCTIONS, id);
 
 export type Facet = { title: string; options: [string, boolean][] };
-export type CompanyRow = { name: string; industry: string; employees: number; size: string; hq: string; people: number; email: boolean; phone: boolean; handles: HandleKey[]; state?: "selected" | "hover" };
-
-/** B2B: the prospecting screen. Record-type tabs, filter rail, applied chips, wide company table. */
-export const B2B_PREVIEW = {
-  tabs: ["Companies", "People", "Local businesses"],
-  query: "Hotels and restaurants",
-  chips: [{ label: "Industry", value: "Hospitality" }, { label: "Location", value: "Dubai" }, { label: "Has", value: "Website" }],
-  facets: [
-    { title: "Industry", options: [["Hospitality", true], ["Food and beverage", false], ["Real estate", false]] },
-    { title: "Location", options: [["Dubai", true], ["Abu Dhabi", false], ["Sharjah", false], ["Ras Al Khaimah", false]] },
-    { title: "Company size", options: [[size("51-200"), false], [size("201-500"), false]] },
-  ] as Facet[],
-  rows: [
-    { name: "Coral Gate Hotels", industry: "Hospitality", employees: 180, size: "51-200", hq: "Dubai", people: 6, email: true, phone: true, handles: ["website", "linkedin"], state: "hover" },
-    { name: "Al Seef Kitchen Co.", industry: "Hospitality", employees: 95, size: "51-200", hq: "Dubai", people: 3, email: false, phone: true, handles: ["website", "facebook"] },
-    { name: "Dune Harbour Events", industry: "Hospitality", employees: 240, size: "201-500", hq: "Dubai", people: 4, email: true, phone: false, handles: ["website", "linkedin", "x"] },
-    { name: "Palm Crest Suites", industry: "Hospitality", employees: 62, size: "51-200", hq: "Dubai", people: 2, email: true, phone: true, handles: ["website"] },
-    { name: "Creekside Dining Group", industry: "Hospitality", employees: 310, size: "201-500", hq: "Dubai", people: 5, email: false, phone: true, handles: ["website", "linkedin"] },
-  ] as CompanyRow[],
-};
 
 /** Companies: account research. A short list of accounts beside the open company profile. */
 export const COMPANY_PREVIEW = {

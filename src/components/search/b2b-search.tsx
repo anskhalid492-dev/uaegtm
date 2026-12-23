@@ -44,7 +44,6 @@ type Range = {
   icon?: LucideIcon;
   key: string;
   title: string;
-  hint?: string;
   limits: [number, number];
   placeholder: [string, string];
   unit?: string;
@@ -201,7 +200,6 @@ export function B2BSearch({
           icon: Landmark,
           key: "revenue",
           title: "Annual revenue",
-          hint: "As reported by the source. The currency isn't stated, so compare like with like.",
           limits: [0, 1e15],
           placeholder: ["Min", "Max"],
         },
@@ -314,7 +312,7 @@ export function B2BSearch({
   );
   const rangeFilter = (r: Range) => {
     const v = parseRange(current.get(r.key));
-    return <RangeFilter key={r.key} icon={r.icon} title={r.title} hint={r.hint} min={v?.min} max={v?.max} limits={r.limits} placeholder={r.placeholder} onApply={(lo, hi) => set(r.key, formatRange(lo, hi))} />;
+    return <RangeFilter key={r.key} icon={r.icon} title={r.title} min={v?.min} max={v?.max} limits={r.limits} placeholder={r.placeholder} onApply={(lo, hi) => set(r.key, formatRange(lo, hi))} />;
   };
   const flagGroup = (title: string, icon: LucideIcon, options: Option[]) => (
     <FlagFilter
@@ -330,11 +328,11 @@ export function B2BSearch({
     <>
       <TitlesFilter title="Job titles" icon={Briefcase} values={titles} max={MAX_TITLES} defaultOpen onChange={(next) => set("title", next.join(","))} />
       {facets.slice(0, 2).map((f, i) => facetFilter(f, i === 0))}
-      <TitlesFilter title="Location" icon={MapPin} noun="location" example="e.g. Dubai or Business Bay" hint="An emirate or an area, matched exactly by its name." values={typedValues("location")} max={MAX_TITLES} onChange={(next) => set("location", next.join(","))} />
+      <TitlesFilter title="Location" icon={MapPin} noun="location" example="e.g. Dubai or Business Bay" values={typedValues("location")} max={MAX_TITLES} onChange={(next) => set("location", next.join(","))} />
       {facets.slice(2).map((f) => facetFilter(f))}
       {ranges.map(rangeFilter)}
-      <TitlesFilter title="Industry" icon={Tag} noun="industry" example="e.g. Real estate" hint="The employer's industry, matched exactly." values={typedValues("industry")} max={MAX_TITLES} onChange={(next) => set("industry", next.join(","))} />
-      <TitlesFilter title="Technologies" icon={Cpu} noun="technology" example="e.g. Salesforce" hint="Technologies the employer uses, matched exactly by name." values={typedValues("tech")} max={MAX_TITLES} onChange={(next) => set("tech", next.join(","))} />
+      <TitlesFilter title="Industry" icon={Tag} noun="industry" example="e.g. Real estate" values={typedValues("industry")} max={MAX_TITLES} onChange={(next) => set("industry", next.join(","))} />
+      <TitlesFilter title="Technologies" icon={Cpu} noun="technology" example="e.g. Salesforce" values={typedValues("tech")} max={MAX_TITLES} onChange={(next) => set("tech", next.join(","))} />
       {flagGroup("Email", Mail, PEOPLE_EMAIL)}
       {flagGroup("Contact details", Phone, PEOPLE_CONTACT)}
     </>

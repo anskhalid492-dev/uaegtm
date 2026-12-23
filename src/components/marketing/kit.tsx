@@ -28,10 +28,11 @@ export function Mark({ children, dark }: { children: ReactNode; dark?: boolean }
   );
 }
 
+/** Section label (C-111): a small rounded tag in sentence case, with an Olive Forest dot. */
 export function Eyebrow({ children, dark, className }: { children: ReactNode; dark?: boolean; className?: string }) {
   return (
-    <p className={cx("inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em]", dark ? "text-cream" : "text-cream-muted", className)}>
-      <span aria-hidden className={cx("size-2 rounded-full", dark ? "bg-sage" : "bg-olive")} />
+    <p className={cx("inline-flex items-center gap-2 rounded-full border py-1 pl-2 pr-3 text-[13px] font-semibold", dark ? "border-white/20 bg-white/10 text-cream" : "border-black/10 bg-white text-black shadow-[0_1px_2px_rgb(48_52_45/0.08)]", className)}>
+      <span aria-hidden className={cx("flex size-4 items-center justify-center rounded-full", dark ? "bg-cream/20" : "bg-sage-light")}><span className={cx("size-1.5 rounded-full", dark ? "bg-cream" : "bg-olive")} /></span>
       {children}
     </p>
   );

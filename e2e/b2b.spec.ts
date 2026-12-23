@@ -441,7 +441,6 @@ test("W2.2 B2B search: every company filter, include and exclude, URL state, pag
   await filters.getByLabel("Annual revenue: to").press("Enter");
   await expect(page).toHaveURL(/revenue=-1/);
   await expect(chips.getByText("Annual revenue: at most 1")).toBeVisible();
-  await expect(filters.getByText("The currency isn't stated", { exact: false })).toBeVisible();
   await settled(page);
   await expect(page.getByText(/Check the search|Search is temporarily unavailable|Search is busy/)).toHaveCount(0);
   await page.getByRole("button", { name: /^Clear all/ }).click();

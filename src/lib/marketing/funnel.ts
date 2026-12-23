@@ -1,56 +1,45 @@
 /**
- * Product landing pages in the homepage style (C-106, C-107). Each page's own sections live here; the credit
- * facts every page shares are in SHARED below and describe the product exactly as it is today. Rules:
- * - Fields are tagged by availability: "always" (every record), "on-file" (only when the source has it) or
- *   "not-yet" (not available). Never invent a field or availability.
- * - No counts of records, coverage or results. Numbers that appear describe the product's structure
- *   (7 emirates, 11 seniority levels, 20 functions, 13 local channels), not the data.
- * - Credit costs per action are not shown: they're test values until pricing decision O-03 (the page says the
- *   cost is shown before you confirm). Packs are shown as information, with checkout opening at launch.
+ * Product landing pages (C-106, C-107, C-111). Each page's own sections live here. Rules:
+ * - Fields are tagged by availability: "always" (every record) or "on-file" (only when the source has it).
+ *   Never invent a field or availability.
+ * - No counts of records, coverage or results.
+ * - No credit prices: they're test values until pricing decision O-03.
  * - Samples are fictional (made-up names, reserved example domains), labelled, and never show contact values.
  */
-import type { Cell, Faq } from "@/components/marketing/kit";
+import type { Faq } from "@/components/marketing/kit";
 
-export type Availability = "always" | "on-file" | "not-yet";
+export type Availability = "always" | "on-file";
 
 export type FunnelContent = {
   key: string;
   /** Headline phrase to paint (must be in the inventory H1). */
   mark: string;
-  /** Who the page is for, shown above the hero headline. */
-  label: string;
+  /** Who the page is for, shown above the hero headline (none on the B2B page). */
+  label?: string;
   /** The hero's second button (to the sample section), worded for the page. */
   sampleCta: string;
-  get: { title: string; mark: string; intro: string; groups: { name: string; fields: [string, Availability, string][] }[]; notYet: string[] };
+  get: { title: string; mark: string; intro: string; groups: { name: string; fields: [string, Availability][] }[] };
   demo: { title: string; mark: string; steps: { label: string; query: string; chips: string[]; rows: [string, string, boolean][]; note: string }[] };
-  preview: { columns: string[]; rows: Cell[][]; csvName: string; csv: string[][] };
+  preview: { csvName: string; csv: string[][] };
   audiences: { title: string; mark: string; items: [string, string][] };
   faqs: Faq[];
   final: { title: string; mark: string; line: string };
 };
 
-/** Facts shared by every full-funnel page, written once so they can't drift between pages. */
-export const SHARED = {
-  /** How credits work, shown with the packs. */
-  credits: ["Free to search, filter and preview", "No subscription or renewals", "Cost shown before you confirm", "Unlocked details are never charged twice", "Credits only for reveals and exports", "One-time packs, no seats"],
-};
-
 export const FUNNELS: FunnelContent[] = [
   {
     key: "b2b",
-    label: "For sales teams and agencies",
     sampleCta: "See sample records",
     mark: "some names",
     get: {
       title: "Not just a list of names. A clearer picture of who you're targeting.",
       mark: "who you're targeting.",
-      intro: "Three record types, each with the fields that help you decide whether it's worth a call. Here's exactly what's there, and what isn't.",
+      intro: "Three record types, each with the fields that help you decide whether it's worth a call.",
       groups: [
-        { name: "Companies", fields: [["Company name", "always", "As the source gives it"], ["Website domain", "on-file", "Searchable on its own"], ["Industry", "on-file", "Include or exclude"], ["Size band and exact headcount", "on-file", "Headcount only where stated"], ["Founded year and revenue", "on-file", "Revenue as the source reports it"], ["Head-office emirate and country", "on-file", "Filterable"], ["Channels on file", "on-file", "Website, LinkedIn, phone, generic inbox, Facebook, X"]] },
-        { name: "Decision-makers", fields: [["Name and job title", "always", "Titles searchable as exact phrases"], ["Seniority and function", "on-file", "Derived from the title where it's clear"], ["Employer", "on-file", "With its industry and size"], ["Location", "on-file", "Emirate or area"], ["Work email, direct phone, LinkedIn", "on-file", "Hidden until you reveal them"], ["Email status", "on-file", "The source's claim, shown as such"]] },
-        { name: "Local businesses", fields: [["Business name", "always", "As listed by the source"], ["Categories", "on-file", "Primary and secondary"], ["Emirate and area", "on-file", "Down to the neighbourhood"], ["Rating and review count", "on-file", "As the source states them"], ["13 channels", "on-file", "From website and WhatsApp to TikTok and Telegram"]] },
+        { name: "Companies", fields: [["Company name", "always"], ["Website domain", "on-file"], ["Industry", "on-file"], ["Size band and exact headcount", "on-file"], ["Founded year and revenue", "on-file"], ["Head-office emirate and country", "on-file"], ["Channels on file", "on-file"]] },
+        { name: "Decision-makers", fields: [["Name and job title", "always"], ["Seniority and function", "on-file"], ["Employer", "on-file"], ["Location", "on-file"], ["Work email, direct phone, LinkedIn", "on-file"], ["Email status", "on-file"]] },
+        { name: "Local businesses", fields: [["Business name", "always"], ["Categories", "on-file"], ["Emirate and area", "on-file"], ["Rating and review count", "on-file"], ["13 channels", "on-file"]] },
       ],
-      notYet: ["Free-zone and licence-type filters", "Our own email verification", "Hiring, funding or tender signals", "Estimated revenue or headcount (we never estimate)"],
     },
     audiences: {
       title: "Built for people whose job is filling a pipeline.",
@@ -75,14 +64,6 @@ export const FUNNELS: FunnelContent[] = [
       ],
     },
     preview: {
-      columns: ["Record", "Type", "Industry", "Emirate", "Size", "Work email", "Phone"],
-      rows: [
-        ["Coral Gate Hotels", "Company", "Hospitality", "Dubai", "51–200", "Not applicable", { mask: "Phone" }],
-        ["Layla H. · General Manager", "Person", "Hospitality", "Dubai", "51–200", { mask: "Email" }, "Not on file"],
-        ["Gulfstone Contracting", "Company", "Construction", "Abu Dhabi", "201–500", "Not applicable", { mask: "Phone" }],
-        ["Rashid M. · Head of Procurement", "Person", "Construction", "Abu Dhabi", "201–500", { mask: "Email" }, { mask: "Phone" }],
-        ["Pearl Smile Dental", "Local business", "Dental clinic", "Sharjah", "Not on file", "Not on file", { mask: "Phone" }],
-      ],
       csvName: "uaegtm-b2b-demonstration-data.csv",
       csv: [
         ["note", "FICTIONAL DEMONSTRATION DATA. Not real businesses or people. Contact values are never included in samples."],
@@ -116,11 +97,10 @@ export const FUNNELS: FunnelContent[] = [
       mark: "worth a call.",
       intro: "Company records carry what sales teams qualify on, and show which channels exist before you spend anything.",
       groups: [
-        { name: "Identity", fields: [["Company name", "always", "As the source gives it"], ["Website domain", "on-file", "Searchable on its own"], ["Head office", "on-file", "Emirate and country"]] },
-        { name: "Size and age", fields: [["Size band", "on-file", "Standard employee-size bands"], ["Exact headcount", "on-file", "Only where the source states it"], ["Founded year and revenue", "on-file", "Revenue as the source reports it"]] },
-        { name: "Reachability", fields: [["Channels on file", "on-file", "Website, LinkedIn, phone, generic inbox, Facebook, X"], ["Company phone", "on-file", "Hidden until you reveal it"], ["People at the company", "on-file", "Open the company to see its decision-makers"]] },
+        { name: "Identity", fields: [["Company name", "always"], ["Website domain", "on-file"], ["Head office", "on-file"]] },
+        { name: "Size and age", fields: [["Size band", "on-file"], ["Exact headcount", "on-file"], ["Founded year and revenue", "on-file"]] },
+        { name: "Reachability", fields: [["Channels on file", "on-file"], ["Company phone", "on-file"], ["People at the company", "on-file"]] },
       ],
-      notYet: ["Free-zone and licence-type filters", "Hiring, funding or tender signals", "Estimated revenue or headcount (we never estimate)"],
     },
     demo: {
       title: "From a sector to a shortlist in four clicks.",
@@ -133,14 +113,6 @@ export const FUNNELS: FunnelContent[] = [
       ],
     },
     preview: {
-      columns: ["Company", "Industry", "Emirate", "Size", "Founded", "Website", "Phone"],
-      rows: [
-        ["Falcon Route Freight", "Logistics", "Dubai", "51–200", "2009", "falconroute.example", { mask: "Phone" }],
-        ["Gulfstone Contracting", "Construction", "Abu Dhabi", "201–500", "Not on file", "gulfstone.example", { mask: "Phone" }],
-        ["Marjan Bay Resort", "Hospitality", "Ras Al Khaimah", "201–500", "2014", "marjanbay.example", "Not on file"],
-        ["Ledger Line Advisory", "Professional services", "Sharjah", "11–50", "2018", "Not on file", { mask: "Phone" }],
-        ["Crescent Polymer Industries", "Manufacturing", "Ajman", "51–200", "Not on file", "crescentpolymer.example", { mask: "Phone" }],
-      ],
       csvName: "uaegtm-companies-demonstration-data.csv",
       csv: [
         ["note", "FICTIONAL DEMONSTRATION DATA. Not real businesses. Contact values are never included in samples."],
@@ -186,11 +158,10 @@ export const FUNNELS: FunnelContent[] = [
       mark: "corporate databases skip.",
       intro: "Clinics, salons, cafés, garages and gyms, searchable by what they do, where they trade and how they show up online.",
       groups: [
-        { name: "What and where", fields: [["Business name", "always", "As listed by the source"], ["Categories", "on-file", "Primary and secondary, so a café-bakery shows up as both"], ["Emirate and area", "on-file", "Down to the neighbourhood"]] },
-        { name: "Reputation", fields: [["Rating", "on-file", "As the source states it"], ["Review count", "on-file", "How many reviews the source shows"]] },
-        { name: "Online presence", fields: [["13 channels", "on-file", "Website, email, phone, WhatsApp, Instagram, Facebook, LinkedIn, X, YouTube, TikTok, Pinterest, Snapchat, Telegram"], ["Contact details", "on-file", "Hidden until you reveal them"]] },
+        { name: "What and where", fields: [["Business name", "always"], ["Categories", "on-file"], ["Emirate and area", "on-file"]] },
+        { name: "Reputation", fields: [["Rating", "on-file"], ["Review count", "on-file"]] },
+        { name: "Online presence", fields: [["13 channels", "on-file"], ["Contact details", "on-file"]] },
       ],
-      notYet: ["Business size or revenue", "Opening hours", "Owner names"],
     },
     demo: {
       title: "Search by what's missing, not just what's there.",
@@ -203,14 +174,6 @@ export const FUNNELS: FunnelContent[] = [
       ],
     },
     preview: {
-      columns: ["Business", "Category", "Area", "Emirate", "Rating", "Channels on file", "Phone"],
-      rows: [
-        ["Pearl Smile Dental", "Dental clinic", "Al Majaz", "Sharjah", "4.6", { channels: [["Website", false], ["WhatsApp", true], ["Instagram", true]] }, { mask: "Phone" }],
-        ["Nakhla Coffee Roasters", "Café", "Al Quoz", "Dubai", "4.4", { channels: [["Website", true], ["WhatsApp", false], ["Instagram", true]] }, { mask: "Phone" }],
-        ["Bluefin Auto Care", "Car repair", "Industrial Area 6", "Sharjah", "Not on file", { channels: [["Website", false], ["WhatsApp", true], ["Instagram", false]] }, { mask: "Phone" }],
-        ["Ghaf Tailoring House", "Tailor", "Al Nuaimiya", "Ajman", "4.8", { channels: [["Website", false], ["WhatsApp", false], ["Instagram", true]] }, "Not on file"],
-        ["Peak Form Fitness", "Gym", "Khalifa City", "Abu Dhabi", "4.2", { channels: [["Website", true], ["WhatsApp", true], ["Instagram", true]] }, { mask: "Phone" }],
-      ],
       csvName: "uaegtm-local-business-demonstration-data.csv",
       csv: [
         ["note", "FICTIONAL DEMONSTRATION DATA. Not real businesses. Contact values are never included in samples."],
@@ -256,11 +219,10 @@ export const FUNNELS: FunnelContent[] = [
       mark: "how to reach them.",
       intro: "Each person is linked to their employer, so you qualify the company and the contact in one place.",
       groups: [
-        { name: "The person", fields: [["Name and job title", "always", "Titles searchable as exact phrases"], ["Seniority and function", "on-file", "Derived from the title where it's clear"], ["Location", "on-file", "Emirate or area"]] },
-        { name: "Their employer", fields: [["Company", "on-file", "With its industry and size"], ["Employer technologies", "on-file", "Tools the employer lists, like Salesforce"]] },
-        { name: "Reaching them", fields: [["Work email", "on-file", "Hidden until you reveal it"], ["Direct phone and LinkedIn", "on-file", "A company switchboard is never shown as a direct line"], ["Email status", "on-file", "The source's claim, shown as such"]] },
+        { name: "The person", fields: [["Name and job title", "always"], ["Seniority and function", "on-file"], ["Location", "on-file"]] },
+        { name: "Their employer", fields: [["Company", "on-file"], ["Employer technologies", "on-file"]] },
+        { name: "Reaching them", fields: [["Work email", "on-file"], ["Direct phone and LinkedIn", "on-file"], ["Email status", "on-file"]] },
       ],
-      notYet: ["Our own email verification", "Job-change alerts", "Hire or leave dates (we show when our files saw a role, not when it started)"],
     },
     demo: {
       title: "Type the title you want. Get exactly that title.",
@@ -273,14 +235,6 @@ export const FUNNELS: FunnelContent[] = [
       ],
     },
     preview: {
-      columns: ["Person", "Company", "Industry", "Emirate", "Seniority", "Work email", "Direct phone"],
-      rows: [
-        ["Rashid M. · Head of Procurement", "Gulfstone Contracting", "Construction", "Abu Dhabi", "Head", { mask: "Email" }, { mask: "Phone" }],
-        ["Layla H. · General Manager", "Coral Gate Hotels", "Hospitality", "Dubai", "Executive", { mask: "Email" }, "Not on file"],
-        ["Sami D. · CTO", "Ledger Line Advisory", "Professional services", "Sharjah", "C-level", { mask: "Email" }, { mask: "Phone" }],
-        ["Hessa B. · HR Director", "Marjan Bay Resort", "Hospitality", "Ras Al Khaimah", "Director", "Not on file", { mask: "Phone" }],
-        ["Karim T. · Sales Manager", "Falcon Route Freight", "Logistics", "Dubai", "Manager", { mask: "Email" }, "Not on file"],
-      ],
       csvName: "uaegtm-decision-makers-demonstration-data.csv",
       csv: [
         ["note", "FICTIONAL DEMONSTRATION DATA. Not real people. Contact values are never included in samples."],

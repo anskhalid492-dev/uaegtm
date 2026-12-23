@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { FUNNELS, SHARED } from "./funnel";
+import { FUNNELS } from "./funnel";
+import * as SHOTS from "./app-shots";
 import * as HERO from "./hero-previews";
 import { copyFor } from "./inventory";
 
@@ -35,17 +36,14 @@ describe("full-funnel pages (C-106)", () => {
   }
 
   it("hero previews (C-108) carry no contact values and only reserved example domains", () => {
-    const all = text(HERO).join("\n");
+    const all = [...text(HERO), ...text(SHOTS)].join("\n");
     expect(all).not.toMatch(/@/);
     expect(all).not.toMatch(/\+971|\b05\d[\s-]?\d{3}/);
     for (const d of all.match(/\b[a-z0-9-]+\.[a-z]{2,}\b/gi) ?? []) expect(d, d).toMatch(/\.example$/);
-    for (const f of FUNNELS) expect(f.label.length).toBeLessThanOrEqual(44);
+    for (const f of FUNNELS) expect((f.label ?? "").length).toBeLessThanOrEqual(44);
     expect(new Set(FUNNELS.map((f) => f.sampleCta)).size).toBe(FUNNELS.length);
   });
 
-  it("shared facts avoid banned words", () => {
-    for (const t of text(SHARED)) expect(t, t).not.toMatch(BANNED);
-  });
 
   it("every headline highlight is the Olive Forest box (C-107): no sage, cream or coloured-text highlights", () => {
     const dir = join(process.cwd(), "src/components/marketing");
