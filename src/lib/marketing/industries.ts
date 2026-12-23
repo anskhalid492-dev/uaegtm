@@ -20,7 +20,6 @@ export type IndustryContent = {
   sample: { caption: string; rows: [string, string, string, string, Channel[]][] };
   related: string[];
   faqs: Faq[];
-  final: { title: string; mark: string; line: string };
 };
 
 const ch = (website: boolean, phone: boolean, linkedin: boolean): Channel[] => [["Website", website], ["Phone", phone], ["LinkedIn", linkedin]];
@@ -42,10 +41,9 @@ export const INDUSTRY_CONTENT: IndustryContent[] = [
       { q: "Can I target one community, like Dubai Marina?", a: "For people and local businesses, yes: type the area as a location. Companies are filtered by their head-office emirate." },
       { q: "Who should I contact at a brokerage?", a: "It depends on what you sell: founders and managing directors decide at small agencies, sales directors and heads of operations at larger ones. Search by those exact titles." },
     ],
-    final: { title: "Your next listing partner is one search away.", mark: "one search away.", line: "Map UAE real estate firms by emirate and size, free, and reach the people who run them." },
   },
   {
-    key: "construction", name: "Construction", mark: "before the project goes to tender.",
+    key: "construction", name: "Construction", mark: "before you pitch.",
     overview: [
       "Construction buying is project-driven. Main contractors pick subcontractors, MEP firms pick suppliers, and fit-out specialists pick everything from joinery to lighting, usually from a vendor list that's set before the work starts.",
       "Getting on that list means knowing the contractors in your emirate and the procurement and project people inside them, early.",
@@ -60,7 +58,6 @@ export const INDUSTRY_CONTENT: IndustryContent[] = [
       { q: "Can I separate contractors by size?", a: "Yes, by size band or exact headcount where the company has one on file. Smaller firms often let the owner decide; larger ones have a procurement team." },
       { q: "Do you list tenders or projects?", a: "No. UAEGTM covers companies and people, not tenders. Use it to know the contractors before the tender, not to find the tender itself." },
     ],
-    final: { title: "Get on the vendor list before it closes.", mark: "before it closes.", line: "Find UAE contractors and their procurement people, free, then reach out with credits." },
   },
   {
     key: "hospitality", name: "Hospitality", mark: "Be their first supplier.",
@@ -78,10 +75,9 @@ export const INDUSTRY_CONTENT: IndustryContent[] = [
       { q: "Can I find venues without online booking or a website?", a: "Yes. In the local business search every channel can be filtered as \"doesn't have\", including website, WhatsApp and Instagram." },
       { q: "Can I filter restaurants by rating?", a: "Yes, by minimum rating and minimum review count, as the source states them." },
     ],
-    final: { title: "Catch the opening, not the renewal.", mark: "the opening,", line: "Find UAE hotels, restaurants and venues by area, free, and reach the owners and GMs who buy." },
   },
   {
-    key: "healthcare", name: "Healthcare", mark: "the right desk.",
+    key: "healthcare", name: "Healthcare", mark: "belong on your list.",
     overview: [
       "UAE healthcare spans hospital groups, specialist clinics, pharmacies and labs. A hospital buys through committees and procurement; a dental clinic buys when the owner says yes.",
       "Selling well means telling those apart and reaching the operations, procurement or medical lead who actually approves the purchase.",
@@ -93,13 +89,12 @@ export const INDUSTRY_CONTENT: IndustryContent[] = [
     related: ["education", "retail", "consulting"],
     faqs: [
       { q: "Do you include doctors' personal details?", a: "No. UAEGTM is for business contacts: clinics, companies and the people who run and buy for them, with contact values hidden until revealed." },
-      { q: "Can I search clinics by speciality?", a: "Local businesses carry primary and secondary categories, so you can search for dental clinics, physiotherapy centres or pharmacies specifically." },
+      { q: "Can I search clinics by speciality?", a: "Type the speciality as keywords, like dental or physiotherapy, in the local business search: it matches business names and the category words on file. There is no healthcare category filter yet." },
       { q: "Who buys equipment at a clinic?", a: "Usually the owner or clinic manager at independents, and procurement or operations at groups. Search people by those titles inside the healthcare industry." },
     ],
-    final: { title: "Reach the person who approves the order.", mark: "approves the order.", line: "Find UAE clinics, hospitals and healthcare companies free, and unlock contacts when the fit is right." },
   },
   {
-    key: "technology", name: "Technology", mark: "Be worth the reply.",
+    key: "technology", name: "Technology", mark: "what's next",
     overview: [
       "UAE tech covers software houses, IT service providers, startups in the free zones and the tech teams inside every large company. They're pitched constantly, which makes relevance everything.",
       "The strongest opener references what a company already runs. UAEGTM lets you filter people by the technologies their employer uses.",
@@ -114,7 +109,6 @@ export const INDUSTRY_CONTENT: IndustryContent[] = [
       { q: "Can I find startups only?", a: "Filter by small size bands or founded year, and by founder seniority, to focus on younger, founder-led companies." },
       { q: "Who should I target: CTO or IT director?", a: "CTOs usually own product and engineering; IT directors own infrastructure, security and internal tools. They have separate pages here, and you can search either title exactly." },
     ],
-    final: { title: "Open with their stack, not your deck.", mark: "their stack,", line: "Find UAE tech companies and filter their people by the tools they use. Free to search." },
   },
   {
     key: "logistics", name: "Logistics", mark: "So should your pitch.",
@@ -132,7 +126,6 @@ export const INDUSTRY_CONTENT: IndustryContent[] = [
       { q: "Who decides on new logistics partners or tools?", a: "Operations directors and managers most often, with the COO or managing director signing off at larger firms. Search those titles inside logistics." },
       { q: "Are free zone companies included?", a: "Companies are searchable by emirate and industry whatever their licence type. A free-zone filter isn't available yet, so we don't promise one." },
     ],
-    final: { title: "Ship your pitch to the right operations desk.", mark: "operations desk.", line: "Find UAE freight, 3PL and courier companies free, and reach the people who pick partners." },
   },
   {
     key: "retail", name: "Retail", mark: "above the shop floor.",
@@ -150,7 +143,6 @@ export const INDUSTRY_CONTENT: IndustryContent[] = [
       { q: "Can I find stores without a website?", a: "Yes, in the local business search: filter any channel as \"doesn't have\"." },
       { q: "Who buys for a retail chain?", a: "Category, operations and procurement heads at the head office; the owner at an independent. Search those titles in retail." },
     ],
-    final: { title: "Skip the counter. Reach the owner.", mark: "Reach the owner.", line: "Find UAE retailers and the people who buy for them. Free to search." },
   },
   {
     key: "manufacturing", name: "Manufacturing", mark: "Start talking early.",
@@ -168,7 +160,6 @@ export const INDUSTRY_CONTENT: IndustryContent[] = [
       { q: "Who should I contact at a factory?", a: "Plant and operations managers for equipment and processes, procurement for materials, and the managing director or owner at smaller firms." },
       { q: "Can I filter by company size?", a: "Yes, by size band or exact headcount where on file." },
     ],
-    final: { title: "Be in the room before next year's budget.", mark: "next year's budget.", line: "Find UAE manufacturers by sector and emirate, free, and reach the people who decide." },
   },
   {
     key: "finance", name: "Financial services", mark: "Fintechs have founders.",
@@ -186,7 +177,6 @@ export const INDUSTRY_CONTENT: IndustryContent[] = [
       { q: "Who handles vendor decisions at a bank?", a: "Usually several people: operations, IT, procurement and compliance. Search those titles within financial services." },
       { q: "Do you cover the financial free zones?", a: "Companies are searchable by emirate and industry whatever their licence type; there's no free-zone filter yet." },
     ],
-    final: { title: "Two playbooks. One search.", mark: "One search.", line: "Map UAE banks, insurers and fintechs free, and reach the people who approve vendors." },
   },
   {
     key: "education", name: "Education", mark: "know who buys.",
@@ -200,11 +190,10 @@ export const INDUSTRY_CONTENT: IndustryContent[] = [
     sample: { caption: "Education providers in Dubai and Sharjah", rows: [["Little Dhow Nursery", "Nursery", "Dubai", "11–50", ch(true, true, false)], ["Crescent Hills School", "Private school", "Sharjah", "201–500", ch(true, true, true)], ["Gulf Skills Academy", "Training centre", "Dubai", "11–50", ch(true, true, true)], ["Al Qasimia Learning Group", "School group", "Sharjah", "501–1,000", ch(true, true, true)]] },
     related: ["healthcare", "technology", "consulting"],
     faqs: [
-      { q: "Can I find nurseries separately from schools?", a: "Local businesses carry categories, so you can search nurseries, schools or training centres specifically." },
+      { q: "Can I find nurseries separately from schools?", a: "Yes: search the local businesses for nursery, school or training as keywords, which match business names and the category words on file." },
       { q: "Who buys at a school?", a: "The principal and operations or business manager at single schools; procurement and IT at school groups." },
       { q: "Can I filter by emirate?", a: "Yes, any of the seven, and by area for local businesses." },
     ],
-    final: { title: "Match the offer to the institution.", mark: "the institution.", line: "Find UAE schools, nurseries and training centres free, and reach the people who choose suppliers." },
   },
   {
     key: "automotive", name: "Automotive", mark: "the people who run the showroom.",
@@ -222,7 +211,6 @@ export const INDUSTRY_CONTENT: IndustryContent[] = [
       { q: "Who decides at a dealer group?", a: "Sales and marketing directors for marketing and lead tools; operations and IT for systems; the managing director for partnerships." },
       { q: "Can I find garages without a website?", a: "Yes. Filter local businesses by \"doesn't have\" a website, and by rating if you want the well-reviewed ones." },
     ],
-    final: { title: "From dealer groups to the corner garage.", mark: "the corner garage.", line: "Find UAE automotive businesses free, and reach the owners and directors who buy." },
   },
   {
     key: "consulting", name: "Consulting", mark: "their clients come next.",
@@ -240,7 +228,6 @@ export const INDUSTRY_CONTENT: IndustryContent[] = [
       { q: "Can I find boutique firms only?", a: "Filter by small size bands, and by founder or partner seniority." },
       { q: "Why sell to consultants at all?", a: "They buy for their own teams, and they often recommend tools and vendors to their clients. A good consultancy partner can open many doors." },
     ],
-    final: { title: "Win the advisor, and their clients come next.", mark: "their clients come next.", line: "Find UAE consultancies and their partners free, then reach out when you're ready." },
   },
 ];
 

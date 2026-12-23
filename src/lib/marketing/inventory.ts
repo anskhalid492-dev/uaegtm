@@ -137,7 +137,7 @@ export const INVENTORY: readonly PageCopy[] = [
   },
   {
     key: "construction", group: "Industry", path: "/industries/construction", status: "live", keyword: "construction companies UAE",
-    h1: "Win the contractor before the project goes to tender.",
+    h1: "Know who's building before you pitch.",
     tagline: "Contractors, MEP firms, fit-out specialists and building suppliers, emirate by emirate.",
     body: "Construction is sold through relationships built before the job, not during it. Map contractors and suppliers in your emirate by size, then find the procurement heads, project directors and owners who decide who gets on the vendor list.",
     cta: "Search construction firms",
@@ -146,7 +146,7 @@ export const INVENTORY: readonly PageCopy[] = [
   },
   {
     key: "healthcare", group: "Industry", path: "/industries/healthcare", status: "live", keyword: "healthcare companies UAE",
-    h1: "Selling into UAE healthcare starts at the right desk.",
+    h1: "Know which healthcare organisations belong on your list.",
     tagline: "Clinics, medical centres, pharmacies and healthcare companies, by area.",
     body: "A two-chair dental clinic and a hospital group don't buy the same way. Search both kinds by emirate and area, see which channels each has on file, and reach the owner, operations head or medical director who actually approves the order.",
     cta: "Search healthcare",
@@ -164,7 +164,7 @@ export const INVENTORY: readonly PageCopy[] = [
   },
   {
     key: "technology", group: "Industry", path: "/industries/technology", status: "live", keyword: "tech companies UAE",
-    h1: "Tech teams get pitched daily. Be worth the reply.",
+    h1: "Looking for the companies building what's next in the UAE?",
     tagline: "Software, IT services and tech firms, plus the tools they already run.",
     body: "Generic pitches die in a tech buyer's inbox. Filter people by the technologies their employer uses, so your first line references their actual stack, then reach the CTOs, founders and engineering heads who own the budget.",
     cta: "Search tech companies",

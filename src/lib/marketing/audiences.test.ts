@@ -4,6 +4,7 @@ import { copyFor, INVENTORY } from "./inventory";
 import { LOCATION_CONTENT } from "./locations";
 import { PROFESSIONAL_CONTENT } from "./professionals";
 import { EMIRATES } from "./home";
+import { FILTER_NAMES, findHref, INDUSTRY_EXTRA, industryShots } from "./industry-pages";
 
 const industryKeys = INDUSTRY_CONTENT.map((i) => i.key);
 const roleKeys = PROFESSIONAL_CONTENT.map((p) => p.key);
@@ -21,9 +22,11 @@ describe("industry and professional pages (C-105 phases 2-3)", () => {
   it("every highlight is a phrase of its headline, and cross-links point at real pages", () => {
     for (const c of [...INDUSTRY_CONTENT, ...PROFESSIONAL_CONTENT]) {
       expect(copyFor(c.key).h1, c.key).toContain(c.mark);
-      expect(c.final.title, c.key).toContain(c.final.mark);
-      expect(c.final.title.toLowerCase(), c.key).not.toBe(copyFor(c.key).h1.toLowerCase());
       expect(c.related, c.key).not.toContain(c.key);
+    }
+    for (const p of PROFESSIONAL_CONTENT) {
+      expect(p.final.title, p.key).toContain(p.final.mark);
+      expect(p.final.title.toLowerCase(), p.key).not.toBe(copyFor(p.key).h1.toLowerCase());
     }
     for (const i of INDUSTRY_CONTENT) {
       for (const r of i.roles) expect(roleKeys, `${i.key} → ${r}`).toContain(r);
@@ -38,7 +41,7 @@ describe("industry and professional pages (C-105 phases 2-3)", () => {
 
   it("no two pages share copy: overviews, who-paragraphs, use cases, FAQs, closing lines, sample captions", () => {
     const all = [
-      ...INDUSTRY_CONTENT.flatMap((i) => [...i.overview, ...i.uses.map((u) => u[1]), i.final.title, i.final.line, i.sample.caption]),
+      ...INDUSTRY_CONTENT.flatMap((i) => [...i.overview, ...i.uses.map((u) => u[1]), i.sample.caption]),
       ...PROFESSIONAL_CONTENT.flatMap((p) => [p.who, ...p.why.map((w) => w[1]), p.final.title, p.final.line, p.sample.caption]),
     ];
     const dupes = all.map(fp).filter((x, i, a) => a.indexOf(x) !== i);
@@ -80,6 +83,38 @@ describe("emirate pages (C-105 phase 4)", () => {
       expect(text, l.key).not.toMatch(/@|\+971/);
       expect(text, l.key).not.toMatch(/\b\d[\d,]*\+? (companies|contacts|records|businesses|people)\b/i);
       expect(text, l.key).not.toMatch(/\b(every|all) (company|business)(es)? in\b/i);
+    }
+  });
+});
+
+// Industry page redesign (C-115): searches and filters must exist in the app, so nothing on the page promises
+// a filter we don't have.
+describe("industry pages: real searches and filters (C-115)", () => {
+  it("every industry has a layout, a search per segment and filters per scenario", () => {
+    expect(Object.keys(INDUSTRY_EXTRA).sort()).toEqual([...industryKeys].sort());
+    for (const c of INDUSTRY_CONTENT) {
+      const x = INDUSTRY_EXTRA[c.key];
+      expect(x.find, c.key).toHaveLength(c.segments.length);
+      expect(x.scenarios, c.key).toHaveLength(c.uses.length);
+      expect(x.scenarios[0].filters.length, c.key).toBeGreaterThanOrEqual(3);
+    }
+    // Neighbouring pages in the menu don't share a hero layout.
+    const looks = INDUSTRY_CONTENT.map((c) => INDUSTRY_EXTRA[c.key].look);
+    for (let i = 1; i < looks.length; i++) expect(looks[i], INDUSTRY_CONTENT[i].key).not.toBe(looks[i - 1]);
+  });
+
+  it("uses only filter names the app shows, for the search it names", () => {
+    for (const [key, x] of Object.entries(INDUSTRY_EXTRA))
+      for (const s of x.scenarios)
+        for (const f of s.filters) expect(FILTER_NAMES[s.kind], `${key}: ${f}`).toContain(f.split(": ")[0]);
+  });
+
+  it("links each segment to a real app search with keywords, and the hero shows only fictional records", () => {
+    for (const c of INDUSTRY_CONTENT) {
+      for (const f of INDUSTRY_EXTRA[c.key].find) expect(findHref("", f)).toMatch(/^\/app\/(companies|people|search)\?q=[^&]+$/);
+      const shots = industryShots(c);
+      for (const r of shots.companies.rows) expect(r.domain, c.key).toMatch(/\.example$/);
+      expect(JSON.stringify(shots), c.key).not.toMatch(/@|\+971/);
     }
   });
 });

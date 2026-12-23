@@ -132,3 +132,25 @@ for (const key of ["industries", "professionals", "locations"]) {
     if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: `test-results/index-${key}.png`, fullPage: true });
   });
 }
+
+// Industry pages (C-115): segment explorer links to real searches, the step demo adds filters, the homepage
+// closing section is the only final call to action.
+test("industry page: explorer, broad-to-targeted demo and the homepage closing section", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto("/industries/healthcare");
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Industries" })).toHaveAttribute("href", "/industries");
+  const tabs = page.getByRole("tablist", { name: /Parts of UAE healthcare/ });
+  await tabs.getByRole("tab", { name: "Pharmacies" }).click();
+  await expect(page.getByRole("tabpanel").getByRole("link", { name: /Search local businesses for “pharmacy”/ })).toHaveAttribute("href", "/app/search?q=pharmacy");
+  await tabs.getByRole("tab", { name: "Pharmacies" }).press("ArrowRight");
+  await expect(tabs.getByRole("tab", { name: "Labs and diagnostics" })).toHaveAttribute("aria-selected", "true");
+  const demo = page.locator("#search");
+  await demo.getByRole("button", { name: /Add Job titles: Procurement Manager/ }).click();
+  await expect(demo.getByText("Job titles: Procurement Manager", { exact: true }).last()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "See your market before you spend a dirham." })).toBeVisible();
+  expect(await page.locator("main").textContent()).not.toMatch(/AED\s*\d|\d+\s*credits?\b/i);
+  if (process.env.E2E_SCREENSHOTS) for (const k of ["real-estate", "healthcare", "technology"]) {
+    await page.goto(`/industries/${k}`);
+    await page.screenshot({ path: `test-results/industry-${k}.png`, fullPage: true });
+  }
+});

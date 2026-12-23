@@ -3,7 +3,8 @@
 // route per group, limited to the pages in the site map (anything else is a 404).
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { Metadata } from "next";
-import { IndustryPage, LocationPage, ProfessionalPage } from "@/components/marketing/audience-pages";
+import { LocationPage, ProfessionalPage } from "@/components/marketing/audience-pages";
+import { IndustryPage } from "@/components/marketing/industry-page";
 import { FunnelPage } from "@/components/marketing/funnel-page";
 import { IndustriesIndex, LocationsIndex, ProfessionalsIndex } from "@/components/marketing/index-pages";
 import { ProductPage } from "@/components/marketing/product-page";

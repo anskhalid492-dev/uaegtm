@@ -154,6 +154,7 @@ Search engine migration if benchmarks require it; Opportunity Finder advanced si
 - 2026-12-22: Homepage v3 (C-100) on staging: pipecorn.com-style structure in cream, olive, black and sage; Outfit; five-step timeline with product cards; Opportunity Finder feature card; industry × emirate picker; olive pricing card. Replaces v2.
 - 2026-12-23: Company, Local Business and Decision-Maker pages use the B2B hero layout (C-113), on staging.
 - 2026-12-23: Mega menu (five columns + Habibi banner) and the /industries, /professionals and /uae index pages (C-114), on staging.
+- 2026-12-23: All 12 industry pages redesigned (C-115), on staging.
 - 2026-12-23: "How UAEGTM works" shortened with button links and app-page screens (C-112), on staging. Product page refinements (C-111) released (`c870b85`).
 - 2026-12-23: Product pages refined (C-111): tabbed app screenshot on the B2B hero, chip-based fields, redesigned search, sample and markets sections, pricing card removed; app filter helper lines removed. Homepage walkthrough released (`f8b847a`).
 - 2026-12-23: Homepage "How UAEGTM works" rebuilt as a five-step editorial walkthrough (C-110), on staging. Product pages, highlights and heroes (C-106 to C-109) released to production on founder approval (`24f58a9`).

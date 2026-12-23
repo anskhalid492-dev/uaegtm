@@ -3,10 +3,9 @@
 // (industries.ts / professionals.ts). Samples are fictional and labelled; contact values are never shown.
 import { ArrowRight, Check } from "lucide-react";
 import { cx } from "@/components/ui";
-import type { IndustryContent } from "@/lib/marketing/industries";
 import type { LocationContent } from "@/lib/marketing/locations";
 import { copyFor } from "@/lib/marketing/inventory";
-import { professionalFor, type ProfessionalContent } from "@/lib/marketing/professionals";
+import type { ProfessionalContent } from "@/lib/marketing/professionals";
 import { pageFor } from "@/lib/marketing/site-map";
 import { Breadcrumbs, breadcrumbLd, DemoTag, Eyebrow, FaqList, faqLd, H2, JsonLd, Mark, Painted, SampleCell, SearchWindow, WRAP, type Cell, type Faq } from "./kit";
 import { SiteShell } from "./site-shell";
@@ -148,98 +147,6 @@ function FiltersBlock({ subject, place }: { subject: string; place?: string }) {
         </div>
       </div>
     </section>
-  );
-}
-
-// ------------------------------------------------------------------ Industry page
-
-export function IndustryPage({ content: c, app, contactEmail }: Shared & { content: IndustryContent }) {
-  const copy = copyFor(c.key);
-  const signUp = `${app}/sign-up`;
-  return (
-    <SiteShell app={app} contactEmail={contactEmail}>
-      <JsonLd data={breadcrumbLd([{ name: "Home", url: `${SITE}/` }, { name: c.name, url: `${SITE}${copy.path}` }])} />
-      <JsonLd data={faqLd(c.faqs)} />
-      <Hero
-        k={c.key}
-        crumb={c.name}
-        eyebrow={`Industry · ${c.name}`}
-        mark={c.mark}
-        second={["See who to talk to", "#roles"]}
-        signUp={signUp}
-        visual={{ tab: "Companies", query: c.name, chips: [`Industry: ${c.name}`, `Emirate: ${c.sample.rows[0][2]}`], rows: c.sample.rows.slice(0, 3).map(([n, seg, em, size]) => [n, `${seg} · ${size} · ${em}`]) }}
-      />
-
-      {/* Overview + business categories */}
-      <section aria-labelledby="overview-title" className="border-t border-black/10 py-20 md:py-28">
-        <div className={cx(WRAP, "grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-16")}>
-          <div className="min-w-0">
-            <Eyebrow>Overview</Eyebrow>
-            <h2 id="overview-title" className={cx(H2, "mt-5 max-w-[14ch]")}>{c.name} in the <Mark>UAE</Mark></h2>
-            {c.overview.map((para) => <p key={para.slice(0, 24)} className="mt-5 max-w-[34rem] text-[17px] leading-8 text-cream-muted">{para}</p>)}
-          </div>
-          <div className="min-w-0">
-            <h3 className="text-sm font-semibold uppercase tracking-[0.14em] text-cream-muted">Business categories</h3>
-            <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-              {c.segments.map(([name, line]) => (
-                <li key={name} className="rounded-2xl border border-black/10 bg-white p-5">
-                  <span className="block font-semibold text-black">{name}</span>
-                  <span className="mt-1 block text-sm leading-6 text-cream-muted">{line}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      </section>
-
-      {/* Relevant roles */}
-      <section id="roles" aria-labelledby="roles-title" className="scroll-mt-20 bg-olive py-20 text-cream md:py-28">
-        <div className={WRAP}>
-          <Eyebrow dark>Who to talk to</Eyebrow>
-          <h2 id="roles-title" className="display mt-5 max-w-[20ch] text-[36px] md:text-[52px]">The people who buy in <Mark dark>{c.name.toLowerCase()}</Mark></h2>
-          <ul className="mt-12 grid gap-px overflow-hidden rounded-2xl bg-white/15 sm:grid-cols-2 lg:grid-cols-4">
-            {c.roles.map((k) => {
-              const r = professionalFor(k);
-              return (
-                <li key={k} className="bg-olive">
-                  <a href={pageFor(k).path} className="group flex h-full flex-col p-6 hover:bg-olive-dark">
-                    <span className="text-lg font-semibold">{r.name}</span>
-                    <span className="mt-2 flex-1 text-[15px] leading-6 text-cream/85">{r.owns[0]}. {r.owns[1]}.</span>
-                    <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-sage">{r.name} in the UAE<ArrowRight size={15} aria-hidden className="transition-transform group-hover:translate-x-0.5" /></span>
-                  </a>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      </section>
-
-      {/* Prospecting use cases */}
-      <section aria-labelledby="uses-title" className="py-20 md:py-28">
-        <div className={WRAP}>
-          <Eyebrow>Prospecting use cases</Eyebrow>
-          <h2 id="uses-title" className={cx(H2, "mt-5 max-w-[18ch]")}>Who sells into {c.name.toLowerCase()}, and <Mark>how</Mark></h2>
-          <ol className="mt-12 grid gap-5 md:grid-cols-3">
-            {c.uses.map(([who, how], i) => (
-              <li key={who} className="rounded-2xl border border-black/10 bg-white p-6">
-                <span aria-hidden className="flex size-10 items-center justify-center rounded-full bg-olive text-sm font-bold text-cream">{i + 1}</span>
-                <h3 className="mt-5 text-lg font-semibold text-black">{who}</h3>
-                <p className="mt-2 text-[15px] leading-6 text-cream-muted">{how}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-
-      <FiltersBlock subject={c.name.toLowerCase()} />
-
-      <SampleTable caption={c.sample.caption} columns={["Company", "Segment", "Emirate", "Size", "Channels on file"]} rows={c.sample.rows.map(([n, seg, em, size, chans]) => [n, seg, em, size, { channels: chans }])} />
-
-      <LinkCards id="related-title" eyebrow="Related industries" title="Nearby markets" items={c.related.map((k) => ({ label: pageFor(k).label, path: pageFor(k).path, line: copyFor(k).tagline }))} />
-
-      <Faqs title={`${c.name} questions`} items={c.faqs} />
-      <FinalCta final={c.final} cta={copy.cta} signUp={signUp} />
-    </SiteShell>
   );
 }
 

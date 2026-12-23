@@ -120,7 +120,7 @@ Voice: a sharp UAE go-to-market operator. Sales-floor language, real prospecting
 - **SEO title** (51): Real Estate Companies & Brokers in the UAE | UAEGTM
 - **Meta description** (145): Brokerages in Dubai Marina, developers in Abu Dhabi, property managers in Sharjah. Find UAE real estate firms and the directors who buy from you.
 
-### Win the contractor before the project goes to tender.
+### Know who's building before you pitch.
 
 `/industries/construction` · live · search intent: *construction companies UAE*
 
@@ -130,7 +130,7 @@ Voice: a sharp UAE go-to-market operator. Sales-floor language, real prospecting
 - **SEO title** (54): UAE Construction Companies & Contractors List | UAEGTM
 - **Meta description** (148): Contractors, MEP and fit-out firms across the UAE, by emirate and size. Reach procurement heads and project directors before the vendor list closes.
 
-### Selling into UAE healthcare starts at the right desk.
+### Know which healthcare organisations belong on your list.
 
 `/industries/healthcare` · live · search intent: *healthcare companies UAE*
 
@@ -150,7 +150,7 @@ Voice: a sharp UAE go-to-market operator. Sales-floor language, real prospecting
 - **SEO title** (45): UAE Hotels, Restaurants & Cafés List | UAEGTM
 - **Meta description** (145): Sell to UAE hospitality: hotels, restaurants and cafés by neighbourhood, with the owners, GMs and F&B heads who choose suppliers. Free to search.
 
-### Tech teams get pitched daily. Be worth the reply.
+### Looking for the companies building what's next in the UAE?
 
 `/industries/technology` · live · search intent: *tech companies UAE*
 

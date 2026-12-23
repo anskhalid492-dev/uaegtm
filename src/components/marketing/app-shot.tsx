@@ -11,6 +11,8 @@ import { Handles } from "@/components/search/handles";
 import { APP_PALETTE } from "@/lib/design/approved-palette";
 import { SHOTS, type ShotFacet, type ShotKind } from "@/lib/marketing/app-shots";
 
+type Shots = typeof SHOTS;
+
 const KINDS: ShotKind[] = ["companies", "people", "local"];
 const ICON = { companies: Building2, people: UsersRound, local: Store } as const;
 
@@ -53,7 +55,7 @@ function Facet({ f }: { f: ShotFacet }) {
   );
 }
 
-function Rows({ kind }: { kind: ShotKind }) {
+function Rows({ kind, shots }: { kind: ShotKind; shots: Shots }) {
   if (kind === "companies")
     return (
       <table className="w-full table-fixed text-left">
@@ -71,7 +73,7 @@ function Rows({ kind }: { kind: ShotKind }) {
           </tr>
         </thead>
         <tbody className="divide-y divide-black/[0.06]">
-          {SHOTS.companies.rows.map((r) => (
+          {shots.companies.rows.map((r) => (
             <tr key={r.name}>
               <td className={cx(TD, "pr-0")}><span aria-hidden className="block size-3.5 rounded-[4px] border border-black/25" /></td>
               <th scope="row" className={cx(TD, "font-normal")}>
@@ -109,7 +111,7 @@ function Rows({ kind }: { kind: ShotKind }) {
           </tr>
         </thead>
         <tbody className="divide-y divide-black/[0.06]">
-          {SHOTS.people.rows.map((r) => (
+          {shots.people.rows.map((r) => (
             <tr key={r.name}>
               <td className={cx(TD, "pr-0")}><span aria-hidden className="block size-3.5 rounded-[4px] border border-black/25" /></td>
               <th scope="row" className={cx(TD, "truncate font-semibold text-black")}>{r.name}</th>
@@ -141,7 +143,7 @@ function Rows({ kind }: { kind: ShotKind }) {
         </tr>
       </thead>
       <tbody className="divide-y divide-black/[0.06]">
-        {SHOTS.local.rows.map((r) => (
+        {shots.local.rows.map((r) => (
           <tr key={r.name}>
             <td className={cx(TD, "pr-0")}><span aria-hidden className="block size-3.5 rounded-[4px] border border-black/25" /></td>
             <th scope="row" className={cx(TD, "truncate font-semibold text-black")}>{r.name}</th>
@@ -159,9 +161,10 @@ function Rows({ kind }: { kind: ShotKind }) {
   );
 }
 
-export function AppShot({ initial = "companies" }: { initial?: ShotKind }) {
+/** `shots` swaps in a page's own fictional records and filters (industry pages, C-115). */
+export function AppShot({ initial = "companies", shots = SHOTS }: { initial?: ShotKind; shots?: Shots }) {
   const [kind, setKind] = useState<ShotKind>(initial);
-  const s = SHOTS[kind];
+  const s = shots[kind];
   const Icon = ICON[kind];
   return (
     <div className="min-w-0" style={APP_PALETTE}>
@@ -170,7 +173,7 @@ export function AppShot({ initial = "companies" }: { initial?: ShotKind }) {
           const T = ICON[k];
           return (
             <button key={k} type="button" role="tab" aria-selected={k === kind} onClick={() => setKind(k)} className={cx("inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-olive sm:px-4", k === kind ? "bg-olive text-cream" : "text-black hover:bg-cream")}>
-              <T size={14} aria-hidden />{SHOTS[k].tab}
+              <T size={14} aria-hidden />{shots[k].tab}
             </button>
           );
         })}
@@ -216,7 +219,7 @@ export function AppShot({ initial = "companies" }: { initial?: ShotKind }) {
               <span className="text-[13px] font-semibold text-black">Results</span>
               <span className="inline-flex items-center gap-1.5 rounded-lg border border-black/10 px-2.5 py-1 text-[11.5px] font-semibold"><Columns3 size={12} aria-hidden />Columns</span>
             </div>
-            <Rows kind={kind} />
+            <Rows kind={kind} shots={shots} />
             <div className="flex items-center justify-end gap-2 border-t border-black/[0.08] px-4 py-3 text-[11.5px]">
               <span className="text-cream-muted">Rows per page</span>
               <span className="rounded-md border border-black/10 px-2 py-0.5 font-semibold">50</span>
