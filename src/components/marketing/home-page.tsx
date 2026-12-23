@@ -90,7 +90,7 @@ export function HomePage({ app, contactEmail }: { app: string; contactEmail: str
             <div>
               <Eyebrow dark>Local business intelligence</Eyebrow>
               <h2 id="opp-title" className="display mt-5 text-[38px] md:text-[54px]">
-                Find the businesses <span className="text-sage">without a website.</span>
+                Find the businesses <Mark dark>without a website.</Mark>
               </h2>
               <p className="mt-5 max-w-[30rem] text-[17px] leading-8 text-cream/80">
                 Filter local businesses by what they don&apos;t have yet: a website, WhatsApp or social profiles. <strong className="font-semibold text-cream">A clear reason to start the conversation.</strong>
@@ -205,7 +205,7 @@ export function HomePage({ app, contactEmail }: { app: string; contactEmail: str
             <div className="text-center">
               <Eyebrow dark>All seven emirates</Eyebrow>
               <h2 id="em-title" className="display mx-auto mt-5 max-w-[16ch] text-[38px] md:text-[54px]">
-                Pick the industry. Then <span className="text-sage">the emirate.</span>
+                Pick the industry. Then <Mark dark>the emirate.</Mark>
               </h2>
               <p className="mx-auto mt-5 max-w-[34rem] text-[17px] leading-8 text-cream/80">Every search can be limited to one emirate or several. Local business searches go further, down to the areas inside each one.</p>
             </div>
@@ -279,7 +279,7 @@ export function HomePage({ app, contactEmail }: { app: string; contactEmail: str
           </svg>
           <div className={cx(WRAP, "py-24 text-center md:py-28")}>
             <h2 id="final-title" className="display mx-auto max-w-[16ch] text-[42px] md:text-[68px]">
-              See your market before you spend <span className="text-sage">a dirham.</span>
+              See your market before you spend <Mark dark>a dirham.</Mark>
             </h2>
             <p className="mx-auto mt-6 max-w-[32rem] text-[17px] leading-8 text-cream/80">Search and preview results for free. Credits are used only when you reveal a contact or export records.</p>
             <div className="mt-10 flex flex-wrap justify-center gap-3">
@@ -298,7 +298,7 @@ function MarhabaCard() {
     <div className="w-fit -rotate-[3deg] self-center rounded-2xl bg-olive px-6 pb-4 pt-4 text-cream shadow-[0_18px_36px_-18px_rgb(36_75_59/0.8)] lg:self-start">
       <p className="flex items-baseline gap-3">
         <span lang="ar" dir="rtl" className="text-[38px] font-semibold leading-none" style={{ fontFamily: "var(--font-arabic), var(--font-outfit), sans-serif" }}>مرحبا</span>
-        <span className="display text-[28px] leading-none text-sage">Marhaba.</span>
+        <span className="display text-[28px] leading-none text-cream">Marhaba.</span>
       </p>
       <p className="mt-2.5 max-w-[15rem] text-sm leading-5">Search every emirate free. Pay as you go for the contacts you keep.</p>
     </div>

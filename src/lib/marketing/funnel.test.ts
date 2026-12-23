@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { FUNNELS, SHARED } from "./funnel";
 import { copyFor } from "./inventory";
@@ -9,7 +11,7 @@ describe("full-funnel pages (C-106)", () => {
   for (const f of FUNNELS) {
     it(`${f.key}: headline marks are exact phrases`, () => {
       expect(copyFor(f.key).h1).toContain(f.mark);
-      for (const s of [f.problem, f.get, f.audiences, f.find, f.demo, f.final]) expect(s.title).toContain(s.mark);
+      for (const s of [f.get, f.audiences, f.demo, f.final]) expect(s.title).toContain(s.mark);
     });
 
     it(`${f.key}: copy avoids banned words and claims`, () => {
@@ -28,12 +30,19 @@ describe("full-funnel pages (C-106)", () => {
       const qs = f.faqs.map((q) => q.q);
       expect(qs).toContain("Can I request a custom list?");
       expect(qs.some((q) => /export/i.test(q))).toBe(true);
-      expect(f.scenarios).toHaveLength(5);
     });
   }
 
-  it("shared facts never present unavailable delivery as live", () => {
-    expect(SHARED.delivery.filter((d) => d.status === "available").map((d) => d.name)).toEqual(["Saved lists", "Habibi"]);
+  it("shared facts avoid banned words", () => {
     for (const t of text(SHARED)) expect(t, t).not.toMatch(BANNED);
+  });
+
+  it("every headline highlight is the Olive Forest box (C-107): no sage, cream or coloured-text highlights", () => {
+    const dir = join(process.cwd(), "src/components/marketing");
+    for (const file of readdirSync(dir).filter((n) => n.endsWith(".tsx"))) {
+      const src = readFileSync(join(dir, file), "utf8");
+      expect(src, file).not.toMatch(/<(Mark|Painted)[^>]*\btone=/);
+      expect(src, file).not.toMatch(/<span className="text-sage">/);
+    }
   });
 });

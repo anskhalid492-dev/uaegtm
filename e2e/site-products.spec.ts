@@ -57,13 +57,13 @@ test("sitemap lists the live product pages", async ({ page }) => {
   for (const c of PRODUCTS) expect(xml).toContain(`https://uaegtm.com${copyFor(c.key).path}`);
 });
 
-// Full funnel (C-106): the B2B page's sixteen sections, the step-through search, the sample download and the phone layout.
+// Product page in the homepage style (C-106/C-107): the B2B page's eight sections, the step-through search, the sample download and the phone layout.
 test("/uae-b2b-database: full funnel sections, demo steps, sample CSV, phone layout", async ({ page }) => {
   await page.goto("/uae-b2b-database");
-  for (const h of ["Finding companies isn't the hard part", "Start broad. Get specific.", "Don't take our word for it.", "One market. Seven Emirates.", "Buy the data you need.", "Got your target market in mind?"]) {
+  for (const h of ["Not just a list of names.", "Start broad. Get specific.", "Don't take our word for it.", "Built for people whose job", "Buy the data you need.", "What buyers ask", "Got your target market in mind?"]) {
     await expect(page.getByRole("heading", { level: 2, name: new RegExp(h.replace(/[.?]/g, "\\$&")) })).toBeVisible();
   }
-  await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveCount(15);
+  await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveCount(7);
   await page.getByRole("button", { name: /Narrow to people/ }).click();
   await expect(page.getByText("Step 3: Narrow to people")).toBeVisible();
   const dl = page.waitForEvent("download");

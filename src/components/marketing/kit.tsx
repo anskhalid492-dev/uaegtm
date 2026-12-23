@@ -1,6 +1,6 @@
 // Shared website building blocks (C-97/C-100/C-102): layout widths, headline highlight, labels, links,
 // breadcrumbs, FAQs and structured data. Used by the homepage and every landing page, so they look like one site.
-import { ArrowRight, Check, ChevronRight, Lock, Minus, Plus, Search } from "lucide-react";
+import { ArrowRight, Check, ChevronRight, Lock, Minus, Search } from "lucide-react";
 import type { ReactNode } from "react";
 import { cx } from "@/components/ui";
 
@@ -9,23 +9,19 @@ export const H2 = "display text-[36px] text-black md:text-[52px]";
 
 const shape = (fill: string) =>
   `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 40" preserveAspectRatio="none"><path fill="${fill}" d="M2.5 4.5C18 1.5 35 3 52 1.8S83 .6 97.6 2.4C99.4 14 98.4 26 99 37.6 82 39.4 66 37.8 49 38.8S15 39.6 1.2 38.2C.4 27 1.6 15 2.5 4.5Z"/></svg>`)}")`;
-const SHAPES = {
-  forest: { bg: shape("#244B3B"), text: "text-cream" },
-  sage: { bg: shape("#DCE5D5"), text: "text-black" },
-  cream: { bg: shape("#F5EFE3"), text: "text-black" },
-} as const;
+/** On dark sections the same Olive Forest box gets a thin cream edge so its shape still reads. */
+const shapeDark = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 40" preserveAspectRatio="none"><path fill="#244B3B" stroke="#F5EFE3" stroke-opacity="0.55" stroke-width="1.2" vector-effect="non-scaling-stroke" d="M2.5 4.5C18 1.5 35 3 52 1.8S83 .6 97.6 2.4C99.4 14 98.4 26 99 37.6 82 39.4 66 37.8 49 38.8S15 39.6 1.2 38.2C.4 27 1.6 15 2.5 4.5Z"/></svg>`)}")`;
 
 /**
- * Painted highlight (C-102): a hand-cut box with slightly wavy edges behind a complete word or phrase in a
- * headline. Olive Forest by default; Sage or Cream for variety (Cream on dark sections). Each wrapped line
- * gets its own box. Headlines only, never body text.
+ * Painted highlight (C-102, C-107): a hand-cut Olive Forest box with cream text behind a complete word or phrase
+ * in a headline. Always Olive Forest, never sage, cream or red (founder, 2026-12-23). On dark sections pass `dark`
+ * for a thin cream edge. Each wrapped line gets its own box. Headlines only, never body text.
  */
-export function Mark({ children, tone = "forest" }: { children: ReactNode; tone?: keyof typeof SHAPES }) {
-  const s = SHAPES[tone];
+export function Mark({ children, dark }: { children: ReactNode; dark?: boolean }) {
   return (
     <span
-      className={cx("mx-[0.04em] px-[0.16em] pb-[0.04em]", s.text)}
-      style={{ backgroundImage: s.bg, backgroundSize: "100% 100%", backgroundRepeat: "no-repeat", boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone" }}
+      className="mx-[0.04em] px-[0.16em] pb-[0.04em] text-cream"
+      style={{ backgroundImage: dark ? shapeDark : shape("#244B3B"), backgroundSize: "100% 100%", backgroundRepeat: "no-repeat", boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone" }}
     >
       {children}
     </span>
@@ -69,16 +65,20 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
 
 export type Faq = { q: string; a: string };
 
+/** FAQ cards in the homepage's style (C-107): rounded white cards, round plus/minus button. */
 export function FaqList({ items }: { items: Faq[] }) {
   return (
-    <div className="divide-y divide-black/10 border-y border-black/10">
+    <div className="space-y-3">
       {items.map((f) => (
-        <details key={f.q} className="group py-5">
-          <summary className="flex cursor-pointer list-none items-start justify-between gap-6 text-lg font-semibold text-black [&::-webkit-details-marker]:hidden">
+        <details key={f.q} className="group rounded-3xl border border-black/10 bg-white px-6 shadow-[0_8px_24px_-20px_rgb(48_52_45/0.5)] open:border-olive/40">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-5 text-[15px] font-semibold text-black [&::-webkit-details-marker]:hidden">
             {f.q}
-            <Plus size={20} aria-hidden className="mt-1 shrink-0 text-olive transition-transform group-open:rotate-45" />
+            <span aria-hidden className="relative flex size-8 shrink-0 items-center justify-center rounded-full bg-sage text-black group-open:bg-black">
+              <i className="absolute h-[2px] w-3 rounded bg-black group-open:bg-cream" />
+              <i className="absolute h-3 w-[2px] rounded bg-black transition-transform group-open:scale-y-0" />
+            </span>
           </summary>
-          <p className="mt-3 max-w-[46rem] text-[16px] leading-7 text-cream-muted">{f.a}</p>
+          <p className="max-w-[44rem] pb-6 text-sm leading-7 text-cream-muted">{f.a}</p>
         </details>
       ))}
     </div>
@@ -103,10 +103,10 @@ export const faqLd = (items: Faq[]) => ({
 });
 
 /** Paints `mark` inside `text` (an exact phrase of it) with the highlight. */
-export function Painted({ text, mark, tone }: { text: string; mark: string; tone?: "forest" | "sage" | "cream" }) {
+export function Painted({ text, mark, dark }: { text: string; mark: string; dark?: boolean }) {
   const i = text.indexOf(mark);
   if (i < 0) return <>{text}</>;
-  return <>{text.slice(0, i)}<Mark tone={tone}>{mark}</Mark>{text.slice(i + mark.length)}</>;
+  return <>{text.slice(0, i)}<Mark dark={dark}>{mark}</Mark>{text.slice(i + mark.length)}</>;
 }
 
 export function DemoTag({ className }: { className?: string }) {

@@ -108,7 +108,7 @@ function FinalCta({ final, cta, signUp }: { final: { title: string; mark: string
   return (
     <section className="px-3 pb-6 md:px-6">
       <div className="mx-auto max-w-[1180px] rounded-[32px] bg-black px-6 py-16 text-center text-cream md:py-24">
-        <h2 className="display mx-auto max-w-[18ch] text-[36px] md:text-[56px]"><Painted text={final.title} mark={final.mark} tone="cream" /></h2>
+        <h2 className="display mx-auto max-w-[18ch] text-[36px] md:text-[56px]"><Painted text={final.title} mark={final.mark} dark /></h2>
         <p className="mx-auto mt-5 max-w-[32rem] text-[17px] leading-8 text-cream/85">{final.line}</p>
         <div className="mt-8 flex justify-center">
           <a href={signUp} className="pill pill-sage pill-lg">{cta}<ArrowRight size={17} aria-hidden /></a>
@@ -175,7 +175,7 @@ export function IndustryPage({ content: c, app, contactEmail }: Shared & { conte
         <div className={cx(WRAP, "grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-16")}>
           <div className="min-w-0">
             <Eyebrow>Overview</Eyebrow>
-            <h2 id="overview-title" className={cx(H2, "mt-5 max-w-[14ch]")}>{c.name} in the <Mark tone="sage">UAE</Mark></h2>
+            <h2 id="overview-title" className={cx(H2, "mt-5 max-w-[14ch]")}>{c.name} in the <Mark>UAE</Mark></h2>
             {c.overview.map((para) => <p key={para.slice(0, 24)} className="mt-5 max-w-[34rem] text-[17px] leading-8 text-cream-muted">{para}</p>)}
           </div>
           <div className="min-w-0">
@@ -196,7 +196,7 @@ export function IndustryPage({ content: c, app, contactEmail }: Shared & { conte
       <section id="roles" aria-labelledby="roles-title" className="scroll-mt-20 bg-olive py-20 text-cream md:py-28">
         <div className={WRAP}>
           <Eyebrow dark>Who to talk to</Eyebrow>
-          <h2 id="roles-title" className="display mt-5 max-w-[20ch] text-[36px] md:text-[52px]">The people who buy in <Mark tone="sage">{c.name.toLowerCase()}</Mark></h2>
+          <h2 id="roles-title" className="display mt-5 max-w-[20ch] text-[36px] md:text-[52px]">The people who buy in <Mark dark>{c.name.toLowerCase()}</Mark></h2>
           <ul className="mt-12 grid gap-px overflow-hidden rounded-2xl bg-white/15 sm:grid-cols-2 lg:grid-cols-4">
             {c.roles.map((k) => {
               const r = professionalFor(k);
@@ -267,7 +267,7 @@ export function ProfessionalPage({ content: c, app, contactEmail }: Shared & { c
         <div className={cx(WRAP, "grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-16")}>
           <div className="min-w-0">
             <Eyebrow>Who they are</Eyebrow>
-            <h2 id="who-title" className={cx(H2, "mt-5 max-w-[14ch]")}>{c.name} in UAE <Mark tone="sage">companies</Mark></h2>
+            <h2 id="who-title" className={cx(H2, "mt-5 max-w-[14ch]")}>{c.name} in UAE <Mark>companies</Mark></h2>
             <p className="mt-5 max-w-[34rem] text-[17px] leading-8 text-cream-muted">{c.who}</p>
           </div>
           <div className="min-w-0 rounded-2xl border border-black/10 bg-white p-6">
@@ -283,7 +283,7 @@ export function ProfessionalPage({ content: c, app, contactEmail }: Shared & { c
       <section aria-labelledby="why-title" className="bg-olive py-20 text-cream md:py-28">
         <div className={WRAP}>
           <Eyebrow dark>Why sales and marketing teams target them</Eyebrow>
-          <h2 id="why-title" className="display mt-5 max-w-[18ch] text-[36px] md:text-[52px]">Why <Mark tone="sage">{inline(c.name)}</Mark> are worth the effort</h2>
+          <h2 id="why-title" className="display mt-5 max-w-[18ch] text-[36px] md:text-[52px]">Why <Mark dark>{inline(c.name)}</Mark> are worth the effort</h2>
           <ul className="mt-12 grid gap-px overflow-hidden rounded-2xl bg-white/15 md:grid-cols-3">
             {c.why.map(([t, d], i) => (
               <li key={t} className="bg-olive p-6">
@@ -356,7 +356,7 @@ export function LocationPage({ content: c, app, contactEmail }: Shared & { conte
         <div className={cx(WRAP, "grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-16")}>
           <div className="min-w-0">
             <Eyebrow>Overview</Eyebrow>
-            <h2 id="overview-title" className={cx(H2, "mt-5 max-w-[14ch]")}>Doing business in <Mark tone="sage">{c.name}</Mark></h2>
+            <h2 id="overview-title" className={cx(H2, "mt-5 max-w-[14ch]")}>Doing business in <Mark>{c.name}</Mark></h2>
             {c.overview.map((para) => <p key={para.slice(0, 24)} className="mt-5 max-w-[34rem] text-[17px] leading-8 text-cream-muted">{para}</p>)}
           </div>
           <div className="min-w-0">
@@ -377,7 +377,7 @@ export function LocationPage({ content: c, app, contactEmail }: Shared & { conte
       <section aria-labelledby="sectors-title" className="bg-olive py-20 text-cream md:py-28">
         <div className={WRAP}>
           <Eyebrow dark>Leading sectors</Eyebrow>
-          <h2 id="sectors-title" className="display mt-5 max-w-[20ch] text-[36px] md:text-[52px]">What <Mark tone="sage">{c.name}</Mark> does for business</h2>
+          <h2 id="sectors-title" className="display mt-5 max-w-[20ch] text-[36px] md:text-[52px]">What <Mark dark>{c.name}</Mark> does for business</h2>
           <ul className="mt-12 grid gap-px overflow-hidden rounded-2xl bg-white/15 sm:grid-cols-2 lg:grid-cols-4">
             {c.sectors.map((k) => (
               <li key={k} className="bg-olive">

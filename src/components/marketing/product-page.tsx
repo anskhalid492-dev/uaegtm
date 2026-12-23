@@ -48,7 +48,7 @@ export function ProductPage({ content: c, app, contactEmail }: { content: Produc
       <section id="discover" aria-labelledby="discover-title" className="border-t border-black/10 py-20 md:py-28">
         <div className={WRAP}>
           <Eyebrow>What you can discover</Eyebrow>
-          <h2 id="discover-title" className={cx(H2, "mt-5 max-w-[20ch]")}><Painted text={c.discover.title} mark={c.discover.mark} tone="sage" /></h2>
+          <h2 id="discover-title" className={cx(H2, "mt-5 max-w-[20ch]")}><Painted text={c.discover.title} mark={c.discover.mark} /></h2>
           <p className="mt-5 max-w-[40rem] text-[17px] leading-8 text-cream-muted">{c.discover.intro}</p>
           <div className="mt-12 grid gap-5 md:grid-cols-3">
             {c.discover.groups.map((g) => (
@@ -72,7 +72,7 @@ export function ProductPage({ content: c, app, contactEmail }: { content: Produc
       <section aria-labelledby="users-title" className="bg-olive py-20 text-cream md:py-28">
         <div className={WRAP}>
           <Eyebrow dark>Who uses it</Eyebrow>
-          <h2 id="users-title" className="display mt-5 max-w-[20ch] text-[36px] md:text-[52px]"><Painted text={c.users.title} mark={c.users.mark} tone="sage" /></h2>
+          <h2 id="users-title" className="display mt-5 max-w-[20ch] text-[36px] md:text-[52px]"><Painted text={c.users.title} mark={c.users.mark} dark /></h2>
           <ul className="mt-12 grid gap-px overflow-hidden rounded-2xl bg-white/15 sm:grid-cols-2 lg:grid-cols-4">
             {c.users.items.map((u, i) => (
               <li key={u.who} className="bg-olive p-6">
@@ -164,7 +164,7 @@ export function ProductPage({ content: c, app, contactEmail }: { content: Produc
         <div className={cx(WRAP, "grid gap-12 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-16")}>
           <div>
             <Eyebrow>Why UAEGTM</Eyebrow>
-            <h2 id="why-title" className={cx(H2, "mt-5 max-w-[12ch]")}>Built for the <Mark tone="sage">seven emirates.</Mark></h2>
+            <h2 id="why-title" className={cx(H2, "mt-5 max-w-[12ch]")}>Built for the <Mark>seven emirates.</Mark></h2>
           </div>
           <ul className="grid gap-x-10 gap-y-8 sm:grid-cols-2">
             {WHY.map(([t, d]) => (
@@ -209,7 +209,7 @@ export function ProductPage({ content: c, app, contactEmail }: { content: Produc
       {/* 10. Final CTA */}
       <section className="px-3 pb-6 md:px-6">
         <div className="mx-auto max-w-[1180px] rounded-[32px] bg-black px-6 py-16 text-center text-cream md:py-24">
-          <h2 className="display mx-auto max-w-[18ch] text-[36px] md:text-[56px]"><Painted text={c.final.title} mark={c.final.mark} tone="cream" /></h2>
+          <h2 className="display mx-auto max-w-[18ch] text-[36px] md:text-[56px]"><Painted text={c.final.title} mark={c.final.mark} dark /></h2>
           <p className="mx-auto mt-5 max-w-[32rem] text-[17px] leading-8 text-cream/85">{c.final.line}</p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <a href={signUp} className="pill pill-sage pill-lg">{copy.cta}<ArrowRight size={17} aria-hidden /></a>
