@@ -55,51 +55,63 @@ export const STARTERS: { name: string; kind: "Companies" | "Local businesses" | 
 ];
 
 /**
- * How it works: five steps, each shown with a product card. `points` are the reasons to trust the step;
- * every one describes real product behaviour (no invented numbers). `proof` is the short sticker on the card.
+ * "How UAEGTM works" (C-110): five steps of the real customer journey, each with what the app actually does.
+ * Only real features and destinations; no prices while credit prices are test values (O-03).
  */
-export const TIMELINE = [
+export type WalkStep = { n: string; name: string; title: string; mark: string; body: string; example: string; details: string[]; link: { label: string; path: string; app?: boolean } };
+
+export const WALKTHROUGH: WalkStep[] = [
   {
-    tag: "Search",
-    title: "Find companies, local businesses and decision-makers",
-    line: "One search covers all three. Type a business type, a company name or a job title, then switch between companies, local businesses and people without starting over.",
-    points: ["Search and browse as much as you like: it costs nothing", "People search matches your own job titles, industries and places exactly", "All seven emirates in one place, not a corner of a global database"],
-    proof: "AED 0 to search",
-    link: { label: "Try a search", path: "/app/companies" },
+    n: "01",
+    name: "Start with your market",
+    title: "Who are you trying to reach?",
+    mark: "trying to reach?",
+    body: "Every search starts with a rough idea of a market, not a finished list. Type a company type, a business category, a job title or a place, and choose whether you want companies, people or local businesses. Broad is fine: one word like \"logistics\" returns matches across all seven emirates, and you narrow it down in the next step. Searching and browsing results never uses a credit, so try a few angles before you settle on one.",
+    example: "A Dubai software reseller types \"logistics\", scans the companies, then switches to People to see who runs them.",
+    details: ["Companies, people and local businesses in one search", "Search by name, website domain, category or job title", "All seven emirates, from Dubai to Fujairah", "Suggested searches to start from"],
+    link: { label: "Explore search", path: "/app/search", app: true },
   },
   {
-    tag: "Filters",
-    title: "Narrow it down to the market you sell to",
-    line: "Stack filters until the list looks like your ideal customer: emirate and area, industry, company size and headcount, job title, seniority, function and the technologies an employer uses.",
-    points: ["Find local businesses by what they don't have yet, like a website or WhatsApp", "Include and exclude, so the wrong segments stay out", "Counts follow your exact combination of filters"],
-    proof: "Include and exclude",
-    link: { label: "Open the filters", path: "/app/search" },
+    n: "02",
+    name: "Get specific about your audience",
+    title: "Not every business belongs on your list.",
+    mark: "belongs on your list.",
+    body: "Filters turn a broad market into the buyers you actually sell to. Pick one emirate or several, go down to an area where the record has one, and choose industries or business categories. Companies filter by size band, headcount, founded year and revenue where the source states them; people by exact job title, seniority, function and the technologies their employer uses. Channels work both ways, so you can keep businesses with Instagram but no website, and exclude the segments you don't serve.",
+    example: "A marketing agency keeps Sharjah dental clinics rated 4.0 or higher that have Instagram but no website.",
+    details: ["Emirate, and area where the record has one", "Industry or category, included or excluded", "Size, headcount, founded year and revenue", "Exact job titles, seniority, function and technologies"],
+    link: { label: "See available filters", path: "/uae-b2b-database#search" },
   },
   {
-    tag: "Free preview",
-    title: "Judge the list before you spend a dirham",
-    line: "Every match shows its company, role and location, plus which contact channels are on file. You check the quality first; the emails and phones stay hidden until you choose.",
-    points: ["See whether an email or phone exists before paying for it", "Save promising records to a list for free", "No subscription to start, no card to browse"],
-    proof: "Nothing charged",
-    link: { label: "Preview people", path: "/app/people" },
+    n: "03",
+    name: "Inspect before spending",
+    title: "A name alone isn't enough to make a decision.",
+    mark: "isn't enough",
+    body: "Before you spend anything, open the results and judge them. A person shows their job title, seniority, employer and location; a company shows its industry, size, headquarters and the people UAEGTM holds for it. Contact details stay hidden, but every record tells you whether an email, a direct phone or a LinkedIn profile is on file, so you know what a reveal would give you. Save the promising ones to a list as you go. Nothing is charged at this stage.",
+    example: "An SDR opens a Head of Procurement's profile, sees a work email and a direct phone on file, and saves her to a list.",
+    details: ["Profile details are visible and free", "Contact values stay hidden until you reveal them", "Each channel shows whether it's on file"],
+    link: { label: "Preview records", path: "/uae-b2b-database#sample" },
   },
   {
-    tag: "Pay as you go",
-    title: "Unlock only the contacts you'll actually use",
-    line: "Reveal a single email or phone, or export the records and fields you pick. The credit cost is shown before you confirm, and nothing is charged until you do.",
-    points: ["Details your workspace already unlocked are never charged twice", "Exports include only the fields you select", "One-time credit packs, no monthly fee"],
-    proof: "Cost shown first",
-    link: { label: "See pricing", path: "#pricing" },
+    n: "04",
+    name: "Choose what you're paying for",
+    title: "Keep the records. Skip what you don't need.",
+    mark: "Skip what you don't need.",
+    body: "When a list is worth it, you choose exactly what to pay for. Reveal one person's email or phone from their row, or export a selection and tick only the contact details you want. Before anything is charged, UAEGTM shows a quote: the records selected, the details that are new, the ones your workspace already unlocked (free) and the ones that aren't available (never charged). You confirm, and the credits are used once. Exports download as CSV and download again free for 7 days.",
+    example: "A recruiter exports a shortlist with emails only, leaves phones out, and pays nothing for the two people she'd already revealed.",
+    details: ["Reveal an email, a phone or both from a row", "Choose the contact details an export includes", "Details already unlocked in your workspace are free", "Nothing is charged until you confirm the quote"],
+    link: { label: "Understand credit pricing", path: "#pricing" },
   },
   {
-    tag: "Team lists",
-    title: "Work the list together",
-    line: "Save records to lists your whole workspace shares. Owners, admins and members each get the access they need, and every reveal and export is recorded.",
-    points: ["Owner, admin and member roles", "Monthly credit limits per member", "Removal requests are honoured in every list and export"],
-    proof: "Shared workspace",
-    link: { label: "Open lists", path: "/app/lists" },
+    n: "05",
+    name: "Put your list to work",
+    title: "Your research shouldn't end in another spreadsheet.",
+    mark: "another spreadsheet.",
+    body: "Saved lists keep your research inside the workspace your team shares. Make a list per campaign or territory, for people, companies or local businesses, and move each lead from New to Contacted, Replied, Meeting, Won or Lost. Owners and admins invite members and see the team's credit use; members work the lists, reveal and export within any monthly credit limit set for them. Every credit received and spent appears in the workspace's credit history.",
+    example: "A sales manager shares an Abu Dhabi construction list with two reps and checks the month's credit use on Friday.",
+    details: ["Lists for people, companies and local businesses", "Lead status from New to Won or Lost", "Owner, admin and member roles", "Credit history and monthly limits per member"],
+    link: { label: "Explore saved lists", path: "/app/lists", app: true },
   },
-] as const;
+];
 
 export const AUDIENCES = [
   { name: "Sales teams", line: "Find the companies in your territory and the people who own the decision." },

@@ -1,4 +1,5 @@
 import { copyFor } from "../src/lib/marketing/inventory";
+import { WALKTHROUGH } from "../src/lib/marketing/home";
 import { LIVE_PATHS } from "../src/lib/marketing/site-map";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
@@ -19,7 +20,7 @@ test("homepage: one H1, metadata, accessible, and links only to real places", as
   expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
 
   // Product previews are labelled as samples; no live counts.
-  expect(await page.getByText("Sample data", { exact: true }).count()).toBeGreaterThanOrEqual(6);
+  expect(await page.getByText(/^(Sample data|Demonstration data)$/).count()).toBeGreaterThanOrEqual(6);
   // Pay as you go, never "ready-made" (founder, 2026-12-22).
   expect(await page.locator("body").innerText()).not.toMatch(/ready[- ]made/i);
   // Habibi is a preview: every action opens sign-in.
@@ -29,7 +30,7 @@ test("homepage: one H1, metadata, accessible, and links only to real places", as
   const hrefs = await page.locator("a[href]").evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? ""));
   for (const h of hrefs) {
     if (h.startsWith("#")) expect(await page.locator(`[id="${h.slice(1)}"]`).count(), h).toBe(1);
-    else if (LIVE_PATHS.includes(h)) expect((await page.request.get(h)).status(), h).toBe(200);
+    else if (LIVE_PATHS.includes(h.split("#")[0])) expect((await page.request.get(h.split("#")[0])).status(), h).toBe(200);
     else expect(h, h).toMatch(/^(mailto:[^@]+@[^@]+$|\/sign-(in|up)$|\/app(\/[a-z-]+)?(\?.*)?$)/);
   }
 
@@ -66,24 +67,22 @@ test("homepage: FAQ opens, the industry/emirate picker opens the real search, me
   await expect(page).toHaveURL(/#teams$/);
 });
 
-test("homepage: the How it works line draws as you scroll and lights each step", async ({ page, browser }) => {
-  // Reduced motion (this suite's default): the whole line and every step show at once.
+test("homepage: How UAEGTM works walks through five real steps, with no prices and a closing call to action", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator("#how [data-dot][data-on=true]")).toHaveCount(5);
-  const ctx = await browser.newContext({ reducedMotion: "no-preference" });
-  page = await ctx.newPage();
-  await page.goto("/");
-  const dots = page.locator("#how [data-dot]");
-  await expect(dots).toHaveCount(5);
-  await expect(dots.first()).toHaveAttribute("data-on", "false");
-  await dots.nth(1).scrollIntoViewIfNeeded();
-  await page.mouse.wheel(0, 200);
-  await expect(dots.first()).toHaveAttribute("data-on", "true");
-  await expect(dots.last()).toHaveAttribute("data-on", "false");
-  await page.getByRole("link", { name: "Start your list" }).last().scrollIntoViewIfNeeded();
-  await page.mouse.wheel(0, 400);
-  await expect(dots.last()).toHaveAttribute("data-on", "true");
-  await ctx.close();
+  const how = page.locator("#how");
+  await expect(how.getByRole("heading", { level: 2 })).toHaveText("From ‘who should we target?’ to ‘here’s the list.’");
+  for (const s of WALKTHROUGH) {
+    await expect(how.getByRole("heading", { level: 3, name: s.title })).toBeVisible();
+    await expect(how.getByRole("link", { name: s.link.label })).toBeVisible();
+    await expect(page.locator(`#step-${s.n}`)).toHaveCount(1);
+  }
+  await how.getByRole("link", { name: /Inspect before spending/ }).click();
+  await expect(page).toHaveURL(/#step-03$/);
+  // No credit prices while they're test values; the quote says the cost is shown before confirming.
+  await expect(how).toContainText("Shown here, in credits, before you confirm");
+  expect(await how.textContent()).not.toMatch(/\d+\s*credits?\b/i);
+  await expect(how.getByRole("link", { name: "Explore the Database" })).toHaveAttribute("href", "/sign-up");
+  if (process.env.E2E_SCREENSHOTS) await how.screenshot({ path: "test-results/site-home-how.png" });
 });
 
 test("homepage on a phone: drawer menu, no sideways scrolling", async ({ browser }) => {

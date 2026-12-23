@@ -152,6 +152,7 @@ Search engine migration if benchmarks require it; Opportunity Finder advanced si
 - 2026-12-21: Drill database emptied incrementally (release audit H-4): bounded chunks per call, resumable after interruption.
 - 2026-12-21: Drill cleanup size-aware and paced within D1's 10 s window, with overload backoff (release audit H-5).
 - 2026-12-22: Homepage v3 (C-100) on staging: pipecorn.com-style structure in cream, olive, black and sage; Outfit; five-step timeline with product cards; Opportunity Finder feature card; industry × emirate picker; olive pricing card. Replaces v2.
+- 2026-12-23: Homepage "How UAEGTM works" rebuilt as a five-step editorial walkthrough (C-110), on staging. Product pages, highlights and heroes (C-106 to C-109) released to production on founder approval (`24f58a9`).
 - 2026-12-23: Four distinct product heroes (C-109): B2B prospecting, company research, local by area, people-first.
 - 2026-12-23: Product page heroes rebuilt as product previews (C-108): each of the four pages shows its own part of the real search screen.
 - 2026-12-23: Company, local business and decision-maker pages rebuilt in the same homepage style (C-107), each with its own copy, demo, sample CSV and FAQs.

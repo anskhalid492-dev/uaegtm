@@ -121,12 +121,6 @@ html {
 .pill-light { background: #fff; color: var(--color-black); border: 1px solid rgb(48 52 45 / 0.12); box-shadow: 0 2px 6px -2px rgb(48 52 45 / 0.12); }
 .pill-sage { background: var(--color-sage); color: var(--color-black); box-shadow: 0 6px 20px -6px rgb(36 75 59 / 0.18); }
 .pill-sage:hover { background: var(--color-sage-deep); }
-/* Gridded "graph paper" frame behind product cards. */
-.grid-frame {
-  background-color: var(--color-sage-light);
-  background-image: linear-gradient(to right, rgb(255 255 255 / 0.55) 1px, transparent 1px), linear-gradient(to bottom, rgb(255 255 255 / 0.55) 1px, transparent 1px);
-  background-size: 28px 28px;
-}
 @media (prefers-reduced-motion: reduce) {
   .pill:hover { transform: none; }
 }

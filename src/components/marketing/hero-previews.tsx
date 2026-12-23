@@ -7,86 +7,15 @@
 //   Companies    headline left, an account list beside the open company profile
 //   Local        screen left (areas as its spine), headline right
 //   People       editorial band (headline | copy + buttons), the people table full width underneath
-import { ArrowRight, Check, ChevronDown, ChevronRight, ListPlus, Lock, MapPin, Minus, Search, SlidersHorizontal, Users, X } from "lucide-react";
-import type { ReactNode } from "react";
-import { cx, LogoSymbol } from "@/components/ui";
+import { ArrowRight, Check, ChevronDown, ChevronRight, ListPlus, Lock, MapPin, SlidersHorizontal, Users, X } from "lucide-react";
+import { cx } from "@/components/ui";
 import { AvailabilityIcons, COMPANY_AVAILABILITY } from "@/components/search/availability";
 import { Handles } from "@/components/search/handles";
-import { APP_PALETTE } from "@/lib/design/approved-palette";
 import type { FunnelContent } from "@/lib/marketing/funnel";
-import { B2B_PREVIEW, COMPANY_PREVIEW, type Facet, LOCAL_PREVIEW, PEOPLE_PREVIEW, size } from "@/lib/marketing/hero-previews";
+import { B2B_PREVIEW, COMPANY_PREVIEW, LOCAL_PREVIEW, PEOPLE_PREVIEW, size } from "@/lib/marketing/hero-previews";
 import type { PageCopy } from "@/lib/marketing/inventory";
-import { Breadcrumbs, DemoTag, Eyebrow, Painted, WRAP } from "./kit";
-
-/* ------------------------------------------------------------------ shared screen parts */
-
-const SHADOW = "shadow-[0_1px_0_rgb(255_255_255/0.9)_inset,0_2px_6px_-2px_rgb(48_52_45/0.12),0_40px_80px_-40px_rgb(48_52_45/0.55)]";
-
-function AppWindow({ section, label, children }: { section: string; label: string; children: ReactNode }) {
-  return (
-    <figure className="relative min-w-0" style={APP_PALETTE}>
-      <div className={cx("overflow-hidden rounded-[20px] border border-black/10 bg-white text-black", SHADOW)}>
-        <div className="flex items-center justify-between gap-3 border-b border-black/[0.08] bg-[#FBF8F2] px-4 py-2">
-          <span className="flex items-center gap-2 text-[12.5px] font-semibold text-black"><LogoSymbol size={15} />{section}</span>
-          <DemoTag />
-        </div>
-        {children}
-      </div>
-      <figcaption className="sr-only">{label}</figcaption>
-    </figure>
-  );
-}
-
-function SearchBox({ value }: { value: string }) {
-  return (
-    <p className="flex h-9 items-center gap-2 rounded-lg border border-black/15 bg-white px-3 text-[13px] text-black ring-2 ring-olive/15">
-      <Search size={14} aria-hidden className="shrink-0 text-olive" />
-      <span className="truncate">{value}</span>
-    </p>
-  );
-}
-
-function Chip({ label, value, exclude }: { label: string; value: string; exclude?: boolean }) {
-  return (
-    <span className={cx("inline-flex h-7 items-center gap-1 rounded-full pl-2.5 pr-2 text-[11.5px] font-semibold", exclude ? "border border-dashed border-black/35 bg-white text-black" : "bg-sage text-olive-dark")}>
-      {exclude && <Minus size={11} strokeWidth={3} aria-hidden />}
-      <span className="font-medium">{label}:</span>
-      {value}
-      <X size={11} aria-hidden className="ml-0.5 opacity-50" />
-    </span>
-  );
-}
-
-function Box({ on }: { on: boolean }) {
-  return <span aria-hidden className={cx("flex size-3.5 shrink-0 items-center justify-center rounded-[4px] border", on ? "border-olive bg-olive text-cream" : "border-black/25 bg-white")}>{on && <Check size={9} strokeWidth={3.5} />}</span>;
-}
-
-function FacetBlock({ f }: { f: Facet }) {
-  return (
-    <div className="border-t border-black/[0.07] py-2.5 first:border-0 first:pt-0">
-      <p className="flex items-center justify-between text-[11.5px] font-semibold text-black">{f.title}<ChevronDown size={12} aria-hidden className="text-cream-muted" /></p>
-      <ul className="mt-1.5 space-y-1">
-        {f.options.map(([o, on]) => <li key={o} className="flex items-center gap-2 text-[12px] text-black"><Box on={on} />{o}{on && <span className="sr-only"> (selected)</span>}</li>)}
-      </ul>
-    </div>
-  );
-}
-
-function OnFile({ on, what }: { on: boolean; what: string }) {
-  return on ? (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-black/10 px-2 py-0.5 text-[11px] font-medium text-cream-muted"><Lock size={10} aria-hidden />On file<span className="sr-only"> ({what})</span></span>
-  ) : (
-    <span className="text-[12px] text-cream-muted">—<span className="sr-only">No {what} on file</span></span>
-  );
-}
-
-const TH = "h-8 whitespace-nowrap px-3 text-start text-[11px] font-semibold text-cream-muted";
-const TD = "h-11 whitespace-nowrap px-3 align-middle";
-const ROW = { hover: "bg-[#FBF8F2]", selected: "bg-sage-faint" } as const;
-
-function Monogram({ name, round }: { name: string; round?: boolean }) {
-  return <span aria-hidden className={cx("flex size-6 shrink-0 items-center justify-center bg-sage text-[11px] font-bold text-olive-dark", round ? "rounded-full" : "rounded-md")}>{name[0]}</span>;
-}
+import { AppWindow, Box, Chip, FacetBlock, Monogram, OnFile, ROW, SearchBox, TD, TH } from "./app-screen";
+import { Breadcrumbs, Eyebrow, Painted, WRAP } from "./kit";
 
 /* ------------------------------------------------------------------ previews */
 

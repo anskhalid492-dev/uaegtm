@@ -6,13 +6,13 @@
 import { ArrowRight, Check, Globe, MapPin, Store } from "lucide-react";
 import { cx } from "@/components/ui";
 import { copyFor } from "@/lib/marketing/inventory";
-import { AUDIENCES, EMIRATES, faqs, PACKS, STARTERS, TIMELINE } from "@/lib/marketing/home";
+import { AUDIENCES, EMIRATES, faqs, PACKS, STARTERS } from "@/lib/marketing/home";
 import { HeroRoute } from "./hero-route";
-import { FilterCard, Framed, ListCard, PreviewCard, RevealCard, SampleTag, SearchCard } from "./mocks";
+import { HowItWorks } from "./how-it-works";
+import { SampleTag } from "./mocks";
 import { Eyebrow, H2, Mark, Underlink, WRAP } from "./kit";
 import { SiteShell } from "./site-shell";
 import { TargetPicker } from "./target-picker";
-import { TimelineTrack } from "./timeline-track";
 
 const aed = (n: number) => `AED ${n.toLocaleString("en-US")}`;
 const num = (n: number) => n.toLocaleString("en-US");
@@ -23,8 +23,6 @@ export function HomePage({ app, contactEmail }: { app: string; contactEmail: str
   const home = copyFor("home");
   const href = (path: string, q: Record<string, string> = {}) => `${app}${path}${Object.keys(q).length ? `?${new URLSearchParams(q)}` : ""}`;
   const mail = `mailto:${contactEmail}`;
-
-  const cards = [<SearchCard key="1" />, <FilterCard key="2" />, <PreviewCard key="3" />, <RevealCard key="4" />, <ListCard key="5" />];
 
   return (
     <SiteShell app={app} contactEmail={contactEmail} home>
@@ -118,55 +116,8 @@ export function HomePage({ app, contactEmail }: { app: string; contactEmail: str
           </div>
         </section>
 
-        {/* How it works: five steps on a line that draws itself as the visitor scrolls */}
-        <section id="how" aria-labelledby="how-title" className="scroll-mt-20 py-28 md:py-36">
-          <div className={cx(WRAP, "text-center")}>
-            <Eyebrow>How it works</Eyebrow>
-            <h2 id="how-title" className={cx(H2, "mx-auto mt-5 max-w-[16ch]")}>Fuel your pipeline with <Mark>UAE data</Mark></h2>
-            <p className="mx-auto mt-5 max-w-[34rem] text-[17px] leading-8 text-cream-muted">From a blank search to a shared prospect list in five steps. You only pay at step four, and only for what you pick.</p>
-          </div>
-          <div className={cx(WRAP, "mt-12")}>
-            <TimelineTrack>
-              <div className="relative text-left lg:text-center">
-                <p data-track-start className="inline-flex rounded-full border border-black/10 bg-white px-5 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-black shadow-[0_4px_14px_-8px_rgb(48_52_45/0.3)]">Choose your market</p>
-              </div>
-              <ol className="relative space-y-20 pt-16 md:space-y-28 lg:pt-24">
-                {TIMELINE.map((t, i) => {
-                  const flip = i % 2 === 1;
-                  const n = String(i + 1).padStart(2, "0");
-                  return (
-                    <li key={t.title} className="relative grid gap-8 pl-14 lg:grid-cols-2 lg:items-center lg:gap-28 lg:pl-0">
-                      <span aria-hidden data-dot className="absolute left-[22px] top-1 z-10 flex size-11 -translate-x-1/2 items-center justify-center rounded-full border border-black/10 bg-white text-sm font-bold text-black shadow-[0_6px_18px_-8px_rgb(48_52_45/0.35)] transition-[background-color,color,transform] duration-300 data-[on=true]:scale-110 data-[on=true]:border-olive data-[on=true]:bg-olive data-[on=true]:text-cream lg:left-1/2 lg:top-1/2 lg:size-14 lg:-translate-y-1/2 lg:text-base">
-                        {n}
-                      </span>
-                      <div className={cx("min-w-0", flip && "lg:order-2")}>
-                        <Eyebrow>{`Step ${n} · ${t.tag}`}</Eyebrow>
-                        <h3 className="display mt-4 max-w-[17ch] text-[30px] md:text-[40px]">{t.title}</h3>
-                        <p className="mt-4 max-w-[31rem] text-[17px] leading-8 text-cream-muted">{t.line}</p>
-                        <ul className="mt-5 max-w-[31rem] space-y-2.5">
-                          {t.points.map((pt) => (
-                            <li key={pt} className="flex gap-3 text-[15px] leading-6 text-black">
-                              <span aria-hidden className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-sage-light text-olive-dark"><Check size={12} strokeWidth={3} /></span>
-                              {pt}
-                            </li>
-                          ))}
-                        </ul>
-                        <div className="mt-7"><Underlink href={t.link.path.startsWith("#") ? t.link.path : href(t.link.path)}>{t.link.label}</Underlink></div>
-                      </div>
-                      <div className={cx("relative min-w-0", flip && "lg:order-1")}>
-                        <span aria-hidden className={cx("absolute -top-4 z-10 rotate-[-3deg] rounded-full bg-black px-4 py-1.5 text-xs font-semibold text-cream shadow-[0_10px_20px_-12px_rgb(48_52_45/0.7)]", flip ? "right-6" : "left-6")}>{t.proof}</span>
-                        <Framed label={t.title}>{cards[i]}</Framed>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
-              <div className="relative mt-20 text-left lg:text-center">
-                <a data-track-end href={signUp} className="pill pill-sage pill-lg uppercase tracking-[0.12em]">Start your list</a>
-              </div>
-            </TimelineTrack>
-          </div>
-        </section>
+        {/* How UAEGTM works (C-110): the five-step product walkthrough */}
+        <HowItWorks href={(p) => href(p)} signUp={signUp} />
 
         {/* Teams and search shortcuts */}
         <section id="teams" aria-labelledby="teams-title" className="scroll-mt-20 pb-28 md:pb-36">
