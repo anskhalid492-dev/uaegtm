@@ -64,7 +64,7 @@ test("homepage: FAQ opens, the industry/emirate picker opens the real search, me
 
   await page.getByRole("button", { name: "Resources" }).click();
   await page.getByRole("banner").getByRole("link", { name: /Use cases/ }).click();
-  await expect(page).toHaveURL(/#teams$/);
+  await expect(page).toHaveURL(/\/use-cases$/);
 });
 
 test("homepage: How UAEGTM works walks through five real steps, with no prices and a closing call to action", async ({ page }) => {

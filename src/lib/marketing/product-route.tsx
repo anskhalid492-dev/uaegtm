@@ -10,6 +10,7 @@ import { OpportunityPage } from "@/components/marketing/opportunity-page";
 import { FunnelPage } from "@/components/marketing/funnel-page";
 import { IndustriesIndex, LocationsIndex, ProfessionalsIndex } from "@/components/marketing/index-pages";
 import { ProductPage } from "@/components/marketing/product-page";
+import { UseCasePage, UseCasesIndex } from "@/components/marketing/use-case-page";
 import type { Db } from "@/lib/db/types";
 import { appBase } from "@/lib/hosts";
 import { DEFAULT_CONTACT_EMAIL, getContactEmail } from "@/lib/settings/contact";
@@ -19,6 +20,7 @@ import { copyFor } from "./inventory";
 import { locationFor, LOCATION_CONTENT } from "./locations";
 import { productFor, type ProductContent } from "./products";
 import { professionalFor, PROFESSIONAL_CONTENT } from "./professionals";
+import { findUseCase, USE_CASES } from "./use-cases";
 
 export function pageMetadata(key: string): Metadata {
   const c = copyFor(key);
@@ -68,4 +70,14 @@ export async function renderIndex(key: "industries" | "professionals" | "locatio
 /** The Opportunity Finder marketing page (C-120). */
 export async function renderOpportunity() {
   return <OpportunityPage {...await site()} />;
+}
+
+// Use case pages (C-126): one dynamic route, limited to the use cases in the site map.
+export const caseSlugs = () => USE_CASES.map((u) => ({ useCase: u.key }));
+export const caseKey = (s: string) => findUseCase(s)?.key;
+export async function renderUseCase(key: string) {
+  return <UseCasePage u={findUseCase(key)!} {...await site()} />;
+}
+export async function renderUseCases() {
+  return <UseCasesIndex {...await site()} />;
 }

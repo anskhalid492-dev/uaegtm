@@ -3,12 +3,13 @@ import { copyFor } from "../src/lib/marketing/inventory";
 import { LOCATION_CONTENT } from "../src/lib/marketing/locations";
 import { PROFESSIONAL_CONTENT } from "../src/lib/marketing/professionals";
 import { LIVE_PATHS } from "../src/lib/marketing/site-map";
+import { USE_CASES } from "../src/lib/marketing/use-cases";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { WCAG } from "./helpers";
 
 // Industry and professional landing pages (C-105 phases 2-3): every page checked like the product pages.
-const pages = [...INDUSTRY_CONTENT, ...PROFESSIONAL_CONTENT, ...LOCATION_CONTENT].map((c) => ({ key: c.key, name: c.name }));
+const pages = [...INDUSTRY_CONTENT, ...PROFESSIONAL_CONTENT, ...LOCATION_CONTENT, ...USE_CASES].map((c) => ({ key: c.key, name: c.name }));
 const seen = new Map<string, number>();
 
 async function linksAreReal(page: Page) {
@@ -44,7 +45,7 @@ for (const p of pages) {
     const axe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
     expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
     await linksAreReal(page);
-    if (process.env.E2E_SCREENSHOTS && ["real-estate", "ceos", "sharjah"].includes(p.key)) await page.screenshot({ path: `test-results/audience-${p.key}.png`, fullPage: true });
+    if (process.env.E2E_SCREENSHOTS && ["real-estate", "ceos", "sharjah", "restaurant-prospecting", "decision-maker-research"].includes(p.key)) await page.screenshot({ path: `test-results/audience-${p.key}.png`, fullPage: true });
   });
 }
 
@@ -52,11 +53,12 @@ test("unknown industry or role addresses are 404s", async ({ page }) => {
   expect((await page.request.get("/industries/not-a-sector")).status()).toBe(404);
   expect((await page.request.get("/professionals/astronauts")).status()).toBe(404);
   expect((await page.request.get("/uae/muscat")).status()).toBe(404);
+  expect((await page.request.get("/use-cases/fishing")).status()).toBe(404);
 });
 
 test("landing pages fit a phone; menus reach industries, professionals and emirates", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const path of ["/industries/real-estate", "/industries/financial-services", "/professionals/business-development-directors", "/professionals/ceos", "/uae/ras-al-khaimah", "/uae/dubai"]) {
+  for (const path of ["/industries/real-estate", "/industries/financial-services", "/professionals/business-development-directors", "/professionals/ceos", "/uae/ras-al-khaimah", "/uae/dubai", "/use-cases", ...USE_CASES.map((u) => `/use-cases/${u.key}`)]) {
     await page.goto(path);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(0);
   }
@@ -178,7 +180,7 @@ test("mega menu: Resources opens its own panel with real links", async ({ page }
   await page.getByRole("navigation", { name: "Main" }).first().getByRole("button", { name: "Resources" }).click();
   const panel = page.locator("#site-mega");
   await expect(panel.getByText("Learn the platform before you spend a credit")).toBeVisible();
-  for (const [name, href] of [["How it works", "/#how"], ["Use cases", "/#teams"], ["Pricing", "/#pricing"], ["FAQ", "/#faq"], ["All industries", "/industries"], ["All professionals", "/professionals"], ["All locations", "/uae"], ["Opportunity Finder", "/opportunity-finder"], ["Log in", "/sign-in"], ["Create account", "/sign-up"]]) {
+  for (const [name, href] of [["How it works", "/#how"], ["Use cases", "/use-cases"], ["Pricing", "/#pricing"], ["FAQ", "/#faq"], ["All industries", "/industries"], ["All professionals", "/professionals"], ["All locations", "/uae"], ["Opportunity Finder", "/opportunity-finder"], ["Log in", "/sign-in"], ["Create account", "/sign-up"]]) {
     await expect(panel.getByRole("link", { name: new RegExp(`^${name}`) })).toHaveAttribute("href", href);
   }
   await expect(panel.getByRole("link", { name: /^Contact sales/ }).first()).toHaveAttribute("href", /^mailto:/);
@@ -239,4 +241,17 @@ test("opportunity finder page: metadata, one H1, demo re-filters, real links, ac
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(copy.path);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
+// Use case index (C-126): every use case listed and linked, the Resources menu points here.
+test("/use-cases lists every use case with real links", async ({ page }) => {
+  const copy = copyFor("use-cases");
+  const res = await page.goto(copy.path);
+  expect(res?.status()).toBe(200);
+  await expect(page).toHaveTitle(copy.seoTitle);
+  await expect(page.locator("h1")).toHaveText(copy.h1);
+  for (const u of USE_CASES) await expect(page.getByRole("region", { name: "All use cases" }).getByRole("link", { name: new RegExp(`^${u.name}`) })).toHaveAttribute("href", `/use-cases/${u.key}`);
+  const axe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+  expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+  await linksAreReal(page);
 });

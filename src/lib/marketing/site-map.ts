@@ -10,6 +10,7 @@ import { INDUSTRY_CONTENT } from "./industries";
 import { copyFor } from "./inventory";
 import { LOCATION_CONTENT } from "./locations";
 import { PROFESSIONAL_CONTENT } from "./professionals";
+import { USE_CASES } from "./use-cases";
 
 export type SitePage = { key?: string; label: string; path: string; live: boolean; hint?: string };
 
@@ -39,6 +40,10 @@ export const INDUSTRY_MENU = ["real-estate", "construction", "healthcare", "hosp
 export const MEGA_INDUSTRIES = ["real-estate", "construction", "healthcare", "hospitality", "technology", "logistics", "retail"];
 export const MEGA_PROFESSIONALS = ["ceos", "founders", "owners", "managing-directors", "ctos", "cfos", "cmos", "hr-directors"];
 
+/** Use case pages (C-126) and their index. */
+export const USE_CASE_PAGES: SitePage[] = USE_CASES.map((u) => ({ key: u.key, label: u.name, path: copyFor(u.key).path, live: true, hint: u.audience }));
+export const USE_CASE_INDEX: SitePage = { key: "use-cases", label: "All use cases", path: copyFor("use-cases").path, live: true };
+
 /** Index pages behind the menu's "View all" links (C-114). */
 export const INDEX_PAGES: SitePage[] = [
   { key: "industries", label: "All industries", path: copyFor("industries").path, live: true },
@@ -46,7 +51,7 @@ export const INDEX_PAGES: SitePage[] = [
   { key: "locations", label: "All locations", path: copyFor("locations").path, live: true },
 ];
 
-export const pageFor = (key: string) => [...PRODUCT_PAGES, OPPORTUNITY_PAGE, ...INDUSTRY_PAGES, ...PROFESSIONAL_PAGES, ...LOCATION_PAGES].find((p) => p.key === key)!;
+export const pageFor = (key: string) => [...PRODUCT_PAGES, OPPORTUNITY_PAGE, ...INDUSTRY_PAGES, ...PROFESSIONAL_PAGES, ...LOCATION_PAGES, ...USE_CASE_PAGES, USE_CASE_INDEX].find((p) => p.key === key)!;
 
 /** Pages to list in sitemap.xml (the homepage plus every live landing page). */
-export const LIVE_PATHS = ["/", ...[...PRODUCT_PAGES, OPPORTUNITY_PAGE, ...INDEX_PAGES, ...INDUSTRY_PAGES, ...PROFESSIONAL_PAGES, ...LOCATION_PAGES].filter((p) => p.live).map((p) => p.path)];
+export const LIVE_PATHS = ["/", ...[...PRODUCT_PAGES, OPPORTUNITY_PAGE, ...INDEX_PAGES, ...INDUSTRY_PAGES, ...PROFESSIONAL_PAGES, ...LOCATION_PAGES, USE_CASE_INDEX, ...USE_CASE_PAGES].filter((p) => p.live).map((p) => p.path)];

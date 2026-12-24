@@ -78,7 +78,7 @@ export function SiteShell({ app, contactEmail, home = false, children }: { app: 
         key: "learn", title: "Learn",
         items: [
           { label: "How it works", href: at("how"), hint: "Five steps, from search to saved list", icon: <ListOrdered size={16} /> },
-          { label: "Use cases", href: at("teams"), hint: "The teams UAEGTM is built for", icon: <Target size={16} /> },
+          { label: "Use cases", href: "/use-cases", hint: "Twelve prospecting jobs, worked through", icon: <Target size={16} /> },
           { label: "Pricing", href: at("pricing"), hint: "Credits in one-time packs, no subscription", icon: <Coins size={16} /> },
           { label: "FAQ", href: at("faq"), hint: "Data, credits and previews", icon: <CircleHelp size={16} /> },
         ],
