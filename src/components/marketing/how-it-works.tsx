@@ -203,15 +203,29 @@ export function HowItWorks({ href, signUp, title, home = true }: { href: (path: 
           <p className="max-w-[28rem] text-[17px] leading-8 text-cream-muted lg:pb-2">Five steps, and you only pay at step four, for the records you choose.</p>
         </div>
         <div className={cx(WRAP, "mt-10")}>
-          <ol className="grid gap-2 sm:grid-cols-5" aria-label="The five steps">
-            {WALKTHROUGH.map((s) => (
-              <li key={s.n}>
-                <a href={`#step-${s.n}`} className="flex h-full items-center gap-2.5 rounded-2xl border border-black/10 bg-white px-3.5 py-3 text-[13.5px] font-semibold leading-5 transition-colors hover:border-olive">
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-olive text-[11px] font-bold text-cream">{s.n}</span>{s.name}
-                </a>
-              </li>
-            ))}
-          </ol>
+          {home ? (
+            <ol className="grid gap-2 sm:grid-cols-5" aria-label="The five steps">
+              {WALKTHROUGH.map((s) => (
+                <li key={s.n}>
+                  <a href={`#step-${s.n}`} className="flex h-full items-center gap-2.5 rounded-2xl border border-black/10 bg-white px-3.5 py-3 text-[13.5px] font-semibold leading-5 transition-colors hover:border-olive">
+                    <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-olive text-[11px] font-bold text-cream">{s.n}</span>{s.name}
+                  </a>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            // Industry and professional pages (C-125): the same five steps on thin lines.
+            <ol className="grid border-t border-black/15 sm:grid-cols-5" aria-label="The five steps">
+              {WALKTHROUGH.map((s, i) => (
+                <li key={s.n} className={cx("border-b border-black/15 sm:border-b-0", i > 0 && "sm:border-l")}>
+                  <a href={`#step-${s.n}`} className="group -mt-px flex h-full flex-col gap-1.5 border-t-2 border-transparent px-1 py-4 transition-colors hover:border-olive sm:px-4">
+                    <span className="font-mono text-[12.5px] tabular-nums text-olive">{s.n}</span>
+                    <span className="text-[15px] font-semibold leading-5 text-black">{s.name}</span>
+                  </a>
+                </li>
+              ))}
+            </ol>
+          )}
         </div>
       </section>
 

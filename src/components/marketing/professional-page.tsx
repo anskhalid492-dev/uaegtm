@@ -60,23 +60,27 @@ export function ProfessionalPage({ content: p, app, contactEmail }: { content: P
         </div>
       </section>
 
-      {/* Why teams target them */}
+      {/* Why teams target them: thin-line rows (C-125) */}
       <section aria-labelledby="why-title" className="bg-olive py-20 text-cream md:py-28">
-        <div className={WRAP}>
-          <Eyebrow dark>Why teams target them</Eyebrow>
-          <h2 id="why-title" className="display mt-5 max-w-[18ch] text-[36px] md:text-[52px]">Why your pitch should reach <Mark dark>{p.name}</Mark></h2>
-          <ul className="mt-12 grid gap-4 md:grid-cols-3">
+        <div className={cx(WRAP, "grid gap-12 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-16")}>
+          <div>
+            <Eyebrow dark>Why teams target them</Eyebrow>
+            <h2 id="why-title" className="display mt-5 max-w-[14ch] text-[36px] md:text-[52px]">Why your pitch should reach <Mark dark>{p.name}</Mark></h2>
+            <div className="mt-10 border-t border-white/20 pt-5">
+              <p className="text-[13px] font-semibold text-cream/70">Titles we search</p>
+              <ul className="mt-3 flex flex-wrap items-center gap-y-2 text-[15px] font-medium text-cream">
+                {p.titles.map((t, i) => <li key={t} className={cx(i > 0 && "border-l border-white/25 pl-3", "pr-3")}>{t}</li>)}
+              </ul>
+            </div>
+          </div>
+          <ul className="border-t border-white/20">
             {p.why.map(([t, l]) => (
-              <li key={t} className="rounded-2xl border border-white/15 bg-white/[0.06] p-7">
-                <h3 className="text-[20px] font-semibold">{t}</h3>
-                <p className="mt-3 text-[15.5px] leading-7 text-cream/85">{l}</p>
+              <li key={t} className="grid gap-2 border-b border-white/20 py-7 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] sm:gap-8">
+                <h3 className="text-[20px] font-semibold leading-snug">{t}</h3>
+                <p className="text-[16px] leading-7 text-cream/85">{l}</p>
               </li>
             ))}
           </ul>
-          <p className="mt-8 flex flex-wrap items-center gap-2 text-[14px] text-cream/85">
-            <span className="font-semibold text-cream">Titles we search:</span>
-            {p.titles.map((t) => <span key={t} className="rounded-full bg-cream/15 px-3 py-1 font-medium text-cream">{t}</span>)}
-          </p>
         </div>
       </section>
 

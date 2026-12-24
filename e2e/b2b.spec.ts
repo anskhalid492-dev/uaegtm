@@ -448,7 +448,7 @@ test("W2.2 B2B search: every company filter, include and exclude, URL state, pag
   // Industry: exclude one value, then include only it.
   const industry = filters.getByRole("group", { name: "Industry" });
   const firstValue = industry.locator("label:has(input[type=checkbox])").first();
-  const label = (await firstValue.locator("span").first().textContent())!.trim();
+  const label = (await firstValue.locator("span[title]").first().textContent())!.trim();
   await industry.getByRole("button", { name: `Exclude ${label}` }).click();
   await expect(chips.getByText(`Exclude Industry: ${label}`)).toBeVisible();
   await expect(page).toHaveURL(/industry_not=/);

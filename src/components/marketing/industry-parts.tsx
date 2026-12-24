@@ -60,12 +60,14 @@ export function NarrowDemo({ search, filters, rows }: { search: ShotKind; filter
   const Icon = ICON[search];
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:items-start">
-      <ol className="space-y-2">
+      {/* Steps on one thin line (C-125): the filters in use are bright, the rest wait their turn. */}
+      <ol className="border-t border-white/20">
         {filters.map((f, n) => (
-          <li key={f}>
-            <button type="button" aria-pressed={n === step} onClick={() => setStep(n)} className={cx("flex w-full items-center gap-3 rounded-2xl border px-4 py-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cream", n <= step ? "border-cream/40 bg-cream text-black" : "border-white/20 text-cream hover:bg-white/10")}>
-              <span aria-hidden className={cx("flex size-7 shrink-0 items-center justify-center rounded-full text-[13px] font-bold", n <= step ? "bg-olive text-cream" : "bg-white/15 text-cream")}>{n + 1}</span>
-              <span className="text-[15px] font-semibold">{n === 0 ? "Start with " : "Add "}{f}</span>
+          <li key={f} className="border-b border-white/20">
+            <button type="button" aria-pressed={n === step} onClick={() => setStep(n)} className={cx("group flex w-full items-center gap-4 py-4 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cream", n <= step ? "text-cream" : "text-cream/80 hover:text-cream")}>
+              <span aria-hidden className={cx("w-7 shrink-0 font-mono text-[13px] tabular-nums", n <= step ? "text-sage" : "text-cream/75")}>{String(n + 1).padStart(2, "0")}</span>
+              <span className="flex-1 text-[16px] font-semibold">{n === 0 ? "Start with " : "Add "}{f}</span>
+              <span aria-hidden className={cx("h-px w-8 shrink-0 transition-all", n === step ? "w-12 bg-sage" : n < step ? "bg-cream/40" : "bg-transparent")} />
             </button>
           </li>
         ))}

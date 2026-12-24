@@ -3,7 +3,7 @@
 // Filter controls shared by every search screen. They only edit the URL (through the callbacks);
 // the search runs from the URL, so a filtered search can be bookmarked, shared and reloaded.
 
-import { Check, ChevronDown, Search, X, type LucideIcon } from "lucide-react";
+import { Check, ChevronDown, Minus, Search, X, type LucideIcon } from "lucide-react";
 import { useId, useState } from "react";
 import { cx, Icon } from "@/components/ui";
 import type { CountKind } from "@/lib/search/types";
@@ -31,6 +31,26 @@ export function rankOptions(base: { id: string; label: string }[] | null, counts
 }
 
 /**
+ * The visible tick box beside a filter value (C-123): empty when off, filled with a tick when chosen, and a
+ * red minus when excluded. The real checkbox sits invisibly over the whole row (its peer), so keyboards and
+ * screen readers use the native control and the focus ring shows on this box.
+ */
+function Box({ state }: { state: "on" | "off" | "excluded" }) {
+  return (
+    <span
+      aria-hidden
+      className={cx(
+        "flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] border transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-green motion-reduce:transition-none",
+        state === "on" ? "border-forest bg-forest text-white" : state === "excluded" ? "border-danger bg-white text-danger" : "border-[#b7c0bb] bg-white group-hover/row:border-[#7d8782]",
+      )}
+    >
+      {state === "on" && <Icon icon={Check} className="h-3 w-3" />}
+      {state === "excluded" && <Icon icon={Minus} className="h-3 w-3" />}
+    </span>
+  );
+}
+
+/**
  * One group of filters (W4.0): a heading button that opens and closes it, the number of active values
  * beside the title, and, while closed, the chosen values as a short line so nothing is hidden. The group
  * is a fieldset named by its title. Groups with active values start open.
@@ -41,7 +61,6 @@ export function FilterGroup({
   active = 0,
   chosen,
   defaultOpen = false,
-  icon,
   onBlur,
   children,
 }: {
@@ -68,7 +87,6 @@ export function FilterGroup({
         onClick={() => setOpen((o) => !o)}
         className={cx("-mx-1 flex min-h-11 w-[calc(100%+0.5rem)] items-center gap-2.5 rounded-lg px-1 text-start text-[14px] font-semibold transition-colors hover:bg-mint motion-reduce:transition-none", active > 0 ? "text-forest" : "text-ink")}
       >
-        {icon && <Icon icon={icon} className={cx("h-[18px] w-[18px] shrink-0", active > 0 ? "text-forest" : "text-[#4a524e]")} />}
         <span className="min-w-0 flex-1 truncate">{title}</span>
         {active > 0 && (
           <span className="grid h-5 min-w-5 place-items-center rounded-full bg-forest px-1 text-[11.5px] font-bold text-white tabular-nums" aria-label={`${active} in use`}>
@@ -78,7 +96,7 @@ export function FilterGroup({
         <Icon icon={ChevronDown} className={cx("shrink-0 text-muted transition-transform motion-reduce:transition-none", open && "rotate-180")} />
       </button>
       {!open && chosen && (
-        <p className="-mt-1 mb-2 truncate ps-7 text-xs font-medium text-[#0b5d2e]" title={chosen}>
+        <p className="-mt-1 mb-2 truncate text-xs font-medium text-[#0b5d2e]" title={chosen}>
           {chosen}
         </p>
       )}
@@ -154,14 +172,14 @@ export function FacetFilter({
           const inc = include.includes(o.id);
           const exc = exclude.includes(o.id);
           return (
-            <div key={o.id} className={cx("group flex min-h-8 items-center gap-1 rounded-md text-sm", inc ? "bg-[#e3f1e8]" : exc ? "bg-danger-tint/60" : "hover:bg-mint")}>
-              {/* The checkbox stays for keyboards and screen readers; the row itself shows the choice. */}
-              <label className={cx("relative flex min-w-0 flex-1 cursor-pointer items-center gap-2 py-1 ps-2", exc && "text-muted line-through", inc && "font-medium text-[#0b5d2e]")}>
+            <div key={o.id} className={cx("group flex min-h-8 items-center gap-1 rounded-md text-sm", exc ? "bg-danger-tint/50" : "hover:bg-mint")}>
+              {/* The checkbox stays for keyboards and screen readers; the box beside the label shows the choice. */}
+              <label className={cx("group/row relative flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 py-1 ps-1.5", exc && "text-muted line-through", inc && "font-medium text-ink")}>
                 <input type="checkbox" className="peer absolute inset-0 h-full w-full cursor-pointer appearance-none rounded-md opacity-0" checked={inc} onChange={(e) => onChange(o.id, e.target.checked ? "include" : "off")} />
-                <span className="min-w-0 truncate rounded-sm peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-green" title={o.label}>
+                <Box state={inc ? "on" : exc ? "excluded" : "off"} />
+                <span className="min-w-0 truncate" title={o.label}>
                   {o.label}
                 </span>
-                {inc && <Icon icon={Check} className="h-3.5 w-3.5 shrink-0 text-forest" />}
                 {o.count && <span className="ms-auto shrink-0 text-xs font-normal text-muted tabular-nums no-underline">{o.count}</span>}
               </label>
               <button
@@ -212,10 +230,10 @@ export function FlagFilter({
         {options.map((o) => {
           const on = selected.includes(o.id);
           return (
-            <label key={o.id} className={cx("relative flex min-h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-sm", on ? "bg-[#e3f1e8] font-medium text-[#0b5d2e]" : "hover:bg-mint")}>
+            <label key={o.id} className={cx("group/row relative flex min-h-8 cursor-pointer items-center gap-2.5 rounded-md px-1.5 text-sm hover:bg-mint", on && "font-medium text-ink")}>
               <input type="checkbox" className="peer absolute inset-0 h-full w-full cursor-pointer appearance-none rounded-md opacity-0" checked={on} onChange={(e) => onChange(e.target.checked ? [...selected, o.id] : selected.filter((x) => x !== o.id))} />
-              <span className="rounded-sm peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-green">{o.label}</span>
-              {on && <Icon icon={Check} className="ms-auto h-3.5 w-3.5 text-brand-green" />}
+              <Box state={on ? "on" : "off"} />
+              <span>{o.label}</span>
             </label>
           );
         })}

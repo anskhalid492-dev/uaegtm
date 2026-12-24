@@ -76,8 +76,8 @@ test("sitemap lists every industry, professional and emirate page", async ({ pag
   for (const p of pages) expect(xml).toContain(`https://uaegtm.com${copyFor(p.key).path}`);
 });
 
-// Mega menu (C-114): one wide panel with five columns and the Habibi banner; real links only.
-test("mega menu: opens on click, five columns, real links, closes on Escape and outside click", async ({ page }) => {
+// Mega menu (C-114, one panel per item C-124): each top item opens its own panel; real links only.
+test("mega menu: opens on click, one panel per item, real links, closes on Escape and outside click", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 900 });
   await page.goto("/industries/real-estate");
   const nav = page.getByRole("navigation", { name: "Main" }).first();
@@ -89,15 +89,28 @@ test("mega menu: opens on click, five columns, real links, closes on Escape and 
   await expect(nav.getByRole("button", { name: "Platform" })).toHaveAttribute("aria-expanded", "true");
   await expect(panel.getByRole("link", { name: "Explore the Platform" })).toHaveAttribute("href", "/uae-b2b-database");
   await expect(panel.getByRole("link", { name: /UAE Company Database/ })).toHaveAttribute("href", "/uae-company-database");
+  await expect(panel.getByRole("link", { name: /^Opportunity Finder/ })).toHaveAttribute("href", "/opportunity-finder");
+  await expect(panel.getByRole("link", { name: /^Search people/ })).toHaveAttribute("href", "/app/people");
+  await expect(panel.getByRole("link", { name: "Try Habibi" })).toHaveAttribute("href", "/app");
   // Held until L3 and removed from the menu (founder, 2026-12-24).
   await expect(panel.getByText("Business Email Database")).toHaveCount(0);
-  await expect(panel.getByRole("link", { name: "Business Owners" })).toHaveAttribute("href", "/professionals/owners");
-  await expect(panel.getByRole("link", { name: "Managing Directors" })).toHaveAttribute("href", "/professionals/managing-directors");
-  await expect(panel.getByRole("link", { name: "Fujairah" })).toHaveAttribute("href", "/uae/fujairah");
-  await expect(panel.getByRole("link", { name: "Try Habibi" })).toHaveAttribute("href", "/app");
-  for (const [name, href] of [["View all industries", "/industries"], ["View all professionals", "/professionals"], ["View all locations", "/uae"]]) {
+  // Each panel holds only its own section.
+  await expect(panel.getByRole("link", { name: "Fujairah" })).toHaveCount(0);
+  for (const [item, name, href] of [
+    ["Industries", "Automotive", "/industries/automotive"],
+    ["Professionals", "Business Owners", "/professionals/owners"],
+    ["Locations", /^Fujairah/, "/uae/fujairah"],
+  ] as const) {
+    await nav.getByRole("button", { name: item }).click();
     await expect(panel.getByRole("link", { name })).toHaveAttribute("href", href);
+    if (item === "Professionals") await expect(panel.getByRole("link", { name: "Procurement Managers" })).toHaveAttribute("href", "/professionals/procurement-managers");
   }
+  for (const [item, name, href] of [["Industries", "View all industries", "/industries"], ["Professionals", "View all professionals", "/professionals"], ["Locations", "View all locations", "/uae"]]) {
+    await nav.getByRole("button", { name: item }).click();
+    await expect(panel.getByRole("link", { name })).toHaveAttribute("href", href);
+    await expect(panel.getByRole("link", { name: "Explore the Platform" })).toHaveCount(0);
+  }
+  await nav.getByRole("button", { name: "Platform" }).click();
   const axe = await new AxeBuilder({ page }).include("header").withTags(WCAG).analyze();
   expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => `${n.target.join(" ")} ${n.any.map((a) => a.message).join(" ")}`).join(", ")}`)).toEqual([]);
   if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/mega-menu.png" });

@@ -59,20 +59,21 @@ export function IndustryPage({ content: c, app, contactEmail }: { content: Indus
         </div>
       </section>
 
-      {/* Who decides */}
+      {/* Who decides: thin-line rows (C-125) */}
       <section id="roles" aria-labelledby="roles-title" className="scroll-mt-24 bg-olive py-20 text-cream md:py-28">
         <div className={WRAP}>
           <Eyebrow dark>Who decides</Eyebrow>
           <h2 id="roles-title" className="display mt-5 max-w-[18ch] text-[36px] md:text-[52px]">The people who sign off in <Mark dark>{name}</Mark></h2>
-          <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <ul className="mt-12 border-t border-white/20">
             {c.roles.map((k) => {
               const r = professionalFor(k);
               return (
-                <li key={k}>
-                  <a href={pageFor(k).path} className="group flex h-full flex-col rounded-2xl border border-white/15 bg-white/[0.06] p-6 transition-colors hover:bg-white/[0.12]">
-                    <span className="flex items-center justify-between text-lg font-semibold">{r.name}<ArrowUpRight size={18} aria-hidden className="text-sage transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" /></span>
-                    <span className="mt-2 flex-1 text-[15px] leading-6 text-cream/85">{r.owns[0]}.</span>
-                    <span className="mt-5 flex flex-wrap gap-1.5">{r.titles.slice(0, 2).map((t) => <span key={t} className="rounded-full bg-cream/15 px-2.5 py-1 text-[12px] font-medium text-cream">{t}</span>)}</span>
+                <li key={k} className="border-b border-white/20">
+                  <a href={pageFor(k).path} className="group grid items-center gap-2 py-6 transition-colors hover:bg-white/[0.04] md:grid-cols-[minmax(0,0.7fr)_minmax(0,1.1fr)_minmax(0,1fr)_auto] md:gap-8 md:px-2">
+                    <span className="text-[20px] font-semibold">{r.name}</span>
+                    <span className="text-[15.5px] leading-7 text-cream/85">{r.owns[0]}.</span>
+                    <span className="flex flex-wrap gap-y-1 text-[13.5px] font-medium text-cream/80">{r.titles.slice(0, 3).map((t, i) => <span key={t} className={cx(i > 0 && "border-l border-white/25 pl-3", "pr-3")}>{t}</span>)}</span>
+                    <ArrowUpRight size={20} aria-hidden className="hidden text-sage transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 md:block" />
                   </a>
                 </li>
               );

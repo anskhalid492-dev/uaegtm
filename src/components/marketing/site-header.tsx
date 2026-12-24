@@ -1,8 +1,7 @@
 "use client";
-// Website header (C-105, mega menu C-114, Resources panel C-116). Platform, Industries, Professionals and
-// Locations open one wide panel (introduction, databases, industries, professionals, locations, Habibi
-// banner) with the clicked item's column highlighted; Resources opens its own panel (learn, browse, get help,
-// contact banner). Pricing is a link. Opens on click, closes on Escape, outside click or picking a link; full
+// Website header (C-105, mega menu C-114, Resources C-116, one panel per item C-124). Platform, Industries,
+// Professionals, Locations and Resources each open their own wide panel: an introduction, that section's
+// columns and a banner. Pricing is a link. Opens on click, closes on Escape, outside click or picking a link; full
 // keyboard support. Small screens get a drawer with expandable sections. Only real destinations are linked.
 import { ArrowRight, ChevronDown, Menu as MenuIcon, Sparkles, X } from "lucide-react";
 import { usePathname } from "next/navigation";
@@ -14,19 +13,12 @@ export type NavItem = NavLink & { icon?: ReactNode; badge?: string };
 export type MegaColumn = { key: string; title: string; items: NavItem[]; all?: NavLink; prefix?: string };
 export type Mega = { intro: { kicker: string; title: string; line: string; cta: NavLink }; columns: MegaColumn[]; banner: { title: string; line: string; cta: NavLink; icon?: ReactNode } };
 
-/** Top-bar items that open a panel: which panel, and which of its columns to highlight. */
-type Tab = { label: string; panel: "platform" | "resources"; column?: string };
-const TABS: Tab[] = [
-  { label: "Platform", panel: "platform", column: "databases" },
-  { label: "Industries", panel: "platform", column: "industries" },
-  { label: "Professionals", panel: "platform", column: "professionals" },
-  { label: "Locations", panel: "platform", column: "locations" },
-  { label: "Resources", panel: "resources" },
-];
+/** A top-bar item and the panel it opens; `paths` (exact) and `prefix` say which addresses are its section. */
+export type Panel = { label: string; mega: Mega; paths?: string[]; prefix?: string };
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-olive";
 
-export function SiteHeader({ mega, resources, extra, signIn, cta, homeHref = "#top" }: { mega: Mega; resources: Mega; extra: NavLink[]; signIn: string; cta: NavLink; homeHref?: string }) {
+export function SiteHeader({ panels, extra, signIn, cta, homeHref = "#top" }: { panels: Panel[]; extra: NavLink[]; signIn: string; cta: NavLink; homeHref?: string }) {
   const [open, setOpen] = useState<string | null>(null);
   const [drawer, setDrawer] = useState(false);
   const bar = useRef<HTMLDivElement>(null);
@@ -52,8 +44,8 @@ export function SiteHeader({ mega, resources, extra, signIn, cta, homeHref = "#t
   }, [drawer]);
 
   // The section the visitor is in, for the highlighted top item.
-  const current = mega.columns.find((c) => c.prefix && path.startsWith(c.prefix))?.key ?? (mega.columns[0].items.some((i) => i.href === path) ? "databases" : null);
-  const tab = TABS.find((t) => t.label === open);
+  const current = panels.find((t) => t.paths?.includes(path) || (!!t.prefix && (path === t.prefix || path.startsWith(`${t.prefix}/`))))?.label ?? null;
+  const tab = panels.find((t) => t.label === open);
 
   return (
     <header className="sticky top-0 z-40 bg-cream/90 backdrop-blur-md">
@@ -61,8 +53,8 @@ export function SiteHeader({ mega, resources, extra, signIn, cta, homeHref = "#t
         <div className="mx-auto flex h-[72px] max-w-[1240px] items-center gap-6 px-5 md:px-8">
           <a href={homeHref} aria-label="UAEGTM home" className="shrink-0"><Logo size={20} /></a>
           <nav aria-label="Main" className="mx-auto hidden items-center gap-0.5 rounded-full border border-black/10 bg-white px-1.5 py-1 shadow-[0_4px_14px_-8px_rgb(48_52_45/0.25)] lg:flex">
-            {TABS.map((t) => {
-              const active = open === t.label || (!open && !!t.column && current === t.column);
+            {panels.map((t) => {
+              const active = open === t.label || (!open && current === t.label);
               return (
                 <button key={t.label} type="button" aria-expanded={open === t.label} aria-controls="site-mega" onClick={() => setOpen(open === t.label ? null : t.label)} className={cx("inline-flex items-center gap-1 rounded-full px-3.5 py-2 text-sm font-medium transition-colors", focusRing, active ? "bg-olive text-cream" : "text-black/80 hover:bg-cream hover:text-black")}>
                   {t.label}
@@ -83,7 +75,7 @@ export function SiteHeader({ mega, resources, extra, signIn, cta, homeHref = "#t
           </button>
         </div>
 
-        {tab && <MegaPanel key={tab.panel} mega={tab.panel === "platform" ? mega : resources} highlight={tab.column} onPick={() => setOpen(null)} />}
+        {tab && <MegaPanel key={tab.label} mega={tab.mega} onPick={() => setOpen(null)} />}
       </div>
 
       {drawer && (
@@ -95,7 +87,7 @@ export function SiteHeader({ mega, resources, extra, signIn, cta, homeHref = "#t
             </button>
           </div>
           <nav aria-label="Main" className="flex-1 px-5 py-4">
-            {[...mega.columns.map((c, i) => ({ label: TABS[i].label, items: c.items, all: c.all })), { label: "Resources", items: resources.columns.flatMap((c) => c.items), all: undefined }].map((s) => (
+            {panels.map((t) => ({ label: t.label, items: t.mega.columns.flatMap((c) => c.items), all: t.mega.intro.cta })).map((s) => (
               <details key={s.label} className="group border-b border-black/10">
                 <summary className="flex cursor-pointer list-none items-center justify-between py-4 text-base font-semibold [&::-webkit-details-marker]:hidden">
                   {s.label}
@@ -112,8 +104,8 @@ export function SiteHeader({ mega, resources, extra, signIn, cta, homeHref = "#t
               </details>
             ))}
             {extra.map((l) => <a key={l.label} href={l.href} onClick={() => setDrawer(false)} className="block border-b border-black/10 py-4 text-base font-semibold">{l.label}</a>)}
-            <a href={mega.banner.cta.href} onClick={() => setDrawer(false)} className="mt-5 flex items-center justify-between rounded-2xl bg-olive px-4 py-4 text-cream">
-              <span><span className="block text-[15px] font-semibold">{mega.banner.title}</span><span className="block text-xs text-cream/80">{mega.banner.cta.label}</span></span>
+            <a href={panels[0].mega.banner.cta.href} onClick={() => setDrawer(false)} className="mt-5 flex items-center justify-between rounded-2xl bg-olive px-4 py-4 text-cream">
+              <span><span className="block text-[15px] font-semibold">{panels[0].mega.banner.title}</span><span className="block text-xs text-cream/80">{panels[0].mega.banner.cta.label}</span></span>
               <Sparkles size={18} aria-hidden className="text-sage" />
             </a>
           </nav>
@@ -128,10 +120,11 @@ export function SiteHeader({ mega, resources, extra, signIn, cta, homeHref = "#t
 }
 
 /** A column with icons and hints gets more room than a plain list of names. */
-const width = (c: MegaColumn) => (c.items.some((i) => i.icon) ? "minmax(0,1.25fr)" : "minmax(0,0.9fr)");
+const rich = (c: MegaColumn) => c.items.some((i) => i.icon || i.hint);
+const width = (c: MegaColumn) => (rich(c) ? "minmax(0,1.25fr)" : "minmax(0,0.9fr)");
 
 /** The wide panel: introduction, columns and a bottom banner. */
-function MegaPanel({ mega, highlight, onPick }: { mega: Mega; highlight?: string; onPick: () => void }) {
+function MegaPanel({ mega, onPick }: { mega: Mega; onPick: () => void }) {
   return (
     <div id="site-mega" className="menu-in absolute inset-x-0 top-full px-4 pb-6 pt-2 md:px-6">
       <div className="mx-auto max-w-[1260px] overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-[0_40px_90px_-40px_rgb(48_52_45/0.55)]">
@@ -143,7 +136,7 @@ function MegaPanel({ mega, highlight, onPick }: { mega: Mega; highlight?: string
             <a href={mega.intro.cta.href} onClick={onPick} className="pill pill-olive mt-6 self-start text-sm">{mega.intro.cta.label}<ArrowRight size={15} aria-hidden /></a>
             <Skyline />
           </div>
-          {mega.columns.map((c) => <Column key={c.key} col={c} on={c.key === highlight} onPick={onPick} />)}
+          {mega.columns.map((c) => <Column key={c.key} col={c} onPick={onPick} />)}
         </div>
         <div className="flex flex-wrap items-center justify-between gap-4 bg-olive px-7 py-5 text-cream">
           <span className="flex items-center gap-3.5">
@@ -160,25 +153,24 @@ function MegaPanel({ mega, highlight, onPick }: { mega: Mega; highlight?: string
   );
 }
 
-function Column({ col, on, onPick }: { col: MegaColumn; on: boolean; onPick: () => void }) {
-  const rich = col.items.some((i) => i.icon);
+function Column({ col, onPick }: { col: MegaColumn; onPick: () => void }) {
   return (
-    <div className={cx("border-l border-black/[0.07] px-4 py-7 transition-colors", on && "bg-sage-faint")}>
+    <div className={"border-l border-black/[0.07] px-4 py-7"}>
       {/* Title with its "View all" link on one line, so every column's list starts at the same height (C-119). */}
       <div className="flex items-center justify-between gap-2 px-2">
-        <p className={cx("text-[12px] font-semibold", on ? "text-olive" : "text-cream-muted")}>{col.title}</p>
+        <p className={"text-[12px] font-semibold text-cream-muted"}>{col.title}</p>
         {col.all && (
           <a href={col.all.href} onClick={onPick} aria-label={col.all.label} className="inline-flex items-center gap-0.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-semibold text-olive hover:bg-cream focus-visible:bg-cream focus-visible:outline-none">
             View all<ArrowRight size={12} aria-hidden />
           </a>
         )}
       </div>
-      {rich ? (
+      {rich(col) ? (
         <ul className="mt-3 space-y-0.5">
           {col.items.map((l) => (
             <li key={l.label}>
                 <a href={l.href} onClick={onPick} className="group flex items-start gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-cream focus-visible:bg-cream focus-visible:outline-none">
-                  {l.icon && <span aria-hidden className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-cream text-olive transition-colors group-hover:bg-olive group-hover:text-cream">{l.icon}</span>}
+                  {(l.icon || l.badge) && <span aria-hidden className={cx("mt-0.5 flex h-8 shrink-0 items-center justify-center rounded-lg bg-cream text-olive transition-colors group-hover:bg-olive group-hover:text-cream", l.badge ? "w-11 text-[10.5px] font-bold tracking-wide" : "w-8")}>{l.icon ?? l.badge}</span>}
                   <span className="min-w-0">
                     <span className="block text-[14px] font-semibold leading-5 text-black">{l.label}</span>
                     {l.hint && <span className="mt-0.5 block text-[12px] leading-5 text-cream-muted">{l.hint}</span>}
@@ -191,8 +183,8 @@ function Column({ col, on, onPick }: { col: MegaColumn; on: boolean; onPick: () 
         <ul className="mt-3">
           {col.items.map((l) => (
             <li key={l.label}>
-              <a href={l.href} onClick={onPick} className={cx("group flex items-center gap-2.5 rounded-lg px-2 py-[6px] text-[14px] font-medium text-black transition-colors focus-visible:outline-none", on ? "hover:bg-white focus-visible:bg-white" : "hover:bg-cream focus-visible:bg-cream")}>
-                {l.badge && <span aria-hidden className={cx("w-9 shrink-0 rounded-md py-0.5 text-center text-[10px] font-bold tracking-wide", on ? "bg-white text-olive" : "bg-cream text-olive")}>{l.badge}</span>}
+              <a href={l.href} onClick={onPick} className={"group flex items-center gap-2.5 rounded-lg px-2 py-[6px] text-[14px] font-medium text-black transition-colors hover:bg-cream focus-visible:bg-cream focus-visible:outline-none"}>
+                {l.badge && <span aria-hidden className={"w-9 shrink-0 rounded-md bg-cream py-0.5 text-center text-[10px] font-bold tracking-wide text-olive"}>{l.badge}</span>}
                 <span className="min-w-0 flex-1 leading-5">{l.label}</span>
                 <ArrowRight size={13} aria-hidden className="shrink-0 -translate-x-1 text-olive opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100" />
               </a>
