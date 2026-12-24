@@ -1,8 +1,8 @@
 // Public pricing page (C-127, redesigned C-128, /pricing). Every price, credit amount, add-on, expiry rule,
 // reveal cost and the trial's availability is read from the database by the route, so the page can't disagree
 // with checkout. Trial switched off → "Free trial currently unavailable." and no activation button; checkout
-// closed → no buy buttons. Layout (founder, 2026-12-24: the product hero, quiet type and colour): centred hero
-// above the app's working "Buy credits" window; a thin-line trial row; the packages side by side as one
+// closed → no buy buttons. Layout (founder, 2026-12-24: the product hero, quiet type and colour, rich cards):
+// centred hero above the three package cards; the app's working "Buy credits" window for add-ons; a thin-line trial row; the packages side by side as one
 // ruled sheet; what a credit buys; a validity timeline; pay as you go; FAQ; a cream close.
 import { ArrowRight, Check, Mail, Minus, Phone } from "lucide-react";
 import { cx } from "@/components/ui";
@@ -65,7 +65,10 @@ export function PricingPage({ app, contactEmail, d }: { app: string; contactEmai
             {d.trial.enabled && <a href={signUp} className="pill pill-olive pill-lg">Start Free Trial<ArrowRight size={17} aria-hidden /></a>}
             <a href="#packages" className={cx("pill pill-lg", d.trial.enabled ? "pill-light" : "pill-olive")}>Explore Packages{!d.trial.enabled && <ArrowRight size={17} aria-hidden />}</a>
           </div>
-          {d.packs.length > 0 && <div className="hero-rise mx-auto mt-12 max-w-[1040px] text-left md:mt-14"><BuyWindow packs={d.packs} addons={d.addons} buyHref={buy} checkoutOpen={d.checkoutOpen} validity={validity} /></div>}
+          <div id="packages" className="hero-rise mx-auto mt-12 max-w-[1140px] scroll-mt-24 text-left md:mt-14">
+            {d.packs.length ? <PackCards d={d} buy={buy} validity={validity} /> : <p className="rounded-2xl border border-black/10 bg-white p-6 text-center text-[15px]">Credit packages aren&apos;t available right now.</p>}
+            {!d.checkoutOpen && d.packs.length > 0 && <p className="mt-4 text-center text-[13.5px] text-cream-muted">Checkout isn&apos;t open yet. Prices are shown so you can plan.</p>}
+          </div>
         </div>
       </section>
 
@@ -87,42 +90,19 @@ export function PricingPage({ app, contactEmail, d }: { app: string; contactEmai
         </div>
       </section>
 
-      {/* 3. Packages: one ruled sheet, three columns */}
-      <section id="packages" aria-labelledby="packages-title" className="scroll-mt-24 bg-white pb-20 pt-12 md:pb-28">
-        <div className={WRAP}>
-          <div className="flex flex-wrap items-end justify-between gap-6">
+      {/* 3. Add-on credits: the app's Buy credits window, working */}
+      {d.packs.length > 0 && (
+        <section id="add-credits" aria-labelledby="addon-title" className="scroll-mt-24 bg-white pb-20 pt-12 md:pb-28">
+          <div className={cx(WRAP, "grid gap-10 lg:grid-cols-[minmax(0,0.7fr)_minmax(0,1.3fr)] lg:items-center lg:gap-14")}>
             <div>
-              <Eyebrow>Credit packages</Eyebrow>
-              <h2 id="packages-title" className={cx(H2, "mt-5 max-w-[16ch]")}>Pick a balance. <Mark>Pay once.</Mark></h2>
+              <Eyebrow>Add-on credits</Eyebrow>
+              <h2 id="addon-title" className={cx(H2, "mt-5 max-w-[14ch]")}>Need a little more? <Mark>Build your balance.</Mark></h2>
+              <p className="mt-5 max-w-[26rem] text-[16px] leading-7 text-cream-muted">Choose a package, add extra credits on top, and pay for both in one payment. The total is checked again at checkout.</p>
             </div>
-            <p className="max-w-[26rem] text-[15.5px] leading-7 text-cream-muted">Every package has the same product. Add extra credits to any of them in the window above.</p>
+            <BuyWindow packs={d.packs} addons={d.addons} buyHref={buy} checkoutOpen={d.checkoutOpen} validity={validity} />
           </div>
-          {d.packs.length ? (
-            <ul className="mt-12 grid border-t border-black/15 md:grid-cols-3">
-              {d.packs.map((p, i) => (
-                <li key={p.id} className={cx("relative flex flex-col border-b border-black/15 py-8 md:border-b-0 md:px-8 md:first:pl-0 md:last:pr-0", i > 0 && "md:border-l")}>
-                  {i === 1 && <span aria-hidden className="absolute inset-x-0 -top-px h-[3px] bg-olive md:inset-x-8" />}
-                  <div className="flex items-center justify-between gap-3">
-                    <h3 className="text-[20px] font-bold">{p.name}</h3>
-                    {i === 1 && <span className="rounded-full bg-sage px-2.5 py-0.5 text-[12px] font-semibold text-olive-dark">Recommended</span>}
-                  </div>
-                  <p className="mt-1.5 text-[14.5px] leading-6 text-cream-muted">{BLURB[p.id] ?? ""}</p>
-                  <dl className="mt-6 space-y-3">
-                    <div className="flex flex-col-reverse"><dt className="text-[13px] text-cream-muted">credits</dt><dd className="text-[32px] font-bold leading-none tabular-nums">{n(p.credits)}</dd></div>
-                    <div className="flex flex-col-reverse"><dt className="text-[13px] text-cream-muted">one-time</dt><dd className="text-[22px] font-semibold leading-tight tabular-nums">{aed(p.amountMinor)}</dd></div>
-                  </dl>
-                  <p className="mt-4 text-[13.5px] text-cream-muted">{perThousandText(p.amountMinor, p.credits)} per 1,000 · {validity}</p>
-                  <div className="mt-auto pt-7">
-                    {d.checkoutOpen ? <a href={`${buy}?pack=${p.id}`} className={cx("pill w-full justify-center text-sm", i === 1 ? "pill-olive" : "pill-light border border-black/15")}>{CTA[p.id] ?? `Get ${p.name}`}<ArrowRight size={15} aria-hidden /></a> : <p className="rounded-full border border-black/15 px-4 py-2.5 text-center text-[13.5px] font-semibold text-black/80">Checkout isn&apos;t open yet</p>}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-12 text-[15px]">Credit packages aren&apos;t available right now.</p>
-          )}
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* 4. What a credit buys */}
       <section aria-labelledby="credits-title" className="py-20 md:py-28">
@@ -216,6 +196,45 @@ export function PricingPage({ app, contactEmail, d }: { app: string; contactEmai
         </div>
       </section>
     </SiteShell>
+  );
+}
+
+/** The three packages as rich cards. Every package has the same product; what differs is the balance. */
+function PackCards({ d, buy, validity }: { d: PricingData; buy: string; validity: string }) {
+  const covers = (p: Priced) =>
+    d.email && d.phone ? [`Up to ${n(Math.floor(p.credits / d.email))} email reveals`, `or up to ${n(Math.floor(p.credits / d.phone))} phone reveals`] : ["Reveal contact details, cost shown first"];
+  const shared = ["Free searching and previews", "Companies, people and local businesses", "Saved lists for your workspace", d.addons.length ? "Add-on credits at checkout" : "Buy again whenever you need"];
+  return (
+    <ul className="grid gap-4 lg:grid-cols-3">
+      {d.packs.map((p, i) => {
+        const rec = i === 1;
+        return (
+          <li key={p.id} className={cx("relative flex flex-col rounded-[24px] bg-white p-7 shadow-[0_30px_70px_-45px_rgb(48_52_45/0.45)]", rec ? "border-2 border-olive" : "border border-black/10")}>
+            {rec && <span className="absolute -top-3 left-7 rounded-full bg-olive px-3 py-1 text-[12px] font-semibold text-cream">Recommended</span>}
+            <h3 className="text-[19px] font-bold">{p.name}</h3>
+            <p className="mt-1 min-h-[3rem] text-[14.5px] leading-6 text-cream-muted">{BLURB[p.id] ?? ""}</p>
+            <div className="mt-5 flex items-end justify-between gap-3 border-b border-black/10 pb-5">
+              <p><span className="block text-[34px] font-bold leading-none tracking-[-0.02em] tabular-nums">{aed(p.amountMinor)}</span><span className="mt-1.5 block text-[13px] text-cream-muted">one-time payment</span></p>
+              <p className="text-right"><span className="block text-[20px] font-bold leading-none tabular-nums">{n(p.credits)}</span><span className="mt-1.5 block text-[13px] text-cream-muted">credits</span></p>
+            </div>
+            <dl className="mt-4 grid grid-cols-2 gap-3 text-[13px]">
+              <div className="flex flex-col-reverse"><dt className="text-cream-muted">validity</dt><dd className="text-[14.5px] font-semibold">{d.expiry.mode === "months" ? `${d.expiry.months} months` : d.expiry.mode === "never" ? "No expiry" : expiryWords(d.expiry)}</dd></div>
+              <div className="flex flex-col-reverse"><dt className="text-cream-muted">per 1,000 credits</dt><dd className="text-[14.5px] font-semibold tabular-nums">{perThousandText(p.amountMinor, p.credits)}</dd></div>
+            </dl>
+            <div className="mt-5 rounded-2xl bg-cream/70 p-4">
+              <p className="text-[12.5px] font-semibold text-olive-dark">What this covers</p>
+              <ul className="mt-2 space-y-1 text-[14px] font-medium">{covers(p).map((x) => <li key={x}>{x}</li>)}</ul>
+            </div>
+            <ul className="mt-5 space-y-2 text-[14px]">
+              {shared.map((x) => <li key={x} className="flex items-start gap-2.5"><Check size={15} strokeWidth={3} aria-hidden className="mt-0.5 shrink-0 text-olive" />{x}</li>)}
+            </ul>
+            <div className="mt-auto pt-7">
+              {d.checkoutOpen ? <a href={`${buy}?pack=${p.id}`} className={cx("pill w-full justify-center", rec ? "pill-olive" : "pill-light border border-black/15")}>{CTA[p.id] ?? `Get ${p.name}`}<ArrowRight size={15} aria-hidden /></a> : <p className="rounded-full border border-black/15 px-4 py-2.5 text-center text-[13.5px] font-semibold text-black/80">Checkout isn&apos;t open yet</p>}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
