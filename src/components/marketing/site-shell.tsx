@@ -3,10 +3,10 @@
 import type { ReactNode } from "react";
 import { outfit, plexArabic } from "@/app/fonts";
 import { cx, Logo } from "@/components/ui";
-import { Building2, Layers, Mail, Store, UserRound } from "lucide-react";
+import { Building2, CircleHelp, Coins, Factory, ListOrdered, LogIn, Mail, MapPin, MessageSquare, Radar, ShieldCheck, Store, Target, UserPlus, UserRound, UsersRound, Layers } from "lucide-react";
 import { INDUSTRY_PAGES, LOCATION_PAGES, MEGA_INDUSTRIES, MEGA_PROFESSIONALS, PRODUCT_PAGES, pageFor } from "@/lib/marketing/site-map";
 import { WRAP } from "./kit";
-import { SiteHeader, type Mega, type NavLink } from "./site-header";
+import { SiteHeader, type Mega } from "./site-header";
 
 const DB_ICON = { b2b: <Layers size={16} />, companies: <Building2 size={16} />, local: <Store size={16} />, people: <UserRound size={16} /> } as const;
 /** Menu wording where the brief names a role differently from its page title. */
@@ -21,7 +21,7 @@ export function SiteShell({ app, contactEmail, home = false, children }: { app: 
   const at = (id: string) => (home ? `#${id}` : `/#${id}`);
 
   const mega: Mega = {
-    intro: { title: "UAE Business Intelligence Platform", line: "Companies, local businesses and the decision-makers behind them, across all seven emirates. Search and preview free.", cta: { label: "Explore the Platform", href: "/uae-b2b-database" } },
+    intro: { kicker: "Explore the platform", title: "UAE Business Intelligence Platform", line: "Companies, local businesses and the decision-makers behind them, across all seven emirates. Search and preview free.", cta: { label: "Explore the Platform", href: "/uae-b2b-database" } },
     columns: [
       {
         key: "databases", title: "Databases",
@@ -38,12 +38,40 @@ export function SiteShell({ app, contactEmail, home = false, children }: { app: 
     // Habibi lives on the app home; signed-out visitors are taken to sign-in first.
     banner: { title: "Not sure where to start?", line: "Tell us your target market and we'll guide you to the right database, filters and workflow.", cta: { label: "Try Habibi", href: href("/app") } },
   };
-  const resources: NavLink[] = [
-    { label: "How it works", href: at("how"), hint: "Five steps, from search to list" },
-    { label: "Use cases", href: at("teams"), hint: "Who UAEGTM is built for" },
-    { label: "FAQ", href: at("faq"), hint: "Data, credits and previews" },
-    { label: "Contact", href: mail, hint: contactEmail },
-  ];
+  // Resources panel (C-116): homepage sections, index pages and the contact address only.
+  const resources: Mega = {
+    intro: { kicker: "Resources", title: "Learn the platform before you spend a credit", line: "How searches, previews, reveals and exports work, who UAEGTM is for, and where to get help.", cta: { label: "See how it works", href: at("how") } },
+    columns: [
+      {
+        key: "learn", title: "Learn",
+        items: [
+          { label: "How it works", href: at("how"), hint: "Five steps, from search to saved list", icon: <ListOrdered size={16} /> },
+          { label: "Use cases", href: at("teams"), hint: "The teams UAEGTM is built for", icon: <Target size={16} /> },
+          { label: "Pricing", href: at("pricing"), hint: "Credits in one-time packs, no subscription", icon: <Coins size={16} /> },
+          { label: "FAQ", href: at("faq"), hint: "Data, credits and previews", icon: <CircleHelp size={16} /> },
+        ],
+      },
+      {
+        key: "browse", title: "Browse the market",
+        items: [
+          { label: "All industries", href: "/industries", hint: "Twelve sectors, real estate to consulting", icon: <Factory size={16} /> },
+          { label: "All professionals", href: "/professionals", hint: "The roles that sign and approve", icon: <UsersRound size={16} /> },
+          { label: "All locations", href: "/uae", hint: "The seven emirates, one by one", icon: <MapPin size={16} /> },
+          { label: "Opportunity Finder", href: href("/app/opportunities"), hint: "Local businesses missing a channel", icon: <Radar size={16} /> },
+        ],
+      },
+      {
+        key: "help", title: "Get help",
+        items: [
+          { label: "Contact sales", href: mail, hint: contactEmail, icon: <Mail size={16} /> },
+          { label: "Privacy and data removal", href: mail, hint: "Ask what we hold, or remove it", icon: <ShieldCheck size={16} /> },
+          { label: "Log in", href: signIn, hint: "Back to your workspace", icon: <LogIn size={16} /> },
+          { label: "Create account", href: signUp, hint: "Search and preview for free", icon: <UserPlus size={16} /> },
+        ],
+      },
+    ],
+    banner: { title: "Want a hand with your first search?", line: "Tell us who you sell to and we'll reply with where to start.", cta: { label: "Contact sales", href: mail }, icon: <MessageSquare size={18} /> },
+  };
 
   return (
     <div className={cx(outfit.variable, plexArabic.variable, "site flex flex-1 flex-col bg-cream text-black")}>

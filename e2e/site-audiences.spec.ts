@@ -154,3 +154,22 @@ test("industry page: explorer, broad-to-targeted demo and the homepage closing s
     await page.screenshot({ path: `test-results/industry-${k}.png`, fullPage: true });
   }
 });
+
+// Resources panel (C-116): its own wide panel, real destinations only.
+test("mega menu: Resources opens its own panel with real links", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto("/industries");
+  await page.getByRole("navigation", { name: "Main" }).first().getByRole("button", { name: "Resources" }).click();
+  const panel = page.locator("#site-mega");
+  await expect(panel.getByText("Learn the platform before you spend a credit")).toBeVisible();
+  for (const [name, href] of [["How it works", "/#how"], ["Use cases", "/#teams"], ["Pricing", "/#pricing"], ["FAQ", "/#faq"], ["All industries", "/industries"], ["All professionals", "/professionals"], ["All locations", "/uae"], ["Opportunity Finder", "/app/opportunities"], ["Log in", "/sign-in"], ["Create account", "/sign-up"]]) {
+    await expect(panel.getByRole("link", { name: new RegExp(`^${name}`) })).toHaveAttribute("href", href);
+  }
+  await expect(panel.getByRole("link", { name: /^Contact sales/ }).first()).toHaveAttribute("href", /^mailto:/);
+  await expect(panel.getByText("Business Email Database")).toHaveCount(0);
+  const axe = await new AxeBuilder({ page }).include("header").withTags(WCAG).analyze();
+  expect(axe.violations.map((v) => v.id)).toEqual([]);
+  if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/mega-resources.png" });
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+});
