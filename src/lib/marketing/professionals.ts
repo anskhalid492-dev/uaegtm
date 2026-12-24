@@ -23,7 +23,6 @@ export type ProfessionalContent = {
   sample: { caption: string; rows: [string, string, string, string, string, boolean, boolean][] };
   related: string[];
   faqs: Faq[];
-  final: { title: string; mark: string; line: string };
 };
 
 export const PROFESSIONAL_CONTENT: ProfessionalContent[] = [
@@ -40,7 +39,6 @@ export const PROFESSIONAL_CONTENT: ProfessionalContent[] = [
       { q: "How do I avoid reaching CEOs of tiny companies?", a: "Add a company size band or headcount range, so the search only returns chief executives of companies the size you sell to." },
       { q: "Do you have all UAE CEOs?", a: "No database has everyone. The search shows the CEOs on file that match your filters, free, so you know exactly what you'd get before spending a credit." },
     ],
-    final: { title: "Write one message a CEO would actually read.", mark: "actually read.", line: "Find UAE chief executives by industry and company size. Free to search." },
   },
   {
     key: "founders", name: "Founders", titles: ["Founder", "Co-Founder"], seniority: "Founder", mark: "Get the meeting.",
@@ -55,7 +53,6 @@ export const PROFESSIONAL_CONTENT: ProfessionalContent[] = [
       { q: "What's the difference between founders and owners?", a: "Founders started the company; owners hold it, and many founders are owners too. Owners also include people who bought or inherited a business. They have separate pages here." },
       { q: "Do you show founders' personal emails?", a: "Contact values are hidden until revealed. Where both exist, a work email is labelled separately from a personal one." },
     ],
-    final: { title: "Pitch the person who decides on the spot.", mark: "on the spot.", line: "Find UAE founders by industry and company stage. Free to search." },
   },
   {
     key: "owners", name: "Owners", titles: ["Owner", "Business Owner"], seniority: "Owner", mark: "Just the owner.",
@@ -70,7 +67,6 @@ export const PROFESSIONAL_CONTENT: ProfessionalContent[] = [
       { q: "Is an owner the same as a founder?", a: "Often, but not always. Owners include people who bought, inherited or invested into a business. Search both titles if you want both." },
       { q: "Can I find owners in a specific emirate?", a: "Yes. Type the emirate or area as a location." },
     ],
-    final: { title: "Talk to the person whose money it is.", mark: "whose money it is.", line: "Find UAE business owners by industry and emirate. Free to search." },
   },
   {
     key: "managing-directors", name: "Managing Directors", titles: ["Managing Director"], seniority: "Director / C-suite", mark: "the MD is the deal.",
@@ -85,7 +81,6 @@ export const PROFESSIONAL_CONTENT: ProfessionalContent[] = [
       { q: "Does \"MD\" also mean medical doctor in results?", a: "Searches match the full words you type, so \"Managing Director\" won't return medical titles." },
       { q: "Can I target MDs of companies above a certain size?", a: "Yes. Add a size band or headcount range." },
     ],
-    final: { title: "Spend your first call with the person who signs.", mark: "who signs.", line: "Find UAE managing directors by industry and emirate. Free to search." },
   },
   {
     key: "ctos", name: "CTOs", titles: ["CTO", "Chief Technology Officer"], seniority: "C-suite", mark: "their stack.",
@@ -100,7 +95,6 @@ export const PROFESSIONAL_CONTENT: ProfessionalContent[] = [
       { q: "Can I find CTOs whose companies use a specific technology?", a: "Yes. Add a technology, like a cloud platform or CRM, and you'll see CTOs whose employer lists it." },
       { q: "Do you include engineering managers too?", a: "Search any title you need, such as VP Engineering or Head of Engineering, up to five at once." },
     ],
-    final: { title: "Open with the stack they already run.", mark: "they already run.", line: "Find UAE CTOs by technology, industry and company size. Free to search." },
   },
   {
     key: "cfos", name: "CFOs", titles: ["CFO", "Chief Financial Officer", "Finance Director"], seniority: "C-suite / Director", mark: "Start there.",
@@ -115,7 +109,6 @@ export const PROFESSIONAL_CONTENT: ProfessionalContent[] = [
       { q: "Can I target CFOs in one industry?", a: "Yes. Add an industry, typed exactly." },
       { q: "When should I contact the CFO rather than the user team?", a: "When the deal needs budget approval or the product is a finance tool. For other tools, start with the team that will use it and bring the CFO in for sign-off." },
     ],
-    final: { title: "Bring the business case to the budget owner.", mark: "the budget owner.", line: "Find UAE CFOs and finance directors by industry and size. Free to search." },
   },
   {
     key: "cmos", name: "CMOs", titles: ["CMO", "Chief Marketing Officer"], seniority: "C-suite", mark: "their numbers move.",
@@ -130,7 +123,6 @@ export const PROFESSIONAL_CONTENT: ProfessionalContent[] = [
       { q: "Can I find CMOs of large companies only?", a: "Yes. Add a size band or headcount range." },
       { q: "What do CMOs respond to?", a: "Specific ideas for their market and evidence you understand their category, not a capabilities deck." },
     ],
-    final: { title: "Pitch an idea, not a deck.", mark: "not a deck.", line: "Find UAE CMOs by industry and company size. Free to search." },
   },
   {
     key: "coos", name: "COOs", titles: ["COO", "Chief Operating Officer"], seniority: "C-suite", mark: "fixes, not features.",
@@ -145,7 +137,6 @@ export const PROFESSIONAL_CONTENT: ProfessionalContent[] = [
       { q: "Do smaller companies have COOs?", a: "Less often. At smaller firms the managing director or owner usually covers operations." },
       { q: "Can I search COOs by industry?", a: "Yes, with an exact industry and, if you like, an emirate." },
     ],
-    final: { title: "Sell the fix to the person who owns the problem.", mark: "owns the problem.", line: "Find UAE COOs by industry and company size. Free to search." },
   },
   {
     key: "hr-directors", name: "HR Directors", titles: ["HR Director", "Head of HR", "Human Resources Director", "Head of People"], seniority: "Director / Head", mark: "one desk.",
@@ -160,7 +151,6 @@ export const PROFESSIONAL_CONTENT: ProfessionalContent[] = [
       { q: "Can I find HR leaders at large employers only?", a: "Yes. Add a headcount range: large employers tend to have dedicated HR leadership." },
       { q: "Can I filter by the human resources function?", a: "Yes. Human resources is one of the 20 functions, so you can combine it with seniority instead of titles." },
     ],
-    final: { title: "Every new hire starts with HR. So can you.", mark: "So can you.", line: "Find UAE HR directors and heads of people. Free to search." },
   },
   {
     key: "sales-directors", name: "Sales Directors", titles: ["Sales Director", "Head of Sales", "VP Sales"], seniority: "Director / Head / VP", mark: "hit the number.",
@@ -175,7 +165,6 @@ export const PROFESSIONAL_CONTENT: ProfessionalContent[] = [
       { q: "Can I separate sales leaders by company size?", a: "Yes. A size band or headcount range keeps you to teams big enough to need what you sell." },
       { q: "How is this different from business development directors?", a: "Sales directors own the revenue team and targets; BD directors focus on new markets and partnerships. They have separate pages." },
     ],
-    final: { title: "Help them hit the number, and they'll reply.", mark: "they'll reply.", line: "Find UAE sales directors and heads of sales. Free to search." },
   },
   {
     key: "marketing-directors", name: "Marketing Directors", titles: ["Marketing Director", "Head of Marketing", "Marketing Manager"], seniority: "Director / Head / Manager", mark: "Meet them.",
@@ -190,7 +179,6 @@ export const PROFESSIONAL_CONTENT: ProfessionalContent[] = [
       { q: "Can I find marketing leads at companies without a website?", a: "Search companies by \"doesn't have\" a website, then open them to see their people." },
       { q: "Can I combine marketing titles with an emirate?", a: "Yes. Type the emirate or area as a location." },
     ],
-    final: { title: "The budget is real. So is the person spending it.", mark: "spending it.", line: "Find UAE marketing directors and heads of marketing. Free to search." },
   },
   {
     key: "procurement-managers", name: "Procurement Managers", titles: ["Procurement Manager", "Head of Procurement", "Purchasing Manager"], seniority: "Manager / Head", mark: "the approved vendor list.",
@@ -205,7 +193,6 @@ export const PROFESSIONAL_CONTENT: ProfessionalContent[] = [
       { q: "Do you include tender information?", a: "No. UAEGTM covers companies and people, not tenders." },
       { q: "Which industries rely most on procurement teams?", a: "Construction, healthcare, hospitality and manufacturing, plus most large companies in any sector." },
     ],
-    final: { title: "Be on the list before the next order.", mark: "the next order.", line: "Find UAE procurement and purchasing managers. Free to search." },
   },
   {
     key: "business-development-directors", name: "Business Development Directors", titles: ["Business Development Director", "Head of Business Development", "Business Development Manager"], seniority: "Director / Head / Manager", mark: "paid to find them.",
@@ -220,7 +207,6 @@ export const PROFESSIONAL_CONTENT: ProfessionalContent[] = [
       { q: "Can I search by the business development function?", a: "Yes. Business development is one of the 20 functions." },
       { q: "Can I find BD leaders at companies of a certain size?", a: "Yes. Add a size band or headcount range." },
     ],
-    final: { title: "Propose the partnership they're looking for.", mark: "they're looking for.", line: "Find UAE business development leaders. Free to search." },
   },
   {
     key: "operations-managers", name: "Operations Managers", titles: ["Operations Manager", "Head of Operations", "Operations Director"], seniority: "Manager / Head / Director", mark: "the floor,",
@@ -235,7 +221,6 @@ export const PROFESSIONAL_CONTENT: ProfessionalContent[] = [
       { q: "Can I find operations managers at a specific site or area?", a: "Type an emirate or area as a location; people are searched by where they're based." },
       { q: "Can I search the operations function instead?", a: "Yes. Operations is one of the 20 functions." },
     ],
-    final: { title: "Fix one site's problem. Win the rest.", mark: "Win the rest.", line: "Find UAE operations managers and directors. Free to search." },
   },
   {
     key: "it-directors", name: "IT Directors", titles: ["IT Director", "Head of IT", "IT Manager"], seniority: "Director / Head / Manager", mark: "one budget holder.",
@@ -250,7 +235,6 @@ export const PROFESSIONAL_CONTENT: ProfessionalContent[] = [
       { q: "Can I find IT leaders whose company uses a certain tool?", a: "Yes. Add a technology name and the search returns people whose employer lists it." },
       { q: "Can I search the IT function instead of titles?", a: "Yes. Information technology is one of the 20 functions." },
     ],
-    final: { title: "Keep their systems running, and they'll keep you.", mark: "they'll keep you.", line: "Find UAE IT directors and heads of IT. Free to search." },
   },
 ];
 

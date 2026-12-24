@@ -10,7 +10,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cx, Logo } from "@/components/ui";
 
 export type NavLink = { label: string; href: string; hint?: string };
-export type NavItem = NavLink & { icon?: ReactNode; soon?: boolean };
+export type NavItem = NavLink & { icon?: ReactNode; badge?: string };
 export type MegaColumn = { key: string; title: string; items: NavItem[]; all?: NavLink; prefix?: string };
 export type Mega = { intro: { kicker: string; title: string; line: string; cta: NavLink }; columns: MegaColumn[]; banner: { title: string; line: string; cta: NavLink; icon?: ReactNode } };
 
@@ -104,11 +104,7 @@ export function SiteHeader({ mega, resources, extra, signIn, cta, homeHref = "#t
                 <ul className="pb-4">
                   {s.items.map((l) => (
                     <li key={l.label}>
-                      {l.soon ? (
-                        <span className="flex items-center gap-2 py-2 text-sm text-cream-muted">{l.label}<SoonTag /></span>
-                      ) : (
-                        <a href={l.href} onClick={() => setDrawer(false)} className="block py-2 text-sm text-black/80 hover:text-black">{l.label}</a>
-                      )}
+                      <a href={l.href} onClick={() => setDrawer(false)} className="block py-2 text-sm text-black/80 hover:text-black">{l.label}</a>
                     </li>
                   ))}
                   {s.all && <li><a href={s.all.href} onClick={() => setDrawer(false)} className="mt-1 inline-flex items-center gap-1 py-2 text-sm font-semibold text-olive">{s.all.label}<ArrowRight size={14} aria-hidden /></a></li>}
@@ -131,19 +127,15 @@ export function SiteHeader({ mega, resources, extra, signIn, cta, homeHref = "#t
   );
 }
 
-function SoonTag() {
-  return <span className="shrink-0 whitespace-nowrap rounded-full border border-black/15 px-1.5 py-px text-[10px] font-semibold text-cream-muted">Coming soon</span>;
-}
-
 /** A column with icons and hints gets more room than a plain list of names. */
-const width = (c: MegaColumn) => (c.items.some((i) => i.icon) ? "minmax(0,1.3fr)" : "minmax(0,0.8fr)");
+const width = (c: MegaColumn) => (c.items.some((i) => i.icon) ? "minmax(0,1.25fr)" : "minmax(0,0.9fr)");
 
 /** The wide panel: introduction, columns and a bottom banner. */
 function MegaPanel({ mega, highlight, onPick }: { mega: Mega; highlight?: string; onPick: () => void }) {
   return (
-    <div id="site-mega" className="menu-in absolute inset-x-0 top-full px-4 pb-6 pt-2 md:px-8">
-      <div className="mx-auto max-w-[1180px] overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-[0_40px_90px_-40px_rgb(48_52_45/0.55)]">
-        <div className="grid" style={{ gridTemplateColumns: ["minmax(0,1.1fr)", ...mega.columns.map(width)].join(" ") }}>
+    <div id="site-mega" className="menu-in absolute inset-x-0 top-full px-4 pb-6 pt-2 md:px-6">
+      <div className="mx-auto max-w-[1260px] overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-[0_40px_90px_-40px_rgb(48_52_45/0.55)]">
+        <div className="grid" style={{ gridTemplateColumns: ["minmax(0,0.95fr)", ...mega.columns.map(width)].join(" ") }}>
           <div className="flex flex-col bg-cream p-7">
             <p className="text-[12px] font-semibold text-olive">{mega.intro.kicker}</p>
             <p className="mt-2 text-[19px] font-bold leading-6 tracking-[-0.02em] text-black">{mega.intro.title}</p>
@@ -171,35 +163,42 @@ function MegaPanel({ mega, highlight, onPick }: { mega: Mega; highlight?: string
 function Column({ col, on, onPick }: { col: MegaColumn; on: boolean; onPick: () => void }) {
   const rich = col.items.some((i) => i.icon);
   return (
-    <div className={cx("border-l border-black/[0.07] px-5 py-7 transition-colors", on && "bg-sage-faint")}>
-      <p className={cx("px-2 text-[12px] font-semibold", on ? "text-olive" : "text-cream-muted")}>{col.title}</p>
-      <ul className={cx("mt-3", rich ? "space-y-0.5" : "space-y-px")}>
-        {col.items.map((l) => (
-          <li key={l.label}>
-            {l.soon ? (
-              <span className="flex items-start gap-3 rounded-xl px-2 py-2">
-                {l.icon && <span aria-hidden className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-cream text-olive">{l.icon}</span>}
-                <span className="min-w-0">
-                  <span className="block text-[14px] font-semibold leading-5 text-black">{l.label}</span>
-                  <span className="mt-1 flex items-center gap-2 text-[12px] leading-5 text-cream-muted"><SoonTag />{l.hint}</span>
-                </span>
-              </span>
-            ) : (
-              <a href={l.href} onClick={onPick} className={cx("group flex items-start gap-3 rounded-xl px-2 transition-colors hover:bg-cream focus-visible:bg-cream focus-visible:outline-none", rich ? "py-2" : "py-[7px]")}>
-                {l.icon && <span aria-hidden className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-cream text-olive transition-colors group-hover:bg-olive group-hover:text-cream">{l.icon}</span>}
-                <span className="min-w-0">
-                  <span className="block text-[14px] font-semibold leading-5 text-black">{l.label}</span>
-                  {l.hint && <span className="mt-0.5 block text-[12px] leading-5 text-cream-muted">{l.hint}</span>}
-                </span>
+    <div className={cx("border-l border-black/[0.07] px-4 py-7 transition-colors", on && "bg-sage-faint")}>
+      {/* Title with its "View all" link on one line, so every column's list starts at the same height (C-119). */}
+      <div className="flex items-center justify-between gap-2 px-2">
+        <p className={cx("text-[12px] font-semibold", on ? "text-olive" : "text-cream-muted")}>{col.title}</p>
+        {col.all && (
+          <a href={col.all.href} onClick={onPick} aria-label={col.all.label} className="inline-flex items-center gap-0.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-semibold text-olive hover:bg-cream focus-visible:bg-cream focus-visible:outline-none">
+            View all<ArrowRight size={12} aria-hidden />
+          </a>
+        )}
+      </div>
+      {rich ? (
+        <ul className="mt-3 space-y-0.5">
+          {col.items.map((l) => (
+            <li key={l.label}>
+                <a href={l.href} onClick={onPick} className="group flex items-start gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-cream focus-visible:bg-cream focus-visible:outline-none">
+                  {l.icon && <span aria-hidden className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-cream text-olive transition-colors group-hover:bg-olive group-hover:text-cream">{l.icon}</span>}
+                  <span className="min-w-0">
+                    <span className="block text-[14px] font-semibold leading-5 text-black">{l.label}</span>
+                    {l.hint && <span className="mt-0.5 block text-[12px] leading-5 text-cream-muted">{l.hint}</span>}
+                  </span>
+                </a>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <ul className="mt-3">
+          {col.items.map((l) => (
+            <li key={l.label}>
+              <a href={l.href} onClick={onPick} className={cx("group flex items-center gap-2.5 rounded-lg px-2 py-[6px] text-[14px] font-medium text-black transition-colors focus-visible:outline-none", on ? "hover:bg-white focus-visible:bg-white" : "hover:bg-cream focus-visible:bg-cream")}>
+                {l.badge && <span aria-hidden className={cx("w-9 shrink-0 rounded-md py-0.5 text-center text-[10px] font-bold tracking-wide", on ? "bg-white text-olive" : "bg-cream text-olive")}>{l.badge}</span>}
+                <span className="min-w-0 flex-1 leading-5">{l.label}</span>
+                <ArrowRight size={13} aria-hidden className="shrink-0 -translate-x-1 text-olive opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100" />
               </a>
-            )}
-          </li>
-        ))}
-      </ul>
-      {col.all && (
-        <a href={col.all.href} onClick={onPick} className="mt-3 inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[13px] font-semibold text-olive hover:bg-cream">
-          {col.all.label}<ArrowRight size={14} aria-hidden />
-        </a>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

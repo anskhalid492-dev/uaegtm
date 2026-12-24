@@ -6,6 +6,7 @@ import { PROFESSIONAL_CONTENT } from "./professionals";
 import { EMIRATES } from "./home";
 import { FILTER_NAMES, findHref, INDUSTRY_EXTRA, industryFaqs, industryShots } from "./industry-pages";
 import { professionalFor } from "./professionals";
+import { roleFaqs, roleNarrow, roleTabs } from "./professional-pages";
 
 const industryKeys = INDUSTRY_CONTENT.map((i) => i.key);
 const roleKeys = PROFESSIONAL_CONTENT.map((p) => p.key);
@@ -25,10 +26,7 @@ describe("industry and professional pages (C-105 phases 2-3)", () => {
       expect(copyFor(c.key).h1, c.key).toContain(c.mark);
       expect(c.related, c.key).not.toContain(c.key);
     }
-    for (const p of PROFESSIONAL_CONTENT) {
-      expect(p.final.title, p.key).toContain(p.final.mark);
-      expect(p.final.title.toLowerCase(), p.key).not.toBe(copyFor(p.key).h1.toLowerCase());
-    }
+
     for (const i of INDUSTRY_CONTENT) {
       for (const r of i.roles) expect(roleKeys, `${i.key} → ${r}`).toContain(r);
       for (const r of i.related) expect(industryKeys, `${i.key} → ${r}`).toContain(r);
@@ -43,7 +41,7 @@ describe("industry and professional pages (C-105 phases 2-3)", () => {
   it("no two pages share copy: overviews, who-paragraphs, use cases, FAQs, closing lines, sample captions", () => {
     const all = [
       ...INDUSTRY_CONTENT.flatMap((i) => [...i.overview, ...i.uses.map((u) => u[1]), i.sample.caption]),
-      ...PROFESSIONAL_CONTENT.flatMap((p) => [p.who, ...p.why.map((w) => w[1]), p.final.title, p.final.line, p.sample.caption]),
+      ...PROFESSIONAL_CONTENT.flatMap((p) => [p.who, ...p.why.map((w) => w[1]), p.sample.caption]),
     ];
     const dupes = all.map(fp).filter((x, i, a) => a.indexOf(x) !== i);
     expect(dupes).toEqual([]);
@@ -125,6 +123,22 @@ describe("industry FAQs (C-118)", () => {
       expect(new Set(faqs.map((f) => f.q.toLowerCase())).size, c.key).toBe(faqs.length);
       expect(faqs.filter((f) => f.q.toLowerCase().includes(c.name.toLowerCase())).length, c.key).toBeGreaterThanOrEqual(6);
       for (const f of faqs) expect(`${f.q} ${f.a}`, c.key).not.toMatch(/AED\s*\d|\d+\s*credits?\b|ready-made|\bguarantee/i);
+    }
+  });
+});
+
+describe("professional pages (C-119)", () => {
+  it("use real filters and searches, and give every role at least ten distinct FAQs with no prices", () => {
+    for (const p of PROFESSIONAL_CONTENT) {
+      for (const f of roleNarrow(p)) expect(FILTER_NAMES.people, `${p.key}: ${f}`).toContain(f.split(": ")[0]);
+      for (const t of roleTabs("", p)) {
+        expect(t.href, p.key).toMatch(/^\/app\/people\?title=[^&]+&industry=[^&]+$/);
+        for (const f of t.filters) expect(FILTER_NAMES.people, `${p.key}: ${f}`).toContain(f.split(": ")[0]);
+      }
+      const faqs = roleFaqs(p, "hello@example.com");
+      expect(faqs.length, p.key).toBeGreaterThanOrEqual(10);
+      expect(new Set(faqs.map((f) => f.q.toLowerCase())).size, p.key).toBe(faqs.length);
+      for (const f of faqs) expect(`${f.q} ${f.a}`, p.key).not.toMatch(/AED\s*\d|\d+\s*credits?\b|ready-made|\bguarantee/i);
     }
   });
 });

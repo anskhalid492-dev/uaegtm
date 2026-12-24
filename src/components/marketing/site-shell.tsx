@@ -11,6 +11,8 @@ import { SiteHeader, type Mega } from "./site-header";
 const DB_ICON = { b2b: <Layers size={16} />, companies: <Building2 size={16} />, local: <Store size={16} />, people: <UserRound size={16} /> } as const;
 /** Menu wording where the brief names a role differently from its page title. */
 const MENU_LABEL: Record<string, string> = { owners: "Business Owners" };
+/** The short emirate codes people use day to day (shown as badges in the menu, C-119). */
+const EMIRATE_SHORT: Record<string, string> = { "AE-DU": "DXB", "AE-AZ": "AUH", "AE-SH": "SHJ", "AE-AJ": "AJM", "AE-RK": "RAK", "AE-FU": "FUJ", "AE-UQ": "UAQ" };
 
 export function SiteShell({ app, contactEmail, home = false, children }: { app: string; contactEmail: string; home?: boolean; children: ReactNode }) {
   const signIn = `${app}/sign-in`;
@@ -25,15 +27,11 @@ export function SiteShell({ app, contactEmail, home = false, children }: { app: 
     columns: [
       {
         key: "databases", title: "Databases",
-        items: [
-          ...PRODUCT_PAGES.map((p) => ({ label: p.label, href: p.path, hint: p.hint, icon: DB_ICON[p.key as keyof typeof DB_ICON] })),
-          // Held until legal review L3 (C-105): named, never linked.
-          { label: "Business Email Database", href: "", hint: "Its own page is on the way", icon: <Mail size={16} />, soon: true },
-        ],
+        items: PRODUCT_PAGES.map((p) => ({ label: p.label, href: p.path, hint: p.hint, icon: DB_ICON[p.key as keyof typeof DB_ICON] })),
       },
       { key: "industries", title: "Industries", prefix: "/industries", items: MEGA_INDUSTRIES.map((k) => ({ label: pageFor(k).label, href: pageFor(k).path })), all: { label: "View all industries", href: "/industries" } },
       { key: "professionals", title: "Professionals", prefix: "/professionals", items: MEGA_PROFESSIONALS.map((k) => ({ label: MENU_LABEL[k] ?? pageFor(k).label, href: pageFor(k).path })), all: { label: "View all professionals", href: "/professionals" } },
-      { key: "locations", title: "Locations", prefix: "/uae", items: LOCATION_PAGES.map((p) => ({ label: p.label, href: p.path })), all: { label: "Explore all locations", href: "/uae" } },
+      { key: "locations", title: "Locations", prefix: "/uae", items: LOCATION_PAGES.map((p) => ({ label: p.label, href: p.path, badge: EMIRATE_SHORT[p.code] })), all: { label: "View all locations", href: "/uae" } },
     ],
     // Habibi lives on the app home; signed-out visitors are taken to sign-in first.
     banner: { title: "Not sure where to start?", line: "Tell us your target market and we'll guide you to the right database, filters and workflow.", cta: { label: "Try Habibi", href: href("/app") } },

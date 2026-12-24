@@ -8,7 +8,8 @@ import { cx } from "@/components/ui";
 import type { ShotKind } from "@/lib/marketing/app-shots";
 
 const ICON = { companies: Building2, people: UsersRound, local: Store } as const;
-export type ExplorerTab = { name: string; line: string; kind: ShotKind; search: string; q: string; href: string };
+/** One explorer tab: a part of the market, the search that reaches it, its filters and the button label. */
+export type ExplorerTab = { name: string; line: string; kind: ShotKind; search: string; filters: string[]; cta: string; href: string };
 
 export function MarketExplorer({ label, tabs }: { label: string; tabs: ExplorerTab[] }) {
   const [i, setI] = useState(0);
@@ -34,15 +35,18 @@ export function MarketExplorer({ label, tabs }: { label: string; tabs: ExplorerT
       </div>
       <div id="seg-panel" role="tabpanel" aria-labelledby={`seg-tab-${i}`} className="flex flex-col rounded-[26px] border border-black/10 bg-white p-6 md:p-8">
         <p className="display text-[28px] text-black md:text-[34px]">{t.name}</p>
-        <p className="mt-3 max-w-[30rem] text-[16px] leading-7 text-cream-muted">{t.line}.</p>
+        <p className="mt-3 max-w-[30rem] text-[16px] leading-7 text-cream-muted">{t.line}</p>
         <div className="mt-7 rounded-2xl bg-cream p-4">
           <p className="text-[12.5px] font-semibold text-cream-muted">How to reach them</p>
           <p className="mt-2.5 flex flex-wrap items-center gap-2 text-[14px] text-black">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 font-semibold"><Icon size={14} aria-hidden className="text-olive" />{t.search}</span>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1"><Search size={13} aria-hidden className="text-olive" />Keywords: <strong className="font-semibold">{t.q}</strong></span>
+            {t.filters.map((f) => {
+              const [k, v] = f.split(": ");
+              return <span key={f} className="inline-flex max-w-full items-start gap-1.5 rounded-2xl bg-white px-3 py-1"><Search size={13} aria-hidden className="mt-[3px] shrink-0 text-olive" /><span className="min-w-0">{k}: <strong className="font-semibold">{v}</strong></span></span>;
+            })}
           </p>
         </div>
-        <a href={t.href} className="pill pill-olive mt-7 self-start text-sm">Search {t.search.toLowerCase()} for “{t.q}”<ArrowRight size={15} aria-hidden /></a>
+        <a href={t.href} className="pill pill-olive mt-7 h-auto! min-h-11 max-w-full self-start whitespace-normal! py-2.5! text-left text-sm">{t.cta}<ArrowRight size={15} aria-hidden /></a>
       </div>
     </div>
   );

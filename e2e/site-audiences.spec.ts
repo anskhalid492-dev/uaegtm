@@ -87,14 +87,13 @@ test("mega menu: opens on click, five columns, real links, closes on Escape and 
   await expect(nav.getByRole("button", { name: "Platform" })).toHaveAttribute("aria-expanded", "true");
   await expect(panel.getByRole("link", { name: "Explore the Platform" })).toHaveAttribute("href", "/uae-b2b-database");
   await expect(panel.getByRole("link", { name: /UAE Company Database/ })).toHaveAttribute("href", "/uae-company-database");
-  // Held until L3: named, never a link.
-  await expect(panel.getByText("Business Email Database")).toBeVisible();
-  await expect(panel.getByRole("link", { name: /Business Email Database/ })).toHaveCount(0);
+  // Held until L3 and removed from the menu (founder, 2026-12-24).
+  await expect(panel.getByText("Business Email Database")).toHaveCount(0);
   await expect(panel.getByRole("link", { name: "Business Owners" })).toHaveAttribute("href", "/professionals/owners");
   await expect(panel.getByRole("link", { name: "Managing Directors" })).toHaveAttribute("href", "/professionals/managing-directors");
   await expect(panel.getByRole("link", { name: "Fujairah" })).toHaveAttribute("href", "/uae/fujairah");
   await expect(panel.getByRole("link", { name: "Try Habibi" })).toHaveAttribute("href", "/app");
-  for (const [name, href] of [["View all industries", "/industries"], ["View all professionals", "/professionals"], ["Explore all locations", "/uae"]]) {
+  for (const [name, href] of [["View all industries", "/industries"], ["View all professionals", "/professionals"], ["View all locations", "/uae"]]) {
     await expect(panel.getByRole("link", { name })).toHaveAttribute("href", href);
   }
   const axe = await new AxeBuilder({ page }).include("header").withTags(WCAG).analyze();
@@ -174,4 +173,24 @@ test("mega menu: Resources opens its own panel with real links", async ({ page }
   if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/mega-resources.png" });
   await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();
+});
+
+// Professional pages (C-119): the explorer opens real People searches; the demo adds filters.
+test("professional page: explorer, step demo, ten FAQs and the homepage closing section", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto("/professionals/ceos");
+  const tabs = page.getByRole("tablist", { name: /Industries where teams target CEOs/ });
+  await tabs.getByRole("tab", { name: "Financial services" }).click();
+  await expect(page.getByRole("tabpanel").getByRole("link", { name: /Search CEOs in financial services/ })).toHaveAttribute("href", "/app/people?title=CEO%2CChief+Executive+Officer&industry=Financial+services");
+  const demo = page.locator("#search");
+  await demo.getByRole("button", { name: /Add Seniority: C-suite/ }).click();
+  await expect(demo.getByText("Seniority: C-suite", { exact: true }).last()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "FAQs about the UAE CEO Database" })).toBeVisible();
+  expect(await page.locator("#faq-title ~ * button, section:has(#faq-title) details, section:has(#faq-title) [aria-expanded]").count()).toBeGreaterThanOrEqual(10);
+  await expect(page.getByRole("heading", { name: "See your market before you spend a dirham." })).toBeVisible();
+  if (process.env.E2E_SCREENSHOTS) {
+    await page.screenshot({ path: "test-results/pro-ceos.png", fullPage: true });
+    await page.getByRole("navigation", { name: "Main" }).first().getByRole("button", { name: "Locations" }).click();
+    await page.screenshot({ path: "test-results/mega-locations.png" });
+  }
 });

@@ -5,14 +5,11 @@ import { ArrowRight, Check } from "lucide-react";
 import { cx } from "@/components/ui";
 import type { LocationContent } from "@/lib/marketing/locations";
 import { copyFor } from "@/lib/marketing/inventory";
-import type { ProfessionalContent } from "@/lib/marketing/professionals";
 import { pageFor } from "@/lib/marketing/site-map";
 import { Breadcrumbs, breadcrumbLd, DemoTag, Eyebrow, FaqList, faqLd, H2, JsonLd, Mark, Painted, SampleCell, SearchWindow, WRAP, type Cell, type Faq } from "./kit";
 import { SiteShell } from "./site-shell";
 
 const SITE = "https://uaegtm.com";
-/** Lowercases ordinary words for mid-sentence use but keeps acronyms: "CEOs", "HR directors", "business owners". */
-const inline = (name: string) => name.replace(/\b[A-Z][a-z]+\b/g, (w) => w.toLowerCase());
 
 type Shared = { app: string; contactEmail: string };
 
@@ -149,95 +146,6 @@ function FiltersBlock({ subject, place }: { subject: string; place?: string }) {
     </section>
   );
 }
-
-// ------------------------------------------------------------------ Professional page
-
-export function ProfessionalPage({ content: c, app, contactEmail }: Shared & { content: ProfessionalContent }) {
-  const copy = copyFor(c.key);
-  const signUp = `${app}/sign-up`;
-  return (
-    <SiteShell app={app} contactEmail={contactEmail}>
-      <JsonLd data={breadcrumbLd([{ name: "Home", url: `${SITE}/` }, { name: c.name, url: `${SITE}${copy.path}` }])} />
-      <JsonLd data={faqLd(c.faqs)} />
-      <Hero
-        k={c.key}
-        crumb={c.name}
-        eyebrow={`Decision-makers · ${c.name}`}
-        mark={c.mark}
-        second={["See the job titles", "#titles"]}
-        signUp={signUp}
-        visual={{ tab: "People", query: c.titles[0], chips: [`Titles: ${c.titles.slice(0, 2).join(", ")}`, `Seniority: ${c.seniority}`], rows: c.sample.rows.slice(0, 3).map(([n, t, co, , em]) => [`${n} · ${t}`, `${co} · ${em}`]) }}
-      />
-
-      {/* Who they are */}
-      <section aria-labelledby="who-title" className="border-t border-black/10 py-20 md:py-28">
-        <div className={cx(WRAP, "grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-16")}>
-          <div className="min-w-0">
-            <Eyebrow>Who they are</Eyebrow>
-            <h2 id="who-title" className={cx(H2, "mt-5 max-w-[14ch]")}>{c.name} in UAE <Mark>companies</Mark></h2>
-            <p className="mt-5 max-w-[34rem] text-[17px] leading-8 text-cream-muted">{c.who}</p>
-          </div>
-          <div className="min-w-0 rounded-2xl border border-black/10 bg-white p-6">
-            <h3 className="text-sm font-semibold uppercase tracking-[0.14em] text-cream-muted">What they usually own</h3>
-            <ul className="mt-4 space-y-3">
-              {c.owns.map((o) => <li key={o} className="flex gap-3 text-[16px] text-black"><span aria-hidden className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md bg-sage text-olive"><Check size={13} strokeWidth={3} /></span>{o}</li>)}
-            </ul>
-          </div>
-        </div>
-      </section>
-
-      {/* Why teams target them */}
-      <section aria-labelledby="why-title" className="bg-olive py-20 text-cream md:py-28">
-        <div className={WRAP}>
-          <Eyebrow dark>Why sales and marketing teams target them</Eyebrow>
-          <h2 id="why-title" className="display mt-5 max-w-[18ch] text-[36px] md:text-[52px]">Why <Mark dark>{inline(c.name)}</Mark> are worth the effort</h2>
-          <ul className="mt-12 grid gap-px overflow-hidden rounded-2xl bg-white/15 md:grid-cols-3">
-            {c.why.map(([t, d], i) => (
-              <li key={t} className="bg-olive p-6">
-                <span aria-hidden className="text-sm font-semibold text-sage">0{i + 1}</span>
-                <h3 className="mt-3 text-lg font-semibold">{t}</h3>
-                <p className="mt-2 text-[15px] leading-6 text-cream/85">{d}</p>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      {/* Job titles and filters */}
-      <section id="titles" aria-labelledby="titles-title" className="scroll-mt-20 py-20 md:py-28">
-        <div className={cx(WRAP, "grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-16")}>
-          <div className="min-w-0">
-            <Eyebrow>Job-title and company filters</Eyebrow>
-            <h2 id="titles-title" className={cx(H2, "mt-5 max-w-[16ch]")}>The titles this search <Mark>runs</Mark></h2>
-            <p className="mt-5 max-w-[34rem] text-[17px] leading-8 text-cream-muted">Each title is matched exactly, word for word, and you can swap in your own (up to five at once).</p>
-            <ul className="mt-6 flex flex-wrap gap-2" aria-label="Job titles">
-              {c.titles.map((t) => <li key={t} className="rounded-full bg-olive px-3.5 py-1.5 text-sm font-semibold text-cream">{t}</li>)}
-            </ul>
-            <Honest />
-          </div>
-          <div className="min-w-0 rounded-2xl border border-black/10 bg-white p-6">
-            <h3 className="font-semibold text-black">Narrow it further</h3>
-            <ul className="mt-3 space-y-2.5">
-              {[`Seniority (${c.seniority.toLowerCase()} and 10 other levels)`, "Function (20 functions)", "Industry, typed exactly", "Emirate or area", "Employer size band and headcount", "Technologies the employer uses", "Work email, direct phone or LinkedIn on file"].map((x) => (
-                <li key={x} className="flex gap-2.5 text-[15px] text-cream-muted"><Check size={16} aria-hidden className="mt-1 shrink-0 text-olive" />{x}</li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      </section>
-
-      <LinkCards id="segments-title" eyebrow="Business segments" title={`Where teams look for ${inline(c.name)}`} items={c.segments.slice(0, 3).map((k) => ({ label: pageFor(k).label, path: pageFor(k).path, line: copyFor(k).tagline }))} />
-
-      <SampleTable caption={c.sample.caption} columns={["Name", "Job title", "Company", "Industry", "Emirate", "Email", "Phone"]} rows={c.sample.rows.map(([n, t, co, ind, em, mail, phone]) => [n, t, co, ind, em, mail ? { mask: "Email" } : "Not on file", phone ? { mask: "Phone" } : "Not on file"])} />
-
-      <LinkCards id="related-title" eyebrow="Related roles" title="Other decision-makers" items={c.related.map((k) => ({ label: pageFor(k).label, path: pageFor(k).path, line: copyFor(k).tagline }))} />
-
-      <Faqs title={`Questions about ${inline(c.name)}`} items={c.faqs} />
-      <FinalCta final={c.final} cta={copy.cta} signUp={signUp} />
-    </SiteShell>
-  );
-}
-
 
 // ------------------------------------------------------------------ Location page
 

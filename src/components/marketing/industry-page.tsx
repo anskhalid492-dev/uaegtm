@@ -39,9 +39,9 @@ export function IndustryPage({ content: c, app, contactEmail }: { content: Indus
       <JsonLd data={breadcrumbLd([{ name: "Home", url: `${SITE}/` }, { name: "Industries", url: `${SITE}/industries` }, { name: c.name, url: `${SITE}${copy.path}` }])} />
       <JsonLd data={faqLd(faqs)} />
 
-      <Hero c={c} signUp={signUp}>
+      <CentredHero copyKey={c.key} parent={{ label: "Industries", href: "/industries" }} name={c.name} mark={c.mark} signUp={signUp}>
         <AppShot initial={x.opens} shots={industryShots(c)} />
-      </Hero>
+      </CentredHero>
 
       {/* Market context + how the market splits */}
       <section id="market" aria-labelledby="market-title" className="scroll-mt-24 border-t border-black/10 py-20 md:py-28">
@@ -54,7 +54,7 @@ export function IndustryPage({ content: c, app, contactEmail }: { content: Indus
             <div className="space-y-4 text-[17px] leading-8 text-cream-muted lg:pt-12">{c.overview.map((p) => <p key={p.slice(0, 20)}>{p}</p>)}</div>
           </div>
           <div className="mt-12">
-            <MarketExplorer label={`Parts of UAE ${name}`} tabs={c.segments.map(([n, line], i) => ({ name: n, line, kind: x.find[i][0], search: SEARCH_NAME[x.find[i][0]], q: x.find[i][1], href: findHref(app, x.find[i]) }))} />
+            <MarketExplorer label={`Parts of UAE ${name}`} tabs={c.segments.map(([n, line], i) => ({ name: n, line: `${line}.`, kind: x.find[i][0], search: SEARCH_NAME[x.find[i][0]], filters: [`Keywords: ${x.find[i][1]}`], cta: `Search ${SEARCH_NAME[x.find[i][0]].toLowerCase()} for “${x.find[i][1]}”`, href: findHref(app, x.find[i]) }))} />
           </div>
         </div>
       </section>
@@ -197,16 +197,16 @@ export function IndustryPage({ content: c, app, contactEmail }: { content: Indus
   );
 }
 
-/** One centred hero on every industry page (C-117): headline and buttons above the full-width app screenshot. */
-function Hero({ c, signUp, children }: { c: IndustryContent; signUp: string; children: React.ReactNode }) {
-  const copy = copyFor(c.key);
+/** One centred hero on industry and professional pages (C-117, C-119): headline and buttons above the full-width app screenshot. */
+export function CentredHero({ copyKey, parent, name, mark, signUp, children }: { copyKey: string; parent: { label: string; href: string }; name: string; mark: string; signUp: string; children: React.ReactNode }) {
+  const copy = copyFor(copyKey);
   return (
     <section className="pb-20 pt-10 md:pb-28 md:pt-14">
       <div className={WRAP}>
-        <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Industries", href: "/industries" }, { label: c.name }]} />
+        <Breadcrumbs items={[{ label: "Home", href: "/" }, parent, { label: name }]} />
         <div className="mx-auto max-w-[52rem] text-center">
-          <Eyebrow className="mt-8">{c.name}</Eyebrow>
-          <h1 className="display mx-auto mt-5 max-w-[18ch] text-[40px] leading-[1.04] sm:text-[54px] lg:text-[68px]"><Painted text={copy.h1} mark={c.mark} /></h1>
+          <Eyebrow className="mt-8">{name}</Eyebrow>
+          <h1 className="display mx-auto mt-5 max-w-[18ch] text-[40px] leading-[1.04] sm:text-[54px] lg:text-[68px]"><Painted text={copy.h1} mark={mark} /></h1>
           <p className="mx-auto mt-6 max-w-[40rem] text-[18px] leading-8 text-cream-muted"><strong className="font-semibold text-black">{copy.tagline}</strong> {copy.body}</p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <a href={signUp} className="pill pill-olive pill-lg">{copy.cta}<ArrowRight size={17} aria-hidden /></a>

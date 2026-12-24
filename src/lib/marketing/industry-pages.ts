@@ -205,7 +205,7 @@ export function industryShots(c: IndustryContent): typeof SHOTS {
 }
 
 
-const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+export const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 
 /**
  * FAQs for an industry page (C-118): its own questions first, then seven built from the page's own segments,
@@ -233,6 +233,13 @@ export function industryFaqs(c: IndustryContent, contactEmail: string, roleNames
       q: `How do I build a list of ${n} prospects in one emirate?`,
       a: `Open the ${SEARCH_NAME[lead.kind]} search and set ${list(lead.filters)}. Save what fits to a list, then reveal contacts or export only the records you want.`,
     },
+    ...buyingFaqs(n, contactEmail),
+  ];
+}
+
+/** The three buying questions every audience page answers (preview, cost, export), worded for its subject. */
+export function buyingFaqs(n: string, contactEmail: string): { q: string; a: string }[] {
+  return [
     {
       q: `Can I preview UAE ${n} records before paying?`,
       a: "Yes. Searching and previewing are free. Each record shows which details are on file, such as website, phone or email, and the values stay hidden until you reveal them. Missing details show as a dash and are never charged. An email status from a source is shown as that source's claim, not as our own check.",
