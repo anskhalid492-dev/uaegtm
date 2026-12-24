@@ -1,5 +1,5 @@
 // Pay-as-you-go pricing (C-86): the Pricing page shows the founder's packages and top-ups in AED with
-// cost per credit, the trial box and the no-subscription message; Admin → Credit packs changes a price
+// cost per 1,000 credits, the trial box and the no-subscription message; Admin → Credit packs changes a price
 // (a new, audited version) and the page shows it. Buying uses the existing checkout (billing specs).
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
@@ -23,7 +23,7 @@ test("Pricing: packages, top-ups, trial, admin price change", async ({ page, bro
   await expect(packs.nth(0)).toContainText("Starter");
   await expect(packs.nth(0)).toContainText("AED 99");
   await expect(packs.nth(0)).toContainText("2,000 credits");
-  await expect(packs.nth(0)).toContainText("AED 0.050 per credit");
+  await expect(packs.nth(0)).toContainText("AED 49.50 per 1,000 credits");
   await expect(packs.nth(1)).toContainText("AED 249");
   await expect(packs.nth(2)).toContainText("Best value");
   await expect(packs.nth(2)).toContainText("20,000 credits");
