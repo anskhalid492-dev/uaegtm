@@ -12,7 +12,7 @@ import { DemoTag, Eyebrow, H2, Mark, Painted, WRAP } from "./kit";
 
 type Tone = "cream" | "white" | "olive";
 
-function StepText({ s, tone, href }: { s: WalkStep; tone: Tone; href: (p: string) => string }) {
+function StepText({ s, tone, href, home }: { s: WalkStep; tone: Tone; href: (p: string) => string; home: boolean }) {
   const dark = tone === "olive";
   return (
     <div className="min-w-0">
@@ -29,7 +29,7 @@ function StepText({ s, tone, href }: { s: WalkStep; tone: Tone; href: (p: string
           </li>
         ))}
       </ul>
-      <a href={s.link.app ? href(s.link.path) : s.link.path} className={cx("pill pill-lg mt-7", dark ? "pill-sage" : "pill-olive")}>
+      <a href={s.link.app ? href(s.link.path) : !home && s.link.path.startsWith("#") ? `/${s.link.path}` : s.link.path} className={cx("pill pill-lg mt-7", dark ? "pill-sage" : "pill-olive")}>
         {s.link.label}<ArrowRight size={17} aria-hidden />
       </a>
     </div>
@@ -190,14 +190,15 @@ const SURFACE: Record<Tone, string> = { cream: "bg-cream", white: "bg-white", ol
 
 /* ------------------------------------------------------------------ section */
 
-export function HowItWorks({ href, signUp }: { href: (path: string) => string; signUp: string }) {
+/** `title` gives other pages their own heading (industry pages, C-118); `home` keeps homepage anchors on the page. */
+export function HowItWorks({ href, signUp, title, home = true }: { href: (path: string) => string; signUp: string; title?: ReactNode; home?: boolean }) {
   return (
     <div id="how" className="scroll-mt-20">
       <section aria-labelledby="how-title" className="bg-cream pb-6 pt-20 md:pt-28">
         <div className={cx(WRAP, "grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] lg:items-end")}>
           <div>
             <Eyebrow>How UAEGTM works</Eyebrow>
-            <h2 id="how-title" className={cx(H2, "mt-5 max-w-[18ch] text-balance")}>From &lsquo;who should we target?&rsquo; to <Mark>&lsquo;here&rsquo;s the list.&rsquo;</Mark></h2>
+            <h2 id="how-title" className={cx(H2, "mt-5 max-w-[18ch] text-balance")}>{title ?? <>From &lsquo;who should we target?&rsquo; to <Mark>&lsquo;here&rsquo;s the list.&rsquo;</Mark></>}</h2>
           </div>
           <p className="max-w-[28rem] text-[17px] leading-8 text-cream-muted lg:pb-2">Five steps, and you only pay at step four, for the records you choose.</p>
         </div>
@@ -221,7 +222,7 @@ export function HowItWorks({ href, signUp }: { href: (path: string) => string; s
         return (
           <section key={s.n} id={`step-${s.n}`} className={cx("scroll-mt-20 py-16 md:py-24", SURFACE[tone])}>
             <div className={cx(WRAP, "grid gap-10 lg:items-center lg:gap-16", flip ? "lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)]" : "lg:grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)]")}>
-              <div className={cx(flip && "lg:order-2")}><StepText s={s} tone={tone} href={href} /></div>
+              <div className={cx(flip && "lg:order-2")}><StepText s={s} tone={tone} href={href} home={home} /></div>
               <div className={cx("min-w-0", flip && "lg:order-1")}><Screen /></div>
             </div>
           </section>

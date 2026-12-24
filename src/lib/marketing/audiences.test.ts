@@ -4,7 +4,8 @@ import { copyFor, INVENTORY } from "./inventory";
 import { LOCATION_CONTENT } from "./locations";
 import { PROFESSIONAL_CONTENT } from "./professionals";
 import { EMIRATES } from "./home";
-import { FILTER_NAMES, findHref, INDUSTRY_EXTRA, industryShots } from "./industry-pages";
+import { FILTER_NAMES, findHref, INDUSTRY_EXTRA, industryFaqs, industryShots } from "./industry-pages";
+import { professionalFor } from "./professionals";
 
 const industryKeys = INDUSTRY_CONTENT.map((i) => i.key);
 const roleKeys = PROFESSIONAL_CONTENT.map((p) => p.key);
@@ -112,6 +113,18 @@ describe("industry pages: real searches and filters (C-115)", () => {
       const shots = industryShots(c);
       for (const r of shots.companies.rows) expect(r.domain, c.key).toMatch(/\.example$/);
       expect(JSON.stringify(shots), c.key).not.toMatch(/@|\+971/);
+    }
+  });
+});
+
+describe("industry FAQs (C-118)", () => {
+  it("gives every industry at least ten distinct questions, naming the industry, with no prices or counts", () => {
+    for (const c of INDUSTRY_CONTENT) {
+      const faqs = industryFaqs(c, "hello@example.com", c.roles.map((k) => professionalFor(k)));
+      expect(faqs.length, c.key).toBeGreaterThanOrEqual(10);
+      expect(new Set(faqs.map((f) => f.q.toLowerCase())).size, c.key).toBe(faqs.length);
+      expect(faqs.filter((f) => f.q.toLowerCase().includes(c.name.toLowerCase())).length, c.key).toBeGreaterThanOrEqual(6);
+      for (const f of faqs) expect(`${f.q} ${f.a}`, c.key).not.toMatch(/AED\s*\d|\d+\s*credits?\b|ready-made|\bguarantee/i);
     }
   });
 });

@@ -204,3 +204,46 @@ export function industryShots(c: IndustryContent): typeof SHOTS {
   };
 }
 
+
+const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+
+/**
+ * FAQs for an industry page (C-118): its own questions first, then seven built from the page's own segments,
+ * roles and filters, so each page answers the questions buyers search for without claiming coverage or prices.
+ */
+export function industryFaqs(c: IndustryContent, contactEmail: string, roleNames: { name: string; titles: string[] }[]): { q: string; a: string }[] {
+  const x = INDUSTRY_EXTRA[c.key];
+  const n = c.name.charAt(0).toLowerCase() + c.name.slice(1);
+  const lead = x.scenarios[0];
+  return [
+    ...c.faqs,
+    {
+      q: `What is the UAE ${n} database?`,
+      a: `It is the ${n} side of UAEGTM: ${list(c.segments.map(([s]) => s.toLowerCase()))} across the seven emirates, with the people who work at them. You search companies, people and local businesses in one place, and searching and previewing are free.`,
+    },
+    {
+      q: `Which ${n} businesses can I find in the UAE?`,
+      a: `Search by the part of the market you sell into: ${c.segments.map(([s, line], i) => `${s.toLowerCase()} (${line.charAt(0).toLowerCase() + line.slice(1)}; try the keywords “${x.find[i][1]}”)`).join("; ")}.`,
+    },
+    {
+      q: `Who are the decision-makers in UAE ${n}?`,
+      a: `The roles that usually sign off are ${list(roleNames.map((r) => `${r.name.toLowerCase()} (${r.titles.slice(0, 2).join(", ")})`))}. You can search each by exact job title, seniority, function and emirate.`,
+    },
+    {
+      q: `How do I build a list of ${n} prospects in one emirate?`,
+      a: `Open the ${SEARCH_NAME[lead.kind]} search and set ${list(lead.filters)}. Save what fits to a list, then reveal contacts or export only the records you want.`,
+    },
+    {
+      q: `Can I preview UAE ${n} records before paying?`,
+      a: "Yes. Searching and previewing are free. Each record shows which details are on file, such as website, phone or email, and the values stay hidden until you reveal them. Missing details show as a dash and are never charged. An email status from a source is shown as that source's claim, not as our own check.",
+    },
+    {
+      q: `How much do ${n} contacts cost?`,
+      a: "Credits are used only when you reveal a contact or export records, and the cost shows before you confirm. Credits come in one-time packs with no subscription, and a detail your workspace has already unlocked is never charged again.",
+    },
+    {
+      q: `Can I export UAE ${n} leads to CSV?`,
+      a: `Yes. Pick the records and whether to include emails and direct phones, check the cost, then export to CSV. Anyone who has asked to be removed is left out of every export; removal requests go to ${contactEmail}.`,
+    },
+  ];
+}

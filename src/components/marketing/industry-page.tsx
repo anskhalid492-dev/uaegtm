@@ -5,12 +5,13 @@
 import { ArrowRight, ArrowUpRight, Building2, Lock, Store, UsersRound } from "lucide-react";
 import { cx } from "@/components/ui";
 import { Handles } from "@/components/search/handles";
-import type { IndustryContent } from "@/lib/marketing/industries";
-import { findHref, industryExtra, industryShots, SEARCH_NAME } from "@/lib/marketing/industry-pages";
+import { INDUSTRY_CONTENT, type IndustryContent } from "@/lib/marketing/industries";
+import { findHref, industryExtra, industryFaqs, industryShots, SEARCH_NAME } from "@/lib/marketing/industry-pages";
 import { copyFor } from "@/lib/marketing/inventory";
 import { professionalFor } from "@/lib/marketing/professionals";
 import { pageFor } from "@/lib/marketing/site-map";
 import { AppShot } from "./app-shot";
+import { HowItWorks } from "./how-it-works";
 import { Breadcrumbs, breadcrumbLd, DemoTag, Eyebrow, FaqList, faqLd, H2, HomeClosing, JsonLd, Mark, Painted, WRAP } from "./kit";
 import { MarketExplorer, NarrowDemo } from "./industry-parts";
 import { SiteShell } from "./site-shell";
@@ -27,6 +28,7 @@ export function IndustryPage({ content: c, app, contactEmail }: { content: Indus
   const mail = `mailto:${contactEmail}`;
   const name = lower(c.name);
   const lead = x.scenarios[0];
+  const faqs = industryFaqs(c, contactEmail, c.roles.map((k) => professionalFor(k)));
   const narrowRows: [string, string][] =
     lead.kind === "people"
       ? c.sample.rows.map(([company, , em], i) => [["Adel H.", "Huda R.", "Karim T.", "Leena J."][i % 4], `${professionalFor(c.roles[i % c.roles.length]).titles[0]} · ${company} · ${em}`])
@@ -35,7 +37,7 @@ export function IndustryPage({ content: c, app, contactEmail }: { content: Indus
   return (
     <SiteShell app={app} contactEmail={contactEmail}>
       <JsonLd data={breadcrumbLd([{ name: "Home", url: `${SITE}/` }, { name: "Industries", url: `${SITE}/industries` }, { name: c.name, url: `${SITE}${copy.path}` }])} />
-      <JsonLd data={faqLd(c.faqs)} />
+      <JsonLd data={faqLd(faqs)} />
 
       <Hero c={c} signUp={signUp}>
         <AppShot initial={x.opens} shots={industryShots(c)} />
@@ -147,62 +149,45 @@ export function IndustryPage({ content: c, app, contactEmail }: { content: Indus
         </div>
       </section>
 
-      {/* How it works, what's on file, what it costs */}
-      <section aria-labelledby="how-title" className="bg-cream-deep py-20 md:py-28">
-        <div className={WRAP}>
-          <Eyebrow>How it works</Eyebrow>
-          <h2 id="how-title" className={cx(H2, "mt-5 max-w-[18ch]")}>Look first. <Mark>Pay later</Mark>, and only for what you keep.</h2>
-          <ol className="mt-12 grid gap-4 md:grid-cols-4">
-            {[
-              ["Search", `Filter ${name} companies, people and local businesses by emirate, size, role and more.`],
-              ["Preview", "Open records and check the fit. Searching and previewing cost nothing."],
-              ["Reveal or export", "Credits unlock emails, phones or a CSV. The cost shows before you confirm."],
-              ["Save and share", "Keep records in lists your workspace can see and work through."],
-            ].map(([t, l], i) => (
-              <li key={t} className="rounded-2xl bg-white p-6">
-                <span aria-hidden className="text-[13px] font-bold text-olive">Step {i + 1}</span>
-                <h3 className="mt-2 text-[19px] font-semibold text-black">{t}</h3>
-                <p className="mt-2 text-[15px] leading-6 text-cream-muted">{l}</p>
-              </li>
-            ))}
-          </ol>
-          <div className="mt-6 grid gap-4 md:grid-cols-2">
-            <div className="rounded-2xl border border-black/10 p-6">
-              <h3 className="text-[17px] font-semibold text-black">What&apos;s on file is what we show</h3>
-              <p className="mt-2 text-[15px] leading-7 text-cream-muted">A record shows which details we hold: website, phone, email, handles. Missing details show as a dash and are never charged. An email status from a source is shown as that source&apos;s claim, not our own check.</p>
-            </div>
-            <div className="rounded-2xl border border-black/10 p-6">
-              <h3 className="text-[17px] font-semibold text-black">Credits, not subscriptions</h3>
-              <p className="mt-2 text-[15px] leading-7 text-cream-muted">Credits come in one-time packs with no renewals. A detail your workspace has already unlocked is never charged again, whoever asks for it.</p>
-            </div>
-          </div>
-        </div>
-      </section>
+      {/* How it works: the homepage walkthrough, with this industry's heading (C-118) */}
+      <HowItWorks href={(p) => `${app}${p}`} signUp={signUp} home={false} title={<>How UAEGTM works for <Mark>{name}</Mark></>} />
 
       {/* FAQ */}
       <section aria-labelledby="faq-title" className="py-20 md:py-28">
         <div className={cx(WRAP, "grid gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-16")}>
-          <div>
+          <div className="lg:sticky lg:top-28 lg:self-start">
             <Eyebrow>FAQ</Eyebrow>
-            <h2 id="faq-title" className={cx(H2, "mt-5 max-w-[12ch]")}>{c.name} <Mark>questions</Mark></h2>
+            <h2 id="faq-title" className={cx(H2, "mt-5 max-w-[14ch]")}>FAQs about the UAE <Mark>{c.name.replace(/\b\w/g, (l) => l.toUpperCase())} Database</Mark></h2>
+            <p className="mt-5 max-w-[26rem] text-[16px] leading-7 text-cream-muted">Something else? Email <a href={mail} className="font-semibold text-olive underline underline-offset-4">{contactEmail}</a>.</p>
           </div>
-          <FaqList items={c.faqs} />
+          <FaqList items={faqs} />
         </div>
       </section>
 
-      {/* Related industries */}
-      <section aria-labelledby="related-title" className="pb-40">
+      {/* Related industries (C-118) */}
+      <section aria-labelledby="related-title" className="bg-white pb-40 pt-20 md:pt-28">
         <div className={WRAP}>
-          <h2 id="related-title" className="text-[13px] font-semibold text-cream-muted">Related industries</h2>
-          <ul className="mt-4 grid border-t border-black/15 md:grid-cols-3 md:gap-x-10">
-            {c.related.map((k) => (
-              <li key={k} className="border-b border-black/15">
-                <a href={pageFor(k).path} className="group flex items-start justify-between gap-4 py-6">
-                  <span><span className="display block text-[26px] text-black group-hover:text-olive">{pageFor(k).label}</span><span className="mt-1 block text-[14px] leading-6 text-cream-muted">{copyFor(k).tagline}</span></span>
-                  <ArrowUpRight size={18} aria-hidden className="mt-2 shrink-0 text-olive" />
-                </a>
-              </li>
-            ))}
+          <div className="flex flex-wrap items-end justify-between gap-6">
+            <div>
+              <Eyebrow>Related industries</Eyebrow>
+              <h2 id="related-title" className={cx(H2, "mt-5 max-w-[18ch]")}>Markets that sit next to <Mark>{name}</Mark></h2>
+            </div>
+            <a href={copyFor("industries").path} className="pill pill-light pill-lg">All industries<ArrowRight size={17} aria-hidden /></a>
+          </div>
+          <ul className="mt-12 grid gap-5 md:grid-cols-3">
+            {c.related.map((k) => {
+              const r = INDUSTRY_CONTENT.find((i) => i.key === k)!;
+              return (
+                <li key={k} className="flex flex-col rounded-[26px] border border-black/10 bg-cream p-7">
+                  <h3 className="display text-[30px] text-black">{r.name}</h3>
+                  <p className="mt-3 flex-1 text-[15.5px] leading-7 text-cream-muted">{copyFor(k).tagline}</p>
+                  <ul aria-label={`Parts of ${r.name.toLowerCase()}`} className="mt-5 flex flex-wrap gap-1.5">
+                    {r.segments.slice(0, 3).map(([seg]) => <li key={seg} className="rounded-full bg-white px-3 py-1 text-[12.5px] font-semibold text-black">{seg}</li>)}
+                  </ul>
+                  <a href={pageFor(k).path} className="pill pill-olive mt-7 self-start">Explore {r.name.toLowerCase()}<ArrowRight size={16} aria-hidden /></a>
+                </li>
+              );
+            })}
           </ul>
         </div>
       </section>

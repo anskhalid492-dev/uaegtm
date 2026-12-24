@@ -16,6 +16,8 @@ async function linksAreReal(page: Page) {
   for (const h of hrefs) {
     if (h.startsWith("#")) expect(await page.locator(`[id="${h.slice(1)}"]`).count(), h).toBe(1);
     else if (h.startsWith("/#")) expect(["how", "teams", "faq", "pricing", "emirates"], h).toContain(h.slice(2));
+    // A product page section (the walkthrough links to them, C-118): a live page and a section it has.
+    else if (/^\/[a-z0-9-]+#(search|sample)$/.test(h)) expect(LIVE_PATHS, h).toContain(h.split("#")[0]);
     else if (LIVE_PATHS.includes(h)) {
       if (!seen.has(h)) seen.set(h, (await page.request.get(h)).status());
       expect(seen.get(h), h).toBe(200);
