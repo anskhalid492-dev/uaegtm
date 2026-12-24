@@ -180,7 +180,7 @@ test("mega menu: Resources opens its own panel with real links", async ({ page }
   await page.getByRole("navigation", { name: "Main" }).first().getByRole("button", { name: "Resources" }).click();
   const panel = page.locator("#site-mega");
   await expect(panel.getByText("Learn the platform before you spend a credit")).toBeVisible();
-  for (const [name, href] of [["How it works", "/#how"], ["Use cases", "/use-cases"], ["Pricing", "/#pricing"], ["FAQ", "/#faq"], ["All industries", "/industries"], ["All professionals", "/professionals"], ["All locations", "/uae"], ["Opportunity Finder", "/opportunity-finder"], ["Log in", "/sign-in"], ["Create account", "/sign-up"]]) {
+  for (const [name, href] of [["How it works", "/#how"], ["Use cases", "/use-cases"], ["Pricing", "/pricing"], ["FAQ", "/#faq"], ["All industries", "/industries"], ["All professionals", "/professionals"], ["All locations", "/uae"], ["Opportunity Finder", "/opportunity-finder"], ["Log in", "/sign-in"], ["Create account", "/sign-up"]]) {
     await expect(panel.getByRole("link", { name: new RegExp(`^${name}`) })).toHaveAttribute("href", href);
   }
   await expect(panel.getByRole("link", { name: /^Contact sales/ }).first()).toHaveAttribute("href", /^mailto:/);

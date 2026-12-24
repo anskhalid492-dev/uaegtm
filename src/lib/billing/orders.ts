@@ -28,7 +28,7 @@ export async function startCheckout(
   deps: BillingDeps & { checkoutLimiter?: Limiter },
   buyer: { actor: Actor } | { admin: string },
   workspaceId: string,
-  input: { packId: unknown; idempotencyKey: unknown },
+  input: { packId: unknown; addonPackId?: unknown; idempotencyKey: unknown },
   origin: string,
 ): Promise<CheckoutStarted | Fail> {
   const { core } = deps;
@@ -51,32 +51,47 @@ export async function startCheckout(
   if (!p) return fail(503, "provider_unavailable", "Payments aren't available right now.");
   if (deps.checkoutLimiter && !(await deps.checkoutLimiter.limit({ key: workspaceId })).success) return fail(429, "rate_limited", "Too many checkout attempts. Wait a minute and try again.");
   if (typeof input.packId !== "string") return fail(400, "invalid", "Choose a credit pack.");
-  const price = await core
-    .prepare(
-      `SELECT k.id AS pack_id, k.name, k.credits, pr.id AS price_id, pr.amount_minor, pr.currency
-       FROM billing_packs k JOIN billing_prices pr ON pr.pack_id = k.id AND pr.provider = ?
-       WHERE k.id = ? AND k.active = 1 AND pr.active = 1 AND pr.is_test = 1
-       ORDER BY pr.version DESC LIMIT 1`,
-    )
-    .bind(provider, input.packId)
-    .first<{ pack_id: string; name: string; credits: number; price_id: string; amount_minor: number; currency: string }>();
+  const addonId = input.addonPackId === undefined || input.addonPackId === null || input.addonPackId === "" ? null : input.addonPackId;
+  if (addonId !== null && typeof addonId !== "string") return fail(400, "invalid", "Choose an add-on from the list.");
+  // Prices always come from the database at the moment of the order, never from the browser (C-127).
+  const priced = (id: string) =>
+    core
+      .prepare(
+        `SELECT k.id AS pack_id, k.name, k.credits, k.catalog, pr.id AS price_id, pr.amount_minor, pr.currency
+         FROM billing_packs k JOIN billing_prices pr ON pr.pack_id = k.id AND pr.provider = ?
+         WHERE k.id = ? AND k.kind = 'credit_pack' AND k.active = 1 AND pr.active = 1 AND pr.is_test = 1
+         ORDER BY pr.version DESC LIMIT 1`,
+      )
+      .bind(provider, id)
+      .first<{ pack_id: string; name: string; credits: number; catalog: string; price_id: string; amount_minor: number; currency: string }>();
+  const [price, addon] = await Promise.all([priced(input.packId), addonId ? priced(addonId) : Promise.resolve(null)]);
   if (!price) return fail(404, "not_found", "This credit pack isn't available.");
+  // An add-on goes on a main package only, and must itself be an available top-up in the same currency.
+  if (addonId) {
+    if (price.catalog !== "main") return fail(400, "invalid", "Add-on credits go with a credit package.");
+    if (!addon || addon.catalog !== "topup") return fail(404, "addon_unavailable", "These add-on credits aren't available.");
+    if (addon.currency !== price.currency) return fail(400, "invalid", "These add-on credits aren't available.");
+  }
+  const credits = price.credits + (addon?.credits ?? 0);
+  const amountMinor = price.amount_minor + (addon?.amount_minor ?? 0);
   // Admin test purchases store a fixed marker; who started it is in the audit log only.
   const userId = "actor" in buyer ? buyer.actor.userId : "admin";
   const at = nowIso();
   const orderId = rid("ord");
   await core
     .prepare(
-      `INSERT INTO billing_orders (id, workspace_id, user_id, idempotency_key, pack_id, price_id, provider, credits, amount_minor, currency, mode, environment, status, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'created', ?, ?) ON CONFLICT (workspace_id, idempotency_key) DO NOTHING`,
+      `INSERT INTO billing_orders (id, workspace_id, user_id, idempotency_key, pack_id, price_id, provider, credits, amount_minor, currency, mode, environment, status, created_at, updated_at, addon_pack_id, addon_price_id, addon_credits, addon_amount_minor)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'created', ?, ?, ?, ?, ?, ?) ON CONFLICT (workspace_id, idempotency_key) DO NOTHING`,
     )
-    .bind(orderId, workspaceId, userId, input.idempotencyKey, price.pack_id, price.price_id, provider, price.credits, price.amount_minor, price.currency, ENV_MODE, g.environment, at, at)
+    .bind(orderId, workspaceId, userId, input.idempotencyKey, price.pack_id, price.price_id, provider, credits, amountMinor, price.currency, ENV_MODE, g.environment, at, at, addon?.pack_id ?? null, addon?.price_id ?? null, addon?.credits ?? null, addon?.amount_minor ?? null)
     .run();
   const order = await core
-    .prepare("SELECT id, user_id, status, provider, amount_minor, currency, credits FROM billing_orders WHERE workspace_id = ? AND idempotency_key = ?")
+    .prepare("SELECT id, user_id, status, provider, amount_minor, currency, credits, pack_id, addon_pack_id FROM billing_orders WHERE workspace_id = ? AND idempotency_key = ?")
     .bind(workspaceId, input.idempotencyKey)
-    .first<{ id: string; user_id: string; status: string; provider: string; amount_minor: number; currency: string; credits: number }>();
+    .first<{ id: string; user_id: string; status: string; provider: string; amount_minor: number; currency: string; credits: number; pack_id: string; addon_pack_id: string | null }>();
   if (!order || order.user_id !== userId) return fail(400, "invalid", "Invalid request.");
+  // The same key with a different pack or add-on is a different purchase: refuse it rather than reuse the order.
+  if (order.pack_id !== price.pack_id || (order.addon_pack_id ?? null) !== (addon?.pack_id ?? null)) return fail(409, "order_mismatch", "Your choice changed. Start the purchase again.");
   if (order.status !== "created" && order.status !== "pending") return fail(409, "order_closed", "This order is closed. Start a new purchase.");
   try {
     // Same key → the provider returns the same session (double-clicks and retries reuse it).
@@ -84,7 +99,7 @@ export async function startCheckout(
       orderId: order.id,
       amountMinor: order.amount_minor,
       currency: order.currency,
-      label: `${price.name} (test price)`,
+      label: addon ? `${price.name} + ${addon.credits.toLocaleString("en-US")} add-on credits (test price)` : `${price.name} (test price)`,
       successUrl: `${origin}/app?billing_order=${order.id}`,
       cancelUrl: `${origin}/app?billing_order=${order.id}&cancelled=1`,
     });

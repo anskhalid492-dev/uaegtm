@@ -61,7 +61,7 @@ export async function POST(request: Request) {
       const { e } = await context();
       if (e.APP_ENV !== "staging") return json({ error: "Test purchases run on staging only.", code: "staging_only" }, 403);
       const ws = typeof body.workspaceId === "string" ? body.workspaceId : "";
-      const r = await startCheckout(deps, { admin: admin.email }, ws, { packId: body.packId, idempotencyKey: body.idempotencyKey }, returnOrigin(e, request));
+      const r = await startCheckout(deps, { admin: admin.email }, ws, { packId: body.packId, addonPackId: body.addonPackId, idempotencyKey: body.idempotencyKey }, returnOrigin(e, request));
       if (!r.ok) return json({ error: r.error, code: r.code }, r.status);
       await writeAudit(core, { actor: admin.email, action: "billing.test_purchase_started", targetType: "workspace", targetId: ws, ip: admin.ip, detail: { orderId: r.orderId } });
       return json(r);

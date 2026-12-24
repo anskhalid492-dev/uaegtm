@@ -4,20 +4,21 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { HeaderBand } from "@/components/app/skyline-art";
 import { Icon, Notice } from "@/components/ui";
-import { BuyPack } from "@/app/app/settings/billing/buy";
-import { listPacks, type Pack } from "@/lib/billing/packs";
+import { listPacks } from "@/lib/billing/packs";
 import { billingGate, getBilling } from "@/lib/billing/settings";
 import { currentPrice } from "@/lib/credits/prices";
 import { getTrialSettings } from "@/lib/credits/settings";
 import { can } from "@/lib/workspaces/authz";
 import { requireActiveWorkspacePage } from "@/lib/workspaces/server";
 import { TopUps } from "./top-ups";
+import { PackChoice } from "./pack-choice";
+import { expiryWords, getPolicies } from "@/lib/credits/settings";
+import { perThousandText } from "@/lib/billing/quote";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Pricing · UAEGTM" };
 
 const aed = (minor: number) => `AED ${(minor / 100).toLocaleString("en-US", { minimumFractionDigits: minor % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
-const perCreditText = (p: Pack) => (p.price ? `AED ${(p.price.amountMinor / 100 / p.credits).toFixed(3)} per credit` : "");
 
 /** The trial lot of this workspace, if any (C-43 trials, 7 days, credits in the ledger). */
 async function trialState(core: Parameters<typeof getTrialSettings>[0], ws: string) {
@@ -34,11 +35,13 @@ function daysLeft(iso: string | null) {
 // Pay-as-you-go pricing (C-86): one-time credit packs, no subscriptions or renewals. Purchases use the
 // existing hosted checkout (owner only, gated, test mode); credits are added only after the payment
 // provider confirms the payment, never from this page.
-export default async function PricingPage() {
+export default async function PricingPage({ searchParams }: { searchParams: Promise<{ pack?: string; addon?: string }> }) {
+  const picked = await searchParams;
   const { core, context } = await requireActiveWorkspacePage();
   const ws = context.workspace.id;
   const { env } = await getCloudflareContext({ async: true });
-  const [packs, settings, trial, lot, email, phone] = await Promise.all([listPacks(core, { activeOnly: true }), getBilling(core), getTrialSettings(core), trialState(core, ws), currentPrice(core, "b2b.email_reveal"), currentPrice(core, "b2b.phone_reveal")]);
+  const [packs, settings, trial, lot, email, phone, policies] = await Promise.all([listPacks(core, { activeOnly: true }), getBilling(core), getTrialSettings(core), trialState(core, ws), currentPrice(core, "b2b.email_reveal"), currentPrice(core, "b2b.phone_reveal"), getPolicies(core)]);
+  const expiry = policies.sources.purchase.expiry;
   const gate = billingGate(settings, (env as unknown as { APP_ENV?: string }).APP_ENV, settings.defaultProvider);
   const canBuy = can(context.role, "billing.manage") && gate.ok && !context.workspace.restricted_at; // the server refuses too (core/0032)
   const main = packs.filter((p) => p.catalog === "main" && p.price);
@@ -78,18 +81,20 @@ export default async function PricingPage() {
               <p className="mt-3 text-[34px] font-bold leading-none tracking-[-0.02em] tabular-nums">{aed(p.price!.amountMinor)}</p>
               <p className="mt-1 text-sm text-muted">One-time purchase</p>
               <p className="mt-4 text-[17px] font-semibold tabular-nums">{p.credits.toLocaleString("en-US")} credits</p>
-              <p className="text-sm text-[#3c4340]">{perCreditText(p)}</p>
+              <p className="text-sm text-[#3c4340]">{perThousandText(p.price!.amountMinor, p.credits)} per 1,000 credits</p>
               <ul className="mt-4 space-y-1.5 text-sm text-[#3c4340]">
                 <li className="flex items-center gap-2">
                   <Icon icon={InfinityIcon} className="h-4 w-4 text-forest" />
-                  Credits don&rsquo;t renew; use them whenever you need
+                  {expiry.mode === "never" ? <>Credits don&rsquo;t renew; use them whenever you need</> : <>No renewal; credits {expiryWords(expiry)}</>}
                 </li>
                 <li className="flex items-center gap-2">
                   <Icon icon={BadgeCheck} className="h-4 w-4 text-forest" />
                   Searching and filtering stay free
                 </li>
               </ul>
-              <div className="mt-auto pt-5">{canBuy ? <BuyPack workspaceId={ws} packId={p.id} name={p.name} label={`Buy ${p.name}`} full /> : null}</div>
+              <div className="mt-auto">
+                <PackChoice workspaceId={ws} canBuy={canBuy} initialAddon={picked.pack === p.id ? picked.addon : null} pack={{ id: p.id, name: p.name, credits: p.credits, amountMinor: p.price!.amountMinor }} addons={topups.map((a) => ({ id: a.id, name: a.name, credits: a.credits, amountMinor: a.price!.amountMinor }))} />
+              </div>
             </li>
           ))}
         </ul>

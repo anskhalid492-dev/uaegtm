@@ -5,7 +5,9 @@ import { act } from "@/components/app/act";
 import { Button } from "@/components/ui";
 
 /** Starts the hosted checkout (server: owner only, gated, rate limited, test mode). One key per click series. */
-export function BuyPack({ workspaceId, packId, name, label = "Buy", full = false }: { workspaceId: string; packId: string; name: string; label?: string; full?: boolean }) {
+/** With `addonPackId`, the add-on is priced by the server and paid in the same payment (C-127). Give the
+ *  component a React key that changes with the add-on, so each choice gets its own idempotency key. */
+export function BuyPack({ workspaceId, packId, addonPackId, name, label = "Buy", full = false }: { workspaceId: string; packId: string; addonPackId?: string | null; name: string; label?: string; full?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const key = useRef(crypto.randomUUID().replace(/-/g, ""));
@@ -19,7 +21,7 @@ export function BuyPack({ workspaceId, packId, name, label = "Buy", full = false
         onClick={async () => {
           setBusy(true);
           setError(null);
-          const r = await act({ action: "billing.checkout", workspaceId, packId, idempotencyKey: key.current });
+          const r = await act({ action: "billing.checkout", workspaceId, packId, ...(addonPackId ? { addonPackId } : {}), idempotencyKey: key.current });
           if (!r.ok) {
             setBusy(false);
             return setError(r.error);

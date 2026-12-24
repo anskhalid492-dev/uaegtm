@@ -79,7 +79,7 @@ export function SiteShell({ app, contactEmail, home = false, children }: { app: 
         items: [
           { label: "How it works", href: at("how"), hint: "Five steps, from search to saved list", icon: <ListOrdered size={16} /> },
           { label: "Use cases", href: "/use-cases", hint: "Twelve prospecting jobs, worked through", icon: <Target size={16} /> },
-          { label: "Pricing", href: at("pricing"), hint: "Credits in one-time packs, no subscription", icon: <Coins size={16} /> },
+          { label: "Pricing", href: "/pricing", hint: "Credits in one-time packs, no subscription", icon: <Coins size={16} /> },
           { label: "FAQ", href: at("faq"), hint: "Data, credits and previews", icon: <CircleHelp size={16} /> },
         ],
       },
@@ -116,7 +116,7 @@ export function SiteShell({ app, contactEmail, home = false, children }: { app: 
   return (
     <div className={cx(outfit.variable, plexArabic.variable, "site flex flex-1 flex-col bg-cream text-black")}>
       <a href="#main" className="sr-only z-50 rounded bg-white px-3 py-2 text-sm focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Skip to content</a>
-      <SiteHeader panels={panels} extra={[{ label: "Pricing", href: at("pricing") }]} signIn={signIn} cta={{ label: "Get started", href: signUp }} homeHref={home ? "#top" : "/"} />
+      <SiteHeader panels={panels} extra={[{ label: "Pricing", href: "/pricing" }]} signIn={signIn} cta={{ label: "Get started", href: signUp }} homeHref={home ? "#top" : "/"} />
       <main id="main" className="flex-1">{children}</main>
       <footer className="border-t border-white/10 bg-black text-cream">
         <div className={cx(WRAP, "grid gap-10 py-16 sm:grid-cols-3 lg:grid-cols-[minmax(0,3fr)_repeat(5,minmax(0,1.6fr))]")}>
@@ -127,7 +127,7 @@ export function SiteShell({ app, contactEmail, home = false, children }: { app: 
           <FooterCol title="Platform" links={[...PRODUCT_PAGES.map((p): [string, string] => [p.label, p.path]), [OPPORTUNITY_PAGE.label, OPPORTUNITY_PAGE.path]]} />
           <FooterCol title="Industries" links={INDUSTRY_PAGES.slice(0, 6).map((p): [string, string] => [p.label, p.path])} />
           <FooterCol title="Locations" links={LOCATION_PAGES.map((p): [string, string] => [p.label, p.path])} />
-          <FooterCol title="Resources" links={[["How it works", at("how")], ["Use cases", at("teams")], ["FAQ", at("faq")], ["Pricing", at("pricing")]]} />
+          <FooterCol title="Resources" links={[["How it works", at("how")], ["Use cases", "/use-cases"], ["FAQ", at("faq")], ["Pricing", "/pricing"]]} />
           <FooterCol title="Company" links={[["Contact", mail], ["Log in", signIn], ["Create account", signUp], ["Privacy requests", mail]]} />
         </div>
         <div className="border-t border-white/10">

@@ -327,7 +327,7 @@ export async function runAction(core: Db, actor: Actor, raw: unknown, deps: Acti
       // Owner-only (billing.manage), gated, rate limited and test mode only: all inside startCheckout.
       if (!deps.billing) return fail(400, "Payments aren't available here.");
       const bd = await deps.billing();
-      const r = await startCheckout(bd.deps, { actor }, ws, { packId: b.packId, idempotencyKey: b.idempotencyKey }, bd.origin);
+      const r = await startCheckout(bd.deps, { actor }, ws, { packId: b.packId, addonPackId: b.addonPackId, idempotencyKey: b.idempotencyKey }, bd.origin);
       if (!r.ok) return { ok: false, status: r.status as Fail["status"], error: r.error, code: r.code } as Fail;
       // The customer sees only "redirecting to payment"; credits appear after verification (P4-1).
       return { ok: true, orderId: r.orderId, url: r.url };

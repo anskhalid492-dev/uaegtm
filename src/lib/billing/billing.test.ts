@@ -621,3 +621,68 @@ describe("return links", () => {
     expect(returnOrigin({ DB: {} as never, PUBLIC_APP_URL: "not a url" }, new Request("https://uaegtm-staging.uaegtm.workers.dev/x"))).toBe("https://uaegtm-staging.uaegtm.workers.dev");
   });
 });
+
+// Add-on credits and 12-month expiry (C-127): the add-on is priced on the server, paid in the same payment
+// and granted as part of one purchase; a choice the browser changes can't reuse an order; expiry is per
+// purchase, in calendar months.
+describe("add-on credits at checkout (C-127)", () => {
+  beforeEach(setup);
+  const on = (id: string) => core.raw.prepare("UPDATE billing_packs SET active = 1 WHERE id = ?").run(id);
+  const price = (id: string) => one<{ amount_minor: number }>("SELECT amount_minor FROM billing_prices WHERE pack_id = ? AND active = 1 ORDER BY version DESC LIMIT 1", id).amount_minor;
+  const packCredits = (id: string) => one<{ credits: number }>("SELECT credits FROM billing_packs WHERE id = ?", id).credits;
+
+  it("prices pack + add-on on the server and grants the total once, after payment", async () => {
+    on("topup_500");
+    const c = await startCheckout(deps, { actor: owner }, ws, { packId: "pack_starter", addonPackId: "topup_500", idempotencyKey: key(), }, "https://x");
+    expect(c.ok).toBe(true);
+    if (!c.ok) return;
+    const o = one<{ credits: number; amount_minor: number; addon_pack_id: string; addon_credits: number; addon_amount_minor: number }>("SELECT credits, amount_minor, addon_pack_id, addon_credits, addon_amount_minor FROM billing_orders WHERE id = ?", c.orderId);
+    expect(o).toMatchObject({ credits: packCredits("pack_starter") + 500, amount_minor: price("pack_starter") + price("topup_500"), addon_pack_id: "topup_500", addon_credits: 500, addon_amount_minor: price("topup_500") });
+    const s = [...world.sessions.values()].find((x) => x.orderRef === c.orderId)!;
+    expect(s.amountMinor).toBe(o.amount_minor);
+    s.status = "paid";
+    s.providerPaymentId = `pi_${key().slice(0, 16)}`;
+    const r = await intakeWebhook(core, deps.providers.stripe!, signed(event("checkout.session.completed", s.sessionId)), [SECRET], new Date());
+    await processEvent(deps, r.eventRowId!);
+    expect(balance()).toBe(o.credits);
+    expect(one<{ n: number }>("SELECT COUNT(*) AS n FROM credit_lots WHERE workspace_id = ? AND source = 'purchase'", ws).n).toBe(1);
+  });
+
+  it("refuses an add-on that is off, missing, a main package, or on a top-up; nothing is ordered", async () => {
+    expect(await startCheckout(deps, { actor: owner }, ws, { packId: "pack_starter", addonPackId: "topup_500", idempotencyKey: key() }, "https://x")).toMatchObject({ ok: false, code: "addon_unavailable" });
+    expect(await startCheckout(deps, { actor: owner }, ws, { packId: "pack_starter", addonPackId: "nope", idempotencyKey: key() }, "https://x")).toMatchObject({ ok: false, code: "addon_unavailable" });
+    expect(await startCheckout(deps, { actor: owner }, ws, { packId: "pack_starter", addonPackId: "pack_growth", idempotencyKey: key() }, "https://x")).toMatchObject({ ok: false, code: "addon_unavailable" });
+    expect(await startCheckout(deps, { actor: owner }, ws, { packId: "pack_starter", addonPackId: 42, idempotencyKey: key() }, "https://x")).toMatchObject({ ok: false, code: "invalid" });
+    on("topup_500");
+    expect(await startCheckout(deps, { actor: owner }, ws, { packId: "topup_500", addonPackId: "topup_500", idempotencyKey: key() }, "https://x")).toMatchObject({ ok: false, code: "invalid" });
+    expect(one<{ n: number }>("SELECT COUNT(*) AS n FROM billing_orders").n).toBe(0);
+  });
+
+  it("a repeated request with a different pack or add-on can't reuse the order", async () => {
+    on("topup_500");
+    const k = key();
+    const a = await startCheckout(deps, { actor: owner }, ws, { packId: "pack_starter", idempotencyKey: k }, "https://x");
+    expect(a.ok).toBe(true);
+    expect(await startCheckout(deps, { actor: owner }, ws, { packId: "pack_starter", addonPackId: "topup_500", idempotencyKey: k }, "https://x")).toMatchObject({ ok: false, code: "order_mismatch" });
+    expect(await startCheckout(deps, { actor: owner }, ws, { packId: "pack_growth", idempotencyKey: k }, "https://x")).toMatchObject({ ok: false, code: "order_mismatch" });
+    expect(one<{ n: number }>("SELECT COUNT(*) AS n FROM billing_orders").n).toBe(1);
+  });
+
+  it("the database refuses half an add-on", () => {
+    expect(() => core.raw.prepare(`INSERT INTO billing_orders (id, workspace_id, user_id, idempotency_key, pack_id, price_id, provider, credits, amount_minor, currency, mode, environment, status, created_at, updated_at, addon_credits) VALUES ('o2', '${ws}', 'u1', 'k2', 'pack_100', 'bpr_stripe_100_v1', 'stripe', 100, 1000, 'AED', 'test', 'staging', 'created', 't', 't', 500)`).run()).toThrow(/CHECK/);
+  });
+
+  it("each purchase expires 12 calendar months after it was paid; a new purchase never moves an older one", async () => {
+    const { getPolicies, savePolicies } = await import("@/lib/credits/settings");
+    const p = await getPolicies(core);
+    await savePolicies(core, { ...p, sources: { ...p.sources, purchase: { ...p.sources.purchase, expiry: { mode: "months", months: 12 } } } }, ADMIN, "test");
+    await buy("pack_100");
+    const first = one<{ id: string; expires_at: string; created_at: string }>("SELECT id, expires_at, created_at FROM credit_lots WHERE workspace_id = ? AND source = 'purchase'", ws);
+    const made = new Date(first.created_at);
+    const exp = new Date(first.expires_at);
+    expect(exp.getUTCFullYear() * 12 + exp.getUTCMonth() - (made.getUTCFullYear() * 12 + made.getUTCMonth())).toBe(12);
+    await buy("pack_500");
+    expect(one<{ expires_at: string }>("SELECT expires_at FROM credit_lots WHERE id = ?", first.id).expires_at).toBe(first.expires_at);
+    expect(one<{ n: number }>("SELECT COUNT(DISTINCT id) AS n FROM credit_lots WHERE workspace_id = ? AND source = 'purchase'", ws).n).toBe(2);
+  });
+});

@@ -522,3 +522,22 @@ describe("reconciliation", () => {
     expect(r).toMatchObject({ ok: false, balance: 6, ledger_balance: 5, lots_remaining: 5 });
   });
 });
+
+// Calendar-month expiry (C-127).
+describe("addMonths and the months expiry rule", async () => {
+  const { addMonths, expiryFor, expiryWords, validatePolicies, DEFAULT_POLICIES } = await import("./settings");
+  it("keeps the day of the month, or moves to the month's last day", () => {
+    expect(addMonths(new Date("2027-03-15T10:00:00Z"), 12).toISOString()).toBe("2028-03-15T10:00:00.000Z");
+    expect(addMonths(new Date("2027-01-31T00:00:00Z"), 1).toISOString()).toBe("2027-02-28T00:00:00.000Z");
+    expect(addMonths(new Date("2028-01-31T00:00:00Z"), 1).toISOString()).toBe("2028-02-29T00:00:00.000Z");
+    expect(addMonths(new Date("2028-02-29T12:00:00Z"), 12).toISOString()).toBe("2029-02-28T12:00:00.000Z");
+    expect(addMonths(new Date("2027-11-30T00:00:00Z"), 3).toISOString()).toBe("2028-02-29T00:00:00.000Z");
+  });
+  it("is a valid, saved rule with plain words", () => {
+    expect(expiryFor({ mode: "months", months: 12 }, new Date("2027-03-15T10:00:00Z"))).toBe("2028-03-15T10:00:00.000Z");
+    expect(expiryWords({ mode: "months", months: 12 })).toBe("12 months after purchase");
+    const ok = validatePolicies({ ...DEFAULT_POLICIES, sources: { ...DEFAULT_POLICIES.sources, purchase: { expiry: { mode: "months", months: 12 }, note: "" } } });
+    expect(typeof ok).not.toBe("string");
+    for (const months of [0, 121, 1.5, "12"]) expect(typeof validatePolicies({ ...DEFAULT_POLICIES, sources: { ...DEFAULT_POLICIES.sources, purchase: { expiry: { mode: "months", months }, note: "" } } })).toBe("string");
+  });
+});

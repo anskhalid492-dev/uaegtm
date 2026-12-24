@@ -714,15 +714,15 @@ export function PricingTable({ rows }: { rows: PricedActionView[] }) {
 
 // ---------- settings ----------
 
-const EXPIRY_MODES = { never: "Never expires", days: "After a number of days", period_end: "End of the billing month" } as const;
+const EXPIRY_MODES = { never: "Never expires", days: "After a number of days", months: "After a number of calendar months", period_end: "End of the billing month" } as const;
 
 export function PoliciesForm({ initial }: { initial: CreditPolicies }) {
   const router = useRouter();
   const [p, setP] = useState(initial);
   const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const set = (s: Source, mode: keyof typeof EXPIRY_MODES, days?: number) =>
-    setP({ ...p, sources: { ...p.sources, [s]: { ...p.sources[s], expiry: mode === "days" ? { mode, days: days ?? 30 } : { mode } } } });
+  const set = (s: Source, mode: keyof typeof EXPIRY_MODES, n?: number) =>
+    setP({ ...p, sources: { ...p.sources, [s]: { ...p.sources[s], expiry: mode === "days" ? { mode, days: n ?? 30 } : mode === "months" ? { mode, months: n ?? 12 } : { mode } } } });
   return (
     <>
       <Panel title="Allocation rules" description="Default expiry for each kind of allocation. Each grant can still set its own date. Monthly credits are given per month for annual plans too.">
@@ -747,6 +747,10 @@ export function PoliciesForm({ initial }: { initial: CreditPolicies }) {
                 {e.mode === "days" ? (
                   <Field label="Days">
                     <Input inputMode="numeric" value={String(e.days)} onChange={(ev) => set(s, "days", Number(ev.target.value.replace(/\D/g, "")) || 1)} />
+                  </Field>
+                ) : e.mode === "months" ? (
+                  <Field label="Months">
+                    <Input inputMode="numeric" value={String(e.months)} onChange={(ev) => set(s, "months", Number(ev.target.value.replace(/\D/g, "")) || 1)} />
                   </Field>
                 ) : (
                   <span />
@@ -783,25 +787,31 @@ export function PoliciesForm({ initial }: { initial: CreditPolicies }) {
 export function PurchaseExpiryForm({ policies }: { policies: CreditPolicies }) {
   const router = useRouter();
   const initial = policies.sources.purchase.expiry;
-  const [mode, setMode] = useState<"never" | "days">(initial.mode === "days" ? "days" : "never");
+  const [mode, setMode] = useState<"never" | "days" | "months">(initial.mode === "days" || initial.mode === "months" ? initial.mode : "never");
   const [days, setDays] = useState(initial.mode === "days" ? initial.days : 365);
+  const [months, setMonths] = useState(initial.mode === "months" ? initial.months : 12);
   const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const next = { ...policies, sources: { ...policies.sources, purchase: { ...policies.sources.purchase, expiry: mode === "days" ? { mode: "days" as const, days } : { mode: "never" as const } } } };
+  const next = { ...policies, sources: { ...policies.sources, purchase: { ...policies.sources.purchase, expiry: mode === "days" ? { mode: "days" as const, days } : mode === "months" ? { mode: "months" as const, months } : { mode: "never" as const } } } };
   const changed = JSON.stringify(next.sources.purchase.expiry) !== JSON.stringify(initial);
   return (
     <>
       <Panel title="Purchased credit expiry" description="For purchases made after you save. Credits already bought keep the expiry they were given.">
         <div className="grid items-end gap-4 p-4 sm:grid-cols-[1fr_8rem_auto]">
           <Field label="Purchased credits">
-            <Select value={mode} onChange={(e) => setMode(e.target.value as "never" | "days")}>
+            <Select value={mode} onChange={(e) => setMode(e.target.value as "never" | "days" | "months")}>
               <option value="never">Never expire</option>
+              <option value="months">Expire after a number of calendar months</option>
               <option value="days">Expire after a number of days</option>
             </Select>
           </Field>
           {mode === "days" ? (
             <Field label="Days">
               <Input inputMode="numeric" value={String(days)} onChange={(e) => setDays(Number(e.target.value.replace(/\D/g, "")) || 1)} />
+            </Field>
+          ) : mode === "months" ? (
+            <Field label="Months">
+              <Input inputMode="numeric" value={String(months)} onChange={(e) => setMonths(Number(e.target.value.replace(/\D/g, "")) || 1)} />
             </Field>
           ) : (
             <span />

@@ -97,7 +97,7 @@ test("homepage on a phone: drawer menu, no sideways scrolling", async ({ browser
   await expect(drawer.getByRole("link", { name: "Logistics" })).toBeVisible();
   await drawer.getByRole("link", { name: "Pricing" }).click();
   await expect(drawer).toBeHidden();
-  await expect(page).toHaveURL(/#pricing$/);
+  await expect(page).toHaveURL(/\/pricing$/);
   const axe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   expect(axe.violations.map((v) => v.id)).toEqual([]);
   if (process.env.E2E_SCREENSHOTS) {

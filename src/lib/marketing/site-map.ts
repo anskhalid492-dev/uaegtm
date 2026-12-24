@@ -40,6 +40,9 @@ export const INDUSTRY_MENU = ["real-estate", "construction", "healthcare", "hosp
 export const MEGA_INDUSTRIES = ["real-estate", "construction", "healthcare", "hospitality", "technology", "logistics", "retail"];
 export const MEGA_PROFESSIONALS = ["ceos", "founders", "owners", "managing-directors", "ctos", "cfos", "cmos", "hr-directors"];
 
+/** The public pricing page (C-127). */
+export const PRICING_PAGE: SitePage = { key: "pricing", label: "Pricing", path: copyFor("pricing").path, live: true };
+
 /** Use case pages (C-126) and their index. */
 export const USE_CASE_PAGES: SitePage[] = USE_CASES.map((u) => ({ key: u.key, label: u.name, path: copyFor(u.key).path, live: true, hint: u.audience }));
 export const USE_CASE_INDEX: SitePage = { key: "use-cases", label: "All use cases", path: copyFor("use-cases").path, live: true };
@@ -54,4 +57,4 @@ export const INDEX_PAGES: SitePage[] = [
 export const pageFor = (key: string) => [...PRODUCT_PAGES, OPPORTUNITY_PAGE, ...INDUSTRY_PAGES, ...PROFESSIONAL_PAGES, ...LOCATION_PAGES, ...USE_CASE_PAGES, USE_CASE_INDEX].find((p) => p.key === key)!;
 
 /** Pages to list in sitemap.xml (the homepage plus every live landing page). */
-export const LIVE_PATHS = ["/", ...[...PRODUCT_PAGES, OPPORTUNITY_PAGE, ...INDEX_PAGES, ...INDUSTRY_PAGES, ...PROFESSIONAL_PAGES, ...LOCATION_PAGES, USE_CASE_INDEX, ...USE_CASE_PAGES].filter((p) => p.live).map((p) => p.path)];
+export const LIVE_PATHS = ["/", ...[...PRODUCT_PAGES, OPPORTUNITY_PAGE, ...INDEX_PAGES, ...INDUSTRY_PAGES, ...PROFESSIONAL_PAGES, ...LOCATION_PAGES, USE_CASE_INDEX, ...USE_CASE_PAGES, PRICING_PAGE].filter((p) => p.live).map((p) => p.path)];

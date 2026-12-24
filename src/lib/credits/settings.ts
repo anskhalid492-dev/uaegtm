@@ -6,7 +6,7 @@ import { auditStatement } from "@/lib/audit/log";
 import { nowIso, type Db } from "@/lib/db/types";
 import { SOURCES, type Source } from "./model";
 
-export type ExpiryRule = { mode: "never" } | { mode: "days"; days: number } | { mode: "period_end" };
+export type ExpiryRule = { mode: "never" } | { mode: "days"; days: number } | { mode: "months"; months: number } | { mode: "period_end" };
 export type CreditPolicies = {
   sources: Record<Source, { expiry: ExpiryRule; note: string }>;
   /** Annual plans receive one twelfth of the yearly allowance each month (C-43). */
@@ -63,6 +63,7 @@ function validExpiry(v: unknown): ExpiryRule | null {
   if (!isObj(v)) return null;
   if (v.mode === "never" || v.mode === "period_end") return { mode: v.mode };
   if (v.mode === "days" && int(v.days, 1, 3650)) return { mode: "days", days: v.days as number };
+  if (v.mode === "months" && int(v.months, 1, 120)) return { mode: "months", months: v.months as number };
   return null;
 }
 
@@ -123,5 +124,26 @@ export const saveTrialSettings = (core: Db, v: TrialSettings, admin: { email: st
 export function expiryFor(rule: ExpiryRule, now = new Date()): string | null {
   if (rule.mode === "never") return null;
   if (rule.mode === "days") return new Date(now.getTime() + rule.days * 86_400_000).toISOString();
+  if (rule.mode === "months") return addMonths(now, rule.months).toISOString();
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString();
+}
+
+/**
+ * The same moment `months` calendar months later (C-127: bought 15 March 2027 → expires 15 March 2028). A day
+ * the target month doesn't have moves to its last day (31 January + 1 month → 28 or 29 February), never into
+ * the month after. UTC, like every stored time.
+ */
+export function addMonths(from: Date, months: number): Date {
+  const y = from.getUTCFullYear();
+  const m = from.getUTCMonth() + months;
+  const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m, Math.min(from.getUTCDate(), last), from.getUTCHours(), from.getUTCMinutes(), from.getUTCSeconds(), from.getUTCMilliseconds()));
+}
+
+/** Plain words for an expiry rule, for customer pages ("12 months after purchase"). */
+export function expiryWords(rule: ExpiryRule): string {
+  if (rule.mode === "never") return "never expire";
+  if (rule.mode === "months") return `${rule.months} ${rule.months === 1 ? "month" : "months"} after purchase`;
+  if (rule.mode === "days") return `${rule.days} ${rule.days === 1 ? "day" : "days"} after purchase`;
+  return "at the end of the month";
 }

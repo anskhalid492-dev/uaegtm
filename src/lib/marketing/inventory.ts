@@ -40,13 +40,13 @@ export const INVENTORY: readonly PageCopy[] = [
     meta: "Search UAE companies, local businesses and decision-makers by emirate, industry and role. Preview free, then pay as you go for the contacts you keep.",
   },
   {
-    key: "pricing", group: "Core", path: "/pricing", status: "planned", keyword: "UAE leads pricing",
-    h1: "Pay for contacts, not for seats.",
-    tagline: "Searching is free. Credits start at AED 99, bought once, with no subscription behind them.",
-    body: "Credits are spent when you reveal a contact or export records, and the cost is shown before you confirm. A detail your workspace already unlocked is never charged again, whoever on your team asks for it.",
-    cta: "Compare credit packs",
-    seoTitle: "Pricing: Pay-As-You-Go UAE Lead Credits | UAEGTM",
-    meta: "No subscription and no seat fees. Search and preview UAE businesses for free, then buy credits from AED 99 for the emails and phones you actually use.",
+    key: "pricing", group: "Core", path: "/pricing", status: "live", keyword: "UAE leads pricing",
+    h1: "Start free. Pay only for what you need.",
+    tagline: "One-time credit packs in AED. No monthly subscription and no automatic renewal.",
+    body: "Credits are spent when you reveal a contact, and the cost is shown before you confirm. A detail your workspace already unlocked is never charged again, whoever on your team asks for it.",
+    cta: "See credit packages",
+    seoTitle: "Pricing: Start Free, Pay As You Go | UAEGTM",
+    meta: "One-time UAEGTM credit packs in AED with no monthly subscription. Add extra credits at checkout and see what each reveal costs before you confirm.",
   },
 
   // Index pages behind the menu's "View all" links (C-114).
