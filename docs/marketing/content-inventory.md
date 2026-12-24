@@ -98,15 +98,15 @@ Voice: a sharp UAE go-to-market operator. Sales-floor language, real prospecting
 - **SEO title** (57): UAE Decision-Maker Contacts by Title & Seniority | UAEGTM
 - **Meta description** (154): Reach the UAE decision-makers behind the companies on your list. Filter by exact job title, seniority and function, then reveal contacts as you need them.
 
-### No website? That's your opening.
+### Find the gaps. Find the businesses. Start the conversation.
 
-`/opportunity-finder` · planned · search intent: *businesses without website UAE*
+`/opportunity-finder` · live · search intent: *find businesses without websites UAE*
 
-- **Tagline:** Find UAE businesses missing exactly the thing you sell.
-- **Supporting copy:** Filter local businesses by what they don't have yet, like a website or WhatsApp, and by their rating and review count. For agencies and service sellers, the gap is the pitch: you already know what to say in the first line.
-- **CTA:** Open Opportunity Finder
-- **SEO title** (46): Find UAE Businesses Without a Website | UAEGTM
-- **Meta description** (149): Agencies, this one's yours: list UAE businesses with no website or missing channels, filter by rating and reviews, and open with the gap you can fix.
+- **Tagline:** Some businesses are easy to find. Others are easy to overlook. Find the ones worth approaching.
+- **Supporting copy:** Search UAE local businesses by what's missing from their listing: a website, a business email or a social channel. Narrow by emirate, area and category, and build a focused prospect list.
+- **CTA:** Explore Opportunity Finder
+- **SEO title** (57): UAE Opportunity Finder: Local Business Prospects | UAEGTM
+- **Meta description** (151): Find UAE local businesses with no website, business email or social channel listed. Filter by emirate, area and category, and preview results for free.
 
 ## Industry pages
 

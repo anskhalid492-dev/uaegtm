@@ -6,6 +6,7 @@ import type { Metadata } from "next";
 import { LocationPage } from "@/components/marketing/audience-pages";
 import { ProfessionalPage } from "@/components/marketing/professional-page";
 import { IndustryPage } from "@/components/marketing/industry-page";
+import { OpportunityPage } from "@/components/marketing/opportunity-page";
 import { FunnelPage } from "@/components/marketing/funnel-page";
 import { IndustriesIndex, LocationsIndex, ProfessionalsIndex } from "@/components/marketing/index-pages";
 import { ProductPage } from "@/components/marketing/product-page";
@@ -62,4 +63,9 @@ export async function renderLocation(key: string) {
 export async function renderIndex(key: "industries" | "professionals" | "locations") {
   const Page = { industries: IndustriesIndex, professionals: ProfessionalsIndex, locations: LocationsIndex }[key];
   return <Page {...await site()} />;
+}
+
+/** The Opportunity Finder marketing page (C-120). */
+export async function renderOpportunity() {
+  return <OpportunityPage {...await site()} />;
 }

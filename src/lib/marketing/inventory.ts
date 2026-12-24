@@ -116,13 +116,13 @@ export const INVENTORY: readonly PageCopy[] = [
     meta: "Reach the UAE decision-makers behind the companies on your list. Filter by exact job title, seniority and function, then reveal contacts as you need them.",
   },
   {
-    key: "opportunity", group: "Product", path: "/opportunity-finder", status: "planned", keyword: "businesses without website UAE",
-    h1: "No website? That's your opening.",
-    tagline: "Find UAE businesses missing exactly the thing you sell.",
-    body: "Filter local businesses by what they don't have yet, like a website or WhatsApp, and by their rating and review count. For agencies and service sellers, the gap is the pitch: you already know what to say in the first line.",
-    cta: "Open Opportunity Finder",
-    seoTitle: "Find UAE Businesses Without a Website | UAEGTM",
-    meta: "Agencies, this one's yours: list UAE businesses with no website or missing channels, filter by rating and reviews, and open with the gap you can fix.",
+    key: "opportunity", group: "Product", path: "/opportunity-finder", status: "live", keyword: "find businesses without websites UAE",
+    h1: "Find the gaps. Find the businesses. Start the conversation.",
+    tagline: "Some businesses are easy to find. Others are easy to overlook. Find the ones worth approaching.",
+    body: "Search UAE local businesses by what's missing from their listing: a website, a business email or a social channel. Narrow by emirate, area and category, and build a focused prospect list.",
+    cta: "Explore Opportunity Finder",
+    seoTitle: "UAE Opportunity Finder: Local Business Prospects | UAEGTM",
+    meta: "Find UAE local businesses with no website, business email or social channel listed. Filter by emirate, area and category, and preview results for free.",
   },
 
   // ---------------------------------------------------------------- Industries

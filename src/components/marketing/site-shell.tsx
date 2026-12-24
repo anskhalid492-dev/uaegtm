@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { outfit, plexArabic } from "@/app/fonts";
 import { cx, Logo } from "@/components/ui";
 import { Building2, CircleHelp, Coins, Factory, ListOrdered, LogIn, Mail, MapPin, MessageSquare, Radar, ShieldCheck, Store, Target, UserPlus, UserRound, UsersRound, Layers } from "lucide-react";
-import { INDUSTRY_PAGES, LOCATION_PAGES, MEGA_INDUSTRIES, MEGA_PROFESSIONALS, PRODUCT_PAGES, pageFor } from "@/lib/marketing/site-map";
+import { INDUSTRY_PAGES, LOCATION_PAGES, MEGA_INDUSTRIES, MEGA_PROFESSIONALS, OPPORTUNITY_PAGE, PRODUCT_PAGES, pageFor } from "@/lib/marketing/site-map";
 import { WRAP } from "./kit";
 import { SiteHeader, type Mega } from "./site-header";
 
@@ -27,7 +27,7 @@ export function SiteShell({ app, contactEmail, home = false, children }: { app: 
     columns: [
       {
         key: "databases", title: "Databases",
-        items: PRODUCT_PAGES.map((p) => ({ label: p.label, href: p.path, hint: p.hint, icon: DB_ICON[p.key as keyof typeof DB_ICON] })),
+        items: [...PRODUCT_PAGES.map((p) => ({ label: p.label, href: p.path, hint: p.hint, icon: DB_ICON[p.key as keyof typeof DB_ICON] })), { label: OPPORTUNITY_PAGE.label, href: OPPORTUNITY_PAGE.path, hint: OPPORTUNITY_PAGE.hint, icon: <Radar size={16} /> }],
       },
       { key: "industries", title: "Industries", prefix: "/industries", items: MEGA_INDUSTRIES.map((k) => ({ label: pageFor(k).label, href: pageFor(k).path })), all: { label: "View all industries", href: "/industries" } },
       { key: "professionals", title: "Professionals", prefix: "/professionals", items: MEGA_PROFESSIONALS.map((k) => ({ label: MENU_LABEL[k] ?? pageFor(k).label, href: pageFor(k).path })), all: { label: "View all professionals", href: "/professionals" } },
@@ -55,7 +55,7 @@ export function SiteShell({ app, contactEmail, home = false, children }: { app: 
           { label: "All industries", href: "/industries", hint: "Twelve sectors, real estate to consulting", icon: <Factory size={16} /> },
           { label: "All professionals", href: "/professionals", hint: "The roles that sign and approve", icon: <UsersRound size={16} /> },
           { label: "All locations", href: "/uae", hint: "The seven emirates, one by one", icon: <MapPin size={16} /> },
-          { label: "Opportunity Finder", href: href("/app/opportunities"), hint: "Local businesses missing a channel", icon: <Radar size={16} /> },
+          { label: "Opportunity Finder", href: OPPORTUNITY_PAGE.path, hint: "Local businesses missing a channel", icon: <Radar size={16} /> },
         ],
       },
       {
@@ -82,7 +82,7 @@ export function SiteShell({ app, contactEmail, home = false, children }: { app: 
             <Logo size={20} tone="dark" />
             <p className="mt-4 max-w-[18rem] text-sm leading-6 text-cream/70">UAE business intelligence: companies, local businesses and decision-makers across the seven emirates.</p>
           </div>
-          <FooterCol title="Platform" links={[...PRODUCT_PAGES.map((p): [string, string] => [p.label, p.path]), ["Opportunity Finder", href("/app/opportunities")]]} />
+          <FooterCol title="Platform" links={[...PRODUCT_PAGES.map((p): [string, string] => [p.label, p.path]), [OPPORTUNITY_PAGE.label, OPPORTUNITY_PAGE.path]]} />
           <FooterCol title="Industries" links={INDUSTRY_PAGES.slice(0, 6).map((p): [string, string] => [p.label, p.path])} />
           <FooterCol title="Locations" links={LOCATION_PAGES.map((p): [string, string] => [p.label, p.path])} />
           <FooterCol title="Resources" links={[["How it works", at("how")], ["Use cases", at("teams")], ["FAQ", at("faq")], ["Pricing", at("pricing")]]} />

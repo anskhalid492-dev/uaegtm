@@ -20,6 +20,9 @@ export const PRODUCT_PAGES: SitePage[] = [
   { key: "people", label: "Decision-Maker Database", path: "/uae-decision-maker-database", live: true, hint: "People by job title, seniority and function" },
 ];
 
+/** The Opportunity Finder marketing page (C-120): its own template, listed with the databases in the menu. */
+export const OPPORTUNITY_PAGE: SitePage = { key: "opportunity", label: "Opportunity Finder", path: copyFor("opportunity").path, live: true, hint: "Businesses by what's missing from their listing" };
+
 /** Industry pages, in the founder's order (C-105 phase 2). */
 export const INDUSTRY_PAGES: SitePage[] = INDUSTRY_CONTENT.map((i) => ({ key: i.key, label: i.name, path: copyFor(i.key).path, live: true }));
 
@@ -43,7 +46,7 @@ export const INDEX_PAGES: SitePage[] = [
   { key: "locations", label: "All locations", path: copyFor("locations").path, live: true },
 ];
 
-export const pageFor = (key: string) => [...PRODUCT_PAGES, ...INDUSTRY_PAGES, ...PROFESSIONAL_PAGES, ...LOCATION_PAGES].find((p) => p.key === key)!;
+export const pageFor = (key: string) => [...PRODUCT_PAGES, OPPORTUNITY_PAGE, ...INDUSTRY_PAGES, ...PROFESSIONAL_PAGES, ...LOCATION_PAGES].find((p) => p.key === key)!;
 
 /** Pages to list in sitemap.xml (the homepage plus every live landing page). */
-export const LIVE_PATHS = ["/", ...[...PRODUCT_PAGES, ...INDEX_PAGES, ...INDUSTRY_PAGES, ...PROFESSIONAL_PAGES, ...LOCATION_PAGES].filter((p) => p.live).map((p) => p.path)];
+export const LIVE_PATHS = ["/", ...[...PRODUCT_PAGES, OPPORTUNITY_PAGE, ...INDEX_PAGES, ...INDUSTRY_PAGES, ...PROFESSIONAL_PAGES, ...LOCATION_PAGES].filter((p) => p.live).map((p) => p.path)];

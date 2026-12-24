@@ -163,7 +163,7 @@ test("mega menu: Resources opens its own panel with real links", async ({ page }
   await page.getByRole("navigation", { name: "Main" }).first().getByRole("button", { name: "Resources" }).click();
   const panel = page.locator("#site-mega");
   await expect(panel.getByText("Learn the platform before you spend a credit")).toBeVisible();
-  for (const [name, href] of [["How it works", "/#how"], ["Use cases", "/#teams"], ["Pricing", "/#pricing"], ["FAQ", "/#faq"], ["All industries", "/industries"], ["All professionals", "/professionals"], ["All locations", "/uae"], ["Opportunity Finder", "/app/opportunities"], ["Log in", "/sign-in"], ["Create account", "/sign-up"]]) {
+  for (const [name, href] of [["How it works", "/#how"], ["Use cases", "/#teams"], ["Pricing", "/#pricing"], ["FAQ", "/#faq"], ["All industries", "/industries"], ["All professionals", "/professionals"], ["All locations", "/uae"], ["Opportunity Finder", "/opportunity-finder"], ["Log in", "/sign-in"], ["Create account", "/sign-up"]]) {
     await expect(panel.getByRole("link", { name: new RegExp(`^${name}`) })).toHaveAttribute("href", href);
   }
   await expect(panel.getByRole("link", { name: /^Contact sales/ }).first()).toHaveAttribute("href", /^mailto:/);
@@ -193,4 +193,30 @@ test("professional page: explorer, step demo, ten FAQs and the homepage closing 
     await page.getByRole("navigation", { name: "Main" }).first().getByRole("button", { name: "Locations" }).click();
     await page.screenshot({ path: "test-results/mega-locations.png" });
   }
+});
+
+// Opportunity Finder marketing page (C-120).
+test("opportunity finder page: metadata, one H1, demo re-filters, real links, accessible, fits a phone", async ({ page }) => {
+  const copy = copyFor("opportunity");
+  const res = await page.goto(copy.path);
+  expect(res?.status()).toBe(200);
+  await expect(page).toHaveTitle(copy.seoTitle);
+  await expect(page.locator("h1")).toHaveCount(1);
+  await expect(page.locator("h1")).toHaveText(copy.h1);
+  await expect(page.getByRole("link", { name: "Explore Opportunity Finder" }).first()).toHaveAttribute("href", "/app/opportunities");
+  const demo = page.locator("#demo");
+  await demo.getByRole("button", { name: "Website, no business email" }).click();
+  await expect(demo.getByText("Doesn't have: Email", { exact: true })).toBeVisible();
+  await expect(demo.getByRole("link", { name: /Run this search in the app/ })).toHaveAttribute("href", "/app/opportunities?has=website&has_not=email");
+  await demo.getByRole("button", { name: "Sharjah" }).click();
+  await expect(demo.getByRole("link", { name: /Run this search in the app/ })).toHaveAttribute("href", "/app/opportunities?emirate=AE-SH&has=website&has_not=email");
+  await expect(page.getByText("Demonstration data").first()).toBeVisible();
+  expect(await page.locator("main").textContent()).not.toMatch(/AED\s*\d|\d+\s*credits?\b/i);
+  const axe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+  expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+  await linksAreReal(page);
+  if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/opportunity-finder.png", fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(copy.path);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
