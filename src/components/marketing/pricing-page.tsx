@@ -66,7 +66,7 @@ export function PricingPage({ app, contactEmail, d }: { app: string; contactEmai
             <a href="#packages" className={cx("pill pill-lg", d.trial.enabled ? "pill-light" : "pill-olive")}>Explore Packages{!d.trial.enabled && <ArrowRight size={17} aria-hidden />}</a>
           </div>
           <div id="packages" className="hero-rise mx-auto mt-12 max-w-[1140px] scroll-mt-24 text-left md:mt-14">
-            {d.packs.length ? <PackCards d={d} buy={buy} validity={validity} /> : <p className="rounded-2xl border border-black/10 bg-white p-6 text-center text-[15px]">Credit packages aren&apos;t available right now.</p>}
+            {d.packs.length ? <PackCards d={d} buy={buy} /> : <p className="rounded-2xl border border-black/10 bg-white p-6 text-center text-[15px]">Credit packages aren&apos;t available right now.</p>}
             {!d.checkoutOpen && d.packs.length > 0 && <p className="mt-4 text-center text-[13.5px] text-cream-muted">Checkout isn&apos;t open yet. Prices are shown so you can plan.</p>}
           </div>
         </div>
@@ -200,7 +200,7 @@ export function PricingPage({ app, contactEmail, d }: { app: string; contactEmai
 }
 
 /** The three packages as rich cards. Every package has the same product; what differs is the balance. */
-function PackCards({ d, buy, validity }: { d: PricingData; buy: string; validity: string }) {
+function PackCards({ d, buy }: { d: PricingData; buy: string }) {
   const covers = (p: Priced) =>
     d.email && d.phone ? [`Up to ${n(Math.floor(p.credits / d.email))} email reveals`, `or up to ${n(Math.floor(p.credits / d.phone))} phone reveals`] : ["Reveal contact details, cost shown first"];
   const shared = ["Free searching and previews", "Companies, people and local businesses", "Saved lists for your workspace", d.addons.length ? "Add-on credits at checkout" : "Buy again whenever you need"];
