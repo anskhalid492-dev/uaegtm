@@ -166,6 +166,7 @@ Search engine migration if benchmarks require it; Opportunity Finder advanced si
 - 2026-12-24: One menu panel per item (C-124) and thin-line sections on industry and professional pages (C-125), on staging.
 - 2026-12-24: Use case pages: index and twelve pages (C-126), on staging.
 - 2026-12-24: Public pricing page, add-on credits at checkout (core/0036) and calendar-month expiry (C-127), on staging; staging admin values to be set next.
+- 2026-12-24: Staging admin values set (packs 3,500 / 10,000 / 50,000, six add-ons on, 12-month expiry). Pricing page redesigned (C-128), on staging.
 - 2026-12-23: "How UAEGTM works" shortened with button links and app-page screens (C-112), on staging. Product page refinements (C-111) released (`c870b85`).
 - 2026-12-23: Product pages refined (C-111): tabbed app screenshot on the B2B hero, chip-based fields, redesigned search, sample and markets sections, pricing card removed; app filter helper lines removed. Homepage walkthrough released (`f8b847a`).
 - 2026-12-23: Homepage "How UAEGTM works" rebuilt as a five-step editorial walkthrough (C-110), on staging. Product pages, highlights and heroes (C-106 to C-109) released to production on founder approval (`24f58a9`).

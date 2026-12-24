@@ -21,10 +21,13 @@ test("pricing: metadata, one H1, packages from the database, honest states, acce
   // Packages come from the database, each with its per-1,000 price.
   const packages = page.locator("#packages");
   for (const name of ["Starter", "Growth", "Business"]) await expect(packages.getByRole("heading", { name, exact: true })).toBeVisible();
-  await expect(packages.getByText(/per 1,000 credits/).first()).toBeVisible();
-  // No add-ons switched on and checkout closed: no dropdown, no buy links.
-  await expect(packages.getByText("Add-on credits aren't available right now.").first()).toBeVisible();
+  await expect(packages.getByText(/per 1,000/).first()).toBeVisible();
   await expect(packages.getByText("Checkout isn't open yet").first()).toBeVisible();
+  // The hero's Buy credits window: no add-ons switched on, checkout closed; choosing a package updates the order.
+  const win = page.getByRole("main").locator("section").first();
+  await expect(win.getByText("Add-on credits aren't available right now.")).toBeVisible();
+  await win.getByRole("radio", { name: /Starter/ }).check({ force: true });
+  await expect(win.getByText("Your order").locator("..")).toContainText("Starter");
   await expect(page.locator('a[href*="/app/pricing?pack="]')).toHaveCount(0);
   const axe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
