@@ -160,6 +160,7 @@ Search engine migration if benchmarks require it; Opportunity Finder advanced si
 - 2026-12-24: Industry page FAQs (10 each), homepage-style How it works and related industry cards (C-118), on staging.
 - 2026-12-24: Professional pages redesigned like the industry pages, and menu list columns tidied (C-119), on staging.
 - 2026-12-24: Opportunity Finder marketing page at /opportunity-finder (C-120), on staging.
+- 2026-12-24: Detailed masked samples (eight people, CSV download) on every professional page (C-121), on staging.
 - 2026-12-23: "How UAEGTM works" shortened with button links and app-page screens (C-112), on staging. Product page refinements (C-111) released (`c870b85`).
 - 2026-12-23: Product pages refined (C-111): tabbed app screenshot on the B2B hero, chip-based fields, redesigned search, sample and markets sections, pricing card removed; app filter helper lines removed. Homepage walkthrough released (`f8b847a`).
 - 2026-12-23: Homepage "How UAEGTM works" rebuilt as a five-step editorial walkthrough (C-110), on staging. Product pages, highlights and heroes (C-106 to C-109) released to production on founder approval (`24f58a9`).

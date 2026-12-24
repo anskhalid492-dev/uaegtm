@@ -6,7 +6,7 @@ import { PROFESSIONAL_CONTENT } from "./professionals";
 import { EMIRATES } from "./home";
 import { FILTER_NAMES, findHref, INDUSTRY_EXTRA, industryFaqs, industryShots } from "./industry-pages";
 import { professionalFor } from "./professionals";
-import { roleFaqs, roleNarrow, roleTabs } from "./professional-pages";
+import { roleFaqs, roleNarrow, roleSampleCsv, roleTabs } from "./professional-pages";
 
 const industryKeys = INDUSTRY_CONTENT.map((i) => i.key);
 const roleKeys = PROFESSIONAL_CONTENT.map((p) => p.key);
@@ -139,6 +139,22 @@ describe("professional pages (C-119)", () => {
       expect(faqs.length, p.key).toBeGreaterThanOrEqual(10);
       expect(new Set(faqs.map((f) => f.q.toLowerCase())).size, p.key).toBe(faqs.length);
       for (const f of faqs) expect(`${f.q} ${f.a}`, p.key).not.toMatch(/AED\s*\d|\d+\s*credits?\b|ready-made|\bguarantee/i);
+    }
+  });
+});
+
+describe("professional page samples (C-121)", () => {
+  it("give every role eight fictional people with masked contact cells only", () => {
+    for (const p of PROFESSIONAL_CONTENT) {
+      const [note, header, ...rows] = roleSampleCsv(p);
+      expect(note[1], p.key).toMatch(/FICTIONAL DEMONSTRATION DATA/);
+      expect(rows, p.key).toHaveLength(8);
+      for (const r of rows) expect(r, p.key).toHaveLength(header.length);
+      const contact = rows.flatMap((r) => r.slice(8));
+      for (const v of contact) expect(v === "not on file" || v.includes("•"), `${p.key}: ${v}`).toBe(true);
+      for (const v of rows.map((r) => r[8]).filter((v) => v.includes("@"))) expect(v, p.key).toMatch(/^[a-z]•••@[a-z0-9]+\.example$/);
+      for (const v of rows.map((r) => r[9])) expect(v.replace("+971", ""), p.key).not.toMatch(/\d/);
+      expect(new Set(rows.map((r) => r[0])).size, `${p.key}: names repeat`).toBe(8);
     }
   });
 });

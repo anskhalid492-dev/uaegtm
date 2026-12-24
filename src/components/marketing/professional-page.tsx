@@ -2,11 +2,10 @@
 // with the role's own fictional people, where the role works (explorer with real People searches), why teams
 // target them, broad-to-targeted demo, sample people rows, the homepage walkthrough, ten FAQs, related roles
 // and the homepage closing section. Real filter names only, no counts, no prices.
-import { ArrowRight, Check, Lock } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 import { cx } from "@/components/ui";
-import { Handles } from "@/components/search/handles";
 import { copyFor } from "@/lib/marketing/inventory";
-import { roleFaqs, roleNarrow, roleShots, roleTabs, singularOf } from "@/lib/marketing/professional-pages";
+import { roleFaqs, roleNarrow, roleSampleCsv, roleShots, roleTabs, singularOf } from "@/lib/marketing/professional-pages";
 import { PROFESSIONAL_CONTENT, type ProfessionalContent } from "@/lib/marketing/professionals";
 import { pageFor } from "@/lib/marketing/site-map";
 import { AppShot } from "./app-shot";
@@ -14,6 +13,7 @@ import { HowItWorks } from "./how-it-works";
 import { MarketExplorer, NarrowDemo } from "./industry-parts";
 import { CentredHero } from "./industry-page";
 import { breadcrumbLd, DemoTag, Eyebrow, FaqList, faqLd, H2, HomeClosing, JsonLd, Mark, WRAP } from "./kit";
+import { SampleSheet } from "./sample-sheet";
 import { SiteShell } from "./site-shell";
 
 const SITE = "https://uaegtm.com";
@@ -96,32 +96,12 @@ export function ProfessionalPage({ content: p, app, contactEmail }: { content: P
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <Eyebrow>Sample records</Eyebrow>
-              <h2 id="sample-title" className={cx(H2, "mt-5")}>What a <Mark>person row</Mark> shows</h2>
-              <p className="mt-4 text-[15.5px] text-cream-muted">{p.sample.caption}: the columns of the People search, with fictional people. Contact values stay hidden until revealed.</p>
+              <h2 id="sample-title" className={cx(H2, "mt-5")}>A sample list of <Mark>UAE {p.name}</Mark></h2>
+              <p className="mt-4 max-w-[44rem] text-[15.5px] text-cream-muted">{p.sample.caption}: eight fictional people in the People search&apos;s columns. Emails, phones and profiles are masked here; in the app they stay hidden until you reveal them, and details a record doesn&apos;t have show as not on file.</p>
             </div>
             <DemoTag />
           </div>
-          <div tabIndex={0} role="region" aria-label="Sample people records" className="relative mt-8 overflow-x-auto rounded-[22px] border border-black/10 bg-white">
-            <table className="w-full min-w-[760px] text-left">
-              <caption className="sr-only">{p.sample.caption} (demonstration data)</caption>
-              <thead className="border-b border-black/[0.08] bg-[#FBF8F2]">
-                <tr>{["Name", "Job title", "Company", "Location", "Email", "Phone", "Handles"].map((h) => <th key={h} scope="col" className="h-11 px-4 text-[12px] font-semibold text-cream-muted">{h}</th>)}</tr>
-              </thead>
-              <tbody className="divide-y divide-black/[0.06] text-[13.5px]">
-                {p.sample.rows.map(([n, t, co, ind, em, email, phone]) => (
-                  <tr key={n}>
-                    <td className="px-4 py-3.5 font-semibold text-black">{n}</td>
-                    <td className="px-4 py-3.5">{t}</td>
-                    <td className="px-4 py-3.5"><span className="block">{co}</span><span className="block text-[12px] text-cream-muted">{ind}</span></td>
-                    <td className="px-4 py-3.5">{em}</td>
-                    <td className="px-4 py-3.5"><Reveal on={email} what="email" /></td>
-                    <td className="px-4 py-3.5"><Reveal on={phone} what="phone" /></td>
-                    <td className="px-4 py-3.5"><Handles items={["linkedin"]} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <div className="mt-8"><SampleSheet name={`uaegtm-sample-${p.key}.csv`} csv={roleSampleCsv(p)} /></div>
         </div>
       </section>
 
@@ -169,13 +149,5 @@ export function ProfessionalPage({ content: p, app, contactEmail }: { content: P
 
       <HomeClosing signUp={signUp} mail={mail} />
     </SiteShell>
-  );
-}
-
-function Reveal({ on, what }: { on: boolean; what: string }) {
-  return on ? (
-    <span className="inline-flex items-center gap-1 rounded-lg border border-olive/25 bg-sage-faint px-2.5 py-1 text-[12px] font-semibold text-olive-dark"><Lock size={11} aria-hidden />Reveal<span className="sr-only"> {what} (on file)</span></span>
-  ) : (
-    <span className="text-cream-muted">—<span className="sr-only">No {what} on file</span></span>
   );
 }

@@ -18,6 +18,8 @@ async function linksAreReal(page: Page) {
     else if (h.startsWith("/#")) expect(["how", "teams", "faq", "pricing", "emirates"], h).toContain(h.slice(2));
     // A product page section (the walkthrough links to them, C-118): a live page and a section it has.
     else if (/^\/[a-z0-9-]+#(search|sample)$/.test(h)) expect(LIVE_PATHS, h).toContain(h.split("#")[0]);
+    // The sample CSV download (C-121): built in the page, never fetched from anywhere.
+    else if (h.startsWith("data:text/csv;charset=utf-8,")) expect(decodeURIComponent(h), "sample CSV").toContain("FICTIONAL DEMONSTRATION DATA");
     else if (LIVE_PATHS.includes(h)) {
       if (!seen.has(h)) seen.set(h, (await page.request.get(h)).status());
       expect(seen.get(h), h).toBe(200);
@@ -186,6 +188,11 @@ test("professional page: explorer, step demo, ten FAQs and the homepage closing 
   await demo.getByRole("button", { name: /Add Seniority: C-suite/ }).click();
   await expect(demo.getByText("Seniority: C-suite", { exact: true }).last()).toBeVisible();
   await expect(page.getByRole("heading", { name: "FAQs about the UAE CEO Database" })).toBeVisible();
+  // The detailed masked sample (C-121): eight fictional rows and a CSV download.
+  const sheet = page.getByRole("region", { name: "Sample records (fictional)" });
+  await expect(sheet.locator("tbody tr")).toHaveCount(8);
+  await expect(sheet.getByText(/•••@[a-z0-9]+\.example/).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Download sample CSV" })).toHaveAttribute("download", "uaegtm-sample-ceos.csv");
   expect(await page.locator("#faq-title ~ * button, section:has(#faq-title) details, section:has(#faq-title) [aria-expanded]").count()).toBeGreaterThanOrEqual(10);
   await expect(page.getByRole("heading", { name: "See your market before you spend a dirham." })).toBeVisible();
   if (process.env.E2E_SCREENSHOTS) {

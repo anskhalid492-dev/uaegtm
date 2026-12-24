@@ -110,3 +110,49 @@ export function roleFaqs(p: ProfessionalContent, contactEmail: string): { q: str
     ...buyingFaqs(n, contactEmail).map((f) => ({ ...f, q: f.q.replace(`UAE ${n} records`, `UAE ${n}' records`).replace(`${n} contacts`, `contact details for ${n}`).replace(`UAE ${n} leads`, `UAE ${n}`) })),
   ];
 }
+
+/** The People search's job function label for each role (labels.ts). */
+const ROLE_FUNCTION: Record<string, string> = {
+  ceos: "Executive", founders: "Executive", owners: "Executive", "managing-directors": "Executive", coos: "Operations",
+  ctos: "IT", "it-directors": "IT", cfos: "Finance", cmos: "Marketing", "marketing-directors": "Marketing",
+  "hr-directors": "Human resources", "sales-directors": "Sales", "business-development-directors": "Business development",
+  "procurement-managers": "Procurement", "operations-managers": "Operations",
+};
+const EXTRA_NAMES = ["Rania K.", "Tariq M.", "Noor S.", "Faisal A."];
+const EXTRA_FIRMS = ["Pearl Arc", "Cedar Point", "Dune Harbour", "Falcon Crest"];
+const FIRM_SUFFIX: Record<string, string> = {
+  "real-estate": "Properties", construction: "Contracting", hospitality: "Hotels", healthcare: "Medical", technology: "Labs", logistics: "Logistics",
+  retail: "Trading", manufacturing: "Industries", finance: "Capital", education: "Academy", automotive: "Motors", consulting: "Advisory",
+};
+const EMIRATES = ["Dubai", "Abu Dhabi", "Sharjah", "Ajman", "Ras Al Khaimah", "Fujairah", "Umm Al Quwain"];
+const BANDS = ["51-200", "11-50", "201-500", "501-1000", "11-50", "1001-5000", "51-200", "201-500"];
+
+/** Masked contact cells (C-121): the shape of a value, never a value. Example domains only. */
+const maskEmail = (name: string, company: string) => `${name.charAt(0).toLowerCase()}•••@${slug(company)}.example`;
+const MASK_PHONE = "+971 •• ••• ••••";
+const MASK_LINKEDIN = "linkedin.com/in/••••••";
+
+/**
+ * A detailed masked sample for a role (C-121): its four written people plus four more across the role's
+ * industries, in the People search's columns. Every person and company is fictional; contact cells are
+ * masked or "not on file". The first row is the demonstration note, as in the product pages' samples.
+ */
+export function roleSampleCsv(p: ProfessionalContent): string[][] {
+  const fn = ROLE_FUNCTION[p.key] ?? "Executive";
+  const sen = seniorityOf(p);
+  const extra: ProfessionalContent["sample"]["rows"] = EXTRA_NAMES.map((name, i) => {
+    const seg = p.segments[i % p.segments.length];
+    return [name, p.titles[(i + 1) % p.titles.length], `${EXTRA_FIRMS[i]} ${FIRM_SUFFIX[seg] ?? "Group"}`, industryName(seg), EMIRATES[(i + 2) % EMIRATES.length], i !== 2, i % 2 === 0];
+  });
+  const rows = [...p.sample.rows, ...extra].map(([name, title, company, industry, emirate, email, phone], i) => [
+    name, title, sen, fn, company, industry, BANDS[i % BANDS.length], emirate,
+    email ? maskEmail(name, company) : "not on file",
+    phone ? MASK_PHONE : "not on file",
+    i % 4 === 3 ? "not on file" : MASK_LINKEDIN,
+  ]);
+  return [
+    ["note", "FICTIONAL DEMONSTRATION DATA. Not real people or companies. Contact details are masked; real values are never included in samples."],
+    ["Name", "Job title", "Seniority", "Job function", "Company", "Industry", "Company size", "Location", "Work email", "Direct phone", "LinkedIn"],
+    ...rows,
+  ];
+}
