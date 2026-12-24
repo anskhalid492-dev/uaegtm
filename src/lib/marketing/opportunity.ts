@@ -83,11 +83,12 @@ export const matches = (b: DemoBusiness, t: OpportunityType) =>
 /** Why a business is in a search: the filters it satisfied, in the app's words. */
 export const reasonFor = (t: OpportunityType) => [...t.has.map((c) => `${CHANNEL_LABEL[c]} on file`), ...(t.not.length > 2 ? ["No website or social channels on file"] : t.not.map((c) => `No ${CHANNEL_LABEL[c].toLowerCase()} on file`))];
 
-export const SCENARIOS: [string, string][] = [
-  ["A web agency", "looks for businesses with no website recorded, then checks each one before writing a first line about building one."],
-  ["An SEO agency", "starts from businesses that already have a website on file, because a site is the thing they improve."],
-  ["An email provider", "searches for businesses with a website but no business email listed, and asks how they handle customer mail."],
-  ["A local sales team", "keeps to businesses with a phone or WhatsApp on file in the areas their reps already cover."],
+/** Who looks for which gap: the seller, what they do with it, and the listing they look for (has / doesn't have). */
+export const SCENARIOS: { who: string; what: string; has: Channel[]; not: Channel[] }[] = [
+  { who: "A web agency", what: "Looks for businesses with no website recorded, then checks each one before writing a first line about building one.", has: [], not: ["website"] },
+  { who: "An SEO agency", what: "Starts from businesses that already have a website on file, because a site is the thing they improve.", has: ["website"], not: [] },
+  { who: "An email provider", what: "Searches for businesses with a website but no business email listed, and asks how they handle customer mail.", has: ["website"], not: ["email"] },
+  { who: "A local sales team", what: "Keeps to businesses with a phone or WhatsApp on file in the areas their reps already cover.", has: ["phone", "whatsapp"], not: [] },
 ];
 
 export const AUDIENCES: [string, string, string][] = [
@@ -101,7 +102,7 @@ export const AUDIENCES: [string, string, string][] = [
 export const STEPS: [string, string][] = [
   ["Choose an opportunity type", "Start from no website, website without email, social without a site, reachable by phone, no online presence, or build your own."],
   ["Pick emirates and categories", "Choose any of the seven emirates, narrow to areas inside them, and add a business category or keywords."],
-  ["Review who matches, and why", "Every result has the channels on file and the filters it matched. Open a business to check it before you reach out."],
+  ["Review the matches", "Each result shows which channels are on file. Your filters are the only reason it is there. Open a business to check it before you reach out."],
   ["Save them to a prospect list", "Save the businesses that fit to a list your workspace shares, and come back to them when you're ready."],
 ];
 
