@@ -18,7 +18,9 @@ const dubaiDay = (offset: number) => {
 
 test("Leads: track from Habibi and a list, pipeline, drawer, filters, activity, phone", async ({ page }) => {
   test.setTimeout(300_000);
-  await newCustomer(page, "leads.flow@example.com", "Layla Leads", "Leads Flow Co");
+  // A fresh account per attempt, so a retry doesn't land on an account the first attempt already set up.
+  const retry = test.info().retry;
+  await newCustomer(page, `leads.flow${retry ? `.retry${retry}` : ""}@example.com`, "Layla Leads", "Leads Flow Co");
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/app");
   const main = page.getByRole("main");
@@ -38,8 +40,16 @@ test("Leads: track from Habibi and a list, pipeline, drawer, filters, activity, 
   await expect(last()).toContainText('Created "Q1 prospects".');
   await ask("Find managers");
   await expect(page).toHaveURL(/seniority=manager/);
-  const boxes = main.getByRole("region", { name: "Find people" }).getByRole("table").locator("tbody").getByRole("checkbox");
-  for (let i = 0; i < 3; i++) await boxes.nth(i).check();
+  const table = main.getByRole("region", { name: "Find people" }).getByRole("table");
+  // Tick rows only once the managers' results have loaded, so they aren't replaced underneath the test.
+  await expect(table).not.toHaveAttribute("aria-busy", "true");
+  const boxes = table.locator("tbody").getByRole("checkbox");
+  // Wait for each tick to register (the selection reaches Habibi after the page updates) before asking.
+  for (let i = 0; i < 3; i++) {
+    await boxes.nth(i).check();
+    await expect(boxes.nth(i)).toBeChecked();
+  }
+  await expect(main.getByText("3 selected on this page")).toBeVisible();
   await ask("Add the selected people to my Q1 prospects list");
   await last().getByRole("button", { name: "Add to list" }).click();
   await expect(last()).toContainText("Added to");
