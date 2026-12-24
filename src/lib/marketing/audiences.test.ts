@@ -90,7 +90,7 @@ describe("emirate pages (C-105 phase 4)", () => {
 // Industry page redesign (C-115): searches and filters must exist in the app, so nothing on the page promises
 // a filter we don't have.
 describe("industry pages: real searches and filters (C-115)", () => {
-  it("every industry has a layout, a search per segment and filters per scenario", () => {
+  it("every industry has a search per segment and filters per scenario", () => {
     expect(Object.keys(INDUSTRY_EXTRA).sort()).toEqual([...industryKeys].sort());
     for (const c of INDUSTRY_CONTENT) {
       const x = INDUSTRY_EXTRA[c.key];
@@ -98,9 +98,6 @@ describe("industry pages: real searches and filters (C-115)", () => {
       expect(x.scenarios, c.key).toHaveLength(c.uses.length);
       expect(x.scenarios[0].filters.length, c.key).toBeGreaterThanOrEqual(3);
     }
-    // Neighbouring pages in the menu don't share a hero layout.
-    const looks = INDUSTRY_CONTENT.map((c) => INDUSTRY_EXTRA[c.key].look);
-    for (let i = 1; i < looks.length; i++) expect(looks[i], INDUSTRY_CONTENT[i].key).not.toBe(looks[i - 1]);
   });
 
   it("uses only filter names the app shows, for the search it names", () => {

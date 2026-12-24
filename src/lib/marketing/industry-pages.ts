@@ -1,7 +1,6 @@
 /**
  * Industry page redesign (C-115): what each industry page adds on top of its content (industries.ts).
  *
- * - look: one of three hero compositions, so neighbouring industries don't read as the same page.
  * - opens: which search the hero screenshot opens on (the record type that suits the sector best).
  * - find: for each market segment (same order as industries.ts), the search that reaches it: which
  *   search and which keywords. The category list is only filled in for one sector so far, so segments
@@ -16,9 +15,8 @@ import { professionalFor } from "./professionals";
 import type { CompanyShotRow, LocalShotRow, PersonShotRow, ShotFacet, ShotKind } from "./app-shots";
 import { SHOTS } from "./app-shots";
 
-export type Look = "split" | "stacked" | "offset";
 export type Scenario = { kind: ShotKind; filters: string[] };
-export type IndustryExtra = { look: Look; opens: ShotKind; find: [ShotKind, string][]; scenarios: Scenario[] };
+export type IndustryExtra = { opens: ShotKind; find: [ShotKind, string][]; scenarios: Scenario[] };
 
 /** Filter names as the app shows them, per search (b2b-search.tsx, local-search.tsx). */
 export const FILTER_NAMES: Record<ShotKind, readonly string[]> = {
@@ -33,7 +31,7 @@ export const SEARCH_NAME: Record<ShotKind, string> = { companies: "Companies", p
 
 export const INDUSTRY_EXTRA: Record<string, IndustryExtra> = {
   "real-estate": {
-    look: "split", opens: "companies",
+    opens: "companies",
     find: [["companies", "developer"], ["companies", "brokerage"], ["companies", "property management"], ["companies", "valuation"]],
     scenarios: [
       { kind: "people", filters: ["Industry: Real estate", "Location: Dubai", "Employer size: 51-200 employees", "Job titles: Sales Director"] },
@@ -42,7 +40,7 @@ export const INDUSTRY_EXTRA: Record<string, IndustryExtra> = {
     ],
   },
   construction: {
-    look: "stacked", opens: "companies",
+    opens: "companies",
     find: [["companies", "contracting"], ["companies", "MEP"], ["companies", "fit-out"], ["companies", "building materials"]],
     scenarios: [
       { kind: "people", filters: ["Industry: Construction", "Location: Abu Dhabi", "Job titles: Procurement Manager", "Employer size: 201-500 employees"] },
@@ -51,7 +49,7 @@ export const INDUSTRY_EXTRA: Record<string, IndustryExtra> = {
     ],
   },
   healthcare: {
-    look: "offset", opens: "local",
+    opens: "local",
     find: [["companies", "hospital"], ["local", "clinic"], ["local", "pharmacy"], ["local", "diagnostic"]],
     scenarios: [
       { kind: "people", filters: ["Industry: Healthcare", "Location: Sharjah", "Job titles: Procurement Manager", "Employer size: 51-200 employees"] },
@@ -60,7 +58,7 @@ export const INDUSTRY_EXTRA: Record<string, IndustryExtra> = {
     ],
   },
   hospitality: {
-    look: "split", opens: "local",
+    opens: "local",
     find: [["companies", "hotel"], ["local", "restaurant"], ["local", "catering"], ["local", "beach club"]],
     scenarios: [
       { kind: "local", filters: ["Keywords: restaurant", "Emirate: Dubai", "Area: Jumeirah", "Has: Phone"] },
@@ -69,7 +67,7 @@ export const INDUSTRY_EXTRA: Record<string, IndustryExtra> = {
     ],
   },
   technology: {
-    look: "stacked", opens: "people",
+    opens: "people",
     find: [["companies", "software"], ["companies", "IT services"], ["companies", "startup"], ["companies", "cybersecurity"]],
     scenarios: [
       { kind: "people", filters: ["Technologies: Salesforce", "Job function: Sales", "Seniority: Head", "Location: Dubai"] },
@@ -78,7 +76,7 @@ export const INDUSTRY_EXTRA: Record<string, IndustryExtra> = {
     ],
   },
   logistics: {
-    look: "offset", opens: "companies",
+    opens: "companies",
     find: [["companies", "freight"], ["companies", "warehousing"], ["companies", "courier"], ["companies", "transport"]],
     scenarios: [
       { kind: "people", filters: ["Industry: Logistics", "Location: Dubai", "Job titles: Operations Manager", "Employer size: 51-200 employees"] },
@@ -87,7 +85,7 @@ export const INDUSTRY_EXTRA: Record<string, IndustryExtra> = {
     ],
   },
   retail: {
-    look: "split", opens: "local",
+    opens: "local",
     find: [["companies", "retail"], ["local", "shop"], ["companies", "e-commerce"], ["local", "electronics"]],
     scenarios: [
       { kind: "local", filters: ["Keywords: boutique", "Emirate: Sharjah", "Area: Al Nahda", "Has: Phone"] },
@@ -96,7 +94,7 @@ export const INDUSTRY_EXTRA: Record<string, IndustryExtra> = {
     ],
   },
   manufacturing: {
-    look: "stacked", opens: "companies",
+    opens: "companies",
     find: [["companies", "food"], ["companies", "steel"], ["companies", "packaging"], ["companies", "building products"]],
     scenarios: [
       { kind: "people", filters: ["Industry: Manufacturing", "Location: Sharjah", "Job titles: Operations Manager", "Employer size: 51-200 employees"] },
@@ -105,7 +103,7 @@ export const INDUSTRY_EXTRA: Record<string, IndustryExtra> = {
     ],
   },
   finance: {
-    look: "offset", opens: "people",
+    opens: "people",
     find: [["companies", "bank"], ["companies", "insurance"], ["companies", "fintech"], ["companies", "exchange"]],
     scenarios: [
       { kind: "people", filters: ["Industry: Financial services", "Location: Abu Dhabi", "Job function: Operations", "Seniority: Head"] },
@@ -114,7 +112,7 @@ export const INDUSTRY_EXTRA: Record<string, IndustryExtra> = {
     ],
   },
   education: {
-    look: "split", opens: "local",
+    opens: "local",
     find: [["companies", "school"], ["local", "nursery"], ["companies", "university"], ["local", "training"]],
     scenarios: [
       { kind: "people", filters: ["Industry: Education", "Location: Sharjah", "Job titles: IT Director", "Employer size: 201-500 employees"] },
@@ -123,7 +121,7 @@ export const INDUSTRY_EXTRA: Record<string, IndustryExtra> = {
     ],
   },
   automotive: {
-    look: "stacked", opens: "local",
+    opens: "local",
     find: [["companies", "motors"], ["local", "garage"], ["local", "car rental"], ["local", "tyres"]],
     scenarios: [
       { kind: "people", filters: ["Industry: Automotive", "Location: Dubai", "Job function: Operations", "Employer size: 201-500 employees"] },
@@ -132,7 +130,7 @@ export const INDUSTRY_EXTRA: Record<string, IndustryExtra> = {
     ],
   },
   consulting: {
-    look: "offset", opens: "people",
+    opens: "people",
     find: [["companies", "management consulting"], ["companies", "digital"], ["companies", "recruitment"], ["companies", "audit"]],
     scenarios: [
       { kind: "people", filters: ["Industry: Consulting", "Location: Dubai", "Seniority: Founder", "Employer size: 11-50 employees"] },

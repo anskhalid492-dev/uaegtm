@@ -6,7 +6,7 @@ import { ArrowRight, ArrowUpRight, Building2, Lock, Store, UsersRound } from "lu
 import { cx } from "@/components/ui";
 import { Handles } from "@/components/search/handles";
 import type { IndustryContent } from "@/lib/marketing/industries";
-import { findHref, industryExtra, industryShots, SEARCH_NAME, type Look } from "@/lib/marketing/industry-pages";
+import { findHref, industryExtra, industryShots, SEARCH_NAME } from "@/lib/marketing/industry-pages";
 import { copyFor } from "@/lib/marketing/inventory";
 import { professionalFor } from "@/lib/marketing/professionals";
 import { pageFor } from "@/lib/marketing/site-map";
@@ -37,7 +37,7 @@ export function IndustryPage({ content: c, app, contactEmail }: { content: Indus
       <JsonLd data={breadcrumbLd([{ name: "Home", url: `${SITE}/` }, { name: "Industries", url: `${SITE}/industries` }, { name: c.name, url: `${SITE}${copy.path}` }])} />
       <JsonLd data={faqLd(c.faqs)} />
 
-      <Hero c={c} look={x.look} signUp={signUp}>
+      <Hero c={c} signUp={signUp}>
         <AppShot initial={x.opens} shots={industryShots(c)} />
       </Hero>
 
@@ -212,39 +212,23 @@ export function IndustryPage({ content: c, app, contactEmail }: { content: Indus
   );
 }
 
-/** Three compositions (C-115), so neighbouring industry pages don't read as one template. */
-function Hero({ c, look, signUp, children }: { c: IndustryContent; look: Look; signUp: string; children: React.ReactNode }) {
+/** One centred hero on every industry page (C-117): headline and buttons above the full-width app screenshot. */
+function Hero({ c, signUp, children }: { c: IndustryContent; signUp: string; children: React.ReactNode }) {
   const copy = copyFor(c.key);
-  const crumbs = <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Industries", href: "/industries" }, { label: c.name }]} />;
-  const text = (centered: boolean) => (
-    <div className={cx("min-w-0", centered && "mx-auto max-w-[52rem] text-center")}>
-      <Eyebrow className="mt-8">{c.name}</Eyebrow>
-      <h1 className={cx("display mt-5 text-[40px] leading-[1.04] sm:text-[54px]", centered ? "mx-auto max-w-[18ch] lg:text-[68px]" : "max-w-[15ch] lg:text-[60px]")}><Painted text={copy.h1} mark={c.mark} /></h1>
-      <p className={cx("mt-6 text-[18px] leading-8 text-cream-muted", centered ? "mx-auto max-w-[40rem]" : "max-w-[32rem]")}><strong className="font-semibold text-black">{copy.tagline}</strong> {copy.body}</p>
-      <div className={cx("mt-8 flex flex-wrap gap-3", centered && "justify-center")}>
-        <a href={signUp} className="pill pill-olive pill-lg">{copy.cta}<ArrowRight size={17} aria-hidden /></a>
-        <a href="#search" className="pill pill-light pill-lg">See a sample search</a>
-      </div>
-    </div>
-  );
-  if (look === "stacked")
-    return (
-      <section className="pb-20 pt-10 md:pb-28 md:pt-14">
-        <div className={WRAP}>
-          {crumbs}
-          {text(true)}
-          <div className="mt-14">{children}</div>
-        </div>
-      </section>
-    );
   return (
-    <section className="overflow-hidden pb-20 pt-10 md:pb-28 md:pt-14">
+    <section className="pb-20 pt-10 md:pb-28 md:pt-14">
       <div className={WRAP}>
-        {crumbs}
-        <div className={cx("grid gap-12 lg:items-center lg:gap-14", look === "split" ? "lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]" : "lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]")}>
-          <div className={cx(look === "offset" && "lg:order-2")}>{text(false)}</div>
-          <div className={cx("min-w-0", look === "offset" && "lg:order-1")}>{children}</div>
+        <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Industries", href: "/industries" }, { label: c.name }]} />
+        <div className="mx-auto max-w-[52rem] text-center">
+          <Eyebrow className="mt-8">{c.name}</Eyebrow>
+          <h1 className="display mx-auto mt-5 max-w-[18ch] text-[40px] leading-[1.04] sm:text-[54px] lg:text-[68px]"><Painted text={copy.h1} mark={c.mark} /></h1>
+          <p className="mx-auto mt-6 max-w-[40rem] text-[18px] leading-8 text-cream-muted"><strong className="font-semibold text-black">{copy.tagline}</strong> {copy.body}</p>
+          <div className="mt-8 flex flex-wrap justify-center gap-3">
+            <a href={signUp} className="pill pill-olive pill-lg">{copy.cta}<ArrowRight size={17} aria-hidden /></a>
+            <a href="#search" className="pill pill-light pill-lg">See a sample search</a>
+          </div>
         </div>
+        <div className="mt-14">{children}</div>
       </div>
     </section>
   );
