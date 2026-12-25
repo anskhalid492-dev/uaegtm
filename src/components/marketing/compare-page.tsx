@@ -84,7 +84,7 @@ export function ComparePage({ c, d, app, contactEmail }: { c: Competitor; d: Pri
           <div className="flex justify-center"><Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Compare" }, { label: `UAEGTM vs ${c.name}` }]} /></div>
           <div className="mx-auto mt-8 inline-flex max-w-full items-center gap-3 rounded-full border border-black/10 bg-white py-2.5 pl-5 pr-3 shadow-[0_12px_30px_-22px_rgb(48_52_45/0.6)] sm:gap-5 sm:pl-7 sm:pr-4">
             <OurMark />
-            <span aria-hidden className="flex size-8 items-center justify-center rounded-full bg-sage text-[15px] font-semibold text-olive">×</span>
+            <span aria-hidden className="h-7 w-px bg-black/15" />
             <TheirMark c={c} size={30} />
           </div>
           <h1 className="display mx-auto mt-8 max-w-[20ch] text-balance break-words text-[34px] leading-[1.05] sm:text-[48px] lg:text-[58px]"><Painted text={copy.h1} mark={c.mark} /></h1>
