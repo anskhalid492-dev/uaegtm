@@ -5,7 +5,7 @@
 
 import { auditStatement } from "@/lib/audit/log";
 import { nowIso, type Db } from "@/lib/db/types";
-import { PRODUCTION_ACTIVATION_APPROVED } from "@/lib/access/settings";
+import { SHEETS_PRODUCTION_APPROVED } from "@/lib/access/settings";
 
 export type GoogleSheetsSettings = {
   /** Master switch. Off: no connecting, no Sheets exports, deliveries pause (and resume when on). */
@@ -35,7 +35,7 @@ export type SheetsGate = { ok: true } | { ok: false; code: "production_locked" |
 
 /** One check for every entry point: connect, export, picker and delivery. */
 export async function sheetsGate(core: Db, env: SheetsEnv): Promise<SheetsGate> {
-  if (env.APP_ENV !== "staging" && env.APP_ENV !== "development" && !PRODUCTION_ACTIVATION_APPROVED)
+  if (env.APP_ENV !== "staging" && env.APP_ENV !== "development" && !(env.APP_ENV === "production" && SHEETS_PRODUCTION_APPROVED))
     return { ok: false, code: "production_locked", message: "Google Sheets exports aren't available yet." };
   if (!credentialsConfigured(env)) return { ok: false, code: "not_configured", message: "Google Sheets isn't set up yet." };
   if (!(await getGoogleSheetsSettings(core)).enabled) return { ok: false, code: "disabled", message: "Google Sheets exports are switched off." };

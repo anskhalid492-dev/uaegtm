@@ -2,7 +2,7 @@
 // every change is audit-logged with a reason. Enforced on the server: the consent page refuses new
 // connections and every tool call is refused while MCP is off or a tool isn't allowed.
 
-import { PRODUCTION_ACTIVATION_APPROVED } from "@/lib/access/settings";
+import { MCP_PRODUCTION_APPROVED } from "@/lib/access/settings";
 import { auditStatement } from "@/lib/audit/log";
 import { nowIso, type Db } from "@/lib/db/types";
 
@@ -42,8 +42,8 @@ export type McpSettings = {
   registrationsPerHour: number;
 };
 
-/** MCP runs on staging and development only until PRODUCTION_ACTIVATION_APPROVED (a reviewed code change, C-90). */
-export const mcpEnvironmentAllowed = (appEnv: string | undefined) => appEnv === "staging" || appEnv === "development" || PRODUCTION_ACTIVATION_APPROVED;
+/** Where MCP may run: staging and development, and production since MCP_PRODUCTION_APPROVED (C-134; was staging only, C-90). */
+export const mcpEnvironmentAllowed = (appEnv: string | undefined) => appEnv === "staging" || appEnv === "development" || (appEnv === "production" && MCP_PRODUCTION_APPROVED);
 
 export const DEFAULT_MCP_SETTINGS: McpSettings = { enabled: false, returnRevealedValues: false, allowedTools: [...MCP_TOOLS], callsPerMinute: 60, registrationsPerHour: 10 };
 

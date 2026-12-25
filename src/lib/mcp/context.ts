@@ -47,7 +47,7 @@ export async function gateEnv(): Promise<GateEnv> {
 /** Throws ToolRefusal with a customer-safe message; returns the verified call context otherwise. */
 export async function gate(env: GateEnv, p: Principal, tool: McpTool, scope: McpScope): Promise<McpCall> {
   const core = env.DB;
-  // Staging only (C-90) until a reviewed code change approves production, whatever the admin switch says.
+  // Environments where MCP may run (mcpEnvironmentAllowed, C-134), whatever the admin switch says.
   if (!mcpEnvironmentAllowed(env.APP_ENV)) throw new ToolRefusal("mcp_disabled", "UAEGTM's MCP access isn't available yet. Use UAEGTM directly for now.");
   const settings = await getMcpSettings(core);
   if (!settings.enabled) throw new ToolRefusal("mcp_disabled", "UAEGTM's MCP access is switched off. Use UAEGTM directly for now.");

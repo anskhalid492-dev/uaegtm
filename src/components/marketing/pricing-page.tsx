@@ -35,7 +35,7 @@ const BLURB: Record<string, string> = {
 };
 /**
  * What every package includes. Packages differ only in credits and price; every feature is in each one.
- * Integrations that are not live yet carry "Coming soon" (Google Sheets C-91 and the MCP server C-90 are
+ * Integrations that are not live yet carry "At launch" (Google Sheets C-91 and the MCP server C-90 are
  * staging-only and switched off), never a working claim.
  */
 const INCLUDED: { group: string; items: { label: string; soon?: boolean }[] }[] = [
@@ -239,7 +239,7 @@ function PackCards({ d, buy }: { d: PricingData; buy: string }) {
                       {g.items.map((x) => (
                         <li key={x.label} className="flex items-start gap-2.5">
                           <Check size={15} strokeWidth={3} aria-hidden className="mt-0.5 shrink-0 text-olive" />
-                          <span className="flex flex-wrap items-center gap-x-2">{x.label}{x.soon && <span className="rounded-full bg-sage px-2 py-0.5 text-[11px] font-semibold text-olive-dark">Coming soon</span>}</span>
+                          <span className="flex flex-wrap items-center gap-x-2">{x.label}{x.soon && <span className="rounded-full bg-sage px-2 py-0.5 text-[11px] font-semibold text-olive-dark">At launch</span>}</span>
                         </li>
                       ))}
                     </ul>
@@ -270,7 +270,7 @@ function Compare({ d }: { d: PricingData }) {
         ]
       : []),
     { label: "Add extra credits at checkout", cells: d.packs.map((p) => <span key={p.id}>{d.addons.length ? "Yes" : "Not right now"}</span>) },
-    ...INCLUDED.flatMap((g) => g.items.map((x, i) => ({ group: i === 0 ? g.group : undefined, label: x.label, cells: d.packs.map((p) => <span key={p.id} className="inline-flex items-center gap-1.5">{x.soon ? <span className="rounded-full bg-sage px-2 py-0.5 text-[11.5px] font-semibold text-olive-dark">Coming soon</span> : <><Check size={16} strokeWidth={3} aria-hidden className="text-olive" /><span className="sr-only">Included</span></>}</span>) }))),
+    ...INCLUDED.flatMap((g) => g.items.map((x, i) => ({ group: i === 0 ? g.group : undefined, label: x.label, cells: d.packs.map((p) => <span key={p.id} className="inline-flex items-center gap-1.5">{x.soon ? <span className="rounded-full bg-sage px-2 py-0.5 text-[11.5px] font-semibold text-olive-dark">At launch</span> : <><Check size={16} strokeWidth={3} aria-hidden className="text-olive" /><span className="sr-only">Included</span></>}</span>) }))),
   ];
   return (
     <section id="compare" aria-labelledby="compare-title" className="scroll-mt-24 bg-white pb-20 pt-6 md:pb-24">

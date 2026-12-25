@@ -12,6 +12,13 @@ import { nowIso, type Db } from "@/lib/db/types";
 
 /** Founder approval for production activation (C-56 §6). Changing it needs a decision-register entry. */
 export const PRODUCTION_ACTIVATION_APPROVED = false;
+/**
+ * Founder approval (C-134, 2026-12-25): the MCP server and Google Sheets connections may run in production.
+ * Separate from PRODUCTION_ACTIVATION_APPROVED on purpose: reveals and exports stay locked in production, so
+ * MCP's paid tools and Sheets deliveries are still refused there. Each admin switch stays off until turned on.
+ */
+export const MCP_PRODUCTION_APPROVED = true;
+export const SHEETS_PRODUCTION_APPROVED = true;
 
 export type AccessSettings = {
   revealsEnabled: boolean;

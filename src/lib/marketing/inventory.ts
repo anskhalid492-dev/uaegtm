@@ -50,15 +50,15 @@ export const INVENTORY: readonly PageCopy[] = [
   },
 
   // Integrations and MCP (founder brief 2026-12-25). Status words follow the audit: CSV built in, Slack live,
-  // Google Sheets and the MCP connections for Claude and ChatGPT in development (staging only).
+  // Google Sheets and the MCP connections for Claude and ChatGPT: approved for production, open at launch (C-134).
   {
     key: "integrations", group: "Core", path: "/integrations", status: "live", keyword: "UAEGTM integrations",
     h1: "Your UAE business intelligence, connected to your workflow.",
     tagline: "Bring UAEGTM business intelligence into the tools your team already uses.",
-    body: "Send exports where your team works, get workspace alerts in Slack and follow the AI connections in development. Every connection shows its real status.",
+    body: "Send exports to Google Sheets, get workspace alerts in Slack and search from Claude or ChatGPT. Every connection shows its real status.",
     cta: "Explore integrations",
     seoTitle: "Integrations: Sheets, Slack, Claude, ChatGPT | UAEGTM",
-    meta: "How UAEGTM connects to your tools: CSV exports, Slack alerts, Google Sheets exports and AI assistants, each marked available or in development.",
+    meta: "How UAEGTM connects to your tools: CSV exports, Slack alerts, Google Sheets exports and Claude or ChatGPT, each marked available or coming at launch.",
   },
   {
     key: "mcp", group: "Core", path: "/integrations/mcp", status: "live", keyword: "UAEGTM MCP server",
@@ -67,7 +67,7 @@ export const INVENTORY: readonly PageCopy[] = [
     body: "MCP lets an assistant such as Claude or ChatGPT use UAEGTM's searches with your permission, inside one workspace, with every paid step confirmed by you.",
     cta: "Ask about early access",
     seoTitle: "MCP for Claude and ChatGPT: UAE B2B Data | UAEGTM",
-    meta: "Connect Claude or ChatGPT to UAEGTM through MCP: workspace permissions, OAuth sign-in and confirmed credit costs. In development, tested on staging.",
+    meta: "Connect Claude or ChatGPT to UAEGTM through MCP: workspace permissions, OAuth sign-in and confirmed credit costs. Tested end to end, opening at launch.",
   },
 
   // Index pages behind the menu's "View all" links (C-114).

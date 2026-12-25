@@ -64,13 +64,13 @@ describe("MCP gate", () => {
     expect(await refusal(gate({ APP_ENV: "staging", DB: db }, p, "search_companies", "uaegtm.read"))).toBe("mcp_disabled");
   });
 
-  it("is locked to staging and development in code, whatever the admin switch says", async () => {
+  it("runs only in known environments (production approved, C-134); an unknown one fails closed", async () => {
     const { p } = await setup();
-    // setup() switched MCP on; production (or a missing APP_ENV) still refuses before anything else.
-    expect(await refusal(gate({ APP_ENV: "production", DB: db }, p, "search_people", "uaegtm.read"))).toBe("mcp_disabled");
     expect(await refusal(gate({ DB: db }, p, "search_people", "uaegtm.read"))).toBe("mcp_disabled");
+    expect(await refusal(gate({ APP_ENV: "preview", DB: db }, p, "search_people", "uaegtm.read"))).toBe("mcp_disabled");
     expect((await gate({ APP_ENV: "development", DB: db }, p, "search_people", "uaegtm.read")).workspaceId).toBe(p.workspaceId);
-    expect(mcpEnvironmentAllowed("production")).toBe(false);
+    expect(mcpEnvironmentAllowed("production")).toBe(true);
+    expect(mcpEnvironmentAllowed(undefined)).toBe(false);
   });
 
   it("follows launch controls, membership and workspace status", async () => {

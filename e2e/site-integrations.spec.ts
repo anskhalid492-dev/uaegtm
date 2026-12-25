@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { copyFor } from "../src/lib/marketing/inventory";
-import { INTEGRATIONS } from "../src/lib/marketing/integrations";
+import { INTEGRATIONS, STATUS_LABEL } from "../src/lib/marketing/integrations";
 import { WCAG } from "./helpers";
 
 // Integrations and MCP pages (founder brief, 2026-12-25): metadata, one H1, FAQ structured data, every
@@ -36,7 +36,7 @@ test("integration directory shows each integration with its audited status", asy
   const dir = page.locator("#directory");
   for (const i of INTEGRATIONS) {
     const row = dir.locator("li").filter({ has: page.getByText(i.name, { exact: true }) }).first();
-    await expect(row).toContainText({ available: "Available", built_in: "Built in", in_development: "In development", planned: "Planned" }[i.status]);
+    await expect(row).toContainText(STATUS_LABEL[i.status]);
   }
-  await expect(page.locator("#google-sheets")).toContainText("In development");
+  await expect(page.locator("#google-sheets")).toContainText("At launch");
 });
