@@ -3,6 +3,7 @@
 // workspace) → per-instance answer cache → one provider call with a timeout → strict validation.
 // Nothing here searches, reveals, exports, spends credits or changes settings: the answer is a filter
 // state that the browser then runs through the existing search API, with all of that API's checks.
+import { recordAiFailure } from "@/lib/ai/diagnostics";
 import { callJson, type AiFailure, type Fetcher } from "@/lib/ai/providers";
 import { decryptKey, getAiSettings, type AiSettings } from "@/lib/ai/settings";
 import type { Db } from "@/lib/db/types";
@@ -185,7 +186,11 @@ export async function interpret(req: HabibiRequest, d: HabibiDeps): Promise<Habi
   if (limited) return limited;
 
   const r = await callJson(provider, { apiKey, model: cfg.model, system, user, schema: responseSchema(), fetcher: d.fetcher, timeoutMs: d.timeoutMs });
-  if (!r.ok) return { ok: false, status: r.code === "malformed" || r.code === "refused" ? 422 : 503, error: r.code, message: MESSAGES[r.code] };
+  if (!r.ok) {
+    console.error("habibi provider failure", { provider, model: cfg.model, code: r.code, detail: r.detail });
+    await recordAiFailure(d.kv, { feature: "habibi", provider, model: cfg.model, code: r.code, detail: r.detail ?? null });
+    return { ok: false, status: r.code === "malformed" || r.code === "refused" ? 422 : 503, error: r.code, message: MESSAGES[r.code] };
+  }
   const result = validate(r.json, vocab);
   if (!result) return { ok: false, status: 422, error: "malformed", message: MESSAGES.malformed };
   if (cache.size > 500) cache.clear();

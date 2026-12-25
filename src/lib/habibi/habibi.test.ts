@@ -49,22 +49,26 @@ describe("providers (mocked HTTP, no paid calls)", () => {
   });
   it("maps failures to plain codes", async () => {
     const status = (s: number, body = "{}"): Fetcher => async () => new Response(body, { status: s });
-    expect(await callJson("openai", { apiKey: "k", model: "m", system: "", user: "", schema, fetcher: status(401) })).toEqual({ ok: false, code: "invalid_key" });
-    expect(await callJson("gemini", { apiKey: "k", model: "m", system: "", user: "", schema, fetcher: status(400, '{"error":{"message":"API key not valid."}}') })).toEqual({ ok: false, code: "invalid_key" });
-    expect(await callJson("openai", { apiKey: "k", model: "m", system: "", user: "", schema, fetcher: status(429) })).toEqual({ ok: false, code: "rate_limited" });
-    expect(await callJson("openai", { apiKey: "k", model: "m", system: "", user: "", schema, fetcher: status(500) })).toEqual({ ok: false, code: "unavailable" });
+    expect(await callJson("openai", { apiKey: "k", model: "m", system: "", user: "", schema, fetcher: status(401) })).toMatchObject({ ok: false, code: "invalid_key" });
+    expect(await callJson("gemini", { apiKey: "k", model: "m", system: "", user: "", schema, fetcher: status(400, '{"error":{"message":"API key not valid."}}') })).toMatchObject({ ok: false, code: "invalid_key" });
+    expect(await callJson("openai", { apiKey: "k", model: "m", system: "", user: "", schema, fetcher: status(429) })).toMatchObject({ ok: false, code: "rate_limited" });
+    expect(await callJson("openai", { apiKey: "k", model: "m", system: "", user: "", schema, fetcher: status(500, '{"error":{"status":"UNAVAILABLE","message":"The model is overloaded. key AIzaSyFAKE0123456789"}}'), retryDelayMs: 1 })).toEqual({ ok: false, code: "unavailable", detail: "HTTP 500: UNAVAILABLE: The model is overloaded. key [key]" });
+    // A busy provider gets one retry; a success the second time is a success.
+    let n = 0;
+    const flaky: Fetcher = async () => (n++ === 0 ? new Response("{}", { status: 503 }) : Response.json({ choices: [{ message: { content: '{"a":1}' } }] }));
+    expect(await callJson("openai", { apiKey: "k", model: "m", system: "", user: "", schema, fetcher: flaky, retryDelayMs: 1 })).toEqual({ ok: true, json: { a: 1 } });
     const garbage: Fetcher = async () => Response.json({ choices: [{ message: { content: "not json" } }] });
-    expect(await callJson("openai", { apiKey: "k", model: "m", system: "", user: "", schema, fetcher: garbage })).toEqual({ ok: false, code: "malformed" });
+    expect(await callJson("openai", { apiKey: "k", model: "m", system: "", user: "", schema, fetcher: garbage })).toMatchObject({ ok: false, code: "malformed" });
     const refusal: Fetcher = async () => Response.json({ choices: [{ message: { content: null, refusal: "no" } }] });
-    expect(await callJson("openai", { apiKey: "k", model: "m", system: "", user: "", schema, fetcher: refusal })).toEqual({ ok: false, code: "refused" });
+    expect(await callJson("openai", { apiKey: "k", model: "m", system: "", user: "", schema, fetcher: refusal })).toMatchObject({ ok: false, code: "refused" });
     const network: Fetcher = async () => {
       throw new TypeError("fetch failed");
     };
-    expect(await callJson("gemini", { apiKey: "k", model: "m", system: "", user: "", schema, fetcher: network })).toEqual({ ok: false, code: "unavailable" });
+    expect(await callJson("gemini", { apiKey: "k", model: "m", system: "", user: "", schema, fetcher: network })).toMatchObject({ ok: false, code: "unavailable" });
   });
   it("times out", async () => {
     const hang: Fetcher = (_u, init) => new Promise((_r, reject) => init.signal?.addEventListener("abort", () => reject(Object.assign(new Error("aborted"), { name: "AbortError" }))));
-    expect(await callJson("openai", { apiKey: "k", model: "m", system: "", user: "", schema, fetcher: hang, timeoutMs: 20 })).toEqual({ ok: false, code: "timeout" });
+    expect(await callJson("openai", { apiKey: "k", model: "m", system: "", user: "", schema, fetcher: hang, timeoutMs: 20 })).toMatchObject({ ok: false, code: "timeout" });
   });
   it("tests a connection by listing models (no tokens spent)", async () => {
     expect(await testConnection("openai", { apiKey: OPENAI_KEY, model: "mock-gpt", fetcher: mockAiFetch })).toMatchObject({ ok: true });

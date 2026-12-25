@@ -8,6 +8,7 @@
 // - Supported filters: what UAEGTM can actually search, checked here against the live vocabulary. A
 //   suggested category the app doesn't have becomes a Keywords search, labelled as one (founder, 2026-12-24).
 // - Matching results: only what the real search returns, after the customer reviews and runs it.
+import { recordAiFailure } from "@/lib/ai/diagnostics";
 import { callJson, type Fetcher } from "@/lib/ai/providers";
 import { FUNCTIONS, SENIORITY } from "@/lib/b2b/labels";
 import type { Db } from "@/lib/db/types";
@@ -146,6 +147,10 @@ export async function runResearch(req: ResearchRequest, d: ResearchDeps): Promis
   if (limited) return limited;
   const vocab = await d.vocabulary();
   const r = await callJson(ready.provider, { apiKey: ready.apiKey, model: ready.model, system: researchSystemPrompt(vocab), user: researchUserPrompt(req.turns, req.message), schema: researchSchema(), fetcher: d.fetcher, timeoutMs: d.timeoutMs ?? 25_000 });
+  if (!r.ok) {
+    console.error("habibi research provider failure", { provider: ready.provider, model: ready.model, code: r.code, detail: r.detail });
+    await recordAiFailure(d.kv, { feature: "research", provider: ready.provider, model: ready.model, code: r.code, detail: r.detail ?? null });
+  }
   if (!r.ok) return { ok: false, status: r.code === "malformed" || r.code === "refused" ? 422 : 503, error: r.code, message: r.code === "malformed" ? "Habibi couldn't put that research together. Try describing what you sell in one sentence." : failureMessage(r.code) };
   const answer = validateResearch(r.json, vocab);
   if (!answer) return { ok: false, status: 422, error: "malformed", message: "Habibi couldn't put that research together. Try describing what you sell in one sentence." };

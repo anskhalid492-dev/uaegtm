@@ -91,7 +91,6 @@ export function ResearchWorkspace({ workspaceId, enabled, emirates, saved, initi
     toast({ title: "Targeting profile saved" });
     router.refresh();
   }
-  const step = review ? 2 : report ? 1 : 0;
 
   return (
     <div className="space-y-6 text-[#30342D]">
@@ -102,7 +101,7 @@ export function ResearchWorkspace({ workspaceId, enabled, emirates, saved, initi
         <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.07] [background-image:radial-gradient(#F5EFE3_1px,transparent_1px)] [background-size:24px_24px]" />
         <div className="relative mx-auto max-w-[52rem]">
           <p className="inline-flex items-center gap-2 rounded-full bg-[#F5EFE3]/10 px-3.5 py-1.5 text-[13px] font-semibold text-[#DCE5D5] ring-1 ring-inset ring-[#F5EFE3]/15"><Sparkles size={14} aria-hidden />Habibi research</p>
-          {!report && <h1 id="research-title" className="mx-auto mt-5 max-w-[20ch] text-balance text-[34px] font-bold leading-[1.05] tracking-[-0.03em] text-[#F5EFE3] sm:text-[52px]">Find who to sell to in the UAE</h1>}
+          {!report && <h1 id="research-title" className="mx-auto mt-5 text-[30px] font-bold leading-[1.1] tracking-[-0.03em] text-[#F5EFE3] sm:whitespace-nowrap sm:text-[40px] xl:text-[50px]">Find who to sell to in the UAE</h1>}
           {report && <h1 id="research-title" className="sr-only">Find who to sell to in the UAE</h1>}
           {!report && <p className="mx-auto mt-4 max-w-[34rem] text-[16.5px] leading-7 text-[#F5EFE3]/80">Describe what you sell. Habibi suggests the UAE businesses to target and turns them into real searches.</p>}
           <form className={cx("relative mx-auto max-w-[46rem] text-left", report ? "mt-5" : "mt-9")} onSubmit={(e) => { e.preventDefault(); if (prompt.trim()) ask(prompt.trim(), []); }}>
@@ -123,16 +122,6 @@ export function ResearchWorkspace({ workspaceId, enabled, emirates, saved, initi
             </ul>
           )}
           {!enabled && <p className="mx-auto mt-5 max-w-[40rem] text-[13.5px] text-[#F5EFE3]/85">Habibi isn&apos;t switched on for this workspace yet. Saved research still opens; new research needs Habibi.</p>}
-          <ol aria-label="Progress" className="mt-7 flex flex-wrap items-center justify-center gap-2 text-[12.5px] font-semibold">
-            {["Describe", "Review", "Search"].map((t, i) => (
-              <li key={t} className="flex items-center gap-2">
-                {i > 0 && <span aria-hidden className="h-px w-6 bg-[#F5EFE3]/25" />}
-                <span className={cx("flex items-center gap-1.5 rounded-full px-3 py-1", i === step ? "bg-[#F5EFE3] text-[#244B3B]" : "text-[#F5EFE3]/75")}>
-                  {i < step ? <Check size={13} aria-hidden /> : <span aria-hidden className="tabular-nums">{i + 1}</span>}{t}{i === step && <span className="sr-only"> (current step)</span>}
-                </span>
-              </li>
-            ))}
-          </ol>
         </div>
       </section>
 
@@ -146,30 +135,13 @@ export function ResearchWorkspace({ workspaceId, enabled, emirates, saved, initi
         </form>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
+      <div className={cx("grid gap-6", report || busy ? "lg:grid-cols-[minmax(0,1fr)_19rem]" : "")}>
         <div className="min-w-0 space-y-6">
           {busy && !report && (
             <div role="status" className="rounded-[24px] border border-[#30342D]/10 bg-white p-6">
               <p className="flex items-center gap-2 text-[15px] font-semibold text-[#244B3B]"><Sparkles size={16} aria-hidden className="animate-pulse" />Habibi is researching your audience…</p>
               <div aria-hidden className="mt-5 grid gap-3 sm:grid-cols-2">{[0, 1, 2, 3].map((i) => <div key={i} className="h-24 animate-pulse rounded-2xl bg-[#F5EFE3]" />)}</div>
             </div>
-          )}
-
-          {!report && !busy && (
-            <section aria-labelledby="preview-title">
-              <h2 id="preview-title" className="text-[17px] font-semibold">What you get back</h2>
-              <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-                {[[Store, "Business audiences", "Kinds of UAE businesses that could buy, each with a reason."], [MapPin, "Where to look", "The emirates that fit, which you can change."], [UserRound, "Who decides", "Decision-maker roles, when one plausibly buys."], [Search, "Real searches", "Opened only when you choose. Counts come from UAEGTM."]].map(([I, t, l]) => {
-                  const Ico = I as typeof Store;
-                  return (
-                    <li key={t as string} className="flex gap-3 rounded-[20px] border border-[#30342D]/10 bg-white p-4">
-                      <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#DCE5D5] text-[#244B3B]"><Ico size={18} /></span>
-                      <span><span className="block text-[15px] font-semibold">{t as string}</span><span className="block text-[13.5px] leading-6 text-[#30342D]/80">{l as string}</span></span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
           )}
 
           {report && !review && (
@@ -322,7 +294,7 @@ export function ResearchWorkspace({ workspaceId, enabled, emirates, saved, initi
             </section>
           )}
 
-          <aside aria-label="Saved research" className="rounded-[22px] border border-[#30342D]/10 bg-white p-5">
+          {(report || saved.length > 0) && <aside aria-label="Saved research" className="rounded-[22px] border border-[#30342D]/10 bg-white p-5">
             <h2 className="flex items-center gap-2 text-[15px] font-semibold"><Bookmark size={15} aria-hidden className="text-[#244B3B]" />Saved research</h2>
             <p className="mt-0.5 text-[12px] text-[#30342D]/80">Private to you. Separate from your lists.</p>
             {saved.length ? (
@@ -336,7 +308,7 @@ export function ResearchWorkspace({ workspaceId, enabled, emirates, saved, initi
               </ul>
             ) : <p className="mt-3 rounded-xl bg-[#F5EFE3]/70 px-3 py-3 text-[13px] text-[#30342D]/80">Nothing saved yet. Save a report to come back to it.</p>}
             {researchId && <Link href="/app/research" className="mt-3 inline-flex items-center gap-1 text-[13px] font-semibold text-[#244B3B] hover:underline"><Sparkles size={13} aria-hidden />New research</Link>}
-          </aside>
+          </aside>}
         </div>
       </div>
     </div>

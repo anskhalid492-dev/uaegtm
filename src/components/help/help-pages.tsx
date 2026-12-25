@@ -93,9 +93,6 @@ export function AuthorAvatar({ name, size = 40 }: { name: string; size?: number 
     </span>
   );
 }
-function AuthorLine({ name, size = 24, className }: { name: string; size?: number; className?: string }) {
-  return <span className={cx("inline-flex items-center gap-2 text-[13px] font-medium text-black/80", className)}><AuthorAvatar name={name} size={size} />{authorName(name)}</span>;
-}
 
 // ------------------------------------------------------------------ home
 
@@ -116,7 +113,7 @@ export function HelpHome({ f, categories, lists }: { f: Frame; categories: Categ
                     <span className="text-[13px] font-semibold text-olive">{a.category.title}</span>
                     <span className="mt-2 text-[18px] font-semibold leading-snug text-black">{a.title}</span>
                     <span className="mt-2 line-clamp-3 text-[15px] leading-6 text-cream-muted">{a.description}</span>
-                    <span className="mt-auto flex items-center justify-between gap-3 pt-5"><AuthorLine name={a.author} /><span className="inline-flex items-center gap-1.5 text-sm font-semibold text-black">Read<ArrowRight size={15} aria-hidden className="transition-transform group-hover:translate-x-0.5" /></span></span>
+                    <span className="mt-auto inline-flex items-center gap-1.5 pt-5 text-sm font-semibold text-black">Read the guide<ArrowRight size={15} aria-hidden className="transition-transform group-hover:translate-x-0.5" /></span>
                   </a>
                 </li>
               ))}
@@ -191,7 +188,7 @@ export function HelpCategory({ f, category, articles, page, pages }: { f: Frame;
                   <span className="block text-[17px] font-semibold text-black group-hover:underline group-hover:underline-offset-4">{a.title}</span>
                   <span className="mt-1 block text-[15px] leading-6 text-cream-muted">{a.description}</span>
                 </span>
-                <span className="hidden shrink-0 flex-col items-end gap-1 sm:flex"><AuthorLine name={a.author} size={20} /><span className="text-[12.5px] text-cream-muted">{minutes(a.words)} min read</span></span>
+                <span className="hidden shrink-0 text-[13px] text-cream-muted sm:block">{minutes(a.words)} min read</span>
                 <ChevronRight size={18} aria-hidden className="shrink-0 text-olive" />
               </a>
             </li>

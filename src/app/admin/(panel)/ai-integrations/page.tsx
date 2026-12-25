@@ -1,6 +1,7 @@
 import { AccessDenied } from "@/components/admin/access-denied";
 import { Notice, PageHeader, Panel } from "@/components/ui";
 import { getAdminAccess } from "@/lib/admin/guard";
+import { lastAiFailure } from "@/lib/ai/diagnostics";
 import { aiEnv } from "@/lib/ai/env";
 import { AI_KEY_PREFIX, getAiSettings, masterKeys, viewOf } from "@/lib/ai/settings";
 import { PrivacyKeyGenerator } from "../system-health/privacy-key";
@@ -17,6 +18,7 @@ export default async function AiIntegrationsPage() {
   const k = await masterKeys(env);
   const view = viewOf(await getAiSettings(env.DB), k.ok ? { ok: true } : { ok: false, reason: k.reason });
   const worker = env.APP_ENV === "production" ? "uaegtm" : "uaegtm-staging";
+  const failure = await lastAiFailure(env.KV);
   return (
     <>
       <PageHeader
@@ -27,6 +29,17 @@ export default async function AiIntegrationsPage() {
         <Panel title="Encryption key needed" description="API keys are stored encrypted. Add the encryption key as a Worker secret before entering any provider key.">
           <Notice tone="warn">{k.reason}.</Notice>
           <PrivacyKeyGenerator nextVersion={1} worker={worker} prefix={AI_KEY_PREFIX} />
+        </Panel>
+      )}
+      {failure && (
+        <Panel title="Last provider error" description="The most recent failed Habibi or Habibi research request in the last 7 days. It holds the provider's own error text, never keys or customer messages.">
+          <dl className="grid gap-2 text-sm sm:grid-cols-[10rem_minmax(0,1fr)]">
+            <dt className="text-muted">When</dt><dd>{new Date(failure.at).toLocaleString("en-GB", { timeZone: "Asia/Dubai", dateStyle: "medium", timeStyle: "short" })} UAE</dd>
+            <dt className="text-muted">Feature</dt><dd>{failure.feature === "research" ? "Habibi research" : "Habibi"}</dd>
+            <dt className="text-muted">Provider and model</dt><dd>{failure.provider} · {failure.model}</dd>
+            <dt className="text-muted">Failure</dt><dd className="font-mono text-xs">{failure.code}</dd>
+            <dt className="text-muted">Provider said</dt><dd className="break-words font-mono text-xs">{failure.detail ?? "No details"}</dd>
+          </dl>
         </Panel>
       )}
       <AiIntegrations initial={view} />

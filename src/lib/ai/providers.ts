@@ -8,7 +8,21 @@
 import type { AiProvider } from "./settings";
 
 export type AiFailure = "invalid_key" | "bad_model" | "rate_limited" | "timeout" | "unavailable" | "malformed" | "refused";
-export type AiResult = { ok: true; json: unknown } | { ok: false; code: AiFailure };
+/** `detail`: the provider's status and short error text, for the admin's diagnostics. Never holds the key or any customer text. */
+export type AiResult = { ok: true; json: unknown } | { ok: false; code: AiFailure; detail?: string };
+
+/** The provider's own error message, shortened, with anything key-like removed. */
+export function errorDetail(status: number, body: string): string {
+  let msg = "";
+  try {
+    const e = (JSON.parse(body) as { error?: { message?: unknown; status?: unknown } | unknown }).error;
+    if (e && typeof e === "object") msg = [(e as { status?: unknown }).status, (e as { message?: unknown }).message].filter((x) => typeof x === "string").join(": ");
+  } catch {
+    /* not JSON */
+  }
+  const clean = (msg || body).replace(/AIza[\w-]{10,}|sk-[\w-]{10,}|Bearer\s+\S+/g, "[key]").replace(/\s+/g, " ").trim().slice(0, 240);
+  return `HTTP ${status}${clean ? `: ${clean}` : ""}`;
+}
 export type Fetcher = (input: string, init: RequestInit) => Promise<Response>;
 
 export const AI_TIMEOUT_MS = 15_000;
@@ -39,7 +53,7 @@ function failureOf(status: number, body: string): AiFailure {
 /** One structured-JSON request. `schema` is the JSON schema the answer must follow. */
 export async function callJson(
   provider: AiProvider,
-  o: { apiKey: string; model: string; system: string; user: string; schema: Record<string, unknown>; fetcher?: Fetcher; timeoutMs?: number },
+  o: { apiKey: string; model: string; system: string; user: string; schema: Record<string, unknown>; fetcher?: Fetcher; timeoutMs?: number; noRetry?: boolean; retryDelayMs?: number },
 ): Promise<AiResult> {
   const fetcher = o.fetcher ?? ((u, i) => fetch(u, i));
   const ms = o.timeoutMs ?? AI_TIMEOUT_MS;
@@ -78,10 +92,15 @@ export async function callJson(
       ms,
     );
   }
-  if (res === "timeout") return { ok: false, code: "timeout" };
-  if (res === "network") return { ok: false, code: "unavailable" };
+  if (res === "timeout") return { ok: false, code: "timeout", detail: `No answer within ${Math.round(ms / 1000)} seconds` };
+  if (res === "network") return { ok: false, code: "unavailable", detail: "The provider couldn't be reached (network error)" };
   const text = await res.text().catch(() => "");
-  if (!res.ok) return { ok: false, code: failureOf(res.status, text) };
+  // A busy or briefly failing provider (500, 502, 503) gets one more try after a short pause.
+  if ([500, 502, 503].includes(res.status) && !o.noRetry) {
+    await new Promise((r) => setTimeout(r, o.retryDelayMs ?? 800));
+    return callJson(provider, { ...o, noRetry: true });
+  }
+  if (!res.ok) return { ok: false, code: failureOf(res.status, text), detail: errorDetail(res.status, text) };
   try {
     const body = JSON.parse(text) as Record<string, unknown>;
     let content: unknown;
@@ -94,7 +113,7 @@ export async function callJson(
       if (cand?.finishReason === "SAFETY") return { ok: false, code: "refused" };
       content = cand?.content?.parts?.[0]?.text;
     }
-    if (typeof content !== "string") return { ok: false, code: "malformed" };
+    if (typeof content !== "string") return { ok: false, code: "malformed", detail: "The provider's answer had no text" };
     return { ok: true, json: JSON.parse(content) };
   } catch {
     return { ok: false, code: "malformed" };
