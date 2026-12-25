@@ -123,18 +123,5 @@ export const HELP_LINKS: readonly [title: string, slug: string, line: string][] 
   ["Understanding the Local Business Database", "understanding-the-local-business-database", "Shops, clinics, salons and other local establishments across the emirates."],
 ];
 
-export type Faq = { q: string; a: string };
-export function faqs(contactEmail: string): Faq[] {
-  return [
-    { q: "What is UAEGTM?", a: "UAEGTM is a business intelligence platform for the United Arab Emirates. It helps sales, marketing and research teams find UAE companies, local businesses and the professionals who work at them, and turn them into focused prospect lists." },
-    { q: "Is UAEGTM available now?", a: "We are preparing to launch. Customer accounts open soon; until then, sign-in shows that it isn't open yet." },
-    { q: "Do you sell list files?", a: "No. UAEGTM is pay as you go: you search and preview for free, then use credits only for the contacts you reveal or the records you export. The search shortcuts on this page open a live, pre-filtered search that you refine yourself." },
-    { q: "Can I see the data before I pay?", a: "Yes. Searching and browsing results is free. You see each record and which contact channels are on file; the email or phone itself stays hidden until you reveal it with credits." },
-    { q: "Can I search by emirate and industry?", a: "Yes. Every search can be limited to one or more of the seven emirates and filtered by industry. Local business searches can also go down to areas within an emirate." },
-    { q: "Can I find CEOs and founders?", a: "Yes. People searches filter by job title, seniority (for example founder, owner or C-suite) and function." },
-    { q: "How does the credit system work?", a: "Searching and saving records to lists don't use credits. Credits are used when you reveal a contact detail or export records, and you see the cost before you confirm. A detail your workspace has already revealed isn't charged again." },
-    { q: "Does UAEGTM require a subscription?", a: "No. Credits come in one-time packages with no recurring subscription." },
-    { q: "What integrations are supported?", a: "At launch you can export records you have access to as a CSV file. Further integrations are in preparation and will be listed here when they are available." },
-    { q: "How can I contact the UAEGTM team?", a: `Email ${contactEmail}. The same address handles privacy and data removal requests.` },
-  ];
-}
+// The homepage FAQ moved into the Help Center (C-133): see content/help and /help.
+

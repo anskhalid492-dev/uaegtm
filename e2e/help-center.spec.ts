@@ -118,3 +118,16 @@ test("admin Help Center: create, preview, publish, revise, unpublish and delete"
     await axe(page);
   }
 });
+
+test("every published article and category opens, and every Help link resolves", async ({ page }) => {
+  const xml = await (await page.request.get("/sitemap.xml")).text();
+  const paths = [...xml.matchAll(/<loc>https:\/\/uaegtm\.com(\/help\/[^<]+)<\/loc>/g)].map((m) => m[1]);
+  expect(paths.filter((p) => p.startsWith("/help/articles/")).length).toBe(80);
+  const seen = new Set<string>();
+  for (const p of paths) {
+    const r = await page.request.get(p);
+    expect(r.status(), p).toBe(200);
+    for (const m of (await r.text()).matchAll(/href="(\/help\/(?:articles|categories)\/[a-z0-9-]+)"/g)) seen.add(m[1]);
+  }
+  for (const h of seen) if (!paths.includes(h)) expect((await page.request.get(h)).status(), h).toBe(200);
+});

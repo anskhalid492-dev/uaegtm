@@ -45,7 +45,10 @@ describe("help center starter content", () => {
       start++;
     }
     expect(new Set(articles.map((a) => a.n)).size).toBe(articles.length);
-    expect(start).toBeGreaterThan(0);
+    expect(start).toBe(80); // every article in the brief
+    // Every link target is a written article now, not just a planned one.
+    const written = new Set(articles.map((a) => a.slug));
+    for (const s of PLANNED) expect(written.has(s), s).toBe(true);
   });
 
   it("keeps every article between 300 and 500 words of real content", () => {

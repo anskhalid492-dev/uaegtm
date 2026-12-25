@@ -83,6 +83,8 @@ export function seedSql(cats: SeedCategory[], arts: SeedArticle[], header: strin
 export const BATCHES = [
   { file: "0040_help_seed_1.sql", from: 1, to: 20, categories: true },
   { file: "0041_help_seed_2.sql", from: 21, to: 40, categories: false },
+  { file: "0042_help_seed_3.sql", from: 41, to: 60, categories: false },
+  { file: "0043_help_seed_4.sql", from: 61, to: 80, categories: false },
 ] as const;
 
 export function batchSql(b: (typeof BATCHES)[number]): string {
