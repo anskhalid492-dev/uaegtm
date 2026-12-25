@@ -33,7 +33,8 @@ jobs:
   e2e:
     # Browser tests against a local copy of the Worker with synthetic data and throwaway secrets.
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # The suite took ~23 min after the Help Center (2026-12-25); 35 leaves room without hiding a hang.
+    timeout-minutes: 35
     env:
       WRANGLER_SEND_METRICS: "false"
     steps:

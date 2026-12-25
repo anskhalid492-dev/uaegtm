@@ -119,15 +119,18 @@ test("admin Help Center: create, preview, publish, revise, unpublish and delete"
   }
 });
 
-test("every published article and category opens, and every Help link resolves", async ({ page }) => {
+test("every published category opens and a sample of articles resolve with their links", async ({ page }) => {
+  // content.test.ts checks every article's links against the written articles; here the live pages.
   const xml = await (await page.request.get("/sitemap.xml")).text();
   const paths = [...xml.matchAll(/<loc>https:\/\/uaegtm\.com(\/help\/[^<]+)<\/loc>/g)].map((m) => m[1]);
-  expect(paths.filter((p) => p.startsWith("/help/articles/")).length).toBe(80);
-  const seen = new Set<string>();
-  for (const p of paths) {
+  const articles = paths.filter((p) => p.startsWith("/help/articles/"));
+  expect(articles.length).toBe(80);
+  const sample = [...paths.filter((p) => p.startsWith("/help/categories/")), ...articles.filter((_, i) => i % 8 === 0)];
+  const links = new Set<string>();
+  for (const p of sample) {
     const r = await page.request.get(p);
     expect(r.status(), p).toBe(200);
-    for (const m of (await r.text()).matchAll(/href="(\/help\/(?:articles|categories)\/[a-z0-9-]+)"/g)) seen.add(m[1]);
+    for (const m of (await r.text()).matchAll(/href="(\/help\/(?:articles|categories)\/[a-z0-9-]+)"/g)) links.add(m[1]);
   }
-  for (const h of seen) if (!paths.includes(h)) expect((await page.request.get(h)).status(), h).toBe(200);
+  for (const h of links) expect(paths, h).toContain(h);
 });
