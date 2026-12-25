@@ -19,6 +19,7 @@ export const PERMISSIONS = [
   "credits.view", // shared balance + your own usage
   "credits.view_team", // usage by every member
   "credits.manage_limits", // per-member spending controls (foundation, C-43)
+  "usage.export", // download the team usage report as CSV (founder, 2026-12-24): owners and admins
   "lists.manage",
   "exports.create",
   "api_keys.manage",
@@ -30,7 +31,7 @@ export type Permission = (typeof PERMISSIONS)[number];
 const ALL = new Set<Permission>(PERMISSIONS);
 const MATRIX: Record<Role, ReadonlySet<Permission>> = {
   owner: ALL,
-  admin: new Set<Permission>(["workspace.view", "workspace.update", "members.view", "members.invite", "members.remove", "members.change_role", "credits.use", "credits.view", "credits.view_team", "lists.manage", "exports.create", "api_keys.manage", "support.view_all"]),
+  admin: new Set<Permission>(["workspace.view", "workspace.update", "members.view", "members.invite", "members.remove", "members.change_role", "credits.use", "credits.view", "credits.view_team", "usage.export", "lists.manage", "exports.create", "api_keys.manage", "support.view_all"]),
   member: new Set<Permission>(["workspace.view", "members.view", "credits.use", "credits.view", "lists.manage", "exports.create"]),
 };
 

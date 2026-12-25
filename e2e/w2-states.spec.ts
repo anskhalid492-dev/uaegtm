@@ -48,7 +48,7 @@ test("every customer page fits phone, tablet and desktop, passes axe, and keeps 
   await page.getByRole("link", { name: "States list" }).click();
   const listPath = new URL(page.url()).pathname;
 
-  const routes = ["/app", "/app/people", "/app/companies", "/app/search", "/app/lists", listPath, "/app/exports", "/app/credits", "/app/settings", "/app/settings/team", "/app/settings/profile", "/app/settings/security", "/app/settings/preferences", "/app/settings/credits", "/app/settings/spending", "/app/settings/resources", "/app/settings/activity", "/app/settings/notifications", "/app/settings/integrations", "/app/settings/policies", "/app/settings/billing", "/app/help", "/app/help/reveals-and-credits", "/app/workspaces/new"];
+  const routes = ["/app", "/app/people", "/app/companies", "/app/search", "/app/lists", listPath, "/app/exports", "/app/credits", "/app/settings", "/app/settings/team", "/app/settings/profile", "/app/settings/security", "/app/settings/preferences", "/app/settings/credits", "/app/settings/spending", "/app/settings/usage", "/app/settings/resources", "/app/settings/activity", "/app/settings/notifications", "/app/settings/integrations", "/app/settings/policies", "/app/settings/billing", "/app/help", "/app/help/reveals-and-credits", "/app/workspaces/new"];
   for (const [name, size] of SIZES) {
     await page.setViewportSize(size);
     for (const path of routes) {
