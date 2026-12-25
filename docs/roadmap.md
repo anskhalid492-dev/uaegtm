@@ -148,6 +148,7 @@ Search engine migration if benchmarks require it; Opportunity Finder advanced si
 
 ## Change log
 
+- 2026-12-25: Legal and trust pages (C-138) and the Gateway app icon / favicon (C-139) on staging.
 - 2026-12-26: Comparison pages (C-136) released to production; emirate pages rebuilt in the product pages' theme (C-137).
 - 2026-12-25: Competitor comparison pages (C-136) on staging: Lusha, Apollo, Cognism, Adapt and GulfLeads, with a dated, sourced research file and live UAEGTM pricing.
 - 2026-12-25: Help Center (C-133) on staging: public pages, search, votes, admin CMS, FAQ replaced, in-app help merged; all 80 starter articles (core/0040-0043, generated from content/help). Habibi research redesigned. MCP and Google Sheets approved for production behind their admin switches (C-134).

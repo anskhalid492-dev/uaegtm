@@ -14,10 +14,10 @@ const jobs = [
   // [file, width, height, background, inner html]
   ["app-icon-512.png", 512, 512, "transparent", img("app-icon.svg", "width:512px;height:512px")],
   ["app-icon-192.png", 192, 192, "transparent", img("app-icon.svg", "width:192px;height:192px")],
-  // iOS rounds the corners itself: full-bleed Olive Forest square, sage arch at 60%
-  ["apple-touch-icon.png", 180, 180, "#244B3B", img("symbol-on-dark.svg", "width:112px;height:112px")],
-  // Social avatars are cropped to a circle: keep the symbol inside the safe circle
-  ["social-avatar.png", 800, 800, "#244B3B", img("symbol-on-dark.svg", "width:440px;height:440px")],
+  // iOS rounds the corners itself: the full-bleed Gateway square (C-139)
+  ["apple-touch-icon.png", 180, 180, "#244B3B", img("app-icon-square.svg", "width:180px;height:180px")],
+  // Social avatars are cropped to a circle: the Gateway's arches sit inside the safe circle
+  ["social-avatar.png", 800, 800, "#244B3B", img("app-icon-square.svg", "width:800px;height:800px")],
   ["social-avatar-dark.png", 800, 800, "#30342D", img("symbol-on-dark.svg", "width:440px;height:440px")],
   // Email clients don't show SVG: 2x PNG, shown at 28px tall
   ["lockup-email@2x.png", 0, 56, "transparent", img("lockup.svg", "height:56px")],

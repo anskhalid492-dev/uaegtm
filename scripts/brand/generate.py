@@ -119,13 +119,50 @@ def stacked(arch, dot, ink, accent):
 for suffix, cols in SETS.items():
     write(f"lockup-stacked{suffix}.svg", svg(S_W, S_H, stacked(*cols)))
 
-# --- app icons and favicons: the symbol on a rounded Olive Forest tile (works on any background) ---
-write("app-icon.svg", svg(512, 512, tile(FOREST, SAGE, FOREST, 512, 11)))
-write("app-icon-dark.svg", svg(512, 512, tile(CREAM, FOREST, SAGE, 512, 11)))
-fav = svg(48, 48, tile(FOREST, SAGE, FOREST, 48, 11, 0.76))
+# --- app icons and favicons (C-139, founder 2026-12-25): the "Gateway". The arch, drawn as three receding
+# pointed arches (a doorway seen in depth), rising from the bottom edge of a superellipse Olive Forest tile.
+# Same two-centred arch geometry as the symbol; the lockup and the <Logo> symbol are unchanged.
+import math  # noqa: E402
+
+
+def arch_path(a, ys, yt, base, cx=24):
+    """A two-centred pointed arch: half-width a, springing line ys, apex yt, sides down to base."""
+    r = (a * a + (ys - yt) ** 2) / (2 * a)
+    return f"M{cx - a:g} {base:g}V{ys:g}A{r:.3f} {r:.3f} 0 0 1 {cx:g} {yt:g}A{r:.3f} {r:.3f} 0 0 1 {cx + a:g} {ys:g}V{base:g}Z"
+
+
+def squircle(n=5, steps=72):
+    pts = []
+    for i in range(steps):
+        t = 2 * math.pi * i / steps
+        c, s_ = math.cos(t), math.sin(t)
+        pts.append(f"{24 + 24 * math.copysign(abs(c) ** (2 / n), c):.2f} {24 + 24 * math.copysign(abs(s_) ** (2 / n), s_):.2f}")
+    return "M" + "L".join(pts) + "Z"
+
+
+SQ = squircle()
+GATE = [(15, 24, 7), (10.4, 26.5, 13.2), (6, 30, 20.5)]       # 32 px and up
+GATE_SMALL = [(16, 24, 6), (9, 27.5, 15), (4.5, 32, 25)]       # 16 px: thicker bands so it stays readable
+
+
+def gateway(bg, tiers, cols, size=48, full_bleed=False):
+    """The icon at any size. full_bleed draws a plain square (iOS rounds corners itself)."""
+    k = size / 48
+    shape = f'<rect width="48" height="48" fill="{bg}"/>' if full_bleed else f'<path fill="{bg}" d="{SQ}"/>'
+    clip = "" if full_bleed else f'<defs><clipPath id="t"><path d="{SQ}"/></clipPath></defs>'
+    arches = "".join(f'<path fill="{c}" d="{arch_path(a, ys, yt, 49)}"/>' for (a, ys, yt), c in zip(tiers, cols))
+    g = f'<g clip-path="url(#t)">{arches}</g>' if clip else arches
+    return f'<g transform="scale({k:g})">{clip}{shape}{g}</g>'
+
+
+LIGHT = (CREAM, FOREST, SAGE)
+write("app-icon.svg", svg(512, 512, gateway(FOREST, GATE, LIGHT, 512)))
+write("app-icon-dark.svg", svg(512, 512, gateway(CREAM, GATE, (FOREST, CREAM, SAGE), 512)))
+write("app-icon-square.svg", svg(512, 512, gateway(FOREST, GATE, LIGHT, 512, full_bleed=True)))
+fav = svg(48, 48, gateway(FOREST, GATE, LIGHT))
 for name in ("favicon.svg", "favicon-32.svg"):
     write(name, fav)
-write("favicon-16.svg", svg(16, 16, tile(FOREST, SAGE, FOREST, 16, 11, 0.8)))
+write("favicon-16.svg", svg(16, 16, gateway(FOREST, GATE_SMALL, LIGHT, 16)))
 write("icon.svg", fav, ROOT / "src" / "app")
 
 # --- the <Logo> component draws the same paths inline ---

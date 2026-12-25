@@ -14,7 +14,7 @@
 
 export type PageCopy = {
   key: string;
-  group: "Core" | "Product" | "Industry" | "Decision-maker" | "Location" | "Use case" | "Comparison" | "Account";
+  group: "Core" | "Product" | "Industry" | "Decision-maker" | "Location" | "Use case" | "Comparison" | "Legal" | "Account";
   /** Where the page lives (website address unless it's an app page). */
   path: string;
   status: "live" | "planned";
@@ -659,6 +659,79 @@ export const INVENTORY: readonly PageCopy[] = [
     cta: "Explore UAEGTM",
     seoTitle: "GulfLeads Alternative: UAEGTM vs GulfLeads Lists | UAEGTM",
     meta: "Buying a GulfLeads list or searching UAEGTM: fixed downloads against filtered UAE searches, refunds, data age, opt-outs and paying per record, not per file.",
+  },
+  // Legal and trust pages (C-138): bodies in src/lib/legal/content/*.ts.
+  {
+    key: "privacy-policy", group: "Legal", path: "/privacy-policy", status: "live", keyword: "UAEGTM privacy policy",
+    h1: "Privacy Policy",
+    tagline: "How UAEGTM collects, uses, shares and protects information across the website, the app and connected tools.",
+    body: "This policy covers customers, website visitors and the professionals whose business information appears in UAEGTM, and explains the rights each of them has.",
+    cta: "Make a privacy request",
+    seoTitle: "Privacy Policy: UAE Business Data | UAEGTM",
+    meta: "How UAEGTM handles account, workspace, payment and UAE business and professional information, who receives it, how long it is kept and your rights.",
+  },
+  {
+    key: "data-removal", group: "Legal", path: "/data-removal", status: "live", keyword: "remove personal information request",
+    h1: "Remove or correct your information",
+    tagline: "Ask us to remove your details from UAEGTM, correct a business record or delete your customer account.",
+    body: "A removal takes a person out of every customer's search results, reveals and exports, and keeps them out when new data arrives.",
+    cta: "Send a request",
+    seoTitle: "Data Removal Request: Remove Your Information | UAEGTM",
+    meta: "Request removal of your personal or professional contact information from UAEGTM, correct a business record, or delete your account or workspace data.",
+  },
+  {
+    key: "terms", group: "Legal", path: "/terms", status: "live", keyword: "UAEGTM terms of service",
+    h1: "Terms of Service",
+    tagline: "The agreement between UAEGTM and the businesses that use it: accounts, workspaces, credits, data use and responsibilities.",
+    body: "These terms explain how searches, reveals, exports and credits work, what customers may do with UAEGTM data, and what each side is responsible for.",
+    cta: "Contact us",
+    seoTitle: "Terms of Service: Credits and Data Use | UAEGTM",
+    meta: "The UAEGTM terms of service: accounts and workspaces, acceptable use, reveals, exports, credit packages and expiry, refunds, integrations and liability.",
+  },
+  {
+    key: "refunds", group: "Legal", path: "/refunds", status: "live", keyword: "UAEGTM refund policy",
+    h1: "Refund Policy",
+    tagline: "How refunds work for UAEGTM credit purchases, and what to do when a payment doesn't look right.",
+    body: "Credits are one-time purchases. This page covers duplicate and incorrect charges, failed payments, technical problems, disputes and how credit balances are adjusted.",
+    cta: "Ask about a payment",
+    seoTitle: "Refund Policy: Credit Purchases and Billing | UAEGTM",
+    meta: "When you can request a refund on UAEGTM credit purchases, how requests are reviewed, what happens to credits after a refund and how payment disputes work.",
+  },
+  {
+    key: "gdpr", group: "Legal", path: "/legal/gdpr", status: "live", keyword: "UAEGTM GDPR data subject requests",
+    h1: "GDPR rights and UAEGTM",
+    tagline: "When the GDPR applies to UAEGTM, the legal bases we rely on and how to use your rights.",
+    body: "Access, correction, erasure, restriction, portability and objection: what each right means here, and how we answer a request.",
+    cta: "Make a GDPR request",
+    seoTitle: "GDPR Data Subject Requests and Rights | UAEGTM",
+    meta: "GDPR at UAEGTM: when it applies, the legal bases for processing business data, your rights to access, erase and object, and how to submit a request.",
+  },
+  {
+    key: "ccpa", group: "Legal", path: "/legal/ccpa", status: "live", keyword: "California privacy rights CCPA",
+    h1: "California privacy rights",
+    tagline: "What the CCPA, as amended by the CPRA, means for California residents whose information is in UAEGTM.",
+    body: "The categories of personal information we hold, how it is disclosed, and how to know, delete, correct or opt out.",
+    cta: "Make a California request",
+    seoTitle: "CCPA and CPRA: California Privacy Rights | UAEGTM",
+    meta: "California residents: the personal information UAEGTM holds, how it is disclosed, and your rights to know, delete, correct and opt out under the CCPA and CPRA.",
+  },
+  {
+    key: "can-spam", group: "Legal", path: "/legal/can-spam", status: "live", keyword: "CAN-SPAM B2B email requirements",
+    h1: "CAN-SPAM and your email outreach",
+    tagline: "What US commercial email rules ask of senders, and what that means when you use UAEGTM data.",
+    body: "UAEGTM provides business information; you send the email. Here is what every commercial message needs, and how to handle opt-outs across your tools.",
+    cta: "Report misuse",
+    seoTitle: "CAN-SPAM Rules for B2B Email Outreach | UAEGTM",
+    meta: "CAN-SPAM requirements for B2B senders using UAEGTM data: accurate sender details, honest subject lines, a postal address and opt-outs handled in 10 days.",
+  },
+  {
+    key: "contact", group: "Legal", path: "/contact", status: "live", keyword: "contact UAEGTM support",
+    h1: "Let's talk about your UAE market.",
+    tagline: "Questions about the data, your account, a payment or your privacy: tell us what you need and the right person will reply.",
+    body: "Sales, support, billing, privacy and partnership enquiries all reach the UAEGTM team through one form or one email address.",
+    cta: "Send message",
+    seoTitle: "Contact UAEGTM: Sales, Support and Privacy | UAEGTM",
+    meta: "Contact the UAEGTM team about UAE business intelligence, your account, billing and refunds, data removal or partnerships. One form, real people replying.",
   },
 ];
 

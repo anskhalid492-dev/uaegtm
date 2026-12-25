@@ -6,6 +6,7 @@ import { cx, Logo } from "@/components/ui";
 import { Bot, Plug, Briefcase, Building2, Calculator, Car, CircleHelp, Coins, Compass, Cpu, Crown, Factory, GraduationCap, Handshake, HardHat, Hotel, Landmark, ListOrdered, LogIn, Mail, MapPin, Megaphone, MessageSquare, Monitor, PackageCheck, Radar, Rocket, Settings2, ShieldCheck, ShoppingBag, Stethoscope, Store, Target, TrendingUp, Truck, UserPlus, UserRound, Users, UsersRound, Layers, Workflow, type LucideIcon } from "lucide-react";
 import { COMPARE_PAGES, INDUSTRY_PAGES, LOCATION_PAGES, OPPORTUNITY_PAGE, PRODUCT_PAGES, pageFor } from "@/lib/marketing/site-map";
 import { LOCATION_CONTENT } from "@/lib/marketing/locations";
+import { LEGAL_GROUPS, LEGAL_PAGES } from "@/lib/legal/pages";
 import { WRAP } from "./kit";
 import { SiteHeader, type Mega, type MegaColumn, type Panel } from "./site-header";
 
@@ -168,12 +169,24 @@ export function SiteShell({ app, contactEmail, home = false, children }: { app: 
           <FooterCol title="Locations" links={LOCATION_PAGES.map((p): [string, string] => [p.label, p.path])} />
           <FooterCol title="Resources" links={[["How it works", at("how")], ["Use cases", "/use-cases"], ["Help Center", "/help"], ["Pricing", "/pricing"], ["Integrations", "/integrations"], ["MCP & AI assistants", "/integrations/mcp"]]} />
           <FooterCol title="Compare" links={COMPARE_PAGES.map((p): [string, string] => [p.label, p.path])} />
-          <FooterCol title="Company" links={[["Contact", mail], ["Log in", signIn], ["Create account", signUp], ["Privacy requests", mail]]} />
+          <FooterCol title="Company" links={[["Contact", "/contact"], ["Log in", signIn], ["Create account", signUp]]} />
+        </div>
+        <div className="border-t border-white/10">
+          <div className={cx(WRAP, "grid gap-8 py-8 sm:grid-cols-2")}>
+            {LEGAL_GROUPS.map((g) => (
+              <nav key={g.group} aria-label={g.title}>
+                <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-cream/70">{g.title}</h2>
+                <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
+                  {LEGAL_PAGES.filter((p) => p.group === g.group).map((p) => <li key={p.key}><a href={p.path} className="text-sm text-cream hover:text-sage">{p.label}</a></li>)}
+                </ul>
+              </nav>
+            ))}
+          </div>
         </div>
         <div className="border-t border-white/10">
           <div className={cx(WRAP, "flex flex-col gap-2 py-6 text-xs text-cream/70 sm:flex-row sm:items-center sm:justify-between")}>
             <p>© {new Date().getUTCFullYear()} UAEGTM. All rights reserved.</p>
-            <p>Privacy and data removal requests: <a href={mail} className="text-cream underline underline-offset-4">{contactEmail}</a></p>
+            <p>Privacy and data removal requests: <a href="/data-removal" className="text-cream underline underline-offset-4">Data Removal</a> or <a href={mail} className="text-cream underline underline-offset-4">{contactEmail}</a></p>
           </div>
         </div>
       </footer>

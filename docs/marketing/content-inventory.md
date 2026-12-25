@@ -699,3 +699,85 @@ Voice: a sharp UAE go-to-market operator. Sales-floor language, real prospecting
 - **CTA:** Explore UAEGTM
 - **SEO title** (57): GulfLeads Alternative: UAEGTM vs GulfLeads Lists | UAEGTM
 - **Meta description** (156): Buying a GulfLeads list or searching UAEGTM: fixed downloads against filtered UAE searches, refunds, data age, opt-outs and paying per record, not per file.
+
+## Legal pages
+
+### Privacy Policy
+
+`/privacy-policy` · live · search intent: *UAEGTM privacy policy*
+
+- **Tagline:** How UAEGTM collects, uses, shares and protects information across the website, the app and connected tools.
+- **Supporting copy:** This policy covers customers, website visitors and the professionals whose business information appears in UAEGTM, and explains the rights each of them has.
+- **CTA:** Make a privacy request
+- **SEO title** (42): Privacy Policy: UAE Business Data | UAEGTM
+- **Meta description** (147): How UAEGTM handles account, workspace, payment and UAE business and professional information, who receives it, how long it is kept and your rights.
+
+### Remove or correct your information
+
+`/data-removal` · live · search intent: *remove personal information request*
+
+- **Tagline:** Ask us to remove your details from UAEGTM, correct a business record or delete your customer account.
+- **Supporting copy:** A removal takes a person out of every customer's search results, reveals and exports, and keeps them out when new data arrives.
+- **CTA:** Send a request
+- **SEO title** (54): Data Removal Request: Remove Your Information | UAEGTM
+- **Meta description** (150): Request removal of your personal or professional contact information from UAEGTM, correct a business record, or delete your account or workspace data.
+
+### Terms of Service
+
+`/terms` · live · search intent: *UAEGTM terms of service*
+
+- **Tagline:** The agreement between UAEGTM and the businesses that use it: accounts, workspaces, credits, data use and responsibilities.
+- **Supporting copy:** These terms explain how searches, reveals, exports and credits work, what customers may do with UAEGTM data, and what each side is responsible for.
+- **CTA:** Contact us
+- **SEO title** (47): Terms of Service: Credits and Data Use | UAEGTM
+- **Meta description** (152): The UAEGTM terms of service: accounts and workspaces, acceptable use, reveals, exports, credit packages and expiry, refunds, integrations and liability.
+
+### Refund Policy
+
+`/refunds` · live · search intent: *UAEGTM refund policy*
+
+- **Tagline:** How refunds work for UAEGTM credit purchases, and what to do when a payment doesn't look right.
+- **Supporting copy:** Credits are one-time purchases. This page covers duplicate and incorrect charges, failed payments, technical problems, disputes and how credit balances are adjusted.
+- **CTA:** Ask about a payment
+- **SEO title** (52): Refund Policy: Credit Purchases and Billing | UAEGTM
+- **Meta description** (154): When you can request a refund on UAEGTM credit purchases, how requests are reviewed, what happens to credits after a refund and how payment disputes work.
+
+### GDPR rights and UAEGTM
+
+`/legal/gdpr` · live · search intent: *UAEGTM GDPR data subject requests*
+
+- **Tagline:** When the GDPR applies to UAEGTM, the legal bases we rely on and how to use your rights.
+- **Supporting copy:** Access, correction, erasure, restriction, portability and objection: what each right means here, and how we answer a request.
+- **CTA:** Make a GDPR request
+- **SEO title** (46): GDPR Data Subject Requests and Rights | UAEGTM
+- **Meta description** (148): GDPR at UAEGTM: when it applies, the legal bases for processing business data, your rights to access, erase and object, and how to submit a request.
+
+### California privacy rights
+
+`/legal/ccpa` · live · search intent: *California privacy rights CCPA*
+
+- **Tagline:** What the CCPA, as amended by the CPRA, means for California residents whose information is in UAEGTM.
+- **Supporting copy:** The categories of personal information we hold, how it is disclosed, and how to know, delete, correct or opt out.
+- **CTA:** Make a California request
+- **SEO title** (49): CCPA and CPRA: California Privacy Rights | UAEGTM
+- **Meta description** (159): California residents: the personal information UAEGTM holds, how it is disclosed, and your rights to know, delete, correct and opt out under the CCPA and CPRA.
+
+### CAN-SPAM and your email outreach
+
+`/legal/can-spam` · live · search intent: *CAN-SPAM B2B email requirements*
+
+- **Tagline:** What US commercial email rules ask of senders, and what that means when you use UAEGTM data.
+- **Supporting copy:** UAEGTM provides business information; you send the email. Here is what every commercial message needs, and how to handle opt-outs across your tools.
+- **CTA:** Report misuse
+- **SEO title** (46): CAN-SPAM Rules for B2B Email Outreach | UAEGTM
+- **Meta description** (153): CAN-SPAM requirements for B2B senders using UAEGTM data: accurate sender details, honest subject lines, a postal address and opt-outs handled in 10 days.
+
+### Let's talk about your UAE market.
+
+`/contact` · live · search intent: *contact UAEGTM support*
+
+- **Tagline:** Questions about the data, your account, a payment or your privacy: tell us what you need and the right person will reply.
+- **Supporting copy:** Sales, support, billing, privacy and partnership enquiries all reach the UAEGTM team through one form or one email address.
+- **CTA:** Send message
+- **SEO title** (51): Contact UAEGTM: Sales, Support and Privacy | UAEGTM
+- **Meta description** (153): Contact the UAEGTM team about UAE business intelligence, your account, billing and refunds, data removal or partnerships. One form, real people replying.
