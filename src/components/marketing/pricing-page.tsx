@@ -4,6 +4,7 @@
 // closed → no buy buttons. Layout (founder, 2026-12-24: the product hero, quiet type and colour, rich cards):
 // centred hero above the three package cards, each with its own add-on picker; a trial row; how credits work;
 // validity beside an example balance; pay as you go; FAQ; the homepage close.
+import { Fragment } from "react";
 import type React from "react";
 import { ArrowRight, CalendarClock, Check, Coins, Hourglass, Layers, Lock, LockOpen, Mail, Minus, Phone, Receipt, Search, Sparkles } from "lucide-react";
 import { cx } from "@/components/ui";
@@ -32,6 +33,17 @@ const BLURB: Record<string, string> = {
   pack_growth: "For sales teams and agencies building lists every week.",
   pack_business: "For high-volume prospecting and larger teams.",
 };
+/**
+ * What every package includes. Packages differ only in credits and price; every feature is in each one.
+ * Integrations that are not live yet carry "Coming soon" (Google Sheets C-91 and the MCP server C-90 are
+ * staging-only and switched off), never a working claim.
+ */
+const INCLUDED: { group: string; items: { label: string; soon?: boolean }[] }[] = [
+  { group: "Search", items: [{ label: "Companies, people and local businesses" }, { label: "Opportunity Finder" }, { label: "Free searching and previews" }] },
+  { group: "AI", items: [{ label: "Habibi AI search assistant" }, { label: "Habibi research" }] },
+  { group: "Workflow", items: [{ label: "Saved lists and saved searches" }, { label: "CSV exports" }, { label: "Team workspace with roles" }, { label: "Spending limits and team usage" }] },
+  { group: "Integrations", items: [{ label: "Google Sheets export", soon: true }, { label: "Claude and ChatGPT (MCP)", soon: true }] },
+];
 const CTA: Record<string, string> = { pack_starter: "Get Starter", pack_growth: "Choose Growth", pack_business: "Get Business" };
 const n = (x: number) => x.toLocaleString("en-US");
 
@@ -75,9 +87,13 @@ export function PricingPage({ app, contactEmail, d }: { app: string; contactEmai
           <div id="packages" className="hero-rise mx-auto mt-12 max-w-[1140px] scroll-mt-24 text-left md:mt-14">
             {d.packs.length ? <PackCards d={d} buy={buy} /> : <p className="rounded-2xl border border-black/10 bg-white p-6 text-center text-[15px]">Credit packages aren&apos;t available right now.</p>}
             {!d.checkoutOpen && d.packs.length > 0 && <p className="mt-4 text-center text-[13.5px] text-cream-muted">Checkout isn&apos;t open yet. Prices are shown so you can plan.</p>}
+            {d.packs.length > 0 && <p className="mt-5 text-center"><a href="#compare" className="inline-flex items-center gap-1.5 text-[14.5px] font-semibold text-olive underline-offset-4 hover:underline">See the detailed pricing comparison<ArrowRight size={15} aria-hidden className="rotate-90" /></a></p>}
           </div>
         </div>
       </section>
+
+      {/* 1b. Detailed comparison: the packages side by side, figures from the database */}
+      {d.packs.length > 0 && <Compare d={d} />}
 
       {/* 2. Free trial: one ruled row */}
       <section aria-labelledby="trial-title" className="bg-white pb-8 pt-20 md:pt-24">
@@ -189,7 +205,6 @@ export function PricingPage({ app, contactEmail, d }: { app: string; contactEmai
 
 /** The three packages as rich cards. Every package has the same product; what differs is the balance. */
 function PackCards({ d, buy }: { d: PricingData; buy: string }) {
-  const shared = ["Free searching and previews", "Companies, people and local businesses", "Saved lists for your workspace", "Buy again whenever you need"];
   const validity = d.expiry.mode === "months" ? `${d.expiry.months} months` : d.expiry.mode === "never" ? "No expiry" : expiryWords(d.expiry);
   return (
     <ul className="grid gap-5 lg:grid-cols-3">
@@ -215,15 +230,77 @@ function PackCards({ d, buy }: { d: PricingData; buy: string }) {
                   <p className="flex items-center justify-between gap-3"><span className="flex items-center gap-2 text-cream-muted"><Phone size={15} aria-hidden className="text-olive" />or phone reveals</span><span className="font-semibold tabular-nums">up to {n(Math.floor(p.credits / d.phone))}</span></p>
                 </div>
               ) : <p className="mt-5 text-[14px] text-cream-muted">Reveal costs are shown before you confirm.</p>}
-              <ul className="mt-5 space-y-2 border-t border-black/10 pt-5 text-[14px]">
-                {shared.map((x) => <li key={x} className="flex items-start gap-2.5"><Check size={15} strokeWidth={3} aria-hidden className="mt-0.5 shrink-0 text-olive" />{x}</li>)}
-              </ul>
+              <div className="mt-5 space-y-4 border-t border-black/10 pt-5">
+                <p className="text-[13px] font-semibold text-black">Everything included</p>
+                {INCLUDED.map((g) => (
+                  <div key={g.group}>
+                    <p className="text-[12px] font-semibold text-cream-muted">{g.group}</p>
+                    <ul className="mt-1.5 space-y-1.5 text-[14px]">
+                      {g.items.map((x) => (
+                        <li key={x.label} className="flex items-start gap-2.5">
+                          <Check size={15} strokeWidth={3} aria-hidden className="mt-0.5 shrink-0 text-olive" />
+                          <span className="flex flex-wrap items-center gap-x-2">{x.label}{x.soon && <span className="rounded-full bg-sage px-2 py-0.5 text-[11px] font-semibold text-olive-dark">Coming soon</span>}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
             </div>
             <PackChoice pack={p} addons={d.addons} buyHref={buy} checkoutOpen={d.checkoutOpen} cta={CTA[p.id] ?? `Get ${p.name}`} primary={rec} />
           </li>
         );
       })}
     </ul>
+  );
+}
+
+function Compare({ d }: { d: PricingData }) {
+  const validity = d.expiry.mode === "months" ? `${d.expiry.months} months` : d.expiry.mode === "never" ? "No expiry" : expiryWords(d.expiry);
+  const rows: { label: string; cells: React.ReactNode[]; group?: string }[] = [
+    { group: "Price and credits", label: "Price", cells: d.packs.map((p) => <span key={p.id} className="font-semibold">{aed(p.amountMinor)}</span>) },
+    { label: "Payment", cells: d.packs.map((p) => <span key={p.id}>One-time</span>) },
+    { label: "Credits", cells: d.packs.map((p) => <span key={p.id} className="font-semibold">{n(p.credits)}</span>) },
+    { label: "Price per 1,000 credits", cells: d.packs.map((p) => <span key={p.id}>{perThousandText(p.amountMinor, p.credits)}</span>) },
+    { label: "Credits valid for", cells: d.packs.map((p) => <span key={p.id}>{validity}</span>) },
+    ...(d.email && d.phone
+      ? [
+          { group: "What the credits cover", label: `Email reveals (${d.email} ${d.email === 1 ? "credit" : "credits"} each), at most`, cells: d.packs.map((p) => <span key={p.id}>{n(Math.floor(p.credits / d.email!))}</span>) },
+          { label: `Phone reveals (${d.phone} credits each), at most`, cells: d.packs.map((p) => <span key={p.id}>{n(Math.floor(p.credits / d.phone!))}</span>) },
+        ]
+      : []),
+    { label: "Add extra credits at checkout", cells: d.packs.map((p) => <span key={p.id}>{d.addons.length ? "Yes" : "Not right now"}</span>) },
+    ...INCLUDED.flatMap((g) => g.items.map((x, i) => ({ group: i === 0 ? g.group : undefined, label: x.label, cells: d.packs.map((p) => <span key={p.id} className="inline-flex items-center gap-1.5">{x.soon ? <span className="rounded-full bg-sage px-2 py-0.5 text-[11.5px] font-semibold text-olive-dark">Coming soon</span> : <><Check size={16} strokeWidth={3} aria-hidden className="text-olive" /><span className="sr-only">Included</span></>}</span>) }))),
+  ];
+  return (
+    <section id="compare" aria-labelledby="compare-title" className="scroll-mt-24 bg-white pb-20 pt-6 md:pb-24">
+      <div className={WRAP}>
+        <h2 id="compare-title" className={cx(H2, "max-w-[18ch]")}>Detailed <Mark>pricing comparison</Mark></h2>
+        <p className="mt-4 max-w-[38rem] text-[16px] leading-7 text-cream-muted">Every package includes every feature. They differ only in credits, and in what each credit costs.</p>
+        <div tabIndex={0} role="region" aria-label="Pricing comparison (scrolls sideways)" className="relative mt-10 overflow-x-auto rounded-[22px] border border-black/10">
+          <table className="w-full min-w-[640px] border-collapse text-left text-[14.5px]">
+            <caption className="sr-only">The packages compared</caption>
+            <thead>
+              <tr className="border-b border-black/10 bg-[#FBF8F2]">
+                <th scope="col" className="w-[38%] px-5 py-4 text-[13px] font-semibold text-cream-muted">Package</th>
+                {d.packs.map((p, i) => <th key={p.id} scope="col" className="px-5 py-4 text-[16px] font-bold">{p.name}{i === 1 && <span className="ms-2 rounded-full bg-sage px-2 py-0.5 align-[2px] text-[11px] font-semibold text-olive-dark">Recommended</span>}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <Fragment key={r.label}>
+                  {r.group && <tr className="border-b border-black/10"><th colSpan={d.packs.length + 1} scope="colgroup" className="bg-cream/40 px-5 pb-2 pt-5 text-[12.5px] font-semibold text-olive-dark">{r.group}</th></tr>}
+                  <tr className="border-b border-black/[0.07] last:border-0">
+                    <th scope="row" className="px-5 py-3 font-normal text-black/85">{r.label}</th>
+                    {r.cells.map((c, i) => <td key={i} className="px-5 py-3 tabular-nums">{c}</td>)}
+                  </tr>
+                </Fragment>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
   );
 }
 

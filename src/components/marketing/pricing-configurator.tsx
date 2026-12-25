@@ -31,13 +31,13 @@ export function PackChoice({ pack, addons, buyHref, checkoutOpen, cta, primary }
               <ChevronDown size={14} aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-cream-muted" />
             </div>
           </div>
-          <p className="mt-4 flex items-baseline justify-between gap-3" aria-live="polite">
-            <span className="text-[13px] text-cream-muted">Total{addon ? `, ${n(t.credits)} credits` : ""}</span>
-            <span className="text-[20px] font-bold tabular-nums text-black">{aed(t.amountMinor)}</span>
+          {/* The total only when an add-on changes it: the package price is already on the card (founder, 2026-12-25). */}
+          <p className="mt-3 min-h-[1.75rem]" aria-live="polite">
+            {addon && <span className="flex items-baseline justify-between gap-3"><span className="text-[13px] text-cream-muted">Total, {n(t.credits)} credits</span><span className="text-[18px] font-bold tabular-nums text-black">{aed(t.amountMinor)}</span></span>}
           </p>
         </>
       )}
-      <div className={addons.length > 0 ? "mt-4" : ""}>
+      <div className={addons.length > 0 ? "mt-2" : ""}>
         {checkoutOpen
           ? <a href={href} className={cx("pill w-full justify-center", primary ? "pill-olive" : "pill-light border border-black/15 bg-white")}>{cta}<ArrowRight size={15} aria-hidden /></a>
           : <p className="rounded-full border border-black/15 bg-white px-4 py-2.5 text-center text-[13.5px] font-semibold text-black/80">Checkout isn&apos;t open yet</p>}
