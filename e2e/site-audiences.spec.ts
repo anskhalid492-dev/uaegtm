@@ -250,7 +250,7 @@ test("/use-cases lists every use case with real links", async ({ page }) => {
   expect(res?.status()).toBe(200);
   await expect(page).toHaveTitle(copy.seoTitle);
   await expect(page.locator("h1")).toHaveText(copy.h1);
-  for (const u of USE_CASES) await expect(page.getByRole("region", { name: "All use cases" }).getByRole("link", { name: new RegExp(`^${u.name}`) })).toHaveAttribute("href", `/use-cases/${u.key}`);
+  for (const u of USE_CASES) await expect(page.locator("#all-cases").getByRole("link", { name: new RegExp(`^${u.name}`) })).toHaveAttribute("href", `/use-cases/${u.key}`);
   const axe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
   await linksAreReal(page);

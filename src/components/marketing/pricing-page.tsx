@@ -5,7 +5,7 @@
 // centred hero above the three package cards, each with its own add-on picker; a trial row; how credits work;
 // validity beside an example balance; pay as you go; FAQ; the homepage close.
 import type React from "react";
-import { ArrowRight, CalendarClock, Check, Coins, Hourglass, Layers, Lock, LockOpen, Mail, Minus, Phone, Search } from "lucide-react";
+import { ArrowRight, CalendarClock, Check, Coins, Hourglass, Layers, Lock, LockOpen, Mail, Minus, Phone, Receipt, Search, Sparkles } from "lucide-react";
 import { cx } from "@/components/ui";
 import { aed, perThousandText, type Priced } from "@/lib/billing/quote";
 import { copyFor } from "@/lib/marketing/inventory";
@@ -58,8 +58,15 @@ export function PricingPage({ app, contactEmail, d }: { app: string; contactEmai
           <p className="mx-auto mt-5 max-w-[38rem] text-[17px] leading-8 text-cream-muted md:text-lg">
             {copy.tagline} {d.trial.enabled ? `Explore with ${d.trial.credits} free credits, then buy the balance that fits your prospecting.` : "Search and preview for free, then buy the balance that fits your prospecting."}
           </p>
-          <ul className="mx-auto mt-6 flex flex-wrap justify-center gap-y-2 text-[14px] font-semibold text-black">
-            {(d.trial.enabled ? ["AED 0 to start", `${d.trial.credits} free credits`, `${d.trial.days}-day trial`] : ["Free to search", "One-time payments", months ? `Credits valid ${months} months` : "No subscription"]).map((x, i) => <li key={x} className={cx("px-4", i > 0 && "border-l border-black/20")}>{x}</li>)}
+          <ul className="mx-auto mt-7 flex flex-wrap justify-center gap-2">
+            {(d.trial.enabled
+              ? ([[Coins, "AED 0 to start"], [Sparkles, `${d.trial.credits} free credits`], [Hourglass, `${d.trial.days}-day trial`]] as const)
+              : ([[Search, "Free to search"], [Receipt, "One-time payments"], [CalendarClock, months ? `Credits valid ${months} months` : "No subscription"]] as const)
+            ).map(([I, x]) => (
+              <li key={x} className="inline-flex items-center gap-2 rounded-full border border-black/10 bg-white/80 py-1.5 pl-1.5 pr-4 text-[14px] font-semibold text-black">
+                <span aria-hidden className="flex size-7 items-center justify-center rounded-full bg-sage text-olive"><I size={14} /></span>{x}
+              </li>
+            ))}
           </ul>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             {d.trial.enabled && <a href={signUp} className="pill pill-olive pill-lg">Start Free Trial<ArrowRight size={17} aria-hidden /></a>}
@@ -182,33 +189,36 @@ export function PricingPage({ app, contactEmail, d }: { app: string; contactEmai
 
 /** The three packages as rich cards. Every package has the same product; what differs is the balance. */
 function PackCards({ d, buy }: { d: PricingData; buy: string }) {
-  const covers = (p: Priced) =>
-    d.email && d.phone ? [`Up to ${n(Math.floor(p.credits / d.email))} email reveals`, `or up to ${n(Math.floor(p.credits / d.phone))} phone reveals`] : ["Reveal contact details, cost shown first"];
   const shared = ["Free searching and previews", "Companies, people and local businesses", "Saved lists for your workspace", "Buy again whenever you need"];
+  const validity = d.expiry.mode === "months" ? `${d.expiry.months} months` : d.expiry.mode === "never" ? "No expiry" : expiryWords(d.expiry);
   return (
-    <ul className="grid gap-4 lg:grid-cols-3">
+    <ul className="grid gap-5 lg:grid-cols-3">
       {d.packs.map((p, i) => {
         const rec = i === 1;
         return (
-          <li key={p.id} className={cx("relative flex flex-col rounded-[24px] bg-white p-7 shadow-[0_30px_70px_-45px_rgb(48_52_45/0.45)]", rec ? "border-2 border-olive" : "border border-black/10")}>
-            {rec && <span className="absolute -top-3 left-7 rounded-full bg-olive px-3 py-1 text-[12px] font-semibold text-cream">Recommended</span>}
-            <h3 className="text-[19px] font-bold">{p.name}</h3>
-            <p className="mt-1 min-h-[3rem] text-[14.5px] leading-6 text-cream-muted">{BLURB[p.id] ?? ""}</p>
-            <div className="mt-5 flex items-end justify-between gap-3 border-b border-black/10 pb-5">
-              <p><span className="block text-[34px] font-bold leading-none tracking-[-0.02em] tabular-nums">{aed(p.amountMinor)}</span><span className="mt-1.5 block text-[13px] text-cream-muted">one-time payment</span></p>
-              <p className="text-right"><span className="block text-[20px] font-bold leading-none tabular-nums">{n(p.credits)}</span><span className="mt-1.5 block text-[13px] text-cream-muted">credits</span></p>
+          <li key={p.id} className={cx("flex flex-col overflow-hidden rounded-[24px] bg-white shadow-[0_30px_70px_-45px_rgb(48_52_45/0.45)]", rec ? "ring-2 ring-olive" : "ring-1 ring-black/10")}>
+            <div className="flex flex-1 flex-col p-7">
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="text-[19px] font-bold">{p.name}</h3>
+                {rec && <span className="rounded-full bg-sage px-2.5 py-1 text-[12px] font-semibold text-olive-dark">Recommended</span>}
+              </div>
+              <p className="mt-1.5 min-h-[3rem] text-[14.5px] leading-6 text-cream-muted">{BLURB[p.id] ?? ""}</p>
+              <p className="mt-5 flex items-baseline gap-2"><span className="text-[32px] font-bold leading-none tracking-[-0.02em] tabular-nums">{aed(p.amountMinor)}</span><span className="text-[13.5px] text-cream-muted">one-time</span></p>
+              <dl className="mt-5 grid grid-cols-3 divide-x divide-black/10 rounded-2xl border border-black/10 text-center">
+                {([["Credits", n(p.credits)], ["Per 1,000", perThousandText(p.amountMinor, p.credits).replace(" per 1,000 credits", "")], ["Valid for", validity]] as const).map(([k, v]) => (
+                  <div key={k} className="flex flex-col-reverse px-2 py-3"><dt className="mt-0.5 text-[11.5px] text-cream-muted">{k}</dt><dd className="text-[14.5px] font-bold tabular-nums">{v}</dd></div>
+                ))}
+              </dl>
+              {d.email && d.phone ? (
+                <div className="mt-5 space-y-2 text-[14px]">
+                  <p className="flex items-center justify-between gap-3"><span className="flex items-center gap-2 text-cream-muted"><Mail size={15} aria-hidden className="text-olive" />Email reveals</span><span className="font-semibold tabular-nums">up to {n(Math.floor(p.credits / d.email))}</span></p>
+                  <p className="flex items-center justify-between gap-3"><span className="flex items-center gap-2 text-cream-muted"><Phone size={15} aria-hidden className="text-olive" />or phone reveals</span><span className="font-semibold tabular-nums">up to {n(Math.floor(p.credits / d.phone))}</span></p>
+                </div>
+              ) : <p className="mt-5 text-[14px] text-cream-muted">Reveal costs are shown before you confirm.</p>}
+              <ul className="mt-5 space-y-2 border-t border-black/10 pt-5 text-[14px]">
+                {shared.map((x) => <li key={x} className="flex items-start gap-2.5"><Check size={15} strokeWidth={3} aria-hidden className="mt-0.5 shrink-0 text-olive" />{x}</li>)}
+              </ul>
             </div>
-            <dl className="mt-4 grid grid-cols-2 gap-3 text-[13px]">
-              <div className="flex flex-col-reverse"><dt className="text-cream-muted">validity</dt><dd className="text-[14.5px] font-semibold">{d.expiry.mode === "months" ? `${d.expiry.months} months` : d.expiry.mode === "never" ? "No expiry" : expiryWords(d.expiry)}</dd></div>
-              <div className="flex flex-col-reverse"><dt className="text-cream-muted">per 1,000 credits</dt><dd className="text-[14.5px] font-semibold tabular-nums">{perThousandText(p.amountMinor, p.credits)}</dd></div>
-            </dl>
-            <div className="mt-5 rounded-2xl bg-cream/70 p-4">
-              <p className="text-[12.5px] font-semibold text-olive-dark">What this covers</p>
-              <ul className="mt-2 space-y-1 text-[14px] font-medium">{covers(p).map((x) => <li key={x}>{x}</li>)}</ul>
-            </div>
-            <ul className="mt-5 space-y-2 text-[14px]">
-              {shared.map((x) => <li key={x} className="flex items-start gap-2.5"><Check size={15} strokeWidth={3} aria-hidden className="mt-0.5 shrink-0 text-olive" />{x}</li>)}
-            </ul>
             <PackChoice pack={p} addons={d.addons} buyHref={buy} checkoutOpen={d.checkoutOpen} cta={CTA[p.id] ?? `Get ${p.name}`} primary={rec} />
           </li>
         );

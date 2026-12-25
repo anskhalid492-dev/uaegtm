@@ -3,7 +3,7 @@
 // the app, what happens next, related pages, FAQs and a closing line of its own. Hero: the product pages' layout
 // (C-113). Situation, fit, next steps and related are card sections (founder, 2026-12-24). Fictional records only; no counts or prices.
 // Content: use-cases.ts; H1, tagline, SEO: the inventory.
-import { ArrowRight, ArrowUpRight, Check, ChevronDown, Download, Factory, Layers, ListChecks, ListPlus, Lock, LockOpen, MapPin, Minus, Search, SlidersHorizontal, Target, UserPlus, UserRound, UsersRound, Building2, Store, X, type LucideIcon } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, ChevronDown, Download, Factory, Layers, ListChecks, ListPlus, Lock, LockOpen, MapPin, Search, SlidersHorizontal, Target, UserPlus, UserRound, UsersRound, Building2, Store, X, type LucideIcon } from "lucide-react";
 import { cx } from "@/components/ui";
 import { copyFor } from "@/lib/marketing/inventory";
 import { findHref, SEARCH_NAME, SEARCH_PATH } from "@/lib/marketing/industry-pages";
@@ -47,7 +47,6 @@ export function UseCasePage({ u, app, contactEmail }: { u: UseCase; app: string;
         <div aria-hidden className="absolute inset-x-0 bottom-0 h-40 bg-white md:h-56" />
         <div className={cx(WRAP, "relative text-center")}>
           <div className="flex justify-center"><Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Use cases", href: index.path }, { label: u.name }]} /></div>
-          <p className="mt-6 text-[13px] font-semibold text-olive">{u.name}</p>
           <h1 className="display mx-auto mt-3 max-w-[22ch] text-balance text-[38px] leading-[1.05] sm:text-[48px] lg:text-[56px]"><Painted text={copy.h1} mark={u.mark} /></h1>
           <p className="mx-auto mt-5 max-w-[40rem] text-[17px] leading-8 text-cream-muted md:text-lg">{copy.tagline}</p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
@@ -60,37 +59,42 @@ export function UseCasePage({ u, app, contactEmail }: { u: UseCase; app: string;
         </div>
       </section>
 
-      {/* 2. The real situation: the story beside the brief it produces */}
+      {/* 2. The real situation: the story, then the brief as one ruled "instead of → they need" sheet */}
       <section aria-labelledby="situation-title" className="bg-white py-20 md:py-28">
-        <div className={cx(WRAP, "grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-16")}>
-          <div>
-            <Eyebrow>The real situation</Eyebrow>
-            <h2 id="situation-title" className={cx(H2, "mt-5 max-w-[16ch]")}><Painted text={u.situation.title} mark={u.situation.mark} /></h2>
-            <p className="mt-7 max-w-[34rem] text-[17px] leading-8 text-black/85">{u.situation.story[0]}</p>
-            <p className="mt-4 max-w-[34rem] text-[16px] leading-7 text-cream-muted">{u.situation.story[1]}</p>
+        <div className={WRAP}>
+          <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-16">
+            <div>
+              <Eyebrow>The real situation</Eyebrow>
+              <h2 id="situation-title" className={cx(H2, "mt-5 max-w-[16ch]")}><Painted text={u.situation.title} mark={u.situation.mark} /></h2>
+            </div>
+            <div className="lg:pt-14">
+              <p className="text-[17px] leading-8 text-black/85">{u.situation.story[0]}</p>
+              <p className="mt-4 text-[16px] leading-7 text-cream-muted">{u.situation.story[1]}</p>
+            </div>
           </div>
-          <div className="self-start rounded-[26px] border border-black/10 bg-[#FBF8F2] p-2">
-            <div className="flex items-start gap-4 rounded-[20px] bg-white p-5 ring-1 ring-black/[0.05]">
-              <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-sage text-olive"><UsersRound size={18} /></span>
-              <span>
-                <span className="block text-[12.5px] font-semibold text-olive">Who this is for</span>
-                <span className="mt-1 block text-[15px] leading-7 text-black">{u.audience}</span>
-              </span>
+          <div className="mt-12 overflow-hidden rounded-[24px] border border-black/10">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-black/10 bg-[#FBF8F2] px-6 py-4">
+              <span className="inline-flex items-center gap-2 text-[13px] font-semibold text-olive"><UsersRound size={16} aria-hidden />Who this is for</span>
+              <span className="text-[15px] text-black">{u.audience}</span>
             </div>
-            <div className="mt-2 grid gap-2 sm:grid-cols-2">
-              <div className="rounded-[20px] bg-white p-5 ring-1 ring-black/[0.05]">
-                <h3 className="flex items-center gap-2 text-[14px] font-semibold text-black"><span aria-hidden className="flex size-6 items-center justify-center rounded-full border border-black/20 text-black/60"><X size={12} /></span>What they don&apos;t want</h3>
-                <ul className="mt-4 space-y-3.5">
-                  {u.situation.not.map((x) => <li key={x} className="flex items-start gap-2.5 text-[14.5px] leading-6 text-black/75"><Minus size={14} aria-hidden className="mt-1 shrink-0 text-black/40" />{x}</li>)}
-                </ul>
-              </div>
-              <div className="rounded-[20px] bg-olive p-5 text-cream">
-                <h3 className="flex items-center gap-2 text-[14px] font-semibold"><span aria-hidden className="flex size-6 items-center justify-center rounded-full bg-sage text-olive"><Check size={12} strokeWidth={3} /></span>What they need</h3>
-                <ul className="mt-4 space-y-3.5">
-                  {u.situation.need.map((x) => <li key={x} className="flex items-start gap-2.5 text-[14.5px] leading-6 text-cream/90"><Check size={14} strokeWidth={2.5} aria-hidden className="mt-1 shrink-0 text-sage" />{x}</li>)}
-                </ul>
-              </div>
+            <div className="hidden grid-cols-[minmax(0,1fr)_2.5rem_minmax(0,1fr)] border-b border-black/10 px-6 py-3 text-[12.5px] font-semibold text-cream-muted md:grid">
+              <span>Instead of</span><span aria-hidden /><span>What they need</span>
             </div>
+            <ul>
+              {u.situation.need.map((need, i) => (
+                <li key={need} className="grid gap-2 border-b border-black/[0.08] px-6 py-5 last:border-0 md:grid-cols-[minmax(0,1fr)_2.5rem_minmax(0,1fr)] md:items-center md:gap-0">
+                  <p className="flex items-start gap-3 text-[15px] leading-7 text-black/75">
+                    <span aria-hidden className="mt-1 flex size-5 shrink-0 items-center justify-center rounded-full border border-black/20 text-black/45"><X size={11} /></span>
+                    <span><span className="sr-only">Instead of: </span>{u.situation.not[i]}</span>
+                  </p>
+                  <ArrowRight size={16} aria-hidden className="hidden text-olive md:block" />
+                  <p className="flex items-start gap-3 text-[15px] font-medium leading-7 text-black">
+                    <span aria-hidden className="mt-1 flex size-5 shrink-0 items-center justify-center rounded-full bg-olive text-cream"><Check size={11} strokeWidth={3} /></span>
+                    <span><span className="sr-only">What they need: </span>{need}</span>
+                  </p>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
       </section>
@@ -308,41 +312,66 @@ function Workflow({ u }: { u: UseCase }) {
   );
 }
 
-/** /use-cases: every use case, one thin-line row each. */
+const INDEX_GROUPS: { kind: ShotKind; title: string; line: string }[] = [
+  { kind: "companies", title: "Jobs that start with companies", line: "Agency briefs, new markets and account lists, narrowed by industry, size and emirate." },
+  { kind: "local", title: "Jobs that start with local businesses", line: "Restaurants, clinics, salons and shops, by category, area and the channels on file." },
+  { kind: "people", title: "Jobs that start with people", line: "The managers and directors behind the companies, by title, seniority and function." },
+];
+
+/** /use-cases: the product hero, then every use case as a card, grouped by the search it starts from. */
 export function UseCasesIndex({ app, contactEmail }: { app: string; contactEmail: string }) {
   const copy = copyFor("use-cases");
+  const groups = INDEX_GROUPS.map((g) => ({ ...g, cases: USE_CASES.filter((u) => u.kind === g.kind) })).filter((g) => g.cases.length);
   return (
     <SiteShell app={app} contactEmail={contactEmail}>
       <JsonLd data={breadcrumbLd([{ name: "Home", url: `${SITE}/` }, { name: "Use cases", url: `${SITE}${copy.path}` }])} />
-      <section className="pb-14 pt-10 md:pb-20 md:pt-14">
-        <div className={WRAP}>
-          <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Use cases" }]} />
-          <div className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-end">
-            <h1 className="display max-w-[15ch] text-[44px] text-black md:text-[72px]"><Painted text={copy.h1} mark="worked through in UAEGTM." /></h1>
-            <div>
-              <p className="text-[19px] font-medium leading-8 text-black">{copy.tagline}</p>
-              <p className="mt-3 text-[16px] leading-7 text-cream-muted">{copy.body}</p>
-              <a href={`${app}${SEARCH_PATH.companies}`} className="pill pill-olive pill-lg mt-7">Start a search<ArrowRight size={17} aria-hidden /></a>
-            </div>
+      <section className="pb-12 pt-10 md:pb-16 md:pt-14">
+        <div className={cx(WRAP, "text-center")}>
+          <div className="flex justify-center"><Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Use cases" }]} /></div>
+          <h1 className="display mx-auto mt-6 max-w-[20ch] text-balance text-[38px] leading-[1.05] sm:text-[48px] lg:text-[56px]"><Painted text={copy.h1} mark="worked through in UAEGTM." /></h1>
+          <p className="mx-auto mt-5 max-w-[40rem] text-[17px] leading-8 text-cream-muted md:text-lg">{copy.tagline} {copy.body}</p>
+          <div className="mt-8 flex flex-wrap justify-center gap-3">
+            <a href={`${app}${SEARCH_PATH.companies}`} className="pill pill-olive pill-lg">Start a search<ArrowRight size={17} aria-hidden /></a>
+            <a href="#all-cases" className="pill pill-light pill-lg">{copy.cta}</a>
           </div>
+          <nav aria-label="Use cases by search" className="mx-auto mt-10 flex max-w-[44rem] flex-wrap justify-center gap-2">
+            {groups.map((g) => {
+              const Icon = KIND_ICON[g.kind];
+              return <a key={g.kind} href={`#cases-${g.kind}`} className="inline-flex items-center gap-2 rounded-full border border-black/10 bg-white px-4 py-2 text-[14px] font-semibold text-black hover:border-olive"><span aria-hidden className="flex size-6 items-center justify-center rounded-full bg-sage text-olive"><Icon size={13} /></span>{SEARCH_NAME[g.kind]}<span className="text-cream-muted">{g.cases.length}</span></a>;
+            })}
+          </nav>
         </div>
       </section>
-      <section aria-label="All use cases" className="pb-36">
-        <div className={WRAP}>
-          <ul className="border-t border-black/15">
-            {USE_CASES.map((u) => (
-              <li key={u.key} className="border-b border-black/15">
-                <a href={copyFor(u.key).path} className="group grid items-center gap-2 py-6 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.3fr)_minmax(0,1fr)_auto] md:gap-8">
-                  <span className="text-[21px] font-semibold text-black group-hover:text-olive">{u.name}</span>
-                  <span className="text-[15.5px] leading-7 text-black">{u.situation.title}</span>
-                  <span className="text-[13.5px] leading-6 text-cream-muted">{u.audience}</span>
-                  <ArrowUpRight size={20} aria-hidden className="hidden text-olive transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 md:block" />
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
+      <div id="all-cases" className="scroll-mt-24 space-y-4 pb-28">
+        {groups.map((g) => {
+          const Icon = KIND_ICON[g.kind];
+          return (
+            <section key={g.kind} id={`cases-${g.kind}`} aria-labelledby={`cases-${g.kind}-title`} className="scroll-mt-24 py-10">
+              <div className={WRAP}>
+                <div className="flex flex-wrap items-end justify-between gap-4 border-b border-black/10 pb-5">
+                  <div className="flex items-center gap-3">
+                    <span aria-hidden className="flex size-11 items-center justify-center rounded-2xl bg-olive text-cream"><Icon size={20} /></span>
+                    <div><h2 id={`cases-${g.kind}-title`} className="text-[22px] font-semibold text-black">{g.title}</h2><p className="text-[14.5px] text-cream-muted">{g.line}</p></div>
+                  </div>
+                  <a href={`${app}${SEARCH_PATH[g.kind]}`} className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-olive hover:underline">Open the {SEARCH_NAME[g.kind]} search<ArrowUpRight size={15} aria-hidden /></a>
+                </div>
+                <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {g.cases.map((u) => (
+                    <li key={u.key}>
+                      <a href={copyFor(u.key).path} className="group flex h-full flex-col rounded-[22px] border border-black/10 bg-white p-6 transition-colors hover:border-olive">
+                        <span className="text-[19px] font-semibold text-black group-hover:text-olive">{u.name}</span>
+                        <span className="mt-3 text-[15px] leading-7 text-black/85">{u.situation.title}</span>
+                        <span className="mt-3 flex-1 text-[13.5px] leading-6 text-cream-muted">{u.audience}</span>
+                        <span className="mt-5 flex items-center justify-between border-t border-black/10 pt-4 text-[13.5px] font-semibold text-olive">See the workflow<ArrowRight size={15} aria-hidden className="transition-transform group-hover:translate-x-0.5" /></span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </section>
+          );
+        })}
+      </div>
       <HomeClosing signUp={`${app}/sign-up`} mail={`mailto:${contactEmail}`} />
     </SiteShell>
   );

@@ -18,27 +18,29 @@ export function PackChoice({ pack, addons, buyHref, checkoutOpen, cta, primary }
   const t = totalFor(pack, addon);
   const href = `${buyHref}?${new URLSearchParams({ pack: pack.id, ...(addon ? { addon: addon.id } : {}) })}`;
   return (
-    <div className="mt-auto pt-6">
+    <div className="border-t border-black/10 bg-[#FBF8F2] px-7 pb-7 pt-5">
       {addons.length > 0 && (
-        <div className="rounded-2xl border border-black/10 p-3.5">
-          <label htmlFor={`${id}-addon`} className="flex items-center gap-1.5 text-[12.5px] font-semibold text-black"><Plus size={13} aria-hidden className="text-olive" />Add extra credits</label>
-          <div className="relative mt-2">
-            <select id={`${id}-addon`} value={addonId} onChange={(e) => setAddonId(e.target.value)} className="h-10 w-full appearance-none rounded-xl border border-black/15 bg-white pl-3 pr-9 text-[14px] font-medium text-black focus-visible:outline-2 focus-visible:outline-olive">
-              <option value="">No add-on</option>
-              {addons.map((a) => <option key={a.id} value={a.id}>+{n(a.credits)} credits · {aed(a.amountMinor)}</option>)}
-            </select>
-            <ChevronDown size={15} aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-cream-muted" />
+        <>
+          <div className="flex items-center justify-between gap-3">
+            <label htmlFor={`${id}-addon`} className="flex shrink-0 items-center gap-1.5 text-[13px] font-semibold text-black"><Plus size={13} aria-hidden className="text-olive" />Add extra credits</label>
+            <div className="relative min-w-0 flex-1 sm:max-w-[13.5rem]">
+              <select id={`${id}-addon`} value={addonId} onChange={(e) => setAddonId(e.target.value)} className="h-9 w-full appearance-none truncate rounded-full border border-black/15 bg-white pl-3.5 pr-8 text-[13.5px] font-medium text-black focus-visible:outline-2 focus-visible:outline-olive">
+                <option value="">No add-on</option>
+                {addons.map((a) => <option key={a.id} value={a.id}>+{n(a.credits)} · {aed(a.amountMinor)}</option>)}
+              </select>
+              <ChevronDown size={14} aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-cream-muted" />
+            </div>
           </div>
-          <p className="mt-3 flex items-baseline justify-between gap-3 border-t border-black/10 pt-3 text-[13px] text-cream-muted" aria-live="polite">
-            <span>Total · {n(t.credits)} credits</span>
-            <span className="text-[16px] font-bold tabular-nums text-black">{aed(t.amountMinor)}</span>
+          <p className="mt-4 flex items-baseline justify-between gap-3" aria-live="polite">
+            <span className="text-[13px] text-cream-muted">Total{addon ? `, ${n(t.credits)} credits` : ""}</span>
+            <span className="text-[20px] font-bold tabular-nums text-black">{aed(t.amountMinor)}</span>
           </p>
-        </div>
+        </>
       )}
-      <div className="mt-4">
+      <div className={addons.length > 0 ? "mt-4" : ""}>
         {checkoutOpen
-          ? <a href={href} className={cx("pill w-full justify-center", primary ? "pill-olive" : "pill-light border border-black/15")}>{cta}<ArrowRight size={15} aria-hidden /></a>
-          : <p className="rounded-full border border-black/15 px-4 py-2.5 text-center text-[13.5px] font-semibold text-black/80">Checkout isn&apos;t open yet</p>}
+          ? <a href={href} className={cx("pill w-full justify-center", primary ? "pill-olive" : "pill-light border border-black/15 bg-white")}>{cta}<ArrowRight size={15} aria-hidden /></a>
+          : <p className="rounded-full border border-black/15 bg-white px-4 py-2.5 text-center text-[13.5px] font-semibold text-black/80">Checkout isn&apos;t open yet</p>}
       </div>
     </div>
   );

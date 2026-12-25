@@ -21,7 +21,7 @@ test("pricing: metadata, one H1, packages from the database, honest states, acce
   // Packages come from the database, each with its per-1,000 price.
   const packages = page.locator("#packages");
   for (const name of ["Starter", "Growth", "Business"]) await expect(packages.getByRole("heading", { name, exact: true })).toBeVisible();
-  await expect(packages.getByText(/per 1,000/).first()).toBeVisible();
+  await expect(packages.getByText(/Per 1,000/).first()).toBeVisible();
   await expect(packages.getByText("Checkout isn't open yet").first()).toBeVisible();
   // Add-ons live on the package cards; none are switched on locally, so no picker shows.
   await expect(packages.getByLabel("Add extra credits")).toHaveCount(0);
