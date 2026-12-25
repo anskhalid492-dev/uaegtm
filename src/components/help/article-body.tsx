@@ -61,6 +61,18 @@ export function ArticleBody({ blocks, imageBase }: { blocks: Block[]; imageBase?
               </figure>
             );
           case "callout": {
+            if (b.kind === "tip")
+              return (
+                // Tips get their own treatment (founder, 2026-12-25): an Olive Forest card, a lit bulb and a big faint one behind.
+                <aside key={i} aria-label="Tip" className="relative mt-8 overflow-hidden rounded-[26px] bg-olive px-6 pb-6 pt-5 text-cream shadow-[0_22px_44px_-26px_rgb(36_75_59/0.9)]">
+                  <Lightbulb aria-hidden strokeWidth={1.2} className="pointer-events-none absolute -bottom-6 -right-4 size-36 rotate-12 text-cream/10" />
+                  <div className="relative flex items-center gap-3">
+                    <span aria-hidden className="flex size-10 items-center justify-center rounded-2xl bg-sage text-olive shadow-[0_0_0_6px_rgb(220_229_213/0.15)]"><Lightbulb size={19} /></span>
+                    <span className="rounded-full bg-cream/15 px-3 py-1 text-[12.5px] font-semibold tracking-wide text-cream">Pro tip</span>
+                  </div>
+                  <div className="relative mt-4 space-y-2 text-[16.5px] leading-7 text-cream/95 [&_a]:text-cream [&_a]:decoration-cream/50 [&_code]:bg-cream/15 [&_code]:text-cream [&_strong]:text-cream">{b.c.map((p, j) => <p key={j}><Inlines c={p} /></p>)}</div>
+                </aside>
+              );
             const k = CALLOUT[b.kind];
             return (
               <aside key={i} className={`mt-6 flex gap-3 rounded-2xl border px-5 py-4 text-[15.5px] leading-7 ${k.box}`} aria-label={k.label}>

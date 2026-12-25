@@ -6,8 +6,8 @@ import { USE_CASES } from "./use-cases";
 
 // Use case pages (C-126): real filter names only, distinct FAQs, real related pages, fictional records only.
 describe("use case pages", () => {
-  it("has the twelve pages from the brief at short addresses", () => {
-    expect(USE_CASES).toHaveLength(12);
+  it("has the thirteen use case pages at short addresses", () => {
+    expect(USE_CASES).toHaveLength(13);
     for (const u of USE_CASES) expect(copyFor(u.key).path).toBe(`/use-cases/${u.key}`);
   });
 
@@ -33,7 +33,7 @@ describe("use case pages", () => {
   it("asks and answers different questions on every page, and closes differently", () => {
     const qs = USE_CASES.flatMap((u) => u.faqs.map((f) => f.q.toLowerCase()));
     expect(new Set(qs).size).toBe(qs.length);
-    expect(new Set(USE_CASES.map((u) => u.closing.title)).size).toBe(12);
+    expect(new Set(USE_CASES.map((u) => u.closing.title)).size).toBe(13);
     for (const u of USE_CASES) expect(u.faqs.length, u.key).toBeGreaterThanOrEqual(6);
   });
 

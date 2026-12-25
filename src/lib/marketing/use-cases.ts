@@ -672,6 +672,58 @@ export const USE_CASES: UseCase[] = [
     ],
     closing: { title: "The best partners already serve your customers. Find them.", mark: "Find them.", line: "Complementary companies by industry and size, and the people who make partnerships happen." },
   },
+  {
+    key: "startups", name: "Startups", kind: "companies", mark: "first ten customers.",
+    audience: "Startup founders, first sales hires and early go-to-market teams selling B2B in the UAE.",
+    start: ["companies", "software"],
+    situation: {
+      title: "A seed-stage SaaS team needs its first UAE customers this quarter.", mark: "this quarter.",
+      story: [
+        "Two founders built a scheduling tool for service businesses. They have a demo, a few pilots from their network and no sales team. The next ten customers have to come from people they don't know yet.",
+        "They need a short, sharp list: young, growing companies in the emirates they can reach, the founder or owner at each one, and a way to keep track as conversations start.",
+      ],
+      not: ["Enterprise accounts with a year-long buying cycle", "A huge list nobody on a two-person team can work", "Paying for contacts before checking the companies fit"],
+      need: ["Young companies of a size that buys fast", "The founder, owner or CEO behind each one", "A pipeline small enough to work by hand"],
+    },
+    reach: [
+      { name: "Young tech companies", examples: "Software, SaaS and digital product companies", search: ["companies", "software"] },
+      { name: "Growing service businesses", examples: "Agencies, consultancies and professional services firms", search: ["companies", "agency"] },
+      { name: "Founders and owners", examples: "Founders, co-founders and managing partners", search: ["people", "founder"] },
+    ],
+    fit: [
+      { title: "Find companies that buy fast", text: "Founded and Company size pick out young firms past their first hires, where one person signs off.", kind: "companies", filters: ["Founded: 2019-2025", "Company size: 11-50", "HQ emirate: Dubai"] },
+      { title: "Go straight to the founder", text: "At this size the founder usually decides. Search by seniority and employer size so the people match the companies.", kind: "people", filters: ["Seniority: Founder", "Employer size: 11-50", "Location: Dubai"] },
+      { title: "Keep only reachable records", text: "Check what's on file before you spend anything, so a small team's credits go on contacts it can use.", kind: "companies", filters: ["Has: Website", "Has: LinkedIn"] },
+    ],
+    build: { kind: "companies", filters: ["Industry: Technology", "Founded: 2019-2025", "Company size: 11-50", "HQ emirate: Dubai", "Has: LinkedIn"], rows: [["Brightloop Labs", "Technology · 11-50 · Dubai"], ["Sandstack Software", "Technology · 11-50 · Dubai"], ["Qamar Analytics", "Technology · 11-50 · Dubai"], ["Harbourline Apps", "Technology · 11-50 · Dubai"], ["Nakheel Byte Studio", "Technology · 11-50 · Dubai"]] },
+    workflow: {
+      kind: "companies", criteria: ["Industry: Technology", "Founded: 2019-2025", "Company size: 11-50"],
+      rows: [
+        { name: "Brightloop Labs", line: "Technology · 11-50 employees · Dubai · Founded 2021", on: ["Website", "LinkedIn"], picked: true },
+        { name: "Qamar Analytics", line: "Technology · 11-50 employees · Abu Dhabi · Founded 2020", on: ["Website", "Phone", "LinkedIn"], picked: true },
+        { name: "Sandstack Software", line: "Technology · 11-50 employees · Dubai · Founded 2022", on: ["Website"] },
+        { name: "Harbourline Apps", line: "Technology · 11-50 employees · Dubai · Founded 2019", on: ["Website", "LinkedIn"], picked: true },
+      ],
+      profile: { name: "Qamar Analytics", sub: "Technology · Abu Dhabi", facts: [["Company size", "11-50 employees"], ["Founded", "2020"], ["Website", "qamaranalytics.example"]], onFile: [["Phone", "on"], ["LinkedIn", "on"], ["Generic email", "off"]] },
+      list: "First customers: Q1 pipeline",
+    },
+    next: [
+      ["Start with twenty", "Save the twenty companies that fit best to one list. A small list you work properly beats a big one you don't."],
+      ["Add the founders", "Open each company and save the founder or CEO to the same list."],
+      ["Reveal only who you'll contact", "Reveal contact details where available, for credits, with the cost shown before you confirm."],
+      ["Track every conversation", "Lead statuses and follow-up dates on the Pipeline show who replied and who needs a nudge."],
+    ],
+    related: { products: ["companies", "people", "b2b"], industries: ["technology", "consulting"], roles: ["founders", "ceos"], emirates: ["dubai", "abu-dhabi"], cases: ["lead-generation", "decision-maker-research", "market-research"] },
+    faqs: [
+      { q: "Is UAEGTM affordable for an early-stage startup?", a: "Searching, previewing and saving lists are free. You pay as you go, in one-time credit packages, only for the contacts you reveal or export." },
+      { q: "How do I find companies that are also young?", a: "Use the Founded filter with a recent range, together with Company size, in the Companies search. Companies without a founding year on file are left out of that filter." },
+      { q: "Should I target founders or managers?", a: "At companies of 11-50 people, the founder or owner often makes the decision. Use Seniority: Founder with an Employer size that matches your target companies." },
+      { q: "Can my co-founder and I share the same list?", a: "Yes. Invite them to your workspace and share the list, so you both see who has been contacted." },
+      { q: "Can Habibi help us work out who to sell to?", a: "Yes. Describe your product in Habibi research and it suggests kinds of businesses to target, with a reason for each, then opens the real searches when you choose." },
+      { q: "We don't have a CRM yet. Is that a problem?", a: "No. Lists and the Pipeline's lead statuses, notes and follow-up dates are enough to run your first outreach inside UAEGTM." },
+    ],
+    closing: { title: "Your next customers are out there. Go and meet them.", mark: "Go and meet them.", line: "Young companies, the founders behind them and a pipeline a small team can work." },
+  },
 ];
 
 export const findUseCase = (key: string) => USE_CASES.find((u) => u.key === key);

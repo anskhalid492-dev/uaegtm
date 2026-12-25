@@ -491,11 +491,20 @@ export const INVENTORY: readonly PageCopy[] = [
   {
     key: "use-cases", group: "Use case", path: "/use-cases", status: "live", keyword: "UAE prospecting use cases",
     h1: "Real prospecting jobs, worked through in UAEGTM.",
-    tagline: "Twelve commercial situations, each with the searches, filters and lists that handle it.",
+    tagline: "Thirteen commercial situations, each with the searches, filters and lists that handle it.",
     body: "Pick the job closest to yours: a client brief, a new market, restaurants for a POS team, contractors for a software sale. Each page shows the workflow with fictional records.",
     cta: "Browse use cases",
     seoTitle: "Use Cases: UAE Prospecting Workflows | UAEGTM",
-    meta: "Twelve real prospecting jobs in the UAE, from agency briefs to restaurant and clinic lists, each worked through with UAEGTM's own searches and filters.",
+    meta: "Thirteen real prospecting jobs in the UAE, from agency briefs to restaurant and clinic lists, each worked through with UAEGTM's own searches and filters.",
+  },
+  {
+    key: "startups", group: "Use case", path: "/use-cases/startups", status: "live", keyword: "B2B leads for startups in the UAE",
+    h1: "Launching in the UAE? Find your first ten customers.",
+    tagline: "Young UAE companies that buy fast, and the founders who say yes.",
+    body: "A seed-stage team needs its first customers without a sales department. Here is how it finds young companies, the founders behind them and a pipeline two people can work.",
+    cta: "Find young companies",
+    seoTitle: "B2B Prospecting for UAE Startups and Founders | UAEGTM",
+    meta: "How startup founders find their first UAE customers: young companies by founding year and size, the founders who decide, and a pipeline a small team can run.",
   },
   {
     key: "lead-generation", group: "Use case", path: "/use-cases/lead-generation", status: "live", keyword: "UAE lead generation agency",

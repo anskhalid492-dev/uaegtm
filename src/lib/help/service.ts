@@ -7,6 +7,7 @@ import { aed, perThousandText } from "@/lib/billing/quote";
 import type { PricingData } from "@/lib/billing/public-pricing";
 import { expiryWords } from "@/lib/credits/settings";
 import { newId, nowIso, type Db, type DbStatement } from "@/lib/db/types";
+import { authorSlug } from "./authors";
 import { fill, normalise, parse, slugify, textOf, wordCount, type Values } from "./markdown";
 export { normalise };
 
@@ -21,7 +22,7 @@ export type ArticleRow = {
   status: Status; featured: boolean; gettingStarted: boolean; position: number; tags: string[]; related: string[]; seoTitle: string | null; metaDescription: string | null; canonical: string | null;
   words: number; views: number; helpful: number; unhelpful: number; createdAt: string; updatedAt: string; publishedAt: string | null; scheduledAt: string | null;
 };
-export type Summary = Pick<ArticleRow, "id" | "slug" | "title" | "description" | "updatedAt" | "words"> & { category: { slug: string; title: string } };
+export type Summary = Pick<ArticleRow, "id" | "slug" | "title" | "description" | "updatedAt" | "words" | "author"> & { category: { slug: string; title: string; icon: Icon } };
 
 export type HelpSettings = {
   enabled: boolean;
@@ -112,9 +113,9 @@ const category = (r: CRow): Category => ({ id: r.id, slug: r.slug, title: r.titl
 
 /** SQL: an article (alias a) in a category (alias c) that the public may see at ?now. */
 const LIVE = "(a.status = 'published' OR (a.status = 'scheduled' AND a.scheduled_at <= ?)) AND c.visible = 1 AND c.archived_at IS NULL";
-const SUMMARY = "a.id, a.slug, a.title, a.description, a.updated_at, a.words, c.slug AS cslug, c.title AS ctitle";
-type SRow = { id: string; slug: string; title: string; description: string; updated_at: string; words: number; cslug: string; ctitle: string };
-const summary = (r: SRow): Summary => ({ id: r.id, slug: r.slug, title: r.title, description: r.description, updatedAt: r.updated_at, words: r.words, category: { slug: r.cslug, title: r.ctitle } });
+const SUMMARY = "a.id, a.slug, a.title, a.description, a.updated_at, a.words, a.author, c.slug AS cslug, c.title AS ctitle, c.icon AS cicon";
+type SRow = { id: string; slug: string; title: string; description: string; updated_at: string; words: number; author: string; cslug: string; ctitle: string; cicon: Icon };
+const summary = (r: SRow): Summary => ({ id: r.id, slug: r.slug, title: r.title, description: r.description, updatedAt: r.updated_at, words: r.words, author: r.author, category: { slug: r.cslug, title: r.ctitle, icon: r.cicon } });
 
 // ------------------------------------------------------------------ public reads
 
@@ -154,7 +155,7 @@ export async function publicCategory(core: Db, slug: string, page: number, now =
 }
 
 export async function publicArticle(core: Db, slug: string, now = nowIso()) {
-  const r = await core.prepare(`SELECT a.*, c.slug AS cslug, c.title AS ctitle FROM help_articles a JOIN help_categories c ON c.id = a.category_id WHERE a.slug = ? AND ${LIVE}`).bind(slug, now).first<ARow & { cslug: string; ctitle: string }>();
+  const r = await core.prepare(`SELECT a.*, c.slug AS cslug, c.title AS ctitle, c.icon AS cicon FROM help_articles a JOIN help_categories c ON c.id = a.category_id WHERE a.slug = ? AND ${LIVE}`).bind(slug, now).first<ARow & { cslug: string; ctitle: string; cicon: Icon }>();
   if (!r) return null;
   const a = article(r);
   const rel = a.related.length
@@ -162,7 +163,14 @@ export async function publicArticle(core: Db, slug: string, now = nowIso()) {
     : [];
   const more = rel.length < 3 ? (await core.prepare(`SELECT ${SUMMARY} FROM help_articles a JOIN help_categories c ON c.id = a.category_id WHERE ${LIVE} AND a.category_id = ? AND a.id <> ? ORDER BY a.position LIMIT 4`).bind(now, a.categoryId, a.id).all<SRow>()).results.map(summary) : [];
   const related = [...a.related.map((s) => rel.find((x) => x.slug === s)).filter((x): x is Summary => !!x), ...more.filter((m) => !rel.some((x) => x.id === m.id))].slice(0, 4);
-  return { article: a, category: { slug: r.cslug, title: r.ctitle }, related };
+  return { article: a, category: { slug: r.cslug, title: r.ctitle, icon: r.cicon }, related };
+}
+
+/** Live articles by one author (the slug from authors.ts), newest first, with the author's display name. */
+export async function publicByAuthor(core: Db, slug: string, now = nowIso()) {
+  const { results } = await core.prepare(`SELECT ${SUMMARY} FROM help_articles a JOIN help_categories c ON c.id = a.category_id WHERE ${LIVE} ORDER BY c.position, a.position LIMIT 1000`).bind(now).all<SRow>();
+  const mine = results.filter((r) => authorSlug(r.author) === slug).map(summary);
+  return mine.length ? { name: mine[0].author, articles: mine } : null;
 }
 
 /** Every public URL, for the sitemap. */
@@ -171,7 +179,8 @@ export async function publicPaths(core: Db, now = nowIso()) {
     core.prepare(`SELECT c.slug FROM help_categories c WHERE c.visible = 1 AND c.archived_at IS NULL AND EXISTS (SELECT 1 FROM help_articles a WHERE a.category_id = c.id AND ${LIVE})`).bind(now).all<{ slug: string }>(),
     core.prepare(`SELECT a.slug, a.updated_at, a.canonical FROM help_articles a JOIN help_categories c ON c.id = a.category_id WHERE ${LIVE}`).bind(now).all<{ slug: string; updated_at: string; canonical: string | null }>(),
   ]);
-  return { categories: cats.results.map((c) => c.slug), articles: arts.results.filter((a) => !a.canonical).map((a) => ({ slug: a.slug, updatedAt: a.updated_at })) };
+  const authors = await core.prepare(`SELECT DISTINCT a.author FROM help_articles a JOIN help_categories c ON c.id = a.category_id WHERE ${LIVE}`).bind(now).all<{ author: string }>();
+  return { categories: cats.results.map((c) => c.slug), articles: arts.results.filter((a) => !a.canonical).map((a) => ({ slug: a.slug, updatedAt: a.updated_at })), authors: [...new Set(authors.results.map((a) => authorSlug(a.author)))] };
 }
 
 // ------------------------------------------------------------------ search

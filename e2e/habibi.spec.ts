@@ -229,7 +229,7 @@ test("Habibi Research Assistant: what you sell → audiences, review, real searc
   await newCustomer(page, "habibi.audience@example.com", "Rana Research", "Audience Research Co");
   await page.setViewportSize(SIZES.desktop);
   await page.goto("/app/research");
-  await expect(page.getByRole("heading", { level: 1, name: "Habibi research" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Find who to sell to in the UAE" })).toBeVisible();
   await shot(page, "research-empty", true);
   // Ambiguous → one question.
   await page.getByLabel("What do you sell?").fill("hello");

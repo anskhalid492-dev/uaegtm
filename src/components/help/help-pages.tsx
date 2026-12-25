@@ -2,7 +2,8 @@
 // list and count comes from published records; nothing here is hardcoded content.
 import { ArrowRight, BookOpen, CalendarDays, ChevronRight, Clock, Coins, Database, LifeBuoy, ListChecks, Mail, Plug, Rocket, Search, Settings, ShieldCheck, Sparkles, Users } from "lucide-react";
 import type { ReactNode } from "react";
-import { cx } from "@/components/ui";
+import { cx, LogoSymbol } from "@/components/ui";
+import { authorName, authorSlug, isTeam } from "@/lib/help/authors";
 import type { Block } from "@/lib/help/markdown";
 import { dateText, minutes, SITE } from "@/lib/help/public";
 import type { ArticleRow, Category, Hit, HelpSettings, Icon, Summary } from "@/lib/help/service";
@@ -84,6 +85,18 @@ function SupportBand({ f }: { f: Frame }) {
   );
 }
 
+/** The article's author. UAEGTM's own guides carry the logo; any other name gets its initials. */
+export function AuthorAvatar({ name, size = 40 }: { name: string; size?: number }) {
+  return (
+    <span aria-hidden className="flex shrink-0 items-center justify-center rounded-full border border-black/10 bg-white shadow-[0_4px_12px_-6px_rgb(36_75_59/0.5)]" style={{ width: size, height: size }}>
+      {isTeam(name) ? <LogoSymbol size={Math.round(size * 0.55)} /> : <span className="text-[13px] font-bold text-olive">{name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase()}</span>}
+    </span>
+  );
+}
+function AuthorLine({ name, size = 24, className }: { name: string; size?: number; className?: string }) {
+  return <span className={cx("inline-flex items-center gap-2 text-[13px] font-medium text-black/80", className)}><AuthorAvatar name={name} size={size} />{authorName(name)}</span>;
+}
+
 // ------------------------------------------------------------------ home
 
 export function HelpHome({ f, categories, lists }: { f: Frame; categories: Category[]; lists: { featured: Summary[]; popular: Summary[]; recent: Summary[]; starting: Summary[] } }) {
@@ -103,7 +116,7 @@ export function HelpHome({ f, categories, lists }: { f: Frame; categories: Categ
                     <span className="text-[13px] font-semibold text-olive">{a.category.title}</span>
                     <span className="mt-2 text-[18px] font-semibold leading-snug text-black">{a.title}</span>
                     <span className="mt-2 line-clamp-3 text-[15px] leading-6 text-cream-muted">{a.description}</span>
-                    <span className="mt-auto inline-flex items-center gap-1.5 pt-5 text-sm font-semibold text-black">Read the guide<ArrowRight size={15} aria-hidden className="transition-transform group-hover:translate-x-0.5" /></span>
+                    <span className="mt-auto flex items-center justify-between gap-3 pt-5"><AuthorLine name={a.author} /><span className="inline-flex items-center gap-1.5 text-sm font-semibold text-black">Read<ArrowRight size={15} aria-hidden className="transition-transform group-hover:translate-x-0.5" /></span></span>
                   </a>
                 </li>
               ))}
@@ -178,7 +191,7 @@ export function HelpCategory({ f, category, articles, page, pages }: { f: Frame;
                   <span className="block text-[17px] font-semibold text-black group-hover:underline group-hover:underline-offset-4">{a.title}</span>
                   <span className="mt-1 block text-[15px] leading-6 text-cream-muted">{a.description}</span>
                 </span>
-                <span className="hidden shrink-0 text-[13px] text-cream-muted sm:block">{minutes(a.words)} min read</span>
+                <span className="hidden shrink-0 flex-col items-end gap-1 sm:flex"><AuthorLine name={a.author} size={20} /><span className="text-[12.5px] text-cream-muted">{minutes(a.words)} min read</span></span>
                 <ChevronRight size={18} aria-hidden className="shrink-0 text-olive" />
               </a>
             </li>
@@ -199,25 +212,45 @@ export function HelpCategory({ f, category, articles, page, pages }: { f: Frame;
 
 // ------------------------------------------------------------------ article
 
-export function HelpArticle({ f, article, category, blocks, related, preview }: { f: Frame; article: ArticleRow; category: { slug: string; title: string }; blocks: Block[]; related: Summary[]; preview?: boolean }) {
+export function HelpArticle({ f, article, category, blocks, related, preview }: { f: Frame; article: ArticleRow; category: { slug: string; title: string; icon?: Icon }; blocks: Block[]; related: Summary[]; preview?: boolean }) {
   const toc = blocks.flatMap((b) => (b.t === "h2" ? [{ id: b.id, text: b.text }] : []));
   const url = `${SITE}/help/articles/${article.slug}`;
   const crumbs = [{ name: "Help Center", url: `${SITE}/help` }, { name: category.title, url: `${SITE}/help/categories/${category.slug}` }, { name: article.title, url }];
   const updated = article.updatedAt;
-  const ld = { "@context": "https://schema.org", "@type": "Article", headline: article.title, description: article.description, dateModified: updated, ...(article.publishedAt ? { datePublished: article.publishedAt } : {}), author: { "@type": "Organization", name: article.author }, publisher: { "@type": "Organization", name: "UAEGTM", url: SITE }, mainEntityOfPage: article.canonical ?? url };
+  const author = authorName(article.author);
+  const ld = { "@context": "https://schema.org", "@type": "Article", headline: article.title, description: article.description, dateModified: updated, ...(article.publishedAt ? { datePublished: article.publishedAt } : {}), author: isTeam(article.author) ? { "@type": "Organization", name: "UAEGTM", url: SITE } : { "@type": "Person", name: author }, publisher: { "@type": "Organization", name: "UAEGTM", url: SITE }, mainEntityOfPage: article.canonical ?? url };
+  const facts: [typeof Clock, string, string][] = [[Clock, "Reading time", `${minutes(article.words)} min`], [ListChecks, "Sections", String(toc.length)], [CalendarDays, "Updated", dateText(updated)]];
   const body = (
     <>
       {!preview && <><JsonLd data={ld} /><JsonLd data={breadcrumbLd(crumbs)} /><JsonLd data={orgLd} /><ViewBeacon slug={article.slug} /></>}
-      <Hero f={f} compact>
-        <Breadcrumbs items={[{ label: "Help Center", href: "/help" }, { label: category.title, href: `/help/categories/${category.slug}` }, { label: article.title }]} />
-        <h1 className="display mt-6 max-w-[24ch] text-[36px] leading-[1.1] text-black md:text-[52px]">{article.title}</h1>
-        <p className="mt-4 max-w-[44rem] text-[18px] leading-8 text-cream-muted">{article.description}</p>
-        <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-cream-muted">
-          <span className="inline-flex items-center gap-1.5"><CalendarDays size={15} aria-hidden />Updated <time dateTime={updated}>{dateText(updated)}</time></span>
-          <span className="inline-flex items-center gap-1.5"><Clock size={15} aria-hidden />{minutes(article.words)} min read</span>
-          <CopyLink />
+      {/* Article hero (C-133, 2026-12-25): the question on the left, the guide at a glance on the right. */}
+      <section className="border-b border-black/10 bg-cream">
+        <div className={cx(WRAP, "grid gap-10 py-10 md:py-14 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-end")}>
+          <div className="min-w-0">
+            <Breadcrumbs items={[{ label: "Help Center", href: "/help" }, { label: category.title, href: `/help/categories/${category.slug}` }, { label: article.title }]} />
+            <a href={`/help/categories/${category.slug}`} className="mt-7 inline-flex items-center gap-2 rounded-full bg-olive py-1.5 pl-1.5 pr-3.5 text-[13px] font-semibold text-cream hover:bg-olive-dark">
+              <span className="flex size-6 items-center justify-center rounded-full bg-cream/15"><CategoryIcon icon={category.icon ?? "book"} className="size-3.5" /></span>{category.title}
+            </a>
+            <h1 className="display mt-5 max-w-[22ch] text-[38px] leading-[1.06] text-black md:text-[56px]">{article.title}</h1>
+            <p className="mt-5 max-w-[42rem] text-[18px] leading-8 text-cream-muted">{article.description}</p>
+            <div className="mt-8 flex flex-wrap items-center gap-4">
+              <a href={`/help/authors/${authorSlug(article.author)}`} className="group flex items-center gap-3 rounded-full border border-black/10 bg-white py-1.5 pl-1.5 pr-5 hover:border-olive/40">
+                <AuthorAvatar name={article.author} size={38} />
+                <span className="leading-tight"><span className="block text-[14.5px] font-semibold text-black group-hover:underline group-hover:underline-offset-4">{author}</span><span className="block text-[12.5px] text-cream-muted">{isTeam(article.author) ? "Official guide" : "Author"}</span></span>
+              </a>
+              <CopyLink />
+            </div>
+          </div>
+          <ul aria-label="About this guide" className="grid grid-cols-3 gap-px overflow-hidden rounded-3xl border border-black/10 bg-black/10 lg:grid-cols-1">
+            {facts.map(([I, k, v]) => (
+              <li key={k} className="flex flex-col gap-1 bg-white px-5 py-4 lg:flex-row lg:items-center lg:gap-4">
+                <span aria-hidden className="hidden size-9 shrink-0 items-center justify-center rounded-xl bg-sage text-olive lg:flex"><I size={17} /></span>
+                <span><span className="block text-[12px] font-medium text-cream-muted">{k}</span><span className="block text-[15px] font-semibold text-black">{k === "Updated" ? <time dateTime={updated}>{v}</time> : v}</span></span>
+              </li>
+            ))}
+          </ul>
         </div>
-      </Hero>
+      </section>
       <div className={cx(WRAP, "grid gap-12 py-12 md:py-16 lg:grid-cols-[minmax(0,1fr)_16rem]")}>
         <article className="min-w-0 max-w-[44rem]">
           {toc.length >= 3 && (
@@ -227,12 +260,24 @@ export function HelpArticle({ f, article, category, blocks, related, preview }: 
             </nav>
           )}
           <ArticleBody blocks={blocks} />
-          <div className="mt-14 space-y-8">
+          <div className="mt-14 space-y-10">
+            <AuthorCard name={article.author} />
             {!preview && <Feedback slug={article.slug} />}
             {related.length > 0 && (
               <section aria-labelledby="related-title">
-                <h2 id="related-title" className="text-[20px] font-semibold text-black">Related articles</h2>
-                <ul className="mt-3 grid gap-1 sm:grid-cols-2">{related.map((r) => <li key={r.id}><ArticleLink a={r} /></li>)}</ul>
+                <h2 id="related-title" className="display text-[28px] text-black">Keep reading</h2>
+                <ul className="mt-5 grid gap-4 sm:grid-cols-2">
+                  {related.map((r) => (
+                    <li key={r.id}>
+                      <a href={`/help/articles/${r.slug}`} className="group flex h-full flex-col rounded-3xl border border-black/10 bg-white p-5 shadow-[0_10px_30px_-26px_rgb(48_52_45/0.7)] transition-colors hover:border-olive/40">
+                        <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-sage px-2.5 py-1 text-[12px] font-semibold text-olive-dark"><CategoryIcon icon={r.category.icon} className="size-3.5" />{r.category.title}</span>
+                        <span className="mt-3 text-[17px] font-semibold leading-snug text-black group-hover:underline group-hover:underline-offset-4">{r.title}</span>
+                        <span className="mt-1.5 line-clamp-2 text-[14.5px] leading-6 text-cream-muted">{r.description}</span>
+                        <span className="mt-auto flex items-center justify-between gap-3 pt-4 text-[12.5px] text-cream-muted"><span>{minutes(r.words)} min read</span><span className="flex size-8 items-center justify-center rounded-full bg-olive text-cream transition-transform group-hover:translate-x-0.5"><ArrowRight size={15} aria-hidden /></span></span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
               </section>
             )}
             <SupportBand f={f} />
@@ -251,6 +296,55 @@ export function HelpArticle({ f, article, category, blocks, related, preview }: 
     </>
   );
   return preview ? <div className="site">{body}</div> : <SiteShell app={f.app} contactEmail={f.contactEmail}>{body}</SiteShell>;
+}
+
+function AuthorCard({ name }: { name: string }) {
+  const team = isTeam(name);
+  return (
+    <section aria-label="About the author" className="flex flex-wrap items-center gap-4 rounded-3xl border border-black/10 bg-white p-5">
+      <AuthorAvatar name={name} size={52} />
+      <div className="min-w-0 flex-1">
+        <p className="text-[12.5px] font-medium text-cream-muted">Written by</p>
+        <p className="text-[17px] font-semibold text-black">{authorName(name)}</p>
+        <p className="text-[14px] leading-6 text-cream-muted">{team ? "Guides from the UAEGTM team, written from how the product works today and updated when it changes." : "Help article author."}</p>
+      </div>
+      <a href={`/help/authors/${authorSlug(name)}`} className="pill pill-light !h-9 !px-4 text-sm">All articles<ArrowRight size={14} aria-hidden /></a>
+    </section>
+  );
+}
+
+// ------------------------------------------------------------------ author
+
+export function HelpAuthor({ f, name, articles }: { f: Frame; name: string; articles: Summary[] }) {
+  return (
+    <SiteShell app={f.app} contactEmail={f.contactEmail}>
+      <JsonLd data={breadcrumbLd([{ name: "Help Center", url: `${SITE}/help` }, { name: authorName(name), url: `${SITE}/help/authors/${authorSlug(name)}` }])} />
+      <Hero f={f} compact>
+        <Breadcrumbs items={[{ label: "Help Center", href: "/help" }, { label: authorName(name) }]} />
+        <div className="mt-6 flex items-center gap-5">
+          <AuthorAvatar name={name} size={72} />
+          <div>
+            <h1 className="display text-[36px] leading-tight text-black md:text-[48px]">{authorName(name)}</h1>
+            <p className="mt-1 max-w-[40rem] text-[17px] leading-7 text-cream-muted">{isTeam(name) ? "The UAEGTM team writes every guide in the Help Center from how the product works today." : "Help Center author."} {articles.length} {articles.length === 1 ? "article" : "articles"}.</p>
+          </div>
+        </div>
+      </Hero>
+      <div className={cx(WRAP, "py-12 md:py-16")}>
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {articles.map((a) => (
+            <li key={a.id}>
+              <a href={`/help/articles/${a.slug}`} className="group flex h-full flex-col rounded-3xl border border-black/10 bg-white p-5 hover:border-olive/40">
+                <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-sage px-2.5 py-1 text-[12px] font-semibold text-olive-dark"><CategoryIcon icon={a.category.icon} className="size-3.5" />{a.category.title}</span>
+                <span className="mt-3 text-[16.5px] font-semibold leading-snug text-black group-hover:underline group-hover:underline-offset-4">{a.title}</span>
+                <span className="mt-1.5 line-clamp-2 text-[14px] leading-6 text-cream-muted">{a.description}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-14"><SupportBand f={f} /></div>
+      </div>
+    </SiteShell>
+  );
 }
 
 // ------------------------------------------------------------------ search

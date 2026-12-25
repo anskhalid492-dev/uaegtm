@@ -5,7 +5,7 @@
 // follows the page, and a review step that turns chosen suggestions into real searches. Nothing here runs a
 // search: each opens on its own page only when the customer clicks "Run search" (their confirmation).
 // Palette: Olive Forest #244B3B, Sage #DCE5D5, Warm Charcoal #30342D, Cream #F5EFE3, White (C-102).
-import { ArrowLeft, ArrowRight, Bookmark, Building2, Check, ChevronDown, Compass, Info, Lightbulb, MapPin, Search, Send, Sparkles, Store, Trash2, UserRound, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUp, Bookmark, Building2, Check, ChevronDown, Compass, Info, MapPin, Search, Sparkles, Store, Trash2, UserRound, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -95,60 +95,45 @@ export function ResearchWorkspace({ workspaceId, enabled, emirates, saved, initi
 
   return (
     <div className="space-y-6 text-[#30342D]">
-      {/* Header (redesign 2026-12-25): a compact title row and the step you're on; the composer carries the page. */}
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex items-start gap-4">
-          <span aria-hidden className={cx("flex size-12 shrink-0 items-center justify-center rounded-2xl text-[#F5EFE3] shadow-[0_10px_24px_-12px_rgb(36_75_59/0.7)]", OLIVE)}><Sparkles size={22} /></span>
-          <div>
-            <h1 id="research-title" className="text-[28px] font-bold leading-tight tracking-[-0.02em] sm:text-[32px]">Habibi research</h1>
-            <p className="mt-1 max-w-[38rem] text-[15px] leading-6 text-[#30342D]/80">Describe what you sell. Habibi suggests which UAE businesses to target and turns them into real searches.</p>
-          </div>
-        </div>
-        <ol aria-label="Progress" className="flex items-center gap-1.5 text-[13px] font-semibold">
-          {["Describe", "Review", "Search"].map((t, i) => (
-            <li key={t} className="flex items-center gap-1.5">
-              {i > 0 && <span aria-hidden className={cx("h-px w-5", i <= step ? "bg-[#244B3B]" : "bg-[#30342D]/20")} />}
-              <span className={cx("flex items-center gap-1.5 rounded-full px-3 py-1.5", i === step ? "bg-[#244B3B] text-[#F5EFE3]" : i < step ? "bg-[#DCE5D5] text-[#244B3B]" : "bg-white text-[#30342D]/75 ring-1 ring-inset ring-[#30342D]/15")}>
-                {i < step ? <Check size={13} aria-hidden /> : <span aria-hidden className="tabular-nums">{i + 1}</span>}{t}{i === step && <span className="sr-only"> (current step)</span>}
-              </span>
-            </li>
-          ))}
-        </ol>
-      </header>
-
-      {/* Composer: the question, then three full example briefs to start from. */}
-      <section aria-labelledby="composer-title" className="overflow-hidden rounded-[26px] border border-[#244B3B]/20 bg-white shadow-[0_24px_60px_-40px_rgb(36_75_59/0.55)]">
-        <form className="p-5 sm:p-6" onSubmit={(e) => { e.preventDefault(); if (prompt.trim()) ask(prompt.trim(), []); }}>
-          <h2 id="composer-title" className="sr-only">Describe what you sell</h2>
-          <label htmlFor="research-prompt" className="text-[14px] font-semibold text-[#244B3B]">What do you sell?</label>
-          <textarea id="research-prompt" value={prompt} onChange={(e) => setPrompt(e.target.value)} maxLength={600} rows={3} placeholder="e.g. I sell POS software. Find the types of businesses I should target in Dubai." className="mt-2 w-full resize-none rounded-2xl border border-[#30342D]/12 bg-[#F5EFE3]/40 px-4 py-3 text-[16px] leading-7 text-[#30342D] placeholder:text-[#30342D]/55 focus:border-[#244B3B] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#244B3B]/20" />
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-[13px] text-[#30342D]/80">Say what you sell, who buys it and where. Suggestions are hypotheses to check, never facts.</p>
-            <span className="flex items-center gap-3">
-              <span className="text-[12px] tabular-nums text-[#30342D]/80">{prompt.length}/600</span>
-              <button type="submit" disabled={busy || !enabled || !prompt.trim()} className={primary}>{busy ? "Researching…" : "Research my audience"}<Send size={15} aria-hidden /></button>
-            </span>
-          </div>
-          {!enabled && <p className="mt-3 rounded-xl bg-[#F5EFE3] px-3 py-2 text-[13.5px]">Habibi isn&apos;t switched on for this workspace yet. Saved research still opens; new research needs Habibi.</p>}
-        </form>
-        {!report && (
-          <div className="border-t border-[#30342D]/10 bg-[#F5EFE3]/50 p-5 sm:p-6">
-            <p className="text-[13px] font-semibold text-[#30342D]/80">Start from an example</p>
-            <ul className="mt-3 grid gap-3 md:grid-cols-3">
-              {EXAMPLES.map((x, i) => {
-                const Ico = [Store, Building2, Compass][i] ?? Lightbulb;
-                return (
-                  <li key={x}>
-                    <button type="button" onClick={() => setPrompt(x)} className="flex h-full w-full items-start gap-3 rounded-2xl border border-[#30342D]/10 bg-white p-4 text-left text-[14px] leading-6 hover:border-[#244B3B]/50 focus-visible:outline-2 focus-visible:outline-[#244B3B]">
-                      <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#DCE5D5] text-[#244B3B]"><Ico size={16} /></span>
-                      <span>{x}</span>
-                    </button>
-                  </li>
-                );
-              })}
+      {/* Prompt-first hero (founder, 2026-12-25: "like instantly.ai"): one big question on Olive Forest, one box,
+          one send button. It shrinks once a report is showing so the report gets the room. */}
+      <section aria-labelledby="research-title" className={cx("relative overflow-hidden rounded-[32px] px-5 text-center sm:px-10", OLIVE, report ? "py-8" : "py-14 sm:py-20")}>
+        <div aria-hidden className="pointer-events-none absolute inset-0 [background:radial-gradient(60%_80%_at_50%_0%,rgb(220_229_213/0.18),transparent_70%)]" />
+        <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.07] [background-image:radial-gradient(#F5EFE3_1px,transparent_1px)] [background-size:24px_24px]" />
+        <div className="relative mx-auto max-w-[52rem]">
+          <p className="inline-flex items-center gap-2 rounded-full bg-[#F5EFE3]/10 px-3.5 py-1.5 text-[13px] font-semibold text-[#DCE5D5] ring-1 ring-inset ring-[#F5EFE3]/15"><Sparkles size={14} aria-hidden />Habibi research</p>
+          {!report && <h1 id="research-title" className="mx-auto mt-5 max-w-[20ch] text-balance text-[34px] font-bold leading-[1.05] tracking-[-0.03em] text-[#F5EFE3] sm:text-[52px]">Find who to sell to in the UAE</h1>}
+          {report && <h1 id="research-title" className="sr-only">Find who to sell to in the UAE</h1>}
+          {!report && <p className="mx-auto mt-4 max-w-[34rem] text-[16.5px] leading-7 text-[#F5EFE3]/80">Describe what you sell. Habibi suggests the UAE businesses to target and turns them into real searches.</p>}
+          <form className={cx("relative mx-auto max-w-[46rem] text-left", report ? "mt-5" : "mt-9")} onSubmit={(e) => { e.preventDefault(); if (prompt.trim()) ask(prompt.trim(), []); }}>
+            <label htmlFor="research-prompt" className="sr-only">What do you sell?</label>
+            <div className="rounded-[24px] bg-white p-2 shadow-[0_30px_80px_-30px_rgb(0_0_0/0.6)] ring-1 ring-black/5 focus-within:ring-4 focus-within:ring-[#DCE5D5]/60">
+              <textarea id="research-prompt" value={prompt} onChange={(e) => setPrompt(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && prompt.trim() && !busy && enabled) { e.preventDefault(); ask(prompt.trim(), []); } }} maxLength={600} rows={report ? 2 : 3} placeholder="Describe what you sell, e.g. POS software for cafés in Dubai" className="block w-full resize-none rounded-[18px] border-0 bg-transparent px-4 pb-1 pt-3 text-[17px] leading-7 text-[#30342D] placeholder:text-[#30342D]/50 focus:outline-none" />
+              <div className="flex items-center justify-between gap-3 px-3 pb-1">
+                <span className="text-[12px] tabular-nums text-[#30342D]/75">{prompt.length}/600</span>
+                <button type="submit" aria-label={busy ? "Researching…" : "Research my audience"} disabled={busy || !enabled || !prompt.trim()} className={cx("flex size-11 items-center justify-center rounded-2xl text-[#F5EFE3] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#244B3B] disabled:cursor-not-allowed disabled:bg-[#30342D]/25", OLIVE, "hover:bg-[#1C3B2E]")}>
+                  {busy ? <Sparkles size={18} aria-hidden className="animate-pulse" /> : <ArrowUp size={20} aria-hidden />}
+                </button>
+              </div>
+            </div>
+          </form>
+          {!report && (
+            <ul className="mx-auto mt-6 flex max-w-[46rem] flex-wrap justify-center gap-2" aria-label="Examples">
+              {EXAMPLES.map((x) => <li key={x}><button type="button" onClick={() => setPrompt(x)} className="rounded-full bg-[#F5EFE3]/10 px-4 py-2 text-[13.5px] text-[#F5EFE3] ring-1 ring-inset ring-[#F5EFE3]/20 hover:bg-[#F5EFE3]/20 focus-visible:outline-2 focus-visible:outline-[#F5EFE3]">{x}</button></li>)}
             </ul>
-          </div>
-        )}
+          )}
+          {!enabled && <p className="mx-auto mt-5 max-w-[40rem] text-[13.5px] text-[#F5EFE3]/85">Habibi isn&apos;t switched on for this workspace yet. Saved research still opens; new research needs Habibi.</p>}
+          <ol aria-label="Progress" className="mt-7 flex flex-wrap items-center justify-center gap-2 text-[12.5px] font-semibold">
+            {["Describe", "Review", "Search"].map((t, i) => (
+              <li key={t} className="flex items-center gap-2">
+                {i > 0 && <span aria-hidden className="h-px w-6 bg-[#F5EFE3]/25" />}
+                <span className={cx("flex items-center gap-1.5 rounded-full px-3 py-1", i === step ? "bg-[#F5EFE3] text-[#244B3B]" : "text-[#F5EFE3]/75")}>
+                  {i < step ? <Check size={13} aria-hidden /> : <span aria-hidden className="tabular-nums">{i + 1}</span>}{t}{i === step && <span className="sr-only"> (current step)</span>}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
       </section>
 
       {error && <p role="alert" className="flex items-start gap-2 rounded-2xl border border-[#F2C9C4] bg-[#FDF3F2] px-4 py-3 text-[14px] text-[#912018]"><Info size={16} aria-hidden className="mt-0.5 shrink-0" />{error}</p>}
@@ -171,22 +156,19 @@ export function ResearchWorkspace({ workspaceId, enabled, emirates, saved, initi
           )}
 
           {!report && !busy && (
-            <section aria-labelledby="preview-title" className="overflow-hidden rounded-[26px] border border-[#30342D]/10 bg-white">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#30342D]/10 px-6 py-4">
-                <h2 id="preview-title" className="text-[16px] font-semibold">What a report looks like</h2>
-                <span className={cx(chip, "bg-[#F5EFE3] text-[#30342D]/80")}>Example for POS software</span>
-              </div>
-              <ol className="divide-y divide-[#30342D]/10">
-                {[[Store, "Business audiences", "Restaurants, cafés and retail shops", "Each with a reason it may fit and the category or keyword search behind it."], [MapPin, "Where to look", "Dubai, Sharjah", "The emirates that fit what you described. Change them before you search."], [UserRound, "Who decides", "Owner, Operations Manager", "Only when a role plausibly makes the purchase, as a People search."], [Search, "Real searches", "3 searches ready to open", "Nothing runs until you open one; counts and records come from UAEGTM."]].map(([I, t, ex, l]) => {
+            <section aria-labelledby="preview-title">
+              <h2 id="preview-title" className="text-[17px] font-semibold">What you get back</h2>
+              <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+                {[[Store, "Business audiences", "Kinds of UAE businesses that could buy, each with a reason."], [MapPin, "Where to look", "The emirates that fit, which you can change."], [UserRound, "Who decides", "Decision-maker roles, when one plausibly buys."], [Search, "Real searches", "Opened only when you choose. Counts come from UAEGTM."]].map(([I, t, l]) => {
                   const Ico = I as typeof Store;
                   return (
-                    <li key={t as string} className="grid gap-3 px-6 py-4 sm:grid-cols-[13rem_minmax(0,1fr)] sm:items-center">
-                      <span className="flex items-center gap-3 text-[14.5px] font-semibold"><span aria-hidden className="flex size-9 items-center justify-center rounded-xl bg-[#DCE5D5] text-[#244B3B]"><Ico size={16} /></span>{t as string}</span>
-                      <span><span className="block text-[15px] font-medium text-[#244B3B]">{ex as string}</span><span className="block text-[13.5px] leading-6 text-[#30342D]/80">{l as string}</span></span>
+                    <li key={t as string} className="flex gap-3 rounded-[20px] border border-[#30342D]/10 bg-white p-4">
+                      <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#DCE5D5] text-[#244B3B]"><Ico size={18} /></span>
+                      <span><span className="block text-[15px] font-semibold">{t as string}</span><span className="block text-[13.5px] leading-6 text-[#30342D]/80">{l as string}</span></span>
                     </li>
                   );
                 })}
-              </ol>
+              </ul>
             </section>
           )}
 

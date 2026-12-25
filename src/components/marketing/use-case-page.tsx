@@ -313,6 +313,7 @@ function Workflow({ u }: { u: UseCase }) {
 }
 
 // Grouped 6 + 3 + 3 so every grid row is full (founder, 2026-12-25). Each card still names the search it starts from.
+const FEATURED_CASE = "startups";
 const INDEX_GROUPS: { id: string; icon: ShotKind; title: string; line: string; keys: string[]; search?: ShotKind }[] = [
   { id: "accounts", icon: "companies", title: "Account and industry prospecting", line: "Companies by industry, size and emirate, and the people behind them.", search: "companies", keys: ["lead-generation", "construction-prospecting", "real-estate-prospecting", "hotel-prospecting", "logistics-prospecting", "business-development"] },
   { id: "local", icon: "local", title: "Local business prospecting", line: "Restaurants, clinics and shops, by category, area and the channels on file.", search: "local", keys: ["restaurant-prospecting", "clinic-prospecting", "retail-prospecting"] },
@@ -323,7 +324,9 @@ const INDEX_GROUPS: { id: string; icon: ShotKind; title: string; line: string; k
 export function UseCasesIndex({ app, contactEmail }: { app: string; contactEmail: string }) {
   const copy = copyFor("use-cases");
   const groups = INDEX_GROUPS.map((g) => ({ ...g, cases: g.keys.map((k) => USE_CASES.find((u) => u.key === k)).filter((u): u is (typeof USE_CASES)[number] => !!u) }));
-  const listed = new Set(groups.flatMap((g) => g.cases.map((u) => u.key)));
+  // Startups get a full-width feature (2026-12-25) so the groups keep their 6 + 3 + 3 grid (founder, 2026-12-24).
+  const featured = USE_CASES.find((u) => u.key === FEATURED_CASE)!;
+  const listed = new Set([...groups.flatMap((g) => g.cases.map((u) => u.key)), FEATURED_CASE]);
   if (USE_CASES.some((u) => !listed.has(u.key))) throw new Error("Every use case must be in one /use-cases group.");
   return (
     <SiteShell app={app} contactEmail={contactEmail}>
@@ -346,6 +349,20 @@ export function UseCasesIndex({ app, contactEmail }: { app: string; contactEmail
         </div>
       </section>
       <div id="all-cases" className="scroll-mt-24 space-y-4 pb-28">
+        <section aria-labelledby="cases-featured-title" className="py-6">
+          <div className={WRAP}>
+            <a href={copyFor(featured.key).path} className="group relative grid overflow-hidden rounded-[28px] bg-olive p-7 text-cream md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-10 md:p-10">
+              <span aria-hidden className="pointer-events-none absolute -right-16 -top-16 size-64 rounded-full border border-cream/10" />
+              <span aria-hidden className="pointer-events-none absolute -right-4 top-10 size-40 rounded-full border border-cream/10" />
+              <span className="relative">
+                <span className="inline-flex items-center gap-2 rounded-full bg-cream/10 px-3 py-1 text-[12.5px] font-semibold text-sage ring-1 ring-inset ring-cream/15">For startups</span>
+                <h2 id="cases-featured-title" className="display mt-4 max-w-[22ch] text-[30px] leading-[1.1] md:text-[40px]">{copyFor(featured.key).h1}</h2>
+                <span className="mt-3 block max-w-[38rem] text-[16px] leading-7 text-cream/85">{featured.situation.title} {copyFor(featured.key).tagline}</span>
+              </span>
+              <span className="relative mt-6 inline-flex w-fit items-center gap-2 rounded-full bg-sage px-6 py-3 text-[15px] font-semibold text-black transition-transform group-hover:translate-x-0.5 md:mt-0">See the workflow<ArrowRight size={16} aria-hidden /></span>
+            </a>
+          </div>
+        </section>
         {groups.map((g) => {
           const Icon = KIND_ICON[g.icon];
           return (
