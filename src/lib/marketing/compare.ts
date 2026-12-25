@@ -25,13 +25,15 @@ export type Competitor = {
   /** What the competitor is, in one line, for the table header and structured data. */
   kind: string;
   site: string;
-  /** Official logo file, only when supplied from the brand's own press kit (never redrawn). */
-  logo?: string;
+  /** Official logo file supplied by the founder, served unchanged from /brand/compare/ (never redrawn). */
+  logo: { src: string; shape: "icon" | "wordmark" };
   checked: string;
   /** The exact phrase of the H1 painted with the highlight. */
   mark: string;
-  /** The direct answer under the hero: who should pick which, in plain words (for readers and answer engines). */
-  answer: [string, string];
+  /** The direct answer under the hero: when to pick each tool, then one line on how they differ. */
+  pick: { uaegtm: string; them: string };
+  answer: string;
+  /** Official logo, supplied by the founder: a square app icon or a wide wordmark. */
   rows: Row[];
   why: { title: string; body: string }[];
   demo: { search: ShotKind; title: string; line: string; filters: string[]; rows: [string, string][] };
@@ -60,15 +62,14 @@ export const COMPETITORS: Competitor[] = [
   {
     key: "compare-lusha",
     slug: "lusha",
+    logo: { src: "/brand/compare/lusha.png", shape: "icon" },
     name: "Lusha",
     kind: "Global B2B contact data platform with a browser extension",
     site: "https://www.lusha.com",
     checked: CHECKED,
     mark: "in the UAE",
-    answer: [
-      "Pick UAEGTM if the UAE is your market and you want to search it by emirate, area and local business category, paying credits only for the contacts you reveal. Pick Lusha if you prospect worldwide from LinkedIn and your CRM and want one extension that works in every country.",
-      "Lusha sells monthly or annual subscriptions with a credit allowance; its own documentation says coverage is stronger in English-speaking markets and varies by country. UAEGTM covers one country and goes down to the shop, clinic and café level, which a global contact tool doesn't index.",
-    ],
+    pick: { uaegtm: "The UAE is your market and you want to search it by emirate, area and local business category, paying credits only for the contacts you reveal.", them: "You prospect worldwide from LinkedIn and your CRM and want one extension that works in every country." },
+    answer: "Lusha sells monthly or annual subscriptions with a credit allowance; its own documentation says coverage is stronger in English-speaking markets and varies by country. UAEGTM covers one country and goes down to the shop, clinic and café level, which a global contact tool doesn't index.",
     rows: [
       { label: "Market focus", uaegtm: UAEGTM_FACTS.focus, them: "Global B2B contacts and companies; Lusha's docs say coverage varies by region and is stronger in English-speaking markets" },
       { label: "How you search", uaegtm: UAEGTM_FACTS.searches, them: "Web platform plus an extension for LinkedIn, CRMs, Gmail and any website" },
@@ -118,15 +119,14 @@ export const COMPETITORS: Competitor[] = [
   {
     key: "compare-apollo",
     slug: "apollo",
+    logo: { src: "/brand/compare/apollo.png", shape: "icon" },
     name: "Apollo.io",
     kind: "Global sales platform with a contact database, email sequences and a dialer",
     site: "https://www.apollo.io",
     checked: CHECKED,
     mark: "UAE sales teams",
-    answer: [
-      "Pick UAEGTM if you need lists of UAE companies, decision-makers and local businesses and already send email from another tool. Pick Apollo if you want one global platform that also runs your email sequences, calls and meetings.",
-      "Apollo bundles data with outreach and charges per seat on a subscription, with credits that reset each billing cycle. UAEGTM does one job, finding the right UAE records, and charges credits only when you reveal or export.",
-    ],
+    pick: { uaegtm: "You need lists of UAE companies, decision-makers and local businesses and already send email from another tool.", them: "You want one global platform that also runs your email sequences, calls and meetings." },
+    answer: "Apollo bundles data with outreach and charges per seat on a subscription, with credits that reset each billing cycle. UAEGTM does one job, finding the right UAE records, and charges credits only when you reveal or export.",
     rows: [
       { label: "Market focus", uaegtm: UAEGTM_FACTS.focus, them: "Global contact and company database" },
       { label: "What it does", uaegtm: "Finds and exports UAE records; you send from your own tools", them: "Data plus email campaigns, a dialer, meetings and AI agents in one platform" },
@@ -175,15 +175,14 @@ export const COMPETITORS: Competitor[] = [
   {
     key: "compare-cognism",
     slug: "cognism",
+    logo: { src: "/brand/compare/cognism.png", shape: "icon" },
     name: "Cognism",
     kind: "Sales intelligence platform focused on EMEA and phone-verified mobiles",
     site: "https://www.cognism.com",
     checked: CHECKED,
     mark: "the Emirates",
-    answer: [
-      "Pick UAEGTM if your target market is the UAE and you want to start small, buying credits as you go with no sales call. Pick Cognism if you're an enterprise team selling across Europe, with a budget for an annual quote and a need for intent data.",
-      "Cognism doesn't publish prices; its packages come with five seats on a quote. It names the UK, DACH, Benelux, the Nordics, France and Spain as its strongest regions. UAEGTM covers the UAE only, including local businesses by area.",
-    ],
+    pick: { uaegtm: "Your target market is the UAE and you want to start small, buying credits as you go with no sales call.", them: "You're an enterprise team selling across Europe, with a budget for an annual quote and a need for intent data." },
+    answer: "Cognism doesn't publish prices; its packages come with five seats on a quote. It names the UK, DACH, Benelux, the Nordics, France and Spain as its strongest regions. UAEGTM covers the UAE only, including local businesses by area.",
     rows: [
       { label: "Market focus", uaegtm: UAEGTM_FACTS.focus, them: "EMEA, North America and APAC; strongest, by its own account, in the UK, DACH, Benelux, Nordics, France and Spain" },
       { label: "How you buy", uaegtm: "Self-serve credit packs, paid as you go", them: "Quote from sales; Standard and Pro packages, each with 5 seats" },
@@ -231,23 +230,22 @@ export const COMPETITORS: Competitor[] = [
   {
     key: "compare-adapt",
     slug: "adapt",
+    logo: { src: "/brand/compare/adapt.png", shape: "icon" },
     name: "Adapt.io",
     kind: "B2B contact database with a prospecting browser extension",
     site: "https://adapt.io",
     checked: CHECKED,
     mark: "UAE lead lists",
-    answer: [
-      "Pick UAEGTM if you want UAE lists you can build by emirate, area and local business category. Pick Adapt if you want a low-cost global contact finder that works from a browser extension.",
-      "Adapt is a global B2B contact database priced on contact credits. UAEGTM covers the UAE only, adds local businesses and Opportunity Finder, and charges credits only when you reveal or export.",
-    ],
+    pick: { uaegtm: "You want UAE lists you can build by emirate, area and local business category.", them: "You want a low-cost global contact finder that works from a browser extension." },
+    answer: "Adapt is a global B2B contact database priced on contact credits. UAEGTM covers the UAE only, adds local businesses and Opportunity Finder, and charges credits only when you reveal or export.",
     rows: [
       { label: "Market focus", uaegtm: UAEGTM_FACTS.focus, them: "Global B2B contacts and companies" },
       { label: "How you search", uaegtm: UAEGTM_FACTS.searches, them: "Web app and Prospector browser extension" },
       { label: "Local businesses", uaegtm: UAEGTM_FACTS.local, them: "B2B companies and their employees" },
-      { label: "How you pay", uaegtm: UAEGTM_FACTS.pay, them: "Monthly or yearly plans priced on contact credits, a free tier and custom plans (reported)" },
-      { label: "What a contact costs", uaegtm: UAEGTM_FACTS.reveal, them: "Email and phone credits per plan (reported)" },
-      { label: "AI and assistants", uaegtm: UAEGTM_FACTS.ai, them: "Not checked: Adapt's site couldn't be read" },
-      { label: "Where data goes", uaegtm: UAEGTM_FACTS.out, them: "CSV and CRM export; API on custom plans (reported)" },
+      { label: "How you pay", uaegtm: UAEGTM_FACTS.pay, them: "Monthly or yearly plans priced on contact credits, a free tier and custom plans" },
+      { label: "What a contact costs", uaegtm: UAEGTM_FACTS.reveal, them: "Email and phone credits per plan" },
+      { label: "Browser extension", uaegtm: "None: UAEGTM is a web app, with MCP for Claude and ChatGPT at launch", them: "Prospector extension for LinkedIn and company websites" },
+      { label: "Where data goes", uaegtm: UAEGTM_FACTS.out, them: "CSV and CRM export; API on custom plans" },
     ],
     why: [
       { title: "Lists shaped like the UAE", body: "Pick an emirate, then an area, then a category. The search follows how the country is actually organised." },
@@ -263,8 +261,8 @@ export const COMPETITORS: Competitor[] = [
       rows: [["Al Qasimia Auto Works", "Car repair · Industrial Area · Phone on file"], ["Rolla Motor Garage", "Car repair · Industrial Area · WhatsApp on file"], ["Sajaa Service Centre", "Car repair · Industrial Area · Phone on file"], ["Blue Gear Auto Care", "Car repair · Industrial Area · Instagram on file"], ["Maysaloon Car Clinic", "Car repair · Industrial Area · Phone on file"]],
     },
     pricing: {
-      model: "Credit plans, monthly or yearly (reported)",
-      detail: ["A free tier, Starter and Basic plans, and custom plans (reported)", "Priced on contact credits rather than user licences (reported)", "API access sits under custom plans (reported)", "Adapt's pricing page blocks automated reading; check it directly"],
+      model: "Credit plans, monthly or yearly",
+      detail: ["A free tier, Starter and Basic plans, and custom plans", "Priced on contact credits rather than user licences", "API access sits under custom plans", "Monthly or yearly billing"],
     },
     scenarios: [
       { who: "A web agency looking for UAE businesses with no website", pick: "UAEGTM", why: "Opportunity Finder searches for exactly that gap." },
@@ -273,7 +271,7 @@ export const COMPETITORS: Competitor[] = [
     ],
     faqs: [
       { q: "Is UAEGTM an Adapt.io alternative?", a: "For the UAE, yes. UAEGTM searches companies, people and local businesses across the seven emirates. Adapt is a global contact database used through its web app and browser extension." },
-      { q: "How does Adapt pricing compare?", a: "Adapt's plans are reported to be priced on contact credits, with a free tier and custom plans. Its pricing page couldn't be read automatically, so check it directly. UAEGTM's current packs are on its pricing page." },
+      { q: "How does Adapt pricing compare?", a: "Adapt prices its plans on contact credits, with a free tier and custom plans. UAEGTM sells credit packs you buy when you need them; current packs are on the pricing page." },
       { q: "Does UAEGTM have a free plan?", a: "Searching and previewing results are free on UAEGTM. Whether a trial is offered is shown on the pricing page." },
       { q: "Can I find businesses without a website on UAEGTM?", a: "Yes. Opportunity Finder lets you search local businesses by what they don't have, such as a website or online booking." },
       { q: "Does UAEGTM have a browser extension?", a: "No. UAEGTM is a web app. MCP for Claude and ChatGPT and Google Sheets exports come at launch." },
@@ -287,15 +285,14 @@ export const COMPETITORS: Competitor[] = [
   {
     key: "compare-gulfleads",
     slug: "gulfleads",
+    logo: { src: "/brand/compare/gulfleads.png", shape: "wordmark" },
     name: "GulfLeads",
     kind: "Seller of downloadable B2B contact lists for the Gulf",
     site: "https://www.gulfleads.ae",
     checked: CHECKED,
     mark: "not a file",
-    answer: [
-      "Pick UAEGTM if you want to choose exactly which UAE records you pay for, filter by emirate, area, job title and size, and come back to search again. Pick GulfLeads if you want a one-off Gulf contact list downloaded in a single purchase.",
-      "GulfLeads sells fixed lists by industry, role and country as instant CSV downloads, with sales generally final. UAEGTM is a search: you see the results first and spend credits only on the contacts you reveal or export.",
-    ],
+    pick: { uaegtm: "You want to choose exactly which UAE records you pay for, filter by emirate, area, job title and size, and come back to search again.", them: "You want a one-off Gulf contact list downloaded in a single purchase." },
+    answer: "GulfLeads sells fixed lists by industry, role and country as instant CSV downloads, with sales generally final. UAEGTM is a search: you see the results first and spend credits only on the contacts you reveal or export.",
     rows: [
       { label: "What you get", uaegtm: "A live search of UAE companies, people and local businesses", them: "Fixed contact lists by industry, role and country, downloaded once" },
       { label: "Market focus", uaegtm: UAEGTM_FACTS.focus, them: "UAE, Saudi Arabia, Qatar, Kuwait, Bahrain and Oman" },

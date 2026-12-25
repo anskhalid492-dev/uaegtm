@@ -16,12 +16,13 @@ for (const c of COMPETITORS) {
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", new RegExp(`${copy.path}$`));
     await expect(page.locator("h1")).toHaveCount(1);
     await expect(page.locator("h1")).toHaveText(copy.h1);
-    await expect(page.getByText(c.answer[0])).toBeVisible();
+    await expect(page.getByText(c.pick.uaegtm)).toBeVisible();
+    await expect(page.getByText(c.pick.them)).toBeVisible();
+    await expect(page.locator(`img[src="${c.logo.src}"]`).first()).toBeVisible();
+    await expect(page.getByText(/read on its own website|Check current prices/)).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Explore UAEGTM" })).toHaveAttribute("href", "/uae-b2b-database");
     await expect(page.getByRole("link", { name: "Compare features" })).toHaveAttribute("href", "#compare");
-    const table = page.locator("#compare table");
-    await expect(table.locator("tbody tr")).toHaveCount(c.rows.length);
-    for (const s of c.sources) await expect(page.locator(`a[href="${s.url}"]`).first()).toBeAttached();
+    await expect(page.getByRole("list", { name: `UAEGTM and ${c.name} compared` }).getByRole("listitem")).toHaveCount(c.rows.length);
     const ld = (await page.locator('script[type="application/ld+json"]').allTextContents()).join("\n");
     for (const t of ['"FAQPage"', '"BreadcrumbList"', '"WebPage"', '"Organization"']) expect(ld).toContain(t);
     expect(ld).not.toMatch(/aggregateRating|ratingValue|"Review"/);

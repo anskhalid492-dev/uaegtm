@@ -2,7 +2,7 @@
 // answer, the comparison table with UAEGTM's column picked out, why UAEGTM, a demo with fictional records, pricing
 // (UAEGTM's read live from the database, the competitor's from its own pricing page), scenarios, FAQs, related
 // pages and the closing call to action. Content: compare.ts; H1, tagline and SEO: the inventory.
-import { ArrowRight, Check, ExternalLink, Scale } from "lucide-react";
+import { ArrowRight, Check, Coins, MapPin, Scale, Search, Share2, ShieldCheck, Sparkles, Store, Wallet, type LucideIcon } from "lucide-react";
 import { cx, Logo } from "@/components/ui";
 import type { PricingData } from "@/lib/billing/public-pricing";
 import { aed, credits } from "@/lib/billing/quote";
@@ -16,11 +16,41 @@ import { SiteShell } from "./site-shell";
 const SITE = "https://uaegtm.com";
 const ISO_CHECKED = "2026-12-25";
 
-/** The competitor's mark: its official file when the founder has supplied one, otherwise its name as plain text. */
-function TheirMark({ c }: { c: Competitor }) {
-  // eslint-disable-next-line @next/next/no-img-element -- an official file served unchanged; no resizing wanted.
-  if (c.logo) return <img src={c.logo} alt={c.name} className="h-7 w-auto" />;
-  return <span className="text-[18px] font-semibold tracking-tight text-black sm:text-[22px]">{c.name}</span>;
+/** The competitor's official logo, as the founder supplied it: a square app icon beside the name, or a wordmark. */
+function TheirMark({ c, size = 36, name = true, dark }: { c: Competitor; size?: number; name?: boolean; dark?: boolean }) {
+  if (c.logo.shape === "wordmark")
+    return (
+      <span className={cx("inline-flex items-center rounded-xl bg-white", dark ? "px-3 py-2" : "")}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- official file served unchanged */}
+        <img src={c.logo.src} alt={c.name} height={Math.round(size * 0.8)} style={{ height: Math.round(size * 0.8), width: "auto" }} />
+      </span>
+    );
+  return (
+    <span className="inline-flex items-center gap-3">
+      {/* eslint-disable-next-line @next/next/no-img-element -- official file served unchanged */}
+      <img src={c.logo.src} alt={name ? "" : c.name} width={size} height={size} className="shrink-0 rounded-[22%] shadow-[0_6px_16px_-8px_rgb(0_0_0/0.35)]" style={{ width: size, height: size }} />
+      {name && <span className={cx("text-[20px] font-semibold tracking-tight", dark ? "text-cream" : "text-black")}>{c.name}</span>}
+    </span>
+  );
+}
+
+/** UAEGTM's own mark for the versus boards: the arch symbol on an Olive Forest tile beside the wordmark. */
+function OurMark({ dark }: { dark?: boolean }) {
+  return <span className="inline-flex items-center"><Logo size={20} tone={dark ? "dark" : "light"} /></span>;
+}
+
+/** An icon for each comparison question, read from its label. */
+function rowIcon(label: string): LucideIcon {
+  const l = label.toLowerCase();
+  if (/market|focus/.test(l)) return MapPin;
+  if (/search|choosing|extension|what you get|what it does/.test(l)) return Search;
+  if (/local/.test(l)) return Store;
+  if (/pay|buy|pricing|refund/.test(l)) return Wallet;
+  if (/cost|credit/.test(l)) return Coins;
+  if (/ai|assistant|signal/.test(l)) return Sparkles;
+  if (/data goes|export/.test(l)) return Share2;
+  if (/age|terms|privacy/.test(l)) return ShieldCheck;
+  return Scale;
 }
 
 const PICK = { UAEGTM: "UAEGTM fits", Them: "", Both: "Use both" } as const;
@@ -30,8 +60,6 @@ export function ComparePage({ c, d, app, contactEmail }: { c: Competitor; d: Pri
   const url = `${SITE}${copy.path}`;
   const signUp = `${app}/sign-up`;
   const others = COMPETITORS.filter((o) => o.slug !== c.slug);
-  const firstHand = c.sources.filter((s) => !s.secondHand);
-  const secondHand = c.sources.filter((s) => s.secondHand);
   const webPage = {
     "@context": "https://schema.org",
     "@type": "WebPage",
@@ -54,10 +82,10 @@ export function ComparePage({ c, d, app, contactEmail }: { c: Competitor; d: Pri
       <section className="bg-cream pb-16 pt-10 md:pb-20 md:pt-14">
         <div className={cx(WRAP, "text-center")}>
           <div className="flex justify-center"><Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Compare" }, { label: `UAEGTM vs ${c.name}` }]} /></div>
-          <div className="mx-auto mt-8 inline-flex max-w-full items-center gap-3 rounded-full border border-black/10 bg-white py-3 pl-4 pr-5 sm:gap-5 sm:pl-6 sm:pr-7 shadow-[0_12px_30px_-22px_rgb(48_52_45/0.6)]">
-            <Logo size={22} />
+          <div className="mx-auto mt-8 inline-flex max-w-full items-center gap-3 rounded-full border border-black/10 bg-white py-2.5 pl-5 pr-3 shadow-[0_12px_30px_-22px_rgb(48_52_45/0.6)] sm:gap-5 sm:pl-7 sm:pr-4">
+            <OurMark />
             <span aria-hidden className="flex size-8 items-center justify-center rounded-full bg-sage text-[15px] font-semibold text-olive">×</span>
-            <TheirMark c={c} />
+            <TheirMark c={c} size={30} />
           </div>
           <h1 className="display mx-auto mt-8 max-w-[20ch] text-balance break-words text-[34px] leading-[1.05] sm:text-[48px] lg:text-[58px]"><Painted text={copy.h1} mark={c.mark} /></h1>
           <p className="mx-auto mt-5 max-w-[40rem] text-[17px] leading-8 text-cream-muted md:text-lg">{copy.tagline}</p>
@@ -68,67 +96,74 @@ export function ComparePage({ c, d, app, contactEmail }: { c: Competitor; d: Pri
         </div>
       </section>
 
-      {/* 2. The direct answer, before any table */}
-      <section aria-labelledby="answer-title" className="bg-white py-16 md:py-20">
-        <div className={cx(WRAP, "grid gap-8 lg:grid-cols-[minmax(0,0.7fr)_minmax(0,1.3fr)] lg:gap-16")}>
-          <div>
+      {/* 2. The direct answer: two verdict cards, then how they differ */}
+      <section aria-labelledby="answer-title" className="bg-white py-20 md:py-28">
+        <div className={WRAP}>
+          <div className="mx-auto max-w-[44rem] text-center">
             <Eyebrow>The short answer</Eyebrow>
-            <h2 id="answer-title" className="display mt-5 text-[30px] text-black md:text-[40px]">Which one should you pick?</h2>
-            <p className="mt-4 text-sm text-cream-muted">Facts about {c.name} read on its own website on {c.checked}.</p>
+            <h2 id="answer-title" className={cx(H2, "mt-5")}>Which one <Mark>should you pick?</Mark></h2>
+            <p className="mt-5 text-[17px] leading-8 text-cream-muted">{c.answer}</p>
           </div>
-          <div className="border-l-4 border-olive pl-6 md:pl-8">
-            <p className="text-[19px] leading-9 text-black">{c.answer[0]}</p>
-            <p className="mt-5 text-[16px] leading-8 text-cream-muted">{c.answer[1]}</p>
+          <div className="relative mt-14 grid gap-4 md:grid-cols-2">
+            <div className="relative overflow-hidden rounded-[28px] bg-olive p-8 text-cream md:p-10">
+              <svg aria-hidden viewBox="0 0 200 200" className="pointer-events-none absolute -bottom-16 -right-16 size-64 text-white/[0.06]"><path fill="currentColor" d="M100 10c-44 0-80 36-80 80v100h50V95a30 30 0 0 1 60 0v95h50V90c0-44-36-80-80-80Z" /></svg>
+              <OurMark dark />
+              <p className="mt-8 text-[13px] font-semibold text-sage">Pick UAEGTM if</p>
+              <p className="mt-2 max-w-[30rem] text-[22px] font-semibold leading-[1.35] md:text-[24px]">{c.pick.uaegtm}</p>
+              <a href="/uae-b2b-database" className="pill pill-sage mt-8">See what you can search<ArrowRight size={16} aria-hidden /></a>
+            </div>
+            <div className="rounded-[28px] border border-black/10 bg-[#FBF8F2] p-8 md:p-10">
+              <TheirMark c={c} size={36} />
+              <p className="mt-8 text-[13px] font-semibold text-cream-muted">Pick {c.name} if</p>
+              <p className="mt-2 max-w-[30rem] text-[22px] font-semibold leading-[1.35] text-black md:text-[24px]">{c.pick.them}</p>
+            </div>
+            <span aria-hidden className="absolute left-1/2 top-1/2 hidden size-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-4 border-white bg-black text-[15px] font-bold text-cream md:flex">or</span>
           </div>
         </div>
       </section>
 
-      {/* 3. Comparison table */}
-      <section id="compare" aria-labelledby="table-title" className="scroll-mt-24 bg-white pb-20 md:pb-28">
+      {/* 3. Side by side: a versus board. Two brand headers with a "vs" disc, one row per question, an icon per
+          question and UAEGTM's answer on the sage side. */}
+      <section id="compare" aria-labelledby="table-title" className="scroll-mt-24 bg-cream py-20 md:py-28">
         <div className={WRAP}>
-          <h2 id="table-title" className={cx(H2, "max-w-[18ch]")}>UAEGTM and {c.name}, <Mark>side by side</Mark></h2>
-          <div tabIndex={0} role="region" aria-label={`UAEGTM and ${c.name} compared`} className="relative mt-10 overflow-x-auto rounded-[24px] border border-black/10 focus-visible:outline-2 focus-visible:outline-olive">
-            <table className="w-full min-w-[720px] border-collapse text-left">
-              <thead>
-                <tr>
-                  <th scope="col" className="w-[22%] bg-[#FBF8F2] px-6 py-5 text-[13px] font-semibold text-cream-muted">What matters</th>
-                  <th scope="col" className="w-[39%] bg-olive px-6 py-5 text-cream">
-                    <span className="flex items-center gap-2 text-[16px] font-semibold"><Logo size={16} tone="dark" /><span className="sr-only">UAEGTM</span></span>
-                    <span className="mt-1 block text-[12.5px] font-normal text-cream/80">UAE sales intelligence</span>
-                  </th>
-                  <th scope="col" className="w-[39%] bg-[#FBF8F2] px-6 py-5">
-                    <span className="block text-[16px] font-semibold text-black">{c.name}</span>
-                    <span className="mt-1 block text-[12.5px] font-normal text-cream-muted">{c.kind}</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {c.rows.map((r) => (
-                  <tr key={r.label} className="border-t border-black/[0.08]">
-                    <th scope="row" className="bg-[#FBF8F2] px-6 py-5 align-top text-[14px] font-semibold text-black">{r.label}</th>
-                    <td className="bg-sage-light/70 px-6 py-5 align-top text-[14.5px] leading-6 text-black">
-                      <span className="flex gap-2.5"><Check size={16} strokeWidth={3} aria-hidden className="mt-1 shrink-0 text-olive" />{r.uaegtm}</span>
-                    </td>
-                    <td className="px-6 py-5 align-top text-[14.5px] leading-6 text-black/80">{r.them}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="mx-auto max-w-[48rem] text-center">
+            <Eyebrow>Feature by feature</Eyebrow>
+            <h2 id="table-title" className={cx(H2, "mt-5 text-balance")}>UAEGTM and {c.name}, <Mark>side by side</Mark></h2>
           </div>
-          <div className="mt-5 text-[13px] leading-6 text-cream-muted">
-            <p>
-              {c.name} facts from{" "}
-              {firstHand.map((s, i) => (
-                <span key={s.url}>{i > 0 && (i === firstHand.length - 1 ? " and " : ", ")}<a href={s.url} rel="nofollow noopener" target="_blank" className="font-medium text-black underline underline-offset-4">{s.label}<ExternalLink size={11} aria-hidden className="ml-0.5 inline" /></a></span>
-              ))}
-              , read on {c.checked}. Plans change, so check their site before you buy.
-            </p>
-            {secondHand.length > 0 && (
-              <p className="mt-1">
-                Marked &ldquo;reported&rdquo;: {c.name}&rsquo;s site couldn&rsquo;t be read automatically, so these come from{" "}
-                {secondHand.map((s) => <a key={s.url} href={s.url} rel="nofollow noopener" target="_blank" className="font-medium text-black underline underline-offset-4">{s.label}</a>)}.
-              </p>
-            )}
+          <div className="relative mt-14 rounded-[32px] bg-white p-2 shadow-[0_40px_80px_-50px_rgb(48_52_45/0.45)] ring-1 ring-black/10 md:p-3">
+            <div className="relative grid grid-cols-2 gap-2 md:grid-cols-[minmax(0,0.7fr)_minmax(0,1fr)_minmax(0,1fr)] md:gap-3">
+              <div className="hidden flex-col justify-end p-5 md:flex">
+                <p className="display text-[26px] leading-tight text-black">{c.rows.length} questions buyers ask</p>
+              </div>
+              <div className="relative overflow-hidden rounded-[24px] bg-olive p-6 text-cream md:p-8">
+                <svg aria-hidden viewBox="0 0 200 200" className="pointer-events-none absolute -bottom-20 -right-12 size-48 text-white/[0.07]"><path fill="currentColor" d="M100 10c-44 0-80 36-80 80v100h50V95a30 30 0 0 1 60 0v95h50V90c0-44-36-80-80-80Z" /></svg>
+                <OurMark dark />
+                <p className="relative mt-4 text-[13px] leading-5 text-cream/80">Built for the seven emirates</p>
+              </div>
+              <div className="rounded-[24px] bg-[#FBF8F2] p-6 ring-1 ring-black/[0.06] md:p-8">
+                <TheirMark c={c} size={30} />
+                <p className="mt-4 text-[13px] leading-5 text-cream-muted">{c.kind}</p>
+              </div>
+              <span aria-hidden className="absolute left-1/2 top-1/2 z-10 flex size-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-4 border-white bg-black text-[13px] font-bold text-cream md:left-[63%]">vs</span>
+            </div>
+            <ul aria-label={`UAEGTM and ${c.name} compared`} className="mt-2 space-y-2 md:mt-3 md:space-y-0">
+              {c.rows.map((r) => {
+                const Icon = rowIcon(r.label);
+                return (
+                  <li key={r.label} className="grid grid-cols-2 gap-2 rounded-[20px] md:grid-cols-[minmax(0,0.7fr)_minmax(0,1fr)_minmax(0,1fr)] md:gap-3 md:rounded-none md:border-t md:border-black/[0.07] md:py-1.5">
+                    <h3 className="col-span-2 flex items-center gap-3 px-4 pt-4 text-[15.5px] font-semibold text-black md:col-span-1 md:px-5 md:py-5">
+                      <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-sage text-olive"><Icon size={17} /></span>
+                      {r.label}
+                    </h3>
+                    <p className="flex gap-3 rounded-2xl bg-sage-light px-5 py-4 text-[14.5px] leading-6 text-black md:my-1.5">
+                      <span aria-hidden className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-olive text-cream"><Check size={11} strokeWidth={3.5} /></span>
+                      <span><span className="sr-only">UAEGTM: </span>{r.uaegtm}</span>
+                    </p>
+                    <p className="rounded-2xl px-5 py-4 text-[14.5px] leading-6 text-black/70 md:my-1.5"><span className="sr-only">{c.name}: </span>{r.them}</p>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
         </div>
       </section>
@@ -162,43 +197,51 @@ export function ComparePage({ c, d, app, contactEmail }: { c: Competitor; d: Pri
         </div>
       </section>
 
-      {/* 6. Pricing */}
+      {/* 6. Pricing: UAEGTM's packs read live, next to how the other tool charges */}
       <section aria-labelledby="pricing-title" className="bg-white py-20 md:py-28">
         <div className={WRAP}>
-          <Eyebrow>Pricing</Eyebrow>
-          <h2 id="pricing-title" className={cx(H2, "mt-5 max-w-[20ch]")}>Two ways to <Mark>pay for data</Mark></h2>
-          <div className="mt-12 grid gap-4 lg:grid-cols-2">
-            <div className="rounded-[24px] bg-olive p-7 text-cream md:p-9">
-              <h3 className="flex items-center gap-2 text-[20px] font-semibold"><Logo size={18} tone="dark" /><span className="sr-only">UAEGTM</span><span className="text-cream/80">credit packs</span></h3>
-              <p className="mt-3 text-[15px] leading-7 text-cream/85">Pay as you go. Searching and previewing are free; credits are spent on reveals and exports.</p>
+          <div className="mx-auto max-w-[44rem] text-center">
+            <Eyebrow>Pricing</Eyebrow>
+            <h2 id="pricing-title" className={cx(H2, "mt-5")}>Two ways to <Mark>pay for data</Mark></h2>
+          </div>
+          <div className="mt-14 grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+            <div className="flex flex-col rounded-[28px] bg-olive p-8 text-cream md:p-10">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <OurMark dark />
+                <span className="rounded-full bg-white/10 px-3 py-1 text-[12.5px] font-semibold text-cream">Pay as you go</span>
+              </div>
+              <p className="mt-6 text-[15.5px] leading-7 text-cream/85">Search and preview for free. Credits go on reveals and exports, and a field you unlock stays unlocked for your workspace.</p>
               {d.packs.length > 0 ? (
-                <ul className="mt-6 divide-y divide-white/15 border-y border-white/15">
+                <ul className="mt-8 grid gap-3 sm:grid-cols-3">
                   {d.packs.map((p) => (
-                    <li key={p.id} className="flex items-baseline justify-between gap-4 py-3.5 text-[15px]">
-                      <span className="font-semibold">{p.name}<span className="ml-2 font-normal text-cream/75">{credits(p.credits)}</span></span>
-                      <span className="tabular-nums">{aed(p.amountMinor)}</span>
+                    <li key={p.id} className="rounded-2xl bg-white/[0.08] p-5 ring-1 ring-white/15">
+                      <span className="block text-[14px] font-semibold text-sage">{p.name}</span>
+                      <span className="display mt-2 block text-[30px] tabular-nums">{aed(p.amountMinor)}</span>
+                      <span className="mt-1 block text-[13.5px] text-cream/75">{credits(p.credits)}</span>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="mt-6 border-y border-white/15 py-4 text-[15px] text-cream/85">Current packs are listed on the pricing page.</p>
+                <p className="mt-8 rounded-2xl bg-white/[0.08] p-5 text-[15px] text-cream/85 ring-1 ring-white/15">Current packs are listed on the pricing page.</p>
               )}
-              <ul className="mt-5 space-y-2 text-[14px] text-cream/85">
-                {d.email !== null && <li>Email reveal: {credits(d.email)}</li>}
-                {d.phone !== null && <li>Phone reveal: {credits(d.phone)}</li>}
-                <li>Credits {expiryWords(d.expiry)}</li>
-                {d.trial.enabled && <li>Free trial: {credits(d.trial.credits)} for {d.trial.days} days</li>}
+              <ul className="mt-6 flex flex-wrap gap-2 text-[13px]">
+                {d.email !== null && <li className="rounded-full bg-white/10 px-3 py-1.5">Email reveal: {credits(d.email)}</li>}
+                {d.phone !== null && <li className="rounded-full bg-white/10 px-3 py-1.5">Phone reveal: {credits(d.phone)}</li>}
+                <li className="rounded-full bg-white/10 px-3 py-1.5">{d.expiry.mode === "never" ? "Credits never expire" : d.expiry.mode === "period_end" ? "Credits expire at the end of the month" : `Credits expire ${expiryWords(d.expiry)}`}</li>
+                {d.trial.enabled && <li className="rounded-full bg-white/10 px-3 py-1.5">Free trial: {credits(d.trial.credits)} for {d.trial.days} days</li>}
               </ul>
-              <a href="/pricing" className="pill pill-sage mt-7">See full pricing<ArrowRight size={16} aria-hidden /></a>
+              <a href="/pricing" className="pill pill-sage mt-8 self-start">See full pricing<ArrowRight size={16} aria-hidden /></a>
             </div>
-            <div className="rounded-[24px] border border-black/10 bg-[#FBF8F2] p-7 md:p-9">
-              <h3 className="text-[20px] font-semibold text-black">{c.name}: <span className="font-normal text-cream-muted">{c.pricing.model}</span></h3>
-              <ul className="mt-6 space-y-3">
+            <div className="flex flex-col rounded-[28px] border border-black/10 bg-[#FBF8F2] p-8 md:p-10">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <TheirMark c={c} size={32} />
+                <span className="rounded-full border border-black/10 bg-white px-3 py-1 text-[12.5px] font-semibold text-black">{c.pricing.model}</span>
+              </div>
+              <ul className="mt-8 divide-y divide-black/[0.08] border-y border-black/[0.08]">
                 {c.pricing.detail.map((x) => (
-                  <li key={x} className="flex gap-3 text-[15px] leading-7 text-black/85"><Scale size={16} aria-hidden className="mt-1.5 shrink-0 text-cream-muted" />{x}</li>
+                  <li key={x} className="py-3.5 text-[15px] leading-7 text-black/80">{x}</li>
                 ))}
               </ul>
-              <p className="mt-6 text-[13px] leading-6 text-cream-muted">From {c.name}&rsquo;s site, {c.checked}. <a href={c.sources[0].url} rel="nofollow noopener" target="_blank" className="font-medium text-black underline underline-offset-4">Check current prices</a>.</p>
             </div>
           </div>
         </div>

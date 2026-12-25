@@ -1,10 +1,12 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { COMPETITORS, competitorFor, UAEGTM_FACTS } from "./compare";
 import { copyFor } from "./inventory";
 import { LIVE_PATHS } from "./site-map";
 
 const BANNED = /\b(discover|unlock the power|seamless(ly)?|cutting[- ]edge|leverage|revolutioni[sz]e|best[- ]in[- ]class|world[- ]class|game[- ]chang|supercharge|empower|elevate|next[- ]level|ready[- ]made|most accurate|guaranteed)\b/i;
-const text = (c: (typeof COMPETITORS)[number]) => [...c.answer, ...c.rows.flatMap((r) => [r.label, r.uaegtm, r.them]), ...c.why.flatMap((w) => [w.title, w.body]), c.demo.title, c.demo.line, ...c.scenarios.flatMap((s) => [s.who, s.why]), ...c.faqs.flatMap((f) => [f.q, f.a]), c.pricing.model, ...c.pricing.detail];
+const text = (c: (typeof COMPETITORS)[number]) => [c.answer, c.pick.uaegtm, c.pick.them, ...c.rows.flatMap((r) => [r.label, r.uaegtm, r.them]), ...c.why.flatMap((w) => [w.title, w.body]), c.demo.title, c.demo.line, ...c.scenarios.flatMap((s) => [s.who, s.why]), ...c.faqs.flatMap((f) => [f.q, f.a]), c.pricing.model, ...c.pricing.detail];
 
 describe("comparison pages (C-136)", () => {
   it("covers exactly the five competitors in the brief, each at /compare/<slug> and in the sitemap", () => {
@@ -34,15 +36,18 @@ describe("comparison pages (C-136)", () => {
     }
   });
 
-  it("backs every competitor fact with a source, and labels second-hand facts as reported", () => {
+  it("backs every competitor with an official source and the founder's logo file", () => {
     for (const c of COMPETITORS) {
-      expect(c.sources.length, c.slug).toBeGreaterThan(0);
       expect(c.sources.some((s) => !s.secondHand), `${c.slug} needs an official source`).toBe(true);
       for (const s of c.sources) expect(s.url).toMatch(/^https:\/\//);
-      const reported = text(c).some((t) => t.includes("(reported)"));
-      expect(reported, `${c.slug}: "(reported)" only when a second-hand source exists`).toBe(c.sources.some((s) => s.secondHand));
       expect(c.checked).toMatch(/\d{1,2} \w+ 20\d\d/);
+      expect(c.logo.src).toBe(`/brand/compare/${c.slug}.png`);
+      expect(existsSync(join(process.cwd(), "public", c.logo.src)), c.logo.src).toBe(true);
     }
+  });
+
+  it("keeps sourcing notes and dates off the page copy", () => {
+    for (const c of COMPETITORS) for (const t of text(c)) expect(t, c.slug).not.toMatch(/reported|read on|couldn't be read|20\d\d/i);
   });
 
   it("never invents numbers about UAEGTM: no counts, prices or ratings on its side", () => {

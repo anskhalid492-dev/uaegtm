@@ -2,7 +2,7 @@
 
 **Status:** Draft (C-136, proposed). Checked on **2026-12-25**. Re-check every fact before each production release and update `checked` in `src/lib/marketing/compare.ts`.
 
-Rules: competitor facts come from the competitor's own website. Where the site couldn't be read, the fact is marked **second-hand**, and the page labels it "reported". No ratings, review scores, customer counts or coverage numbers appear on the pages. UAEGTM prices are never written down here: the pages read them live from the database.
+Rules: competitor facts come from the competitor's own website. Where the site couldn't be read, the fact is marked **second-hand**, and it is noted here; the pages carry no source or date lines (founder, 2026-12-25). No ratings, review scores, customer counts or coverage numbers appear on the pages. UAEGTM prices are never written down here: the pages read them live from the database.
 
 ## Lusha
 
@@ -91,13 +91,4 @@ Rules: competitor facts come from the competitor's own website. Where the site c
 
 ## Logos
 
-We use no competitor logo files.
-
-- The workspace can't reach the competitors' sites. WebFetch couldn't load the SVG files.
-- simple-icons has none of these brands.
-
-The hero shows each competitor's name as plain text. To show official logos:
-
-1. Download them from each brand's own press or brand page.
-2. Add them unchanged under `public/brand/compare/`.
-3. Set `logo` in `compare.ts`.
+Official logo files supplied by the founder (2026-12-25), stored in `public/brand/compare/` (square icons resized for the web, the GulfLeads wordmark cropped to its edges; never redrawn).
