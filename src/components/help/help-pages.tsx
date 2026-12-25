@@ -30,7 +30,7 @@ function Headline({ text }: { text: string }) {
 
 function Hero({ f, children, compact }: { f: Frame; children?: ReactNode; compact?: boolean }) {
   return (
-    <section className="relative overflow-hidden border-b border-black/10 bg-sage-faint">
+    <section className="relative overflow-hidden border-b border-black/10 bg-cream">
       <div aria-hidden className="pointer-events-none absolute inset-0 opacity-60 [background-image:radial-gradient(rgb(36_75_59/0.12)_1px,transparent_1px)] [background-size:22px_22px]" />
       <div className={cx(WRAP, "relative", compact ? "py-10 md:py-12" : "py-16 text-center md:py-24")}>{children ?? <DefaultHero f={f} />}</div>
     </section>

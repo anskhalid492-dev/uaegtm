@@ -27,7 +27,7 @@ function Hero({ k, crumbs, children, actions }: { k: "integrations" | "mcp"; cru
   const words = c.h1.replace(/\.$/, "").split(" ");
   const tail = words.splice(-2).join(" ");
   return (
-    <section className="overflow-hidden bg-sage-faint">
+    <section className="overflow-hidden bg-cream">
       <div className={cx(WRAP, "pb-16 pt-10 md:pb-24")}>
         <Breadcrumbs items={crumbs} />
         <div className="mt-10 text-center">
