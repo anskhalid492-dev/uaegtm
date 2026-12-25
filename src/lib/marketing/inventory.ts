@@ -14,7 +14,7 @@
 
 export type PageCopy = {
   key: string;
-  group: "Core" | "Product" | "Industry" | "Decision-maker" | "Location" | "Use case" | "Account";
+  group: "Core" | "Product" | "Industry" | "Decision-maker" | "Location" | "Use case" | "Comparison" | "Account";
   /** Where the page lives (website address unless it's an app page). */
   path: string;
   status: "live" | "planned";
@@ -613,6 +613,52 @@ export const INVENTORY: readonly PageCopy[] = [
     cta: "Search companies to partner",
     seoTitle: "UAE Business Development & Partner Research | UAEGTM",
     meta: "Business development and partnership teams: find UAE companies that serve your customers, add their commercial leads and track each partner conversation.",
+  },
+  // Competitor comparisons (C-136): facts about the other tool come from its own site (compare.ts, sources listed).
+  {
+    key: "compare-lusha", group: "Comparison", path: "/compare/lusha", status: "live", keyword: "Lusha alternative UAE",
+    h1: "UAEGTM vs Lusha for prospecting in the UAE",
+    tagline: "A UAE-only search next to a global contact extension: what each does, what it costs, who it suits.",
+    body: "Lusha finds contacts worldwide from its browser extension. UAEGTM searches one country in depth, down to emirate, area and local business category, and charges only for what you reveal.",
+    cta: "Explore UAEGTM",
+    seoTitle: "Lusha Alternative for the UAE: UAEGTM vs Lusha | UAEGTM",
+    meta: "Comparing UAEGTM and Lusha for UAE prospecting: market focus, local businesses, subscriptions versus credit packs, and the cost of an email or phone.",
+  },
+  {
+    key: "compare-apollo", group: "Comparison", path: "/compare/apollo", status: "live", keyword: "Apollo alternative UAE",
+    h1: "UAEGTM vs Apollo for UAE sales teams",
+    tagline: "A focused UAE database next to an all-in-one global sales platform.",
+    body: "Apollo bundles a global database with sequences, a dialer and per-seat plans. UAEGTM does one job, finding the right UAE records, with shared credits and no seats to count.",
+    cta: "Explore UAEGTM",
+    seoTitle: "Apollo Alternative for UAE Teams: UAEGTM vs Apollo | UAEGTM",
+    meta: "UAEGTM and Apollo.io side by side for selling in the UAE: per-seat subscriptions or shared credit packs, outreach features, local businesses and credits.",
+  },
+  {
+    key: "compare-cognism", group: "Comparison", path: "/compare/cognism", status: "live", keyword: "Cognism alternative UAE",
+    h1: "UAEGTM vs Cognism for selling into the Emirates",
+    tagline: "Self-serve UAE search next to a quote-based EMEA data platform.",
+    body: "Cognism sells annual, quoted packages with five seats and its deepest coverage in Europe. UAEGTM is self-serve, covers the UAE only, and lets you start with a single credit pack.",
+    cta: "Explore UAEGTM",
+    seoTitle: "Cognism Alternative for the UAE: UAEGTM vs Cognism | UAEGTM",
+    meta: "How UAEGTM and Cognism differ for UAE prospecting: quotes and seats or self-serve credit packs, European versus UAE focus, intent data and local businesses.",
+  },
+  {
+    key: "compare-adapt", group: "Comparison", path: "/compare/adapt", status: "live", keyword: "Adapt.io alternative UAE",
+    h1: "UAEGTM vs Adapt for UAE lead lists",
+    tagline: "UAE lists by emirate, area and category next to a global contact finder.",
+    body: "Adapt is a global contact database used from a browser extension. UAEGTM builds UAE lists the way the country is laid out and adds local businesses and Opportunity Finder.",
+    cta: "Explore UAEGTM",
+    seoTitle: "Adapt.io Alternative for UAE Leads: UAEGTM vs Adapt | UAEGTM",
+    meta: "UAEGTM versus Adapt.io for UAE lead lists: emirate and area filters, local businesses, Opportunity Finder and how each charges for contact credits.",
+  },
+  {
+    key: "compare-gulfleads", group: "Comparison", path: "/compare/gulfleads", status: "live", keyword: "GulfLeads alternative UAE database",
+    h1: "UAEGTM vs GulfLeads: search the market, not a file",
+    tagline: "A live UAE search where you pick each record, next to fixed contact lists sold by download.",
+    body: "GulfLeads sells fixed Gulf contact lists as one-off downloads. UAEGTM lets you filter the UAE down to the people you need, preview them free and pay only for what you reveal.",
+    cta: "Explore UAEGTM",
+    seoTitle: "GulfLeads Alternative: UAEGTM vs GulfLeads Lists | UAEGTM",
+    meta: "Buying a GulfLeads list or searching UAEGTM: fixed downloads against filtered UAE searches, refunds, data age, opt-outs and paying per record, not per file.",
   },
 ];
 

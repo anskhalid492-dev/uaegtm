@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { outfit, plexArabic } from "@/app/fonts";
 import { cx, Logo } from "@/components/ui";
 import { Bot, Plug, Briefcase, Building2, Calculator, Car, CircleHelp, Coins, Compass, Cpu, Crown, Factory, GraduationCap, Handshake, HardHat, Hotel, Landmark, ListOrdered, LogIn, Mail, MapPin, Megaphone, MessageSquare, Monitor, PackageCheck, Radar, Rocket, Settings2, ShieldCheck, ShoppingBag, Stethoscope, Store, Target, TrendingUp, Truck, UserPlus, UserRound, Users, UsersRound, Layers, Workflow, type LucideIcon } from "lucide-react";
-import { INDUSTRY_PAGES, LOCATION_PAGES, OPPORTUNITY_PAGE, PRODUCT_PAGES, pageFor } from "@/lib/marketing/site-map";
+import { COMPARE_PAGES, INDUSTRY_PAGES, LOCATION_PAGES, OPPORTUNITY_PAGE, PRODUCT_PAGES, pageFor } from "@/lib/marketing/site-map";
 import { LOCATION_CONTENT } from "@/lib/marketing/locations";
 import { WRAP } from "./kit";
 import { SiteHeader, type Mega, type MegaColumn, type Panel } from "./site-header";
@@ -158,7 +158,7 @@ export function SiteShell({ app, contactEmail, home = false, children }: { app: 
       <SiteHeader panels={panels} extra={[{ label: "Pricing", href: "/pricing" }]} signIn={signIn} cta={{ label: "Get started", href: signUp }} homeHref={home ? "#top" : "/"} />
       <main id="main" className="flex-1">{children}</main>
       <footer className="border-t border-white/10 bg-black text-cream">
-        <div className={cx(WRAP, "grid gap-10 py-16 sm:grid-cols-3 lg:grid-cols-[minmax(0,3fr)_repeat(5,minmax(0,1.6fr))]")}>
+        <div className={cx(WRAP, "grid gap-10 py-16 sm:grid-cols-3 lg:grid-cols-[minmax(0,2.6fr)_repeat(6,minmax(0,1.5fr))]")}>
           <div className="sm:col-span-3 lg:col-span-1">
             <Logo size={20} tone="dark" />
             <p className="mt-4 max-w-[18rem] text-sm leading-6 text-cream/70">UAE business intelligence: companies, local businesses and decision-makers across the seven emirates.</p>
@@ -167,6 +167,7 @@ export function SiteShell({ app, contactEmail, home = false, children }: { app: 
           <FooterCol title="Industries" links={INDUSTRY_PAGES.slice(0, 6).map((p): [string, string] => [p.label, p.path])} />
           <FooterCol title="Locations" links={LOCATION_PAGES.map((p): [string, string] => [p.label, p.path])} />
           <FooterCol title="Resources" links={[["How it works", at("how")], ["Use cases", "/use-cases"], ["Help Center", "/help"], ["Pricing", "/pricing"], ["Integrations", "/integrations"], ["MCP & AI assistants", "/integrations/mcp"]]} />
+          <FooterCol title="Compare" links={COMPARE_PAGES.map((p): [string, string] => [p.label, p.path])} />
           <FooterCol title="Company" links={[["Contact", mail], ["Log in", signIn], ["Create account", signUp], ["Privacy requests", mail]]} />
         </div>
         <div className="border-t border-white/10">

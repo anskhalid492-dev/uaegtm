@@ -16,15 +16,45 @@ Voice: a sharp UAE go-to-market operator. Sales-floor language, real prospecting
 - **SEO title** (51): UAE B2B Leads, Companies & Decision-Makers | UAEGTM
 - **Meta description** (149): Search UAE companies, local businesses and decision-makers by emirate, industry and role. Preview free, then pay as you go for the contacts you keep.
 
-### Pay for contacts, not for seats.
+### Your next UAE customer starts here.
 
-`/pricing` · planned · search intent: *UAE leads pricing*
+`/pricing` · live · search intent: *UAE leads pricing*
 
-- **Tagline:** Searching is free. Credits start at AED 99, bought once, with no subscription behind them.
-- **Supporting copy:** Credits are spent when you reveal a contact or export records, and the cost is shown before you confirm. A detail your workspace already unlocked is never charged again, whoever on your team asks for it.
-- **CTA:** Compare credit packs
-- **SEO title** (48): Pricing: Pay-As-You-Go UAE Lead Credits | UAEGTM
-- **Meta description** (150): No subscription and no seat fees. Search and preview UAE businesses for free, then buy credits from AED 99 for the emails and phones you actually use.
+- **Tagline:** Start free. Pay as you go.
+- **Supporting copy:** Credits are spent when you reveal a contact, and the cost is shown before you confirm. A detail your workspace already unlocked is never charged again, whoever on your team asks for it.
+- **CTA:** See credit packages
+- **SEO title** (43): Pricing: Start Free, Pay As You Go | UAEGTM
+- **Meta description** (146): One-time UAEGTM credit packs in AED with no monthly subscription. Add extra credits at checkout and see what each reveal costs before you confirm.
+
+### Your UAE business intelligence, connected to your workflow.
+
+`/integrations` · live · search intent: *UAEGTM integrations*
+
+- **Tagline:** Bring UAEGTM business intelligence into the tools your team already uses.
+- **Supporting copy:** Send exports to Google Sheets, get workspace alerts in Slack and search from Claude or ChatGPT. Every connection shows its real status.
+- **CTA:** Explore integrations
+- **SEO title** (53): Integrations: Sheets, Slack, Claude, ChatGPT | UAEGTM
+- **Meta description** (149): How UAEGTM connects to your tools: CSV exports, Slack alerts, Google Sheets exports and Claude or ChatGPT, each marked available or coming at launch.
+
+### UAE business intelligence, ready for your AI assistant.
+
+`/integrations/mcp` · live · search intent: *UAEGTM MCP server*
+
+- **Tagline:** Connect supported AI assistants to UAEGTM and explore business intelligence through the tools you already use.
+- **Supporting copy:** MCP lets an assistant such as Claude or ChatGPT use UAEGTM's searches with your permission, inside one workspace, with every paid step confirmed by you.
+- **CTA:** Ask about early access
+- **SEO title** (49): MCP for Claude and ChatGPT: UAE B2B Data | UAEGTM
+- **Meta description** (151): Connect Claude or ChatGPT to UAEGTM through MCP: workspace permissions, OAuth sign-in and confirmed credit costs. Tested end to end, opening at launch.
+
+### Help Center
+
+`/help` · live · search intent: *UAEGTM help center*
+
+- **Tagline:** Find answers, learn how UAEGTM works and get more from your business intelligence workspace.
+- **Supporting copy:** Guides for every part of the product: searches, databases, Habibi, credits, workspaces, exports, integrations and privacy, written from how UAEGTM works today.
+- **CTA:** Contact support
+- **SEO title** (47): UAEGTM Help Center: Guides and Answers | UAEGTM
+- **Meta description** (136): Help articles for UAEGTM's searches, databases, credits, exports, workspaces and integrations, written from how the product works today.
 
 ### Every UAE sector has a buyer. Pick yours.
 
@@ -475,3 +505,197 @@ Voice: a sharp UAE go-to-market operator. Sales-floor language, real prospecting
 - **CTA:** Create account
 - **SEO title** (28): Create Your Account | UAEGTM
 - **Meta description** (144): Create a free UAEGTM account with one email. Search UAE companies, local businesses and decision-makers, and pay only for the contacts you keep.
+
+## Use case pages
+
+### Real prospecting jobs, worked through in UAEGTM.
+
+`/use-cases` · live · search intent: *UAE prospecting use cases*
+
+- **Tagline:** Thirteen commercial situations, each with the searches, filters and lists that handle it.
+- **Supporting copy:** Pick the job closest to yours: a client brief, a new market, restaurants for a POS team, contractors for a software sale. Each page shows the workflow with fictional records.
+- **CTA:** Browse use cases
+- **SEO title** (45): Use Cases: UAE Prospecting Workflows | UAEGTM
+- **Meta description** (153): Thirteen real prospecting jobs in the UAE, from agency briefs to restaurant and clinic lists, each worked through with UAEGTM's own searches and filters.
+
+### Launching in the UAE? Find your first ten customers.
+
+`/use-cases/startups` · live · search intent: *B2B leads for startups in the UAE*
+
+- **Tagline:** Young UAE companies that buy fast, and the founders who say yes.
+- **Supporting copy:** A seed-stage team needs its first customers without a sales department. Here is how it finds young companies, the founders behind them and a pipeline two people can work.
+- **CTA:** Find young companies
+- **SEO title** (54): B2B Prospecting for UAE Startups and Founders | UAEGTM
+- **Meta description** (157): How startup founders find their first UAE customers: young companies by founding year and size, the founders who decide, and a pipeline a small team can run.
+
+### Got a client brief? Let's put some businesses behind it.
+
+`/use-cases/lead-generation` · live · search intent: *UAE lead generation agency*
+
+- **Tagline:** Turn a client's market into UAE companies and the people who run them.
+- **Supporting copy:** An agency gets a brief for hospitality businesses in Dubai and Abu Dhabi. Here is how it turns that into companies, decision-makers and a list the client can check.
+- **CTA:** Search companies
+- **SEO title** (57): UAE Lead Generation for Agencies and Researchers | UAEGTM
+- **Meta description** (156): How lead generation agencies turn a client brief into UAE companies, decision-makers and a shared list, with every filter on show and nothing paid up front.
+
+### Another client to win. Who's on your prospect list?
+
+`/use-cases/agency-prospecting` · live · search intent: *find UAE businesses without a website*
+
+- **Tagline:** Local businesses with no website or a social presence but no site, in the areas you serve.
+- **Supporting copy:** A web design agency looks for UAE businesses with no website recorded, checks each one, and saves the ones worth a pitch. A gap in a listing is a reason to look, not proof of need.
+- **CTA:** Open Opportunity Finder
+- **SEO title** (54): Find UAE Businesses With No Website: Agencies | UAEGTM
+- **Meta description** (160): Web, SEO and marketing agencies: find UAE local businesses with no website or social presence listed, by emirate, area and trade, and check each before a pitch.
+
+### Selling to restaurants? Start with the right places.
+
+`/use-cases/restaurant-prospecting` · live · search intent: *UAE restaurant leads*
+
+- **Tagline:** Restaurants and cafés by emirate and area, with phone and WhatsApp availability shown.
+- **Supporting copy:** A POS provider needs restaurants and cafés in Dubai, Sharjah and Abu Dhabi, not a spreadsheet of unrelated businesses. This is how its sales team builds that list.
+- **CTA:** Search restaurants
+- **SEO title** (45): UAE Restaurant & Café Prospect Lists | UAEGTM
+- **Meta description** (156): For POS, payments and restaurant software teams: list UAE restaurants and cafés by emirate and area, see phone and WhatsApp on file, and save lists per rep.
+
+### Working with clinics? Build your healthcare list.
+
+`/use-cases/clinic-prospecting` · live · search intent: *UAE clinic prospect list*
+
+- **Tagline:** Dental clinics and medical centres by emirate and area. Business listings only, never patient data.
+- **Supporting copy:** A digital agency researches dental clinics and medical centres across the UAE, starts with those with no website recorded, and saves the ones it can help.
+- **CTA:** Search clinics
+- **SEO title** (56): UAE Clinic Prospecting for Agencies & Suppliers | UAEGTM
+- **Meta description** (157): Agencies and healthcare suppliers: find UAE dental clinics and medical centres by emirate and area, see which have no website listed, and save a clinic list.
+
+### Selling into construction? Find who's building.
+
+`/use-cases/construction-prospecting` · live · search intent: *UAE construction company list*
+
+- **Tagline:** Contractors and engineering consultancies by size and emirate, and the people who buy for them.
+- **Supporting copy:** A construction software company builds a target-account list of UAE contractors and consultancies, then adds the operations and IT people at each one.
+- **CTA:** Search construction firms
+- **SEO title** (45): UAE Construction Company Prospecting | UAEGTM
+- **Meta description** (155): Construction software and equipment vendors: list UAE contractors and engineering consultancies by size and emirate, then add the operations and IT buyers.
+
+### Selling to real estate? Know which firms to approach.
+
+`/use-cases/real-estate-prospecting` · live · search intent: *UAE real estate company list*
+
+- **Tagline:** Brokerages, developers and property managers by size and emirate.
+- **Supporting copy:** A CRM vendor wants UAE brokerages, developers and property management companies, sized so the fit is right, and the managing directors who choose the tools.
+- **CTA:** Search real estate firms
+- **SEO title** (44): UAE Real Estate Company Prospecting | UAEGTM
+- **Meta description** (145): PropTech and CRM vendors: list UAE brokerages, developers and property managers by size and emirate, and find the directors who pick their tools.
+
+### Into the hotel business? Start with the right properties.
+
+`/use-cases/hotel-prospecting` · live · search intent: *UAE hotel prospect list*
+
+- **Tagline:** Hotel companies, properties and their managers, emirate by emirate.
+- **Supporting copy:** A hotel technology provider lists hotels and hospitality groups in Dubai, Abu Dhabi and the other emirates, keeps groups apart from single properties, and adds managers where available.
+- **CTA:** Search hotels
+- **SEO title** (54): UAE Hotel Prospecting for Hospitality Vendors | UAEGTM
+- **Meta description** (157): Hotel tech, suppliers and staffing firms: list UAE hotel companies and properties by emirate and area, and find general managers where records are available.
+
+### Your next logistics account? Know where to start.
+
+`/use-cases/logistics-prospecting` · live · search intent: *UAE logistics companies list*
+
+- **Tagline:** Logistics companies by size and emirate, warehouses by area, and the people who book freight.
+- **Supporting copy:** A freight provider researches UAE logistics companies and partners, tells customers from competitors on their profiles, and adds supply-chain heads to the list.
+- **CTA:** Search logistics firms
+- **SEO title** (42): UAE Logistics Company Prospecting | UAEGTM
+- **Meta description** (156): Freight forwarders and supply-chain vendors: list UAE logistics companies by size and emirate, find warehouses by area, and add the people who book freight.
+
+### Got a solution for retailers? Find the businesses to pitch.
+
+`/use-cases/retail-prospecting` · live · search intent: *UAE retail shops list*
+
+- **Tagline:** Shops by area with their channels on file, and retail companies for head-office calls.
+- **Supporting copy:** A payment technology company lists UAE shops by area for its field reps, keeps retail chains in a separate list, and checks which channels are on file before anyone reveals a contact.
+- **CTA:** Search shops
+- **SEO title** (52): UAE Retail Business Prospecting for Vendors | UAEGTM
+- **Meta description** (153): Payments, POS and retail software teams: list UAE shops by area with phone and WhatsApp availability, and retail companies by size for head-office talks.
+
+### Found the company. Now find the person to speak to.
+
+`/use-cases/decision-maker-research` · live · search intent: *UAE decision-maker research*
+
+- **Tagline:** Exact job titles at the companies you sell to, with what's on file shown first.
+- **Supporting copy:** A SaaS company knows its target industries. It searches exact titles at companies of the right size, checks each profile and reveals only the contacts it will use.
+- **CTA:** Search people
+- **SEO title** (49): UAE Decision-Maker Research by Job Title | UAEGTM
+- **Meta description** (152): B2B sales and SaaS teams: search UAE decision-makers by exact job title, seniority, employer size and industry, and see what's on file before revealing.
+
+### Entering the UAE market? First, see who's already there.
+
+`/use-cases/market-research` · live · search intent: *UAE market research companies*
+
+- **Tagline:** Who operates in your space, emirate by emirate. No market share or revenue estimates.
+- **Supporting copy:** A company weighing a new UAE market maps the businesses already in its space, compares the emirates and saves structured research lists, without guessing at revenue.
+- **CTA:** Explore the market
+- **SEO title** (48): UAE Market Research: Who Operates Where | UAEGTM
+- **Meta description** (154): Founders and expansion teams: see which UAE businesses already operate in your market and where, compare the emirates, and save structured research lists.
+
+### Your next business partner? Start with the right companies.
+
+`/use-cases/business-development` · live · search intent: *UAE business development partners*
+
+- **Tagline:** Complementary companies by industry and size, and the people who make partnerships.
+- **Supporting copy:** A services firm finds referral partners that serve the same customers it does, adds the partnership leads, and tracks each conversation through the quarter.
+- **CTA:** Search companies to partner
+- **SEO title** (52): UAE Business Development & Partner Research | UAEGTM
+- **Meta description** (153): Business development and partnership teams: find UAE companies that serve your customers, add their commercial leads and track each partner conversation.
+
+## Comparison pages
+
+### UAEGTM vs Lusha for prospecting in the UAE
+
+`/compare/lusha` · live · search intent: *Lusha alternative UAE*
+
+- **Tagline:** A UAE-only search next to a global contact extension: what each does, what it costs, who it suits.
+- **Supporting copy:** Lusha finds contacts worldwide from its browser extension. UAEGTM searches one country in depth, down to emirate, area and local business category, and charges only for what you reveal.
+- **CTA:** Explore UAEGTM
+- **SEO title** (55): Lusha Alternative for the UAE: UAEGTM vs Lusha | UAEGTM
+- **Meta description** (149): Comparing UAEGTM and Lusha for UAE prospecting: market focus, local businesses, subscriptions versus credit packs, and the cost of an email or phone.
+
+### UAEGTM vs Apollo for UAE sales teams
+
+`/compare/apollo` · live · search intent: *Apollo alternative UAE*
+
+- **Tagline:** A focused UAE database next to an all-in-one global sales platform.
+- **Supporting copy:** Apollo bundles a global database with sequences, a dialer and per-seat plans. UAEGTM does one job, finding the right UAE records, with shared credits and no seats to count.
+- **CTA:** Explore UAEGTM
+- **SEO title** (59): Apollo Alternative for UAE Teams: UAEGTM vs Apollo | UAEGTM
+- **Meta description** (153): UAEGTM and Apollo.io side by side for selling in the UAE: per-seat subscriptions or shared credit packs, outreach features, local businesses and credits.
+
+### UAEGTM vs Cognism for selling into the Emirates
+
+`/compare/cognism` · live · search intent: *Cognism alternative UAE*
+
+- **Tagline:** Self-serve UAE search next to a quote-based EMEA data platform.
+- **Supporting copy:** Cognism sells annual, quoted packages with five seats and its deepest coverage in Europe. UAEGTM is self-serve, covers the UAE only, and lets you start with a single credit pack.
+- **CTA:** Explore UAEGTM
+- **SEO title** (59): Cognism Alternative for the UAE: UAEGTM vs Cognism | UAEGTM
+- **Meta description** (156): How UAEGTM and Cognism differ for UAE prospecting: quotes and seats or self-serve credit packs, European versus UAE focus, intent data and local businesses.
+
+### UAEGTM vs Adapt for UAE lead lists
+
+`/compare/adapt` · live · search intent: *Adapt.io alternative UAE*
+
+- **Tagline:** UAE lists by emirate, area and category next to a global contact finder.
+- **Supporting copy:** Adapt is a global contact database used from a browser extension. UAEGTM builds UAE lists the way the country is laid out and adds local businesses and Opportunity Finder.
+- **CTA:** Explore UAEGTM
+- **SEO title** (60): Adapt.io Alternative for UAE Leads: UAEGTM vs Adapt | UAEGTM
+- **Meta description** (147): UAEGTM versus Adapt.io for UAE lead lists: emirate and area filters, local businesses, Opportunity Finder and how each charges for contact credits.
+
+### UAEGTM vs GulfLeads: search the market, not a file
+
+`/compare/gulfleads` · live · search intent: *GulfLeads alternative UAE database*
+
+- **Tagline:** A live UAE search where you pick each record, next to fixed contact lists sold by download.
+- **Supporting copy:** GulfLeads sells fixed Gulf contact lists as one-off downloads. UAEGTM lets you filter the UAE down to the people you need, preview them free and pay only for what you reveal.
+- **CTA:** Explore UAEGTM
+- **SEO title** (57): GulfLeads Alternative: UAEGTM vs GulfLeads Lists | UAEGTM
+- **Meta description** (156): Buying a GulfLeads list or searching UAEGTM: fixed downloads against filtered UAE searches, refunds, data age, opt-outs and paying per record, not per file.

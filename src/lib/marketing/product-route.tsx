@@ -13,6 +13,8 @@ import { IndustriesIndex, LocationsIndex, ProfessionalsIndex } from "@/component
 import { ProductPage } from "@/components/marketing/product-page";
 import { UseCasePage, UseCasesIndex } from "@/components/marketing/use-case-page";
 import { PricingPage } from "@/components/marketing/pricing-page";
+import { ComparePage } from "@/components/marketing/compare-page";
+import { competitorFor } from "./compare";
 import { loadPricing } from "@/lib/billing/public-pricing";
 import type { Db } from "@/lib/db/types";
 import { appBase } from "@/lib/hosts";
@@ -99,4 +101,14 @@ export async function renderPricing() {
   const appEnv = (env as unknown as { APP_ENV?: string }).APP_ENV;
   const d = await loadPricing(core, appEnv);
   return <PricingPage d={d} {...await site()} />;
+}
+
+// Competitor comparisons (C-136): UAEGTM's prices read live, like /pricing.
+export async function renderCompare(slug: string) {
+  const c = competitorFor(slug)!;
+  const { env } = await getCloudflareContext({ async: true });
+  const core = (env as unknown as { DB?: Db }).DB;
+  const appEnv = (env as unknown as { APP_ENV?: string }).APP_ENV;
+  const d = await loadPricing(core, appEnv);
+  return <ComparePage c={c} d={d} {...await site()} />;
 }

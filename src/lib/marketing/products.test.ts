@@ -7,7 +7,7 @@ import { LIVE_PATHS, PRODUCT_PAGES } from "./site-map";
 
 describe("core product pages (C-105)", () => {
   it("every live site-map page has a route file and an inventory entry", () => {
-    const dynamic: Record<string, string> = { industries: "[industry]", professionals: "[role]", uae: "[emirate]", "use-cases": "[useCase]" };
+    const dynamic: Record<string, string> = { industries: "[industry]", professionals: "[role]", uae: "[emirate]", "use-cases": "[useCase]", compare: "[competitor]" };
     for (const path of LIVE_PATHS.filter((p) => p !== "/")) {
       const [, group] = path.split("/");
       const file = dynamic[group] ? join("src/app", group, dynamic[group], "page.tsx") : join("src/app", path, "page.tsx");
