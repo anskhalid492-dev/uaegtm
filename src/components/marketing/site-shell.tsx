@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { outfit, plexArabic } from "@/app/fonts";
 import { cx, Logo } from "@/components/ui";
-import { Briefcase, Building2, CircleHelp, Coins, Compass, Factory, ListOrdered, LogIn, Mail, MapPin, MessageSquare, Radar, ShieldCheck, Store, Target, UserPlus, UserRound, UsersRound, Layers } from "lucide-react";
+import { Briefcase, Building2, Calculator, Car, CircleHelp, Coins, Compass, Cpu, Crown, Factory, GraduationCap, Handshake, HardHat, Hotel, Landmark, ListOrdered, LogIn, Mail, MapPin, Megaphone, MessageSquare, Monitor, PackageCheck, Radar, Rocket, Settings2, ShieldCheck, ShoppingBag, Stethoscope, Store, Target, TrendingUp, Truck, UserPlus, UserRound, Users, UsersRound, Layers, Workflow, type LucideIcon } from "lucide-react";
 import { INDUSTRY_PAGES, LOCATION_PAGES, OPPORTUNITY_PAGE, PRODUCT_PAGES, pageFor } from "@/lib/marketing/site-map";
 import { LOCATION_CONTENT } from "@/lib/marketing/locations";
 import { WRAP } from "./kit";
@@ -13,6 +13,36 @@ const DB_ICON = { b2b: <Layers size={16} />, companies: <Building2 size={16} />,
 /** Menu wording where the brief names a role differently from its page title. */
 const MENU_LABEL: Record<string, string> = { owners: "Business Owners" };
 /** The short emirate codes people use day to day (shown as badges in the menu, C-119). */
+/** Menu icon and one short line for each industry and role page (menu only; founder, 2026-12-24). */
+const MENU_ITEM: Record<string, [LucideIcon, string]> = {
+  "real-estate": [Building2, "Developers, brokers and property managers"],
+  construction: [HardHat, "Contractors, fit-out and engineering firms"],
+  manufacturing: [Factory, "Plants, fabricators and industrial suppliers"],
+  logistics: [Truck, "Freight, warehousing and shipping"],
+  healthcare: [Stethoscope, "Hospitals, clinics and medical suppliers"],
+  hospitality: [Hotel, "Hotels, restaurants and hospitality groups"],
+  education: [GraduationCap, "Schools, universities and training centres"],
+  consulting: [Briefcase, "Advisory, audit and professional services"],
+  technology: [Cpu, "Software, IT services and telecoms"],
+  finance: [Landmark, "Banks, fintechs, insurers and investors"],
+  retail: [ShoppingBag, "Retail chains, brands and e-commerce"],
+  automotive: [Car, "Dealers, workshops and fleet operators"],
+  ceos: [Crown, "Strategy, budgets and the final say"],
+  founders: [Rocket, "Run young companies end to end"],
+  owners: [Store, "Decide on most things in smaller firms"],
+  "managing-directors": [Briefcase, "Run operations and sign contracts"],
+  coos: [Settings2, "Processes, vendors and daily running"],
+  cfos: [Calculator, "Budgets, finance tools and approvals"],
+  ctos: [Cpu, "Technology choices and engineering"],
+  cmos: [Megaphone, "Brand, agencies and marketing spend"],
+  "hr-directors": [Users, "Hiring, payroll and people systems"],
+  "it-directors": [Monitor, "Infrastructure, security and IT vendors"],
+  "sales-directors": [TrendingUp, "Sales teams, tools and targets"],
+  "marketing-directors": [Target, "Campaigns, channels and agencies"],
+  "business-development-directors": [Handshake, "Partnerships and new markets"],
+  "procurement-managers": [PackageCheck, "Supplier selection and purchasing"],
+  "operations-managers": [Workflow, "Sites, staff and day-to-day work"],
+};
 const EMIRATE_SHORT: Record<string, string> = { "AE-DU": "DXB", "AE-AZ": "AUH", "AE-SH": "SHJ", "AE-AJ": "AJM", "AE-RK": "RAK", "AE-FU": "FUJ", "AE-UQ": "UAQ" };
 
 export function SiteShell({ app, contactEmail, home = false, children }: { app: string; contactEmail: string; home?: boolean; children: ReactNode }) {
@@ -24,7 +54,14 @@ export function SiteShell({ app, contactEmail, home = false, children }: { app: 
   const at = (id: string) => (home ? `#${id}` : `/#${id}`);
 
   // One panel per top item (C-124). Columns are built from the site map, so every link is a live page.
-  const group = (key: string, title: string, keys: string[], label: (k: string) => string = (k) => pageFor(k).label): MegaColumn => ({ key, title, items: keys.map((k) => ({ label: label(k), href: pageFor(k).path })) });
+  const group = (key: string, title: string, keys: string[], label: (k: string) => string = (k) => pageFor(k).label): MegaColumn => ({
+    key, title,
+    items: keys.map((k) => {
+      const m = MENU_ITEM[k];
+      const Icon = m?.[0];
+      return { label: label(k), href: pageFor(k).path, hint: m?.[1], icon: Icon ? <Icon size={16} /> : undefined };
+    }),
+  });
   const db = (k: string) => { const p = PRODUCT_PAGES.find((x) => x.key === k)!; return { label: p.label, href: p.path, hint: p.hint, icon: DB_ICON[k as keyof typeof DB_ICON] }; };
   const platform: Mega = {
     intro: { kicker: "Explore the platform", title: "UAE Business Intelligence Platform", line: "Companies, local businesses and the decision-makers behind them, across all seven emirates. Search and preview free.", cta: { label: "Explore the Platform", href: "/uae-b2b-database" } },

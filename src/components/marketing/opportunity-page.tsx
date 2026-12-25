@@ -1,14 +1,14 @@
 // Opportunity Finder marketing page (C-120, /opportunity-finder). Explains the real Opportunity Finder
 // (/app/opportunities): local businesses searched by what is and isn't on file. Fictional businesses only, no
 // contact values, no counts, no scores, no prices. Content: opportunity.ts; copy (H1, SEO): the inventory.
-import { ArrowRight, Check, CircleHelp, ListPlus, Lock, Mail, Minus, Phone, SlidersHorizontal } from "lucide-react";
+import { ArrowRight, Check, CircleHelp, Lock, Mail, Minus, Phone, SlidersHorizontal } from "lucide-react";
 import { HandleMark } from "@/components/search/handles";
 import { cx } from "@/components/ui";
 import { copyFor } from "@/lib/marketing/inventory";
 import { LOCATION_CONTENT } from "@/lib/marketing/locations";
-import { AUDIENCES, CHANNEL_LABEL, DEMO, domainOf, FAQS, matches, SCENARIOS, STEPS, TYPES, typeFilters, typeHref, WHY, type Channel } from "@/lib/marketing/opportunity";
+import { AUDIENCES, CHANNEL_LABEL, DEMO, domainOf, FAQS, matches, SCENARIOS, TYPES, typeFilters, typeHref, WHY, type Channel } from "@/lib/marketing/opportunity";
 import { Breadcrumbs, breadcrumbLd, DemoTag, Eyebrow, FaqList, faqLd, H2, JsonLd, Mark, Painted, WRAP } from "./kit";
-import { EmirateExplorer } from "./opportunity-parts";
+import { EmirateExplorer, HowSteps } from "./opportunity-parts";
 import { OpportunityDemo, OpportunityWindow } from "./opportunity-demo";
 import { SiteShell } from "./site-shell";
 
@@ -141,49 +141,13 @@ export function OpportunityPage({ app, contactEmail }: { app: string; contactEma
         </div>
       </section>
 
-      {/* 6. How it works: a sequence, each step with the screen it happens on */}
+      {/* 6. How it works: pick a step, see its screen (HowSteps) */}
       <section id="how" aria-labelledby="how-title" className="scroll-mt-24 bg-olive py-20 text-cream md:py-28">
         <div className={WRAP}>
           <Eyebrow dark>How it works</Eyebrow>
           <h2 id="how-title" className="display mt-5 max-w-[18ch] text-[36px] md:text-[52px]">Four steps from a gap <Mark dark>to a prospect list.</Mark></h2>
-          <ol className="mt-14 grid gap-10 md:grid-cols-2 md:gap-x-8 lg:grid-cols-4 lg:gap-6">
-            {STEPS.map(([t, l], i) => (
-              <li key={t} className="flex flex-col">
-                <div className="flex items-center gap-3">
-                  <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-cream text-[15px] font-bold text-olive">{i + 1}</span>
-                  {i < STEPS.length - 1 && <span aria-hidden className="hidden h-px flex-1 bg-white/25 lg:block" />}
-                </div>
-                <h3 className="mt-5 text-[20px] font-semibold">{t}</h3>
-                <p className="mt-2 text-[15px] leading-7 text-cream/85">{l}</p>
-                <div aria-hidden className="mt-6 flex min-h-[8.5rem] flex-col justify-center gap-2 rounded-2xl bg-cream p-4 text-black lg:mt-auto">
-                  {i === 0 && TYPES.slice(0, 3).map((x, j) => (
-                    <span key={x.key} className={cx("rounded-full px-3 py-1.5 text-[12.5px] font-semibold", j === 0 ? "bg-olive text-cream" : "bg-white text-black ring-1 ring-black/[0.08]")}>{x.name}</span>
-                  ))}
-                  {i === 1 && (
-                    <>
-                      <span className="flex flex-wrap gap-1.5">{["Sharjah", "Dubai", "Ajman"].map((e, j) => <span key={e} className={cx("rounded-full px-2.5 py-1 text-[12px] font-semibold", j === 0 ? "bg-olive text-cream" : "bg-white ring-1 ring-black/[0.08]")}>{e}</span>)}</span>
-                      <span className="flex flex-wrap gap-1.5"><span className="rounded-full bg-sage px-2.5 py-1 text-[12px] font-semibold text-olive-dark">Area: Al Nahda</span><span className="rounded-full bg-sage px-2.5 py-1 text-[12px] font-semibold text-olive-dark">Keywords: salon</span></span>
-                    </>
-                  )}
-                  {i === 2 && (
-                    <span className="rounded-xl bg-white p-3 ring-1 ring-black/[0.06]">
-                      <span className="block text-[13.5px] font-semibold">{DEMO[0].name}</span>
-                      <span className="block text-[12px] text-cream-muted">{DEMO[0].category} · {DEMO[0].area}, {DEMO[0].emirate}</span>
-                      <span className="mt-2 flex flex-wrap gap-1">{DEMO[0].on.map((c) => <span key={c} className="inline-flex items-center gap-1 rounded-md border border-olive/25 px-1.5 py-0.5 text-[10.5px] font-semibold text-olive-dark"><Lock size={9} />{CHANNEL_LABEL[c]}</span>)}</span>
-                    </span>
-                  )}
-                  {i === 3 && (
-                    <span className="flex items-center gap-3 rounded-xl bg-white p-3 ring-1 ring-black/[0.06]">
-                      <span className="flex size-9 items-center justify-center rounded-lg bg-sage text-olive"><ListPlus size={17} /></span>
-                      <span className="min-w-0 flex-1"><span className="block text-[13.5px] font-semibold">Sharjah salons</span><span className="block text-[12px] text-cream-muted">Shared with your workspace</span></span>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-olive px-2 py-0.5 text-[11px] font-semibold text-cream"><Check size={10} strokeWidth={3} />Saved</span>
-                    </span>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ol>
-          <p className="mt-10 border-t border-white/15 pt-6 text-[14px] text-cream/80">Opportunity Finder lists businesses. It doesn&apos;t contact anyone for you, and a match isn&apos;t a confirmed sales opportunity.</p>
+          <p className="mt-5 max-w-[36rem] text-[16px] leading-7 text-cream/80">Pick a step to see the screen it happens on.</p>
+          <div className="mt-12"><HowSteps /></div>
         </div>
       </section>
 

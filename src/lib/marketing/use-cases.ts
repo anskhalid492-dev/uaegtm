@@ -4,7 +4,7 @@
  * Rules: only the app's own filter names (FILTER_NAMES, test-enforced); segments link to real keyword searches
  * (no category filters that don't exist: local categories are only set for some sectors); fictional records on
  * example domains; no counts, prices, coverage or success claims; a listing gap never means the business wants
- * to buy; UAEGTM never contacts anyone. Copy for the H1, tagline, SEO title and meta lives in the inventory.
+ * to buy; no "we don't contact anyone" disclaimers (founder, 2026-12-24). Copy for the H1, tagline, SEO title and meta lives in the inventory.
  */
 import type { ShotKind } from "./app-shots";
 
@@ -92,7 +92,7 @@ export const USE_CASES: UseCase[] = [
       { q: "Do I need to reveal contacts before the client agrees the list?", a: "No. Searching, previewing and saving to lists are free. Reveal contact details only for the records the client signs off." },
       { q: "Can I search companies and people for the same brief?", a: "Yes. Use the same industry and emirate in the Companies search and the People search, then save both to one list." },
       { q: "What if the brief names an emirate you don't have much in?", a: "The search shows what's there. If a combination returns few companies, widen the emirate or the company size rather than relaxing the industry." },
-      { q: "Does UAEGTM contact the leads for my client?", a: "No. UAEGTM finds and organises records. Any outreach is done by you or your client, with your own tools." },
+      { q: "Can I hand the list over to my client?", a: "Yes. Invite your client to your workspace to see the list, or export the fields you have revealed as a CSV when exports open." },
     ],
     closing: { title: "Next brief in? Have the first list ready by the call.", mark: "ready by the call.", line: "Turn the client's market into companies and people they recognise, with every filter on show." },
   },
@@ -408,7 +408,7 @@ export const USE_CASES: UseCase[] = [
       { q: "Can I find hotel general managers?", a: "Where their records are available, yes: search 'General Manager' in the People search with Industry: Hospitality." },
       { q: "Do you show occupancy, star ratings or room counts?", a: "No. UAEGTM holds business and people records. Where a source states a rating and review count, the Local business search can filter by them." },
       { q: "Can I cover all seven emirates?", a: "Yes. Choose any or all of them; Ras Al Khaimah and Fujairah have their own resort markets worth running separately." },
-      { q: "Does UAEGTM contact the hotels?", a: "No. It finds and organises records; outreach is yours." },
+      { q: "Can I keep one list per hotel group?", a: "Yes. Save each group and its properties to their own list, then add the managers you find in the People search." },
     ],
     closing: { title: "Hotels never close. Neither does your pipeline.", mark: "Neither does your pipeline.", line: "Hotel companies, properties and their managers, emirate by emirate." },
   },

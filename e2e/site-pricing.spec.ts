@@ -23,11 +23,10 @@ test("pricing: metadata, one H1, packages from the database, honest states, acce
   for (const name of ["Starter", "Growth", "Business"]) await expect(packages.getByRole("heading", { name, exact: true })).toBeVisible();
   await expect(packages.getByText(/per 1,000/).first()).toBeVisible();
   await expect(packages.getByText("Checkout isn't open yet").first()).toBeVisible();
-  // The hero's Buy credits window: no add-ons switched on, checkout closed; choosing a package updates the order.
-  const win = page.locator("#add-credits");
-  await expect(win.getByText("Add-on credits aren't available right now.")).toBeVisible();
-  await win.getByRole("radio", { name: /Starter/ }).check({ force: true });
-  await expect(win.getByText("Your order").locator("..")).toContainText("Starter");
+  // Add-ons live on the package cards; none are switched on locally, so no picker shows.
+  await expect(packages.getByLabel("Add extra credits")).toHaveCount(0);
+  await expect(page.locator("#add-credits")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: /Every credit has/ })).toBeVisible();
   await expect(page.locator('a[href*="/app/pricing?pack="]')).toHaveCount(0);
   const axe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);

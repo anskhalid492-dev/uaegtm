@@ -1,9 +1,9 @@
 // Use case landing pages (C-126, /use-cases/[slug]) and their index (/use-cases). One commercial job per page:
 // the situation, who they're trying to reach, how UAEGTM fits, the search built step by step, the workflow in
 // the app, what happens next, related pages, FAQs and a closing line of its own. Hero: the product pages' layout
-// (C-113). Thin-line sections (C-125) rather than card grids. Fictional records only; no counts or prices.
+// (C-113). Situation, fit, next steps and related are card sections (founder, 2026-12-24). Fictional records only; no counts or prices.
 // Content: use-cases.ts; H1, tagline, SEO: the inventory.
-import { ArrowRight, ArrowUpRight, Check, ChevronDown, ListPlus, Lock, Minus, SlidersHorizontal, UserRound, Building2, Store } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, ChevronDown, Download, Factory, Layers, ListChecks, ListPlus, Lock, LockOpen, MapPin, Minus, Search, SlidersHorizontal, Target, UserPlus, UserRound, UsersRound, Building2, Store, X, type LucideIcon } from "lucide-react";
 import { cx } from "@/components/ui";
 import { copyFor } from "@/lib/marketing/inventory";
 import { findHref, SEARCH_NAME, SEARCH_PATH } from "@/lib/marketing/industry-pages";
@@ -21,10 +21,16 @@ const SITE = "https://uaegtm.com";
 const KIND_ICON = { companies: Building2, people: UserRound, local: Store } as const;
 const FIND: Record<ShotKind, string> = { companies: "Find companies", people: "Find people", local: "Find local businesses" };
 
-/** Thin outline chip, the filter as the app names it. */
-const Chip = ({ children, dark }: { children: string; dark?: boolean }) => (
-  <span className={cx("rounded-full border px-2.5 py-1 text-[12.5px] font-semibold", dark ? "border-white/30 text-cream" : "border-black/15 bg-white text-black")}>{children}</span>
-);
+/** The icon for a "what happens next" step, read from what the step does. */
+function nextIcon(title: string): LucideIcon {
+  const t = title.toLowerCase();
+  if (t.includes("reveal")) return LockOpen;
+  if (/export|hand it over|offline|crm/.test(t)) return Download;
+  if (/^add /.test(t)) return UserPlus;
+  if (/check|research|qualify|compare|deeper/.test(t)) return Search;
+  if (/track|notes|current|team|conversations/.test(t)) return ListChecks;
+  return ListPlus;
+}
 
 export function UseCasePage({ u, app, contactEmail }: { u: UseCase; app: string; contactEmail: string }) {
   const copy = copyFor(u.key);
@@ -54,33 +60,37 @@ export function UseCasePage({ u, app, contactEmail }: { u: UseCase; app: string;
         </div>
       </section>
 
-      {/* 2. The real situation */}
+      {/* 2. The real situation: the story beside the brief it produces */}
       <section aria-labelledby="situation-title" className="bg-white py-20 md:py-28">
-        <div className={WRAP}>
-          <div className="grid gap-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-16">
-            <div>
-              <Eyebrow>The real situation</Eyebrow>
-              <h2 id="situation-title" className={cx(H2, "mt-5 max-w-[16ch]")}><Painted text={u.situation.title} mark={u.situation.mark} /></h2>
-            </div>
-            <div className="lg:pt-14">
-              <p className="text-[20px] font-medium leading-9 text-black">{u.situation.story[0]}</p>
-              <p className="mt-5 text-[17px] leading-8 text-cream-muted">{u.situation.story[1]}</p>
-              <p className="mt-6 text-[13.5px] text-cream-muted"><span className="font-semibold text-black">Who this is for:</span> {u.audience}</p>
-            </div>
+        <div className={cx(WRAP, "grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-16")}>
+          <div>
+            <Eyebrow>The real situation</Eyebrow>
+            <h2 id="situation-title" className={cx(H2, "mt-5 max-w-[16ch]")}><Painted text={u.situation.title} mark={u.situation.mark} /></h2>
+            <p className="mt-7 max-w-[34rem] text-[17px] leading-8 text-black/85">{u.situation.story[0]}</p>
+            <p className="mt-4 max-w-[34rem] text-[16px] leading-7 text-cream-muted">{u.situation.story[1]}</p>
           </div>
-          <div className="mt-14 grid gap-10 border-t border-black/15 pt-8 md:grid-cols-2 md:gap-16">
-            {([["What they don't want", u.situation.not, false], ["What they need", u.situation.need, true]] as const).map(([t, items, yes]) => (
-              <div key={t}>
-                <h3 className="text-[16px] font-semibold text-black">{t}</h3>
-                <ul className="mt-4 divide-y divide-black/10 border-y border-black/10">
-                  {items.map((x) => (
-                    <li key={x} className="flex items-start gap-3 py-3.5 text-[15.5px] leading-7 text-black">
-                      <span aria-hidden className={cx("mt-1 flex size-5 shrink-0 items-center justify-center rounded-full", yes ? "bg-olive text-cream" : "border border-black/25 text-black/60")}>{yes ? <Check size={11} strokeWidth={3} /> : <Minus size={11} />}</span>{x}
-                    </li>
-                  ))}
+          <div className="self-start rounded-[26px] border border-black/10 bg-[#FBF8F2] p-2">
+            <div className="flex items-start gap-4 rounded-[20px] bg-white p-5 ring-1 ring-black/[0.05]">
+              <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-sage text-olive"><UsersRound size={18} /></span>
+              <span>
+                <span className="block text-[12.5px] font-semibold text-olive">Who this is for</span>
+                <span className="mt-1 block text-[15px] leading-7 text-black">{u.audience}</span>
+              </span>
+            </div>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              <div className="rounded-[20px] bg-white p-5 ring-1 ring-black/[0.05]">
+                <h3 className="flex items-center gap-2 text-[14px] font-semibold text-black"><span aria-hidden className="flex size-6 items-center justify-center rounded-full border border-black/20 text-black/60"><X size={12} /></span>What they don&apos;t want</h3>
+                <ul className="mt-4 space-y-3.5">
+                  {u.situation.not.map((x) => <li key={x} className="flex items-start gap-2.5 text-[14.5px] leading-6 text-black/75"><Minus size={14} aria-hidden className="mt-1 shrink-0 text-black/40" />{x}</li>)}
                 </ul>
               </div>
-            ))}
+              <div className="rounded-[20px] bg-olive p-5 text-cream">
+                <h3 className="flex items-center gap-2 text-[14px] font-semibold"><span aria-hidden className="flex size-6 items-center justify-center rounded-full bg-sage text-olive"><Check size={12} strokeWidth={3} /></span>What they need</h3>
+                <ul className="mt-4 space-y-3.5">
+                  {u.situation.need.map((x) => <li key={x} className="flex items-start gap-2.5 text-[14.5px] leading-6 text-cream/90"><Check size={14} strokeWidth={2.5} aria-hidden className="mt-1 shrink-0 text-sage" />{x}</li>)}
+                </ul>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -105,22 +115,36 @@ export function UseCasePage({ u, app, contactEmail }: { u: UseCase; app: string;
         </div>
       </section>
 
-      {/* 4. How UAEGTM fits into the workflow */}
-      <section aria-labelledby="fit-title" className="bg-olive py-20 text-cream md:py-28">
+      {/* 4. How UAEGTM fits: one card per search, with the filters it uses */}
+      <section aria-labelledby="fit-title" className="bg-white py-20 md:py-28">
         <div className={WRAP}>
-          <Eyebrow dark>How UAEGTM fits</Eyebrow>
-          <h2 id="fit-title" className="display mt-5 max-w-[18ch] text-[36px] md:text-[52px]">The parts of UAEGTM <Mark dark>that do this job</Mark></h2>
-          <ul className="mt-12 border-t border-white/20">
-            {u.fit.map((f) => (
-              <li key={f.title} className="grid gap-4 border-b border-white/20 py-7 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-10">
-                <div>
-                  <p className="text-[12.5px] font-semibold text-sage">{SEARCH_NAME[f.kind]} search</p>
-                  <h3 className="mt-1 text-[20px] font-semibold leading-snug">{f.title}</h3>
-                </div>
-                <p className="text-[16px] leading-7 text-cream/85">{f.text}</p>
-                <p className="flex flex-wrap content-start gap-1.5">{f.filters.map((x) => <Chip key={x} dark>{x}</Chip>)}</p>
-              </li>
-            ))}
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] lg:items-end">
+            <div>
+              <Eyebrow>How UAEGTM fits</Eyebrow>
+              <h2 id="fit-title" className={cx(H2, "mt-5 max-w-[18ch]")}>The parts of UAEGTM <Mark>that do this job</Mark></h2>
+            </div>
+            <p className="max-w-[30rem] text-[16px] leading-7 text-cream-muted lg:justify-self-end">Each card is a search in the app, with the filters this job uses.</p>
+          </div>
+          <ul className="mt-12 grid gap-4 md:grid-cols-3">
+            {u.fit.map((f) => {
+              const Icon = KIND_ICON[f.kind];
+              return (
+                <li key={f.title} className="flex flex-col rounded-[24px] border border-black/10 bg-[#FBF8F2] p-2">
+                  <div className="flex-1 p-5">
+                    <span className="flex items-center gap-3">
+                      <span aria-hidden className="flex size-10 items-center justify-center rounded-xl bg-sage text-olive"><Icon size={18} /></span>
+                      <span className="text-[12.5px] font-semibold text-olive">{SEARCH_NAME[f.kind]} search</span>
+                    </span>
+                    <h3 className="mt-5 text-[18px] font-semibold leading-snug text-black">{f.title}</h3>
+                    <p className="mt-2 text-[15px] leading-7 text-cream-muted">{f.text}</p>
+                  </div>
+                  <div className="rounded-[18px] bg-white p-4 ring-1 ring-black/[0.06]">
+                    <p className="flex items-center gap-1.5 text-[12px] font-semibold text-cream-muted"><SlidersHorizontal size={12} aria-hidden />Filters</p>
+                    <p className="mt-2.5 flex flex-wrap gap-1.5">{f.filters.map((x) => <span key={x} className="rounded-full bg-sage px-2.5 py-1 text-[12px] font-semibold text-olive-dark">{x}</span>)}</p>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         </div>
       </section>
@@ -145,40 +169,57 @@ export function UseCasePage({ u, app, contactEmail }: { u: UseCase; app: string;
         </div>
       </section>
 
-      {/* 7. What happens next? */}
+      {/* 7. What happens next: four steps, each with what it does in the app */}
       <section aria-labelledby="next-title" className="py-20 md:py-28">
         <div className={WRAP}>
           <Eyebrow>What happens next?</Eyebrow>
           <h2 id="next-title" className={cx(H2, "mt-5 max-w-[18ch]")}>After the search, <Mark>the list is yours.</Mark></h2>
-          <ol className="mt-12 grid border-t border-black/15 md:grid-cols-2 lg:grid-cols-4">
-            {u.next.map(([t, l], i) => (
-              <li key={t} className={cx("border-b border-black/15 py-6 lg:border-b-0 lg:px-6 lg:first:pl-0", i > 0 && "lg:border-l")}>
-                <span aria-hidden className="font-mono text-[12.5px] text-olive">{String(i + 1).padStart(2, "0")}</span>
-                <h3 className="mt-2 text-[18px] font-semibold text-black">{t}</h3>
-                <p className="mt-2 text-[15px] leading-7 text-cream-muted">{l}</p>
-              </li>
-            ))}
+          <ol className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {u.next.map(([t, l], i) => {
+              const Icon = nextIcon(t);
+              return (
+                <li key={t} className="relative flex flex-col rounded-[24px] bg-white p-6 ring-1 ring-black/[0.06]">
+                  <span className="flex items-center justify-between">
+                    <span aria-hidden className="flex size-11 items-center justify-center rounded-xl bg-sage text-olive"><Icon size={19} /></span>
+                    <span className="text-[12px] font-semibold text-cream-muted">Step {i + 1}</span>
+                  </span>
+                  <h3 className="mt-6 text-[17px] font-semibold text-black">{t}</h3>
+                  <p className="mt-2 text-[14.5px] leading-7 text-cream-muted">{l}</p>
+                </li>
+              );
+            })}
           </ol>
-          <p className="mt-8 text-[14px] text-cream-muted">UAEGTM finds and organises records. It doesn&apos;t send emails, message or call anyone for you.</p>
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-[20px] border border-black/10 px-5 py-4">
+            <p className="text-[15px] text-black">Searching, previewing and saving lists are free. Credits are used only when you reveal a contact detail.</p>
+            <a href={u.key === "agency-prospecting" ? `${app}/app/opportunities?has=instagram&has_not=website` : start} className="pill pill-olive text-sm">{copy.cta}<ArrowRight size={15} aria-hidden /></a>
+          </div>
         </div>
       </section>
 
-      {/* 8. Related audiences and products */}
-      <section aria-labelledby="related-title" className="border-t border-black/10 bg-white py-20 md:py-24">
+      {/* 8. Related pages, grouped */}
+      <section aria-labelledby="related-title" className="bg-white py-20 md:py-24">
         <div className={WRAP}>
           <Eyebrow>Related</Eyebrow>
           <h2 id="related-title" className={cx(H2, "mt-5")}>Keep going <Mark>from here</Mark></h2>
-          <div className="mt-12 grid gap-10 border-t border-black/15 pt-8 sm:grid-cols-2 lg:grid-cols-5 lg:gap-8">
-            {([["Products", u.related.products], ["Industries", u.related.industries], ["Professionals", u.related.roles], ["Emirates", u.related.emirates], ["Other use cases", u.related.cases]] as const).map(([t, keys]) => (
-              <div key={t}>
-                <h3 className="text-[13px] font-semibold text-cream-muted">{t}</h3>
-                <ul className="mt-3 divide-y divide-black/10">
+          <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {([["Products", u.related.products, Layers], ["Industries", u.related.industries, Factory], ["Professionals", u.related.roles, UsersRound], ["Emirates", u.related.emirates, MapPin], ["Other use cases", u.related.cases, Target]] as const).map(([t, keys, Icon]) => (
+              <div key={t} className="rounded-[24px] border border-black/10 bg-[#FBF8F2] p-5">
+                <h3 className="flex items-center gap-3 text-[15px] font-semibold text-black"><span aria-hidden className="flex size-9 items-center justify-center rounded-xl bg-white text-olive ring-1 ring-black/[0.06]"><Icon size={16} /></span>{t}</h3>
+                <ul className="mt-4 space-y-1.5">
                   {keys.map((k) => (
-                    <li key={k}><a href={pageFor(k).path} className="group flex items-center justify-between gap-2 py-2.5 text-[15px] font-medium text-black hover:text-olive">{pageFor(k).label}<ArrowUpRight size={15} aria-hidden className="shrink-0 text-olive transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" /></a></li>
+                    <li key={k}><a href={pageFor(k).path} className="group flex items-center justify-between gap-2 rounded-xl bg-white px-3.5 py-2.5 text-[14.5px] font-medium text-black ring-1 ring-black/[0.05] transition-colors hover:bg-olive hover:text-cream">{pageFor(k).label}<ArrowUpRight size={15} aria-hidden className="shrink-0 text-olive group-hover:text-cream" /></a></li>
                   ))}
                 </ul>
               </div>
             ))}
+            <a href={index.path} className="group flex flex-col justify-between rounded-[24px] bg-olive p-6 text-cream">
+              <span aria-hidden className="flex size-9 items-center justify-center rounded-xl bg-sage text-olive"><Target size={16} /></span>
+              <span className="mt-8">
+                <span className="block text-[18px] font-semibold">See every use case</span>
+                <span className="mt-1 block text-[14px] leading-6 text-cream/80">Prospecting jobs across the UAE, each worked through in the app.</span>
+                <span className="mt-4 inline-flex items-center gap-1.5 text-[14px] font-semibold text-sage">All use cases<ArrowRight size={15} aria-hidden className="transition-transform group-hover:translate-x-0.5" /></span>
+              </span>
+            </a>
           </div>
         </div>
       </section>

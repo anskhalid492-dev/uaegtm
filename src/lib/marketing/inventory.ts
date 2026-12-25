@@ -42,7 +42,7 @@ export const INVENTORY: readonly PageCopy[] = [
   {
     key: "pricing", group: "Core", path: "/pricing", status: "live", keyword: "UAE leads pricing",
     h1: "Your next UAE customer starts here.",
-    tagline: "Start free. Pay as you grow.",
+    tagline: "Start free. Pay as you go.",
     body: "Credits are spent when you reveal a contact, and the cost is shown before you confirm. A detail your workspace already unlocked is never charged again, whoever on your team asks for it.",
     cta: "See credit packages",
     seoTitle: "Pricing: Start Free, Pay As You Go | UAEGTM",

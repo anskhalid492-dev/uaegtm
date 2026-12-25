@@ -2,15 +2,16 @@
 // reveal cost and the trial's availability is read from the database by the route, so the page can't disagree
 // with checkout. Trial switched off → "Free trial currently unavailable." and no activation button; checkout
 // closed → no buy buttons. Layout (founder, 2026-12-24: the product hero, quiet type and colour, rich cards):
-// centred hero above the three package cards; the app's working "Buy credits" window for add-ons; a thin-line trial row; the packages side by side as one
-// ruled sheet; what a credit buys; a validity timeline; pay as you go; FAQ; a cream close.
-import { ArrowRight, Check, Mail, Minus, Phone } from "lucide-react";
+// centred hero above the three package cards, each with its own add-on picker; a trial row; how credits work;
+// validity beside an example balance; pay as you go; FAQ; the homepage close.
+import type React from "react";
+import { ArrowRight, CalendarClock, Check, Coins, Hourglass, Layers, Lock, LockOpen, Mail, Minus, Phone, Search } from "lucide-react";
 import { cx } from "@/components/ui";
 import { aed, perThousandText, type Priced } from "@/lib/billing/quote";
 import { copyFor } from "@/lib/marketing/inventory";
 import { addMonths, expiryWords, type ExpiryRule } from "@/lib/credits/settings";
-import { Breadcrumbs, breadcrumbLd, Eyebrow, FaqList, faqLd, H2, JsonLd, Mark, Painted, WRAP } from "./kit";
-import { BuyWindow } from "./pricing-configurator";
+import { Breadcrumbs, breadcrumbLd, Eyebrow, FaqList, faqLd, H2, HomeClosing, JsonLd, Mark, Painted, WRAP } from "./kit";
+import { PackChoice } from "./pricing-configurator";
 import { SiteShell } from "./site-shell";
 
 const SITE = "https://uaegtm.com";
@@ -39,7 +40,6 @@ export function PricingPage({ app, contactEmail, d }: { app: string; contactEmai
   const signUp = `${app}/sign-up`;
   const buy = `${app}/app/pricing`;
   const months = d.expiry.mode === "months" ? d.expiry.months : null;
-  const validity = months ? `valid ${months} months` : d.expiry.mode === "never" ? "no expiry" : expiryWords(d.expiry);
   const faqs = pricingFaqs(d);
   const ld = { "@context": "https://schema.org", "@type": "Product", name: "UAEGTM credits", brand: { "@type": "Brand", name: "UAEGTM" }, offers: d.packs.map((p) => ({ "@type": "Offer", name: `${p.name}: ${n(p.credits)} credits`, price: (p.amountMinor / 100).toFixed(2), priceCurrency: "AED", url: `${SITE}${copy.path}` })) };
 
@@ -90,67 +90,58 @@ export function PricingPage({ app, contactEmail, d }: { app: string; contactEmai
         </div>
       </section>
 
-      {/* 3. Add-on credits: the app's Buy credits window, working */}
-      {d.packs.length > 0 && (
-        <section id="add-credits" aria-labelledby="addon-title" className="scroll-mt-24 bg-white pb-20 pt-12 md:pb-28">
-          <div className={cx(WRAP, "grid gap-10 lg:grid-cols-[minmax(0,0.7fr)_minmax(0,1.3fr)] lg:items-center lg:gap-14")}>
-            <div>
-              <Eyebrow>Add-on credits</Eyebrow>
-              <h2 id="addon-title" className={cx(H2, "mt-5 max-w-[14ch]")}>Need a little more? <Mark>Build your balance.</Mark></h2>
-              <p className="mt-5 max-w-[26rem] text-[16px] leading-7 text-cream-muted">Choose a package, add extra credits on top, and pay for both in one payment. The total is checked again at checkout.</p>
-            </div>
-            <BuyWindow packs={d.packs} addons={d.addons} buyHref={buy} checkoutOpen={d.checkoutOpen} validity={validity} />
-          </div>
-        </section>
-      )}
-
-      {/* 4. What a credit buys */}
+      {/* 3. How credits work: what is free and what a reveal costs, on the app's own record */}
       <section aria-labelledby="credits-title" className="py-20 md:py-28">
-        <div className={cx(WRAP, "grid gap-12 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-16")}>
-          <div>
-            <Eyebrow>How credits work</Eyebrow>
-            <h2 id="credits-title" className={cx(H2, "mt-5 max-w-[14ch]")}>Every credit has <Mark>a clear purpose.</Mark></h2>
-            {d.email && d.phone ? (
-              <dl className="mt-8 divide-y divide-black/15 border-y border-black/15">
-                {([[Mail, "Reveal an email", d.email], [Phone, "Reveal a phone number", d.phone]] as const).map(([I, k, v]) => (
-                  <div key={k} className="flex items-center gap-4 py-4">
-                    <I size={18} aria-hidden className="text-olive" />
-                    <dt className="flex-1 text-[16px]">{k}</dt>
-                    <dd className="text-[16px] font-bold">{v} {v === 1 ? "credit" : "credits"}</dd>
-                  </div>
-                ))}
-              </dl>
-            ) : (
-              <p className="mt-6 text-[16px] leading-7 text-cream-muted">Credits are used when you reveal a contact detail; the cost is shown in the app before you confirm.</p>
-            )}
-            <p className="mt-4 text-[14px] leading-6 text-cream-muted">Searching and previewing use no credits. A detail your workspace already revealed is never charged again.</p>
-          </div>
-          {d.email && d.phone && (
-            <div tabIndex={0} role="region" aria-label="What each package covers" className="relative overflow-x-auto self-end">
-              <table className="w-full min-w-[480px] text-left">
-                <caption className="sr-only">The most reveals each package covers, if every credit goes to one kind of reveal</caption>
-                <thead><tr className="border-b border-black/15 text-[13px] text-cream-muted">{["Package", "Email reveals, at most", "Phone reveals, at most"].map((h) => <th key={h} scope="col" className="py-3 pr-6 font-semibold">{h}</th>)}</tr></thead>
-                <tbody className="divide-y divide-black/10 text-[16px]">
-                  {d.packs.map((p) => <tr key={p.id}><th scope="row" className="py-4 pr-6 font-semibold">{p.name} <span className="font-normal text-cream-muted">· {n(p.credits)}</span></th><td className="py-4 pr-6 tabular-nums">{n(Math.floor(p.credits / d.email!))}</td><td className="py-4 pr-6 tabular-nums">{n(Math.floor(p.credits / d.phone!))}</td></tr>)}
-                </tbody>
-              </table>
-              <p className="mt-3 text-[13px] text-cream-muted">Theoretical maximums, when every credit goes to that one kind of reveal.</p>
+        <div className={WRAP}>
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] lg:items-end">
+            <div>
+              <Eyebrow>How credits work</Eyebrow>
+              <h2 id="credits-title" className={cx(H2, "mt-5 max-w-[15ch]")}>Every credit has <Mark>a clear purpose.</Mark></h2>
             </div>
-          )}
+            <p className="max-w-[28rem] text-[16px] leading-7 text-cream-muted lg:justify-self-end">You pay only for the contact details you choose to see. The cost is shown before you confirm.</p>
+          </div>
+          <ul className="mt-12 grid gap-4 md:grid-cols-3">
+            <CreditCard icon={<Search size={18} />} title="Search, preview and save" cost="0 credits" line="Run any search, open records and save them to lists without spending anything.">
+              <span className="block text-[13.5px] font-semibold">Saffron Corner Café</span>
+              <span className="block text-[12px] text-cream-muted">Café · Al Barsha, Dubai</span>
+              <span className="mt-2 flex gap-1">{["Phone", "Instagram"].map((c) => <span key={c} className="inline-flex items-center gap-1 rounded-md border border-olive/25 px-1.5 py-0.5 text-[11px] font-semibold text-olive-dark"><Lock size={9} aria-hidden />{c}</span>)}</span>
+            </CreditCard>
+            <CreditCard icon={<Mail size={18} />} title="Reveal an email" cost={d.email ? `${d.email} ${d.email === 1 ? "credit" : "credits"}` : "Shown before you confirm"} line="Unlock one email address for your whole workspace.">
+              <Masked label="Email" value="s•••••@example.com" cost={d.email} />
+            </CreditCard>
+            <CreditCard icon={<Phone size={18} />} title="Reveal a phone number" cost={d.phone ? `${d.phone} credits` : "Shown before you confirm"} line="Unlock one phone number for your whole workspace.">
+              <Masked label="Phone" value="+971 5• ••• ••••" cost={d.phone} />
+            </CreditCard>
+          </ul>
+          <p className="mt-6 flex items-center gap-3 rounded-[18px] border border-black/10 bg-white px-5 py-4 text-[15px] text-black">
+            <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full bg-olive text-cream"><Check size={13} strokeWidth={3} /></span>
+            A detail your workspace has already revealed is never charged again, for anyone on your team.
+          </p>
         </div>
       </section>
 
-      {/* 5. Validity */}
+      {/* 4. Validity: the rules beside an example balance, lot by lot */}
       <section aria-labelledby="expiry-title" className="bg-white py-20 md:py-28">
-        <div className={WRAP}>
-          <Eyebrow>Credit validity</Eyebrow>
-          <h2 id="expiry-title" className={cx(H2, "mt-5 max-w-[17ch]")}>
-            {months ? <>Your purchased credits stay available for <Mark>{months} months.</Mark></> : d.expiry.mode === "never" ? <>Your purchased credits <Mark>don&apos;t expire.</Mark></> : <>Purchased credits <Mark>{expiryWords(d.expiry)}.</Mark></>}
-          </h2>
-          {months && d.packs[0] ? <Timeline months={months} packs={d.packs} trialDays={d.trial.days} /> : null}
-          <ul className="mt-10 grid gap-x-10 gap-y-3 text-[15.5px] md:grid-cols-2">
-            {[months ? `Valid for ${months} months from each purchase date` : "Each purchase keeps the expiry it was given", "Every purchase has its own expiry date", "A new purchase never resets an older one", `Trial credits follow their own ${d.trial.days}-day expiry`].map((x) => <li key={x} className="flex items-center gap-3"><Check size={15} strokeWidth={3} aria-hidden className="shrink-0 text-olive" />{x}</li>)}
-          </ul>
+        <div className={cx(WRAP, "grid gap-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-center lg:gap-16")}>
+          <div>
+            <Eyebrow>Credit validity</Eyebrow>
+            <h2 id="expiry-title" className={cx(H2, "mt-5 max-w-[15ch]")}>
+              {months ? <>Credits that last <Mark>{months} months.</Mark></> : d.expiry.mode === "never" ? <>Purchased credits <Mark>don&apos;t expire.</Mark></> : <>Purchased credits <Mark>{expiryWords(d.expiry)}.</Mark></>}
+            </h2>
+            <ul className="mt-8 space-y-5">
+              {([
+                [CalendarClock, months ? `${months} months from each purchase` : "Each purchase keeps its own expiry", "The clock starts on the day you buy, not on the day you sign up."],
+                [Layers, "A new purchase never resets an older one", "Every package and add-on is kept as its own balance with its own date."],
+                [Hourglass, `Trial credits last ${d.trial.days} days`, "They follow their own expiry and never turn into a paid plan."],
+              ] as const).map(([I, t, l]) => (
+                <li key={t} className="flex gap-4">
+                  <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-sage text-olive"><I size={18} /></span>
+                  <span><span className="block text-[16px] font-semibold text-black">{t}</span><span className="mt-1 block text-[14.5px] leading-6 text-cream-muted">{l}</span></span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          {months && d.packs[0] ? <Balance months={months} packs={d.packs} trial={d.trial} /> : null}
         </div>
       </section>
 
@@ -184,17 +175,7 @@ export function PricingPage({ app, contactEmail, d }: { app: string; contactEmai
         </div>
       </section>
 
-      {/* 8. Close */}
-      <section aria-labelledby="final-title" className="border-t border-black/10 py-24 md:py-28">
-        <div className={cx(WRAP, "text-center")}>
-          <h2 id="final-title" className={cx(H2, "mx-auto max-w-[17ch] text-balance")}>Find your next UAE customer. <Mark>Start on your terms.</Mark></h2>
-          <p className="mx-auto mt-6 max-w-[32rem] text-[17px] leading-8 text-cream-muted">{d.trial.enabled ? `Start with ${d.trial.credits} free credits, then choose your credit package when you're ready.` : "Search for free, then choose your credit package when you're ready."}</p>
-          <div className="mt-9 flex flex-wrap justify-center gap-3">
-            <a href={signUp} className="pill pill-olive pill-lg">{d.trial.enabled ? "Start Free Trial" : "Create an account"}<ArrowRight size={17} aria-hidden /></a>
-            <a href="#packages" className="pill pill-light pill-lg">Explore Packages</a>
-          </div>
-        </div>
-      </section>
+      <HomeClosing signUp={signUp} mail={`mailto:${contactEmail}`} />
     </SiteShell>
   );
 }
@@ -203,7 +184,7 @@ export function PricingPage({ app, contactEmail, d }: { app: string; contactEmai
 function PackCards({ d, buy }: { d: PricingData; buy: string }) {
   const covers = (p: Priced) =>
     d.email && d.phone ? [`Up to ${n(Math.floor(p.credits / d.email))} email reveals`, `or up to ${n(Math.floor(p.credits / d.phone))} phone reveals`] : ["Reveal contact details, cost shown first"];
-  const shared = ["Free searching and previews", "Companies, people and local businesses", "Saved lists for your workspace", d.addons.length ? "Add-on credits at checkout" : "Buy again whenever you need"];
+  const shared = ["Free searching and previews", "Companies, people and local businesses", "Saved lists for your workspace", "Buy again whenever you need"];
   return (
     <ul className="grid gap-4 lg:grid-cols-3">
       {d.packs.map((p, i) => {
@@ -228,9 +209,7 @@ function PackCards({ d, buy }: { d: PricingData; buy: string }) {
             <ul className="mt-5 space-y-2 text-[14px]">
               {shared.map((x) => <li key={x} className="flex items-start gap-2.5"><Check size={15} strokeWidth={3} aria-hidden className="mt-0.5 shrink-0 text-olive" />{x}</li>)}
             </ul>
-            <div className="mt-auto pt-7">
-              {d.checkoutOpen ? <a href={`${buy}?pack=${p.id}`} className={cx("pill w-full justify-center", rec ? "pill-olive" : "pill-light border border-black/15")}>{CTA[p.id] ?? `Get ${p.name}`}<ArrowRight size={15} aria-hidden /></a> : <p className="rounded-full border border-black/15 px-4 py-2.5 text-center text-[13.5px] font-semibold text-black/80">Checkout isn&apos;t open yet</p>}
-            </div>
+            <PackChoice pack={p} addons={d.addons} buyHref={buy} checkoutOpen={d.checkoutOpen} cta={CTA[p.id] ?? `Get ${p.name}`} primary={rec} />
           </li>
         );
       })}
@@ -238,38 +217,69 @@ function PackCards({ d, buy }: { d: PricingData; buy: string }) {
   );
 }
 
-/** Two purchases and a trial on one line of months (fictional dates). */
-function Timeline({ months, packs, trialDays }: { months: number; packs: Priced[]; trialDays: number }) {
+/** One step of how credits work: what it costs, and the app's own record beneath it. */
+function CreditCard({ icon, title, cost, line, children }: { icon: React.ReactNode; title: string; cost: string; line: string; children: React.ReactNode }) {
+  return (
+    <li className="flex flex-col rounded-[24px] border border-black/10 bg-white p-2">
+      <div className="flex-1 p-5">
+        <span className="flex items-center justify-between gap-3">
+          <span aria-hidden className="flex size-10 items-center justify-center rounded-xl bg-sage text-olive">{icon}</span>
+          <span className="rounded-full bg-cream px-3 py-1 text-[13px] font-bold text-black">{cost}</span>
+        </span>
+        <h3 className="mt-5 text-[17px] font-semibold text-black">{title}</h3>
+        <p className="mt-1.5 text-[14.5px] leading-6 text-cream-muted">{line}</p>
+      </div>
+      <div aria-hidden className="rounded-[18px] bg-[#FBF8F2] p-4 ring-1 ring-black/[0.05]">{children}</div>
+    </li>
+  );
+}
+
+/** A masked contact field as the app shows it (example domain, no real value). */
+const Masked = ({ label, value, cost }: { label: string; value: string; cost: number | null }) => (
+  <span className="block">
+    <span className="block text-[12px] font-semibold text-cream-muted">{label}</span>
+    <span className="mt-1.5 flex items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 ring-1 ring-black/[0.07]">
+      <span className="font-mono text-[13px] text-black/70">{value}</span>
+      <span className="inline-flex items-center gap-1 rounded-full bg-olive px-2.5 py-1 text-[11.5px] font-semibold text-cream"><LockOpen size={11} />Reveal{cost ? ` · ${cost}` : ""}</span>
+    </span>
+  </span>
+);
+
+/** An example balance, purchase by purchase, each with its own expiry (fictional dates). */
+function Balance({ months, packs, trial }: { months: number; packs: Priced[]; trial: PricingData["trial"] }) {
+  const trialDays = trial.days;
   const a = packs[0];
   const b = packs[1] ?? packs[0];
-  const span = months + 8;
-  const pos = (dt: Date) => (((dt.getUTCFullYear() - 2027) * 12 + dt.getUTCMonth() + (dt.getUTCDate() - 1) / 30) / span) * 100;
+  const asOf = new Date(Date.UTC(2027, 7, 1));
   const fmt = (x: Date) => x.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   const rows = [
-    { label: `${a.name}, ${n(a.credits)} credits`, from: new Date(Date.UTC(2027, 1, 15)), tone: "bg-olive", trial: false },
-    { label: `${b.name}, ${n(b.credits)} credits`, from: new Date(Date.UTC(2027, 6, 1)), tone: "bg-black/70", trial: false },
-    { label: `Trial, ${trialDays} days`, from: new Date(Date.UTC(2027, 0, 20)), tone: "bg-olive/40", trial: true },
-  ].map((r) => ({ ...r, to: r.trial ? new Date(r.from.getTime() + trialDays * 86_400_000) : addMonths(r.from, months) }));
-  const ticks = Array.from({ length: span + 1 }, (_, k) => new Date(Date.UTC(2027, k, 1))).filter((_, k) => k % 3 === 0);
+    { label: `${b.name} package`, credits: b.credits, from: new Date(Date.UTC(2027, 6, 1)), trial: false },
+    { label: `${a.name} package`, credits: a.credits, from: new Date(Date.UTC(2027, 1, 15)), trial: false },
+    { label: "Free trial", credits: trial.credits, from: new Date(Date.UTC(2027, 0, 20)), trial: true },
+  ].map((r) => {
+    const to = r.trial ? new Date(r.from.getTime() + trialDays * 86_400_000) : addMonths(r.from, months);
+    const left = Math.max(0, Math.min(1, (to.getTime() - asOf.getTime()) / (to.getTime() - r.from.getTime())));
+    return { ...r, to, left, expired: to <= asOf };
+  });
   return (
-    <figure className="relative mt-12 overflow-x-auto rounded-[22px] border border-black/10 bg-cream/60 p-6 sm:p-8" tabIndex={0} aria-label="Example: two purchases and a trial, each with its own expiry">
-      <div className="min-w-[620px]">
-        <div className="relative h-6 border-b border-black/15 text-[12px] font-semibold text-cream-muted">
-          {ticks.map((t) => <span key={t.toISOString()} className="absolute -translate-x-1/2" style={{ left: `${pos(t)}%` }}>{t.toLocaleDateString("en-GB", { month: "short", year: "2-digit", timeZone: "UTC" })}</span>)}
-        </div>
-        <ol className="mt-5 space-y-5">
-          {rows.map((r) => (
-            <li key={r.label}>
-              <p className="text-[14px] font-semibold text-black">{r.label}</p>
-              <div className="relative mt-2 h-3 rounded-full bg-black/[0.06]">
-                <span className={cx("absolute inset-y-0 rounded-full", r.tone)} style={{ left: `${pos(r.from)}%`, width: `${Math.max(1.2, pos(r.to) - pos(r.from))}%` }} />
-              </div>
-              <p className="mt-1.5 text-[12.5px] text-cream-muted">{fmt(r.from)} → expires {fmt(r.to)}</p>
-            </li>
-          ))}
-        </ol>
-        <figcaption className="mt-6 text-[13px] text-cream-muted">Example dates. Buying the second package didn&apos;t move the first one&apos;s expiry.</figcaption>
+    <figure className="overflow-hidden rounded-[24px] border border-black/10 bg-white shadow-[0_40px_90px_-45px_rgb(48_52_45/0.5)]">
+      <div className="flex items-center justify-between gap-3 border-b border-black/[0.08] px-5 py-4">
+        <span className="flex items-center gap-2.5 text-[15px] font-bold"><span aria-hidden className="flex size-8 items-center justify-center rounded-lg bg-sage text-olive"><Coins size={15} /></span>Credit balance</span>
+        <span className="text-[12px] font-semibold text-cream-muted">As of {fmt(asOf)}</span>
       </div>
+      <ul className="divide-y divide-black/[0.07]">
+        {rows.map((r) => (
+          <li key={r.label} className="px-5 py-4">
+            <p className="flex items-baseline justify-between gap-3">
+              <span className="text-[14.5px] font-semibold text-black">{r.label}</span>
+              <span className={cx("text-[14px] font-semibold tabular-nums", r.expired ? "text-cream-muted line-through" : "text-black")}>{n(r.credits)} credits</span>
+            </p>
+            <div className="mt-2.5 h-1.5 rounded-full bg-black/[0.07]"><span className="block h-full rounded-full bg-olive" style={{ width: `${r.left * 100}%` }} /></div>
+            <p className="mt-2 flex justify-between gap-3 text-[12.5px] text-cream-muted"><span>Bought {fmt(r.from)}</span><span className={cx(r.expired && "font-semibold text-black")}>{r.expired ? `Expired ${fmt(r.to)}` : `Expires ${fmt(r.to)}`}</span></p>
+          </li>
+        ))}
+      </ul>
+      <figcaption className="border-t border-black/[0.08] bg-[#FBF8F2] px-5 py-3 text-[12.5px] text-cream-muted">Example dates. Buying the second package didn&apos;t move the first one&apos;s expiry.</figcaption>
     </figure>
   );
 }
@@ -282,7 +292,7 @@ function pricingFaqs(d: PricingData) {
     { q: "How many credits do I receive?", a: sizes ? `${sizes}${d.trial.enabled ? `, or ${d.trial.credits} on the free trial` : ""}. Add-on credits add to any package.` : "Credit packages aren't available right now." },
     { q: "Do I need a subscription?", a: "No. Credits are bought with one-time payments. Nothing renews on its own." },
     { q: "How long do purchased credits last?", a: m ? `${m} months from each purchase date. Each purchase has its own expiry, and a new purchase never changes an older one.` : d.expiry.mode === "never" ? "Purchased credits don't expire." : `Purchased credits ${expiryWords(d.expiry)}.` },
-    { q: "Can I add additional credits?", a: d.addons.length ? "Yes. Choose a package, add extra credits in the configurator and pay for both in one payment. You can also buy extra credits on their own in the app." : "Add-on credits aren't available right now. You can buy another package at any time." },
+    { q: "Can I add additional credits?", a: d.addons.length ? "Yes. Choose a package, add extra credits on its card and pay for both in one payment. You can also buy extra credits on their own in the app." : "Add-on credits aren't available right now. You can buy another package at any time." },
     { q: "What happens when my trial ends?", a: "Unused trial credits expire. Your account stays open, nothing is charged, and you can buy a package whenever you choose." },
     ...(d.email ? [{ q: "How much does an email reveal cost?", a: `${d.email} ${d.email === 1 ? "credit" : "credits"}, shown before you confirm.` }] : []),
     ...(d.phone ? [{ q: "How much does a phone reveal cost?", a: `${d.phone} credits, shown before you confirm.` }] : []),
