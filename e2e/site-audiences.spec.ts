@@ -2,7 +2,11 @@ import { INDUSTRY_CONTENT } from "../src/lib/marketing/industries";
 import { copyFor } from "../src/lib/marketing/inventory";
 import { LOCATION_CONTENT } from "../src/lib/marketing/locations";
 import { PROFESSIONAL_CONTENT } from "../src/lib/marketing/professionals";
-import { LIVE_PATHS } from "../src/lib/marketing/site-map";
+import { LEGAL_PAGES } from "../src/lib/legal/pages";
+import { LIVE_PATHS as SITEMAP_PATHS } from "../src/lib/marketing/site-map";
+
+// Pages a link may point to: everything in the sitemap, plus the legal pages (kept out of it until legal review, C-138).
+const LIVE_PATHS = [...SITEMAP_PATHS, ...LEGAL_PAGES.map((p) => p.path)];
 import { USE_CASES } from "../src/lib/marketing/use-cases";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";

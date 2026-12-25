@@ -18,9 +18,11 @@ const jobs = [
   ["apple-touch-icon.png", 180, 180, "#244B3B", img("app-icon-square.svg", "width:180px;height:180px")],
   // Social avatars are cropped to a circle: the Gateway's arches sit inside the safe circle
   ["social-avatar.png", 800, 800, "#244B3B", img("app-icon-square.svg", "width:800px;height:800px")],
-  ["social-avatar-dark.png", 800, 800, "#30342D", img("symbol-on-dark.svg", "width:440px;height:440px")],
+  ["social-avatar-dark.png", 800, 800, "#30342D", img("app-icon-dark.svg", "width:560px;height:560px")],
   // Email clients don't show SVG: 2x PNG, shown at 28px tall
   ["lockup-email@2x.png", 0, 56, "transparent", img("lockup.svg", "height:56px")],
+  // The same for the Olive Forest email header (C-140)
+  ["lockup-email-on-dark@2x.png", 0, 56, "transparent", img("lockup-on-dark.svg", "height:56px")],
   // Transparent lockups for slides, documents and partners (1200 px wide)
   ["lockup-1200.png", W, LH, "transparent", img("lockup.svg", "width:1200px;height:auto")],
   ["lockup-on-dark-1200.png", W, LH, "transparent", img("lockup-on-dark.svg", "width:1200px;height:auto")],
