@@ -58,13 +58,13 @@ export const categoryId = (slug: string) => `hc_${slug}`;
 export const articleId = (slug: string) => `ha_${slug}`.slice(0, 64);
 
 /** SQL for the categories (first seed only) and the given articles, published, with a first revision each. */
-export function seedSql(cats: SeedCategory[] | null, arts: SeedArticle[], header: string): string {
+export function seedSql(cats: SeedCategory[], arts: SeedArticle[], header: string, insertCategories: boolean): string {
   const lines = [header, ""];
-  if (cats) {
+  if (insertCategories) {
     lines.push("INSERT INTO help_categories (id, slug, title, description, icon, position, visible, created_at, updated_at) VALUES");
     lines.push(cats.map((c, i) => `  (${q(categoryId(c.slug))}, ${q(c.slug)}, ${q(c.title)}, ${q(c.description)}, ${q(c.icon)}, ${i + 1}, 1, '${SEED_AT}', '${SEED_AT}')`).join(",\n") + ";", "");
   }
-  const title = (slug: string) => cats?.find((c) => c.slug === slug)?.title ?? slug;
+  const title = (slug: string) => cats.find((c) => c.slug === slug)?.title ?? slug;
   for (const a of arts) {
     const text = plainText(a);
     const search = normalise([a.title, a.description, a.tags.join(" "), title(a.category), text].join(" "));
@@ -82,10 +82,11 @@ export function seedSql(cats: SeedCategory[] | null, arts: SeedArticle[], header
 /** Seed migrations: one per batch of the brief (articles 1–20, 21–40, 41–60, 61–80). */
 export const BATCHES = [
   { file: "0040_help_seed_1.sql", from: 1, to: 20, categories: true },
+  { file: "0041_help_seed_2.sql", from: 21, to: 40, categories: false },
 ] as const;
 
 export function batchSql(b: (typeof BATCHES)[number]): string {
   const arts = loadArticles().filter((a) => a.n >= b.from && a.n <= b.to);
   const header = `-- Help Center starter articles ${b.from}-${b.to} (founder brief, 2026-12-25). GENERATED from content/help by\n-- scripts/help/seed-sql.ts; content.test.ts checks it still matches. Later edits happen in Admin → Help Center.\n-- Rollback: DELETE FROM help_revisions/help_articles WHERE id LIKE 'hr_%'/'ha_%' for these slugs${b.categories ? ", then help_categories WHERE id LIKE 'hc_%'" : ""}.`;
-  return seedSql(b.categories ? loadCategories() : null, arts, header);
+  return seedSql(loadCategories(), arts, header, b.categories);
 }
