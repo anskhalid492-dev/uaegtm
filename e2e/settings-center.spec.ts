@@ -100,13 +100,10 @@ test("billing and documentation", async ({ page }) => {
   await expect(page.getByText("No purchases yet")).toBeVisible();
   await axe(page);
 
-  await page.goto("/app/help");
-  await expect(page.getByRole("heading", { name: "Documentation", level: 1 })).toBeVisible();
-  await page.getByLabel("Search the documentation").fill("verified");
-  await page.getByRole("link", { name: /Email verification and the Verified label/ }).click();
-  await expect(page.getByRole("heading", { name: "Email verification and the Verified label", level: 1 })).toBeVisible();
-  await axe(page);
-  // The account menu links here.
+  // The in-app documentation merged into the public Help Center: the old addresses open it.
+  await page.goto("/app/help/email-verification");
+  await expect(page).toHaveURL(/\/help\/articles\/understanding-contact-reveals$/);
+  await page.goto("/app/settings/billing");
   await page.getByRole("button", { name: /account menu$/ }).click();
-  await expect(page.getByRole("menuitem", { name: "Documentation" })).toHaveAttribute("href", "/app/help");
+  await expect(page.getByRole("menuitem", { name: "Help Center" })).toHaveAttribute("href", "/app/help");
 });

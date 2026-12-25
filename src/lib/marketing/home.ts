@@ -115,6 +115,14 @@ export const AUDIENCES = [
   { name: "Investors and researchers", line: "See how businesses spread across sectors, emirates and areas." },
 ] as const;
 
+/** Help Center guides linked from the homepage (they replace the old homepage FAQ). Slugs must be published articles. */
+export const HELP_LINKS: readonly [title: string, slug: string, line: string][] = [
+  ["What is UAEGTM?", "what-is-uaegtm", "The three databases, who they're for and what you can do with them."],
+  ["Your first prospecting workflow", "your-first-prospecting-workflow", "From a target market to a saved list, and the one step that uses credits."],
+  ["How UAEGTM search works", "how-uaegtm-search-works", "How filters combine, what the counts mean and how to save a search."],
+  ["Understanding the Local Business Database", "understanding-the-local-business-database", "Shops, clinics, salons and other local establishments across the emirates."],
+];
+
 export type Faq = { q: string; a: string };
 export function faqs(contactEmail: string): Faq[] {
   return [

@@ -70,6 +70,16 @@ export const INVENTORY: readonly PageCopy[] = [
     meta: "Connect Claude or ChatGPT to UAEGTM through MCP: workspace permissions, OAuth sign-in and confirmed credit costs. Tested end to end, opening at launch.",
   },
 
+  {
+    key: "help", group: "Core", path: "/help", status: "live", keyword: "UAEGTM help center",
+    h1: "Help Center",
+    tagline: "Find answers, learn how UAEGTM works and get more from your business intelligence workspace.",
+    body: "Guides for every part of the product: searches, databases, Habibi, credits, workspaces, exports, integrations and privacy, written from how UAEGTM works today.",
+    cta: "Contact support",
+    seoTitle: "UAEGTM Help Center: Guides and Answers | UAEGTM",
+    meta: "Help articles for UAEGTM's searches, databases, credits, exports, workspaces and integrations, written from how the product works today.",
+  },
+
   // Index pages behind the menu's "View all" links (C-114).
   {
     key: "industries", group: "Core", path: "/industries", status: "live", keyword: "UAE companies by industry",

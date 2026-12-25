@@ -147,6 +147,8 @@ Data source decision (O-06), schema, discovery UI.
 Search engine migration if benchmarks require it; Opportunity Finder advanced signals; CRM integrations; Arabic UI.
 
 ## Change log
+
+- 2026-12-25: Help Center (C-133) on staging: public pages, search, votes, admin CMS, FAQ replaced, in-app help merged; starter articles batch 1 (1-20). Batches 2-4 next. MCP and Google Sheets approved for production behind their admin switches (C-134).
 - 2026-12-21: Restore-drill cleanup fix (release audit H-2): drill database emptied triggers/views first, tables children-first; drills check references (foreign_key_check). Staging backup token rotated to `uaegtm-staging-backup` (founder pasted the value).
 - 2026-12-21: Repeat restore drills of the same backup fixed (release audit H-3): Cloudflare's already-uploaded import file is used only when Cloudflare confirms the import started.
 - 2026-12-21: Drill database emptied incrementally (release audit H-4): bounded chunks per call, resumable after interruption.

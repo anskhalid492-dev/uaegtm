@@ -34,7 +34,7 @@ export default async function SupportPage() {
         <section className="flex flex-col items-center rounded-[14px] border border-line bg-[#fcfdfc] px-5 pb-14 pt-12 text-center">
           <h2 className="text-[20px] font-semibold tracking-tight">No support requests yet</h2>
           <p className="mt-1.5 max-w-md text-muted">
-            Questions about data, credits, exports or your account? Open a request. The <Link href="/app/help" className="font-medium text-brand-green hover:underline">documentation</Link> may already have the answer.
+            Questions about data, credits, exports or your account? Open a request. The <Link href="/app/help" className="font-medium text-brand-green hover:underline">Help Center</Link> may already have the answer.
           </p>
           <div className="mt-6">{newButton}</div>
         </section>

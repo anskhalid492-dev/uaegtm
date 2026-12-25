@@ -33,7 +33,7 @@ for (const c of PRODUCTS) {
     const hrefs = [...new Set(await page.locator("a[href]").evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? "")))];
     for (const h of hrefs) {
       if (h.startsWith("#")) expect(await page.locator(`[id="${h.slice(1)}"]`).count(), h).toBe(1);
-      else if (h.startsWith("/#")) expect(["how", "teams", "faq", "pricing", "emirates"], h).toContain(h.slice(2));
+      else if (h.startsWith("/#")) expect(["how", "teams", "help", "pricing", "emirates"], h).toContain(h.slice(2));
       else if (LIVE_PATHS.includes(h)) expect((await page.request.get(h)).status(), h).toBe(200);
       else expect(h, h).toMatch(/^(data:text\/csv;|mailto:[^@?]+@[^@?]+(\?subject=[^&]+)?$|\/sign-(in|up)$|\/app(\/[a-z-]+)?(\?.*)?$)/);
     }

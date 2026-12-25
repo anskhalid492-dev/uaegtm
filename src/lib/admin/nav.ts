@@ -5,7 +5,7 @@ import {
   MailCheck,
   Activity, BadgeCheck, Ban, BotMessageSquare, Building2, ClipboardCheck, Coins, CreditCard, Database, FileSearch, FolderInput, GitMerge, HardDrive, KeyRound, LayoutDashboard, ListChecks, Mail, MapPin, Network, Palette, Plug, Receipt, RefreshCw, Rocket, ScrollText, Settings, ShieldCheck, SlidersHorizontal, Store, Tags, Users, UserSquare, Workflow,
   type LucideIcon,
-  FileSpreadsheet, LifeBuoy } from "lucide-react";
+  FileSpreadsheet, LifeBuoy, BookOpen } from "lucide-react";
 
 /**
  * - available: a real, working page.
@@ -77,6 +77,12 @@ export const ADMIN_NAV: NavSection[] = [
       { label: "Support", slug: "support", status: "available", icon: LifeBuoy, purpose: "Customer support requests: reply, add internal notes, set status, priority and who handles each request." },
       { label: "Credit management", slug: "credits", status: "available", icon: Coins, purpose: "Balances, allocations, prices, transactions, reserved credits, failures, reconciliation, promotions, trials." },
       { label: "Subscriptions", slug: "subscriptions", status: "deferred", phase: "C-61", icon: Ban, purpose: "Recurring plans for workspaces.", meanwhile: "Subscriptions are deferred: credits are granted by admins or bought as one-time test packs on staging." },
+    ],
+  },
+  {
+    label: "Content",
+    items: [
+      { label: "Help Center", slug: "help", status: "available", icon: BookOpen, purpose: "Help articles and categories: write, publish, schedule, revisions, feedback and settings.", subpages: { articles: "Articles", categories: "Categories", feedback: "Feedback", settings: "Settings" } },
     ],
   },
   {

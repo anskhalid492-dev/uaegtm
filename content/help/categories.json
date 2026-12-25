@@ -1,0 +1,12 @@
+[
+  { "slug": "getting-started", "title": "Getting Started", "icon": "rocket", "description": "Create your account, set up a workspace and run your first search." },
+  { "slug": "uaegtm-databases", "title": "UAEGTM Databases", "icon": "database", "description": "What the B2B and Local Business databases hold, and what a record can include." },
+  { "slug": "search-and-opportunity-finder", "title": "Search & Opportunity Finder", "icon": "search", "description": "Filters, Has and Doesn't have, and finding businesses with gaps in their online presence." },
+  { "slug": "habibi-research-assistant", "title": "Habibi Research Assistant", "icon": "sparkles", "description": "Turn what you sell into suggested audiences, emirates and real searches." },
+  { "slug": "pricing-credits-and-payments", "title": "Pricing, Credits & Payments", "icon": "coins", "description": "Credit packages, what reveals cost, credit expiry and payments." },
+  { "slug": "workspace-and-team-management", "title": "Workspace & Team Management", "icon": "users", "description": "Workspaces, roles, invitations, usage reports and spending limits." },
+  { "slug": "integrations-and-mcp", "title": "Integrations & MCP", "icon": "plug", "description": "Google Sheets, Slack alerts, and Claude or ChatGPT through MCP." },
+  { "slug": "lists-reveals-and-exports", "title": "Lists, Reveals & Exports", "icon": "list", "description": "Save records to lists, reveal contact details and export what you need." },
+  { "slug": "privacy-data-and-security", "title": "Privacy, Data & Security", "icon": "shield", "description": "How business data is handled, kept separate and removed on request." },
+  { "slug": "account-and-troubleshooting", "title": "Account & Troubleshooting", "icon": "life-buoy", "description": "Your profile, signing in, and fixing common search, credit and payment problems." }
+]

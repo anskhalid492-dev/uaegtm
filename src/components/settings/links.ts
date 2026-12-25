@@ -36,7 +36,7 @@ export const SETTINGS_LINKS: Record<SettingsKey, { href: string; label: string; 
   policies: { href: "/app/settings/policies", label: "Security policies", icon: ShieldCheck },
   billing: { href: "/app/settings/billing", label: "Billing", icon: CreditCard },
   activity: { href: "/app/settings/activity", label: "Activity log", icon: Activity },
-  help: { href: "/app/help", label: "Documentation", icon: BookOpen },
+  help: { href: "/app/help", label: "Help Center", icon: BookOpen },
   support: { href: "", label: "Support", icon: Headset },
 };
 

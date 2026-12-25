@@ -16,7 +16,7 @@ async function linksAreReal(page: Page) {
   const hrefs = [...new Set(await page.locator("a[href]").evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? "")))];
   for (const h of hrefs) {
     if (h.startsWith("#")) expect(await page.locator(`[id="${h.slice(1)}"]`).count(), h).toBe(1);
-    else if (h.startsWith("/#")) expect(["how", "teams", "faq", "pricing", "emirates"], h).toContain(h.slice(2));
+    else if (h.startsWith("/#")) expect(["how", "teams", "help", "pricing", "emirates"], h).toContain(h.slice(2));
     // A product page section (the walkthrough links to them, C-118): a live page and a section it has.
     else if (/^\/[a-z0-9-]+#(search|sample)$/.test(h)) expect(LIVE_PATHS, h).toContain(h.split("#")[0]);
     // The sample CSV download (C-121): built in the page, never fetched from anywhere.
@@ -180,7 +180,7 @@ test("mega menu: Resources opens its own panel with real links", async ({ page }
   await page.getByRole("navigation", { name: "Main" }).first().getByRole("button", { name: "Resources" }).click();
   const panel = page.locator("#site-mega");
   await expect(panel.getByText("Learn the platform before you spend a credit")).toBeVisible();
-  for (const [name, href] of [["How it works", "/#how"], ["Use cases", "/use-cases"], ["Pricing", "/pricing"], ["FAQ", "/#faq"], ["All industries", "/industries"], ["All professionals", "/professionals"], ["All locations", "/uae"], ["Opportunity Finder", "/opportunity-finder"], ["Log in", "/sign-in"], ["Create account", "/sign-up"]]) {
+  for (const [name, href] of [["How it works", "/#how"], ["Use cases", "/use-cases"], ["Pricing", "/pricing"], ["Help Center", "/help"], ["All industries", "/industries"], ["All professionals", "/professionals"], ["All locations", "/uae"], ["Opportunity Finder", "/opportunity-finder"], ["Log in", "/sign-in"], ["Create account", "/sign-up"]]) {
     await expect(panel.getByRole("link", { name: new RegExp(`^${name}`) })).toHaveAttribute("href", href);
   }
   await expect(panel.getByRole("link", { name: /^Contact sales/ }).first()).toHaveAttribute("href", /^mailto:/);

@@ -6,7 +6,7 @@
 import { ArrowRight, Check, Globe, MapPin, Store } from "lucide-react";
 import { cx } from "@/components/ui";
 import { copyFor } from "@/lib/marketing/inventory";
-import { AUDIENCES, EMIRATES, faqs, PACKS, STARTERS } from "@/lib/marketing/home";
+import { AUDIENCES, EMIRATES, HELP_LINKS, PACKS, STARTERS } from "@/lib/marketing/home";
 import { HeroRoute } from "./hero-route";
 import { HowItWorks } from "./how-it-works";
 import { SampleTag } from "./mocks";
@@ -197,29 +197,26 @@ export function HomePage({ app, contactEmail }: { app: string; contactEmail: str
           </div>
         </section>
 
-        {/* FAQ */}
-        <section id="faq" aria-labelledby="faq-title" className="scroll-mt-20 pb-28 md:pb-36">
+        {/* Help Center (replaces the old FAQ, founder 2026-12-25): the answers live in /help. */}
+        <section id="help" aria-labelledby="help-title" className="scroll-mt-20 pb-28 md:pb-36">
           <div className={cx(WRAP, "grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]")}>
             <div>
-              <Eyebrow>FAQ</Eyebrow>
-              <h2 id="faq-title" className={cx(H2, "mt-5 max-w-[14ch]")}>What teams ask before they <Mark>start</Mark></h2>
-              <p className="mt-5 max-w-[26rem] text-[17px] leading-8 text-cream-muted">Anything else? We read every email.</p>
-              <div className="mt-6"><Underlink href={mail}>Email {contactEmail}</Underlink></div>
+              <Eyebrow>Help Center</Eyebrow>
+              <h2 id="help-title" className={cx(H2, "mt-5 max-w-[14ch]")}>Questions before you <Mark>start?</Mark></h2>
+              <p className="mt-5 max-w-[26rem] text-[17px] leading-8 text-cream-muted">Guides on searches, credits, exports, workspaces and privacy, written from how UAEGTM works today.</p>
+              <div className="mt-6"><Underlink href="/help">Browse the Help Center</Underlink></div>
             </div>
-            <div className="space-y-3">
-              {faqs(contactEmail).map((f) => (
-                <details key={f.q} className="group rounded-3xl border border-black/10 bg-white px-6 shadow-[0_8px_24px_-20px_rgb(48_52_45/0.5)] open:border-olive/40">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-5 text-[15px] font-semibold text-black [&::-webkit-details-marker]:hidden">
-                    {f.q}
-                    <span aria-hidden className="relative flex size-8 shrink-0 items-center justify-center rounded-full bg-sage text-black group-open:bg-black">
-                      <i className="absolute h-[2px] w-3 rounded bg-black group-open:bg-cream" />
-                      <i className="absolute h-3 w-[2px] rounded bg-black transition-transform group-open:scale-y-0" />
-                    </span>
-                  </summary>
-                  <p className="max-w-[44rem] pb-6 text-sm leading-7 text-cream-muted">{f.a}</p>
-                </details>
+            <ul className="grid gap-3 sm:grid-cols-2">
+              {HELP_LINKS.map(([title, slug, line]) => (
+                <li key={slug}>
+                  <a href={`/help/articles/${slug}`} className="group flex h-full flex-col rounded-3xl border border-black/10 bg-white p-6 shadow-[0_8px_24px_-20px_rgb(48_52_45/0.5)] hover:border-olive/40">
+                    <span className="text-[15px] font-semibold text-black">{title}</span>
+                    <span className="mt-2 text-sm leading-6 text-cream-muted">{line}</span>
+                    <span className="mt-auto inline-flex items-center gap-1.5 pt-4 text-sm font-semibold text-olive">Read the guide <ArrowRight size={15} aria-hidden className="transition-transform group-hover:translate-x-0.5" /></span>
+                  </a>
+                </li>
               ))}
-            </div>
+            </ul>
           </div>
         </section>
 

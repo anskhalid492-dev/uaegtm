@@ -11,6 +11,7 @@ import { billingDeps, type BillingEnv } from "./src/lib/billing/env";
 import { sweepCredits } from "./src/lib/credits/ledger";
 import { journalPending, replayJournal, type JournalStore } from "./src/lib/privacy/journal";
 import { getPolicies } from "./src/lib/credits/settings";
+import { publishDue } from "./src/lib/help/service";
 import type { Db } from "./src/lib/db/types";
 import { handleJobBatch } from "./src/lib/jobs/consumer";
 import { requeueDeliveries, type RunnerEnv } from "./src/lib/integrations/google/runner";
@@ -67,6 +68,13 @@ export default {
             .then((p) => sweepCredits(db, { graceMinutes: p.holdGraceMinutes }))
             .then((r) => (r.expiredWorkspaces || r.releasedHolds) && console.log("credit sweep", r))
             .catch((e) => console.error("credit sweep failed", { error: String(e) })),
+        );
+      // Help Center: scheduled articles whose time has come become published (already visible on read).
+      if (db)
+        ctx.waitUntil(
+          publishDue(db)
+            .then((n) => n && console.log("help articles published", { count: n }))
+            .catch((e) => console.error("help publish failed", { error: String(e) })),
         );
       // Exports (C-57): delete record id lists past their re-download window; downloads whose lease
       // ran out without an ending become "interrupted" (never "completed").

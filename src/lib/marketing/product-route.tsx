@@ -12,11 +12,8 @@ import { FunnelPage } from "@/components/marketing/funnel-page";
 import { IndustriesIndex, LocationsIndex, ProfessionalsIndex } from "@/components/marketing/index-pages";
 import { ProductPage } from "@/components/marketing/product-page";
 import { UseCasePage, UseCasesIndex } from "@/components/marketing/use-case-page";
-import { PricingPage, type PricingData } from "@/components/marketing/pricing-page";
-import { listPacks } from "@/lib/billing/packs";
-import { billingGate, getBilling } from "@/lib/billing/settings";
-import { currentPrice } from "@/lib/credits/prices";
-import { DEFAULT_POLICIES, DEFAULT_TRIAL, getPolicies, getTrialSettings } from "@/lib/credits/settings";
+import { PricingPage } from "@/components/marketing/pricing-page";
+import { loadPricing } from "@/lib/billing/public-pricing";
 import type { Db } from "@/lib/db/types";
 import { appBase } from "@/lib/hosts";
 import { DEFAULT_CONTACT_EMAIL, getContactEmail } from "@/lib/settings/contact";
@@ -100,19 +97,6 @@ export async function renderPricing() {
   const { env } = await getCloudflareContext({ async: true });
   const core = (env as unknown as { DB?: Db }).DB;
   const appEnv = (env as unknown as { APP_ENV?: string }).APP_ENV;
-  let d: PricingData = { trial: { enabled: false, credits: DEFAULT_TRIAL.credits, days: DEFAULT_TRIAL.expiryDays }, packs: [], addons: [], expiry: DEFAULT_POLICIES.sources.purchase.expiry, email: null, phone: null, checkoutOpen: false };
-  if (core) {
-    const [packs, trial, policies, billing, email, phone] = await Promise.all([listPacks(core, { activeOnly: true }), getTrialSettings(core), getPolicies(core), getBilling(core), currentPrice(core, "b2b.email_reveal"), currentPrice(core, "b2b.phone_reveal")]);
-    const priced = (catalog: "main" | "topup") => packs.filter((p) => p.catalog === catalog && p.price).map((p) => ({ id: p.id, name: p.name, credits: p.credits, amountMinor: p.price!.amountMinor }));
-    d = {
-      trial: { enabled: trial.enabled, credits: trial.credits, days: trial.expiryDays },
-      packs: priced("main"),
-      addons: priced("topup"),
-      expiry: policies.sources.purchase.expiry,
-      email: email?.price.enabled ? email.price.credits : null,
-      phone: phone?.price.enabled ? phone.price.credits : null,
-      checkoutOpen: billingGate(billing, appEnv, billing.defaultProvider).ok,
-    };
-  }
+  const d = await loadPricing(core, appEnv);
   return <PricingPage d={d} {...await site()} />;
 }

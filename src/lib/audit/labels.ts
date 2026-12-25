@@ -2,6 +2,19 @@
 import type { AuditAction } from "./log";
 
 export const ACTION_LABELS: Record<AuditAction, string> = {
+  "help.settings_changed": "Help Center settings changed",
+  "help.article_created": "Help article created",
+  "help.article_updated": "Help article edited",
+  "help.article_published": "Help article published",
+  "help.article_scheduled": "Help article scheduled",
+  "help.article_unpublished": "Help article unpublished",
+  "help.article_archived": "Help article archived",
+  "help.article_deleted": "Help article deleted",
+  "help.revision_restored": "Help article revision restored",
+  "help.articles_reordered": "Help articles reordered",
+  "help.category_changed": "Help category changed",
+  "help.media_uploaded": "Help image uploaded",
+
   "admin.login.success": "Signed in",
   "admin.login.failed": "Failed sign-in",
   "admin.login.locked": "Sign-in blocked (too many attempts)",

@@ -30,7 +30,7 @@ test("homepage: one H1, metadata, accessible, and links only to real places", as
   const hrefs = await page.locator("a[href]").evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? ""));
   for (const h of hrefs) {
     if (h.startsWith("#")) expect(await page.locator(`[id="${h.slice(1)}"]`).count(), h).toBe(1);
-    else if (LIVE_PATHS.includes(h.split("#")[0])) expect((await page.request.get(h.split("#")[0])).status(), h).toBe(200);
+    else if (LIVE_PATHS.includes(h.split("#")[0]) || h.startsWith("/help/articles/")) expect((await page.request.get(h.split("#")[0])).status(), h).toBe(200);
     else expect(h, h).toMatch(/^(mailto:[^@]+@[^@]+$|\/sign-(in|up)$|\/app(\/[a-z-]+)?(\?.*)?$)/);
   }
 
@@ -49,10 +49,11 @@ test("homepage: one H1, metadata, accessible, and links only to real places", as
   if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/site-home-desktop.png", fullPage: true });
 });
 
-test("homepage: FAQ opens, the industry/emirate picker opens the real search, menus work", async ({ page }) => {
+test("homepage: Help Center guides, the industry/emirate picker opens the real search, menus work", async ({ page }) => {
   await page.goto("/");
-  await page.locator("#faq summary", { hasText: "Does UAEGTM require a subscription?" }).click();
-  await expect(page.getByText("No. Credits come in one-time packages")).toBeVisible();
+  // The old FAQ moved to the Help Center (founder, 2026-12-25).
+  await expect(page.locator("#faq")).toHaveCount(0);
+  await expect(page.locator("#help").getByRole("link", { name: /What is UAEGTM\?/ })).toHaveAttribute("href", "/help/articles/what-is-uaegtm");
 
   // Picker: one industry, any emirates; the button carries both to the company search.
   const picker = page.locator("#emirates");

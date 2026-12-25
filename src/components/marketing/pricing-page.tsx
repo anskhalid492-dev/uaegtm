@@ -4,29 +4,21 @@
 // closed → no buy buttons. Layout (founder, 2026-12-24: the product hero, quiet type and colour, rich cards):
 // centred hero above the three package cards, each with its own add-on picker; a trial row; how credits work;
 // validity beside an example balance; pay as you go; FAQ; the homepage close.
+import type { PricingData } from "@/lib/billing/public-pricing";
 import { Fragment } from "react";
 import type React from "react";
 import { ArrowRight, CalendarClock, Check, Coins, Hourglass, Layers, Lock, LockOpen, Mail, Minus, Phone, Receipt, Search, Sparkles } from "lucide-react";
 import { cx } from "@/components/ui";
 import { aed, perThousandText, type Priced } from "@/lib/billing/quote";
 import { copyFor } from "@/lib/marketing/inventory";
-import { addMonths, expiryWords, type ExpiryRule } from "@/lib/credits/settings";
+import { addMonths, expiryWords } from "@/lib/credits/settings";
 import { Breadcrumbs, breadcrumbLd, Eyebrow, FaqList, faqLd, H2, HomeClosing, JsonLd, Mark, Painted, WRAP } from "./kit";
 import { PackChoice } from "./pricing-configurator";
 import { SiteShell } from "./site-shell";
 
 const SITE = "https://uaegtm.com";
 
-export type PricingData = {
-  trial: { enabled: boolean; credits: number; days: number };
-  packs: Priced[];
-  addons: Priced[];
-  expiry: ExpiryRule;
-  /** Credits per reveal, when that price is switched on. */
-  email: number | null;
-  phone: number | null;
-  checkoutOpen: boolean;
-};
+export type { PricingData } from "@/lib/billing/public-pricing";
 
 const BLURB: Record<string, string> = {
   pack_starter: "For individuals and small teams getting started.",

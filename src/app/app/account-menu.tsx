@@ -40,7 +40,7 @@ export function AccountMenu(p: { userId: string; name: string; email: string; ro
     { label: "Account settings", href: "/app/settings/preferences", icon: SlidersHorizontal },
     { label: "Workspace settings", href: "/app/settings", icon: Settings },
     ...(p.canTeam ? [{ label: "Manage team", href: "/app/settings/team", icon: UsersRound }] : []),
-    { label: "Documentation", href: "/app/help", icon: BookOpen },
+    { label: "Help Center", href: "/app/help", icon: BookOpen },
     { label: "Help & support", href: "/app/support", icon: LifeBuoy },
     { label: "Sign out", icon: LogOut, onSelect: () => void signOut() },
   ];

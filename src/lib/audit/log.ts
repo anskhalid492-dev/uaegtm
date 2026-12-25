@@ -5,6 +5,18 @@ import type { Db, DbStatement } from "../db/types";
 import { nowIso } from "../db/types";
 
 export type AuditAction =
+  | "help.settings_changed"
+  | "help.article_created"
+  | "help.article_updated"
+  | "help.article_published"
+  | "help.article_scheduled"
+  | "help.article_unpublished"
+  | "help.article_archived"
+  | "help.article_deleted"
+  | "help.revision_restored"
+  | "help.articles_reordered"
+  | "help.category_changed"
+  | "help.media_uploaded"
   | "admin.login.success"
   | "admin.login.failed"
   | "admin.login.locked"

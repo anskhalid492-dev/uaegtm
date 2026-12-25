@@ -80,6 +80,11 @@ describe("migrations", () => {
       "geo_places", // 0013
       "google_connections", // Google Sheets (0034)
       "habibi_research", // 0038
+      "help_articles", // 0039
+      "help_categories", // 0039
+      "help_feedback", // 0039
+      "help_media", // 0039
+      "help_revisions", // 0039
       "import_file_parts",
       "import_files",
       "import_job_events",
