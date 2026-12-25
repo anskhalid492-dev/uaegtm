@@ -250,7 +250,7 @@ test("Habibi Research Assistant: what you sell → audiences, review, real searc
   await shot(page, "research-report", true);
   // Build → review; nothing runs until a search is opened.
   await report.getByLabel("Cafés").uncheck();
-  await report.getByRole("button", { name: "Build My Target Audience" }).click();
+  await page.getByRole("region", { name: "Your target audience" }).getByRole("button", { name: "Build My Target Audience" }).click();
   const review = page.getByRole("region", { name: "Review your target audience" });
   await expect(review.getByText("Cafés")).toHaveCount(0);
   await review.getByRole("textbox").first().fill("bakery shop");

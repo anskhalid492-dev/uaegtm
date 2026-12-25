@@ -1,6 +1,4 @@
 import type { Metadata } from "next";
-import { Sparkles } from "lucide-react";
-import { Icon } from "@/components/ui";
 import { aiEnv, loadVocabulary } from "@/lib/ai/env";
 import { getAiSettings, habibiEnabled } from "@/lib/ai/settings";
 import { getResearch, listResearch } from "@/lib/habibi/research-store";
@@ -19,14 +17,7 @@ export default async function ResearchPage({ searchParams }: { searchParams: Pro
   const [ai, saved, vocab] = await Promise.all([getAiSettings(core), listResearch(core, ws, actor.userId), aiEnv().then(loadVocabulary)]);
   const open = sp.id && /^[A-Za-z0-9-]{1,64}$/.test(sp.id) ? await getResearch(core, ws, actor.userId, sp.id) : null;
   return (
-    <div className="mx-auto max-w-[1240px]">
-      <header className="mb-6 flex items-start gap-4">
-        <span aria-hidden className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-forest text-white"><Icon icon={Sparkles} className="h-6 w-6" /></span>
-        <div>
-          <h1 className="text-[26px] font-bold leading-tight tracking-[-0.02em] text-ink">Tell Habibi what you sell. Discover who to target.</h1>
-          <p className="mt-1 max-w-[46rem] text-[14.5px] text-muted">Describe your product or service, and Habibi will suggest relevant UAE business audiences and build a targeting plan you can turn into real searches.</p>
-        </div>
-      </header>
+    <div className="mx-auto max-w-[1280px]">
       <ResearchWorkspace
         key={open?.id ?? "new"}
         workspaceId={ws}

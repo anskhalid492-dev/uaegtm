@@ -873,23 +873,6 @@ export function LocalSearch({
               params={filterParams}
               sort={sort}
             />
-            {canExport && (
-              <ExportButton
-                toolbar
-                workspaceId={workspaceId}
-                kind="businesses"
-                search={query}
-                total={
-                  s.counts
-                    ? {
-                        value: s.counts.total.value,
-                        approximate: s.counts.total.kind !== "exact",
-                      }
-                    : null
-                }
-                label="Export"
-              />
-            )}
           </>
         ) : (
           !embedded && (
@@ -908,22 +891,6 @@ export function LocalSearch({
                 params={filterParams}
                 sort={sort}
               />
-              {canExport && (
-                <ExportButton
-                  workspaceId={workspaceId}
-                  kind="businesses"
-                  search={query}
-                  total={
-                    s.counts
-                      ? {
-                          value: s.counts.total.value,
-                          approximate: s.counts.total.kind !== "exact",
-                        }
-                      : null
-                  }
-                  label="Export"
-                />
-              )}
               <SortSelect
                 product="local"
                 value={sort}

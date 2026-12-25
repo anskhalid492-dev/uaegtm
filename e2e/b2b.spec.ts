@@ -961,9 +961,11 @@ test("W2.6 exports: quote, confirm, download, history and details", async ({ pag
   // Every matching company (not just this page), to a new spreadsheet: charged nothing here, delivered in the background.
   await page.goto("/app/companies");
   await settled(page);
-  await page.getByRole("button", { name: "Export", exact: true }).click();
+  // The toolbar has no Export button (founder, 2026-12-25): select a row, then choose every matching record.
+  await page.locator("tbody tr").nth(0).getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Export 1" }).click();
   const sdlg = page.getByRole("dialog", { name: "Export", exact: true });
-  await expect(sdlg.getByLabel(/^All .*matching records$/)).toBeChecked();
+  await sdlg.getByLabel(/^All .*matching records$/).check();
   await sdlg.getByLabel("General emails").uncheck();
   await sdlg.getByLabel("Google Sheets").check();
   await expect(sdlg.getByText(/Your Google account: e2e\.sheets@example\.com/)).toBeVisible();

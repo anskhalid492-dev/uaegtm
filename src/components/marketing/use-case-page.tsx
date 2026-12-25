@@ -312,16 +312,19 @@ function Workflow({ u }: { u: UseCase }) {
   );
 }
 
-const INDEX_GROUPS: { kind: ShotKind; title: string; line: string }[] = [
-  { kind: "companies", title: "Jobs that start with companies", line: "Agency briefs, new markets and account lists, narrowed by industry, size and emirate." },
-  { kind: "local", title: "Jobs that start with local businesses", line: "Restaurants, clinics, salons and shops, by category, area and the channels on file." },
-  { kind: "people", title: "Jobs that start with people", line: "The managers and directors behind the companies, by title, seniority and function." },
+// Grouped 6 + 3 + 3 so every grid row is full (founder, 2026-12-25). Each card still names the search it starts from.
+const INDEX_GROUPS: { id: string; icon: ShotKind; title: string; line: string; keys: string[]; search?: ShotKind }[] = [
+  { id: "accounts", icon: "companies", title: "Account and industry prospecting", line: "Companies by industry, size and emirate, and the people behind them.", search: "companies", keys: ["lead-generation", "construction-prospecting", "real-estate-prospecting", "hotel-prospecting", "logistics-prospecting", "business-development"] },
+  { id: "local", icon: "local", title: "Local business prospecting", line: "Restaurants, clinics and shops, by category, area and the channels on file.", search: "local", keys: ["restaurant-prospecting", "clinic-prospecting", "retail-prospecting"] },
+  { id: "research", icon: "people", title: "Agencies and research", line: "Client briefs, decision-makers and a first look at a new market.", keys: ["agency-prospecting", "decision-maker-research", "market-research"] },
 ];
 
 /** /use-cases: the product hero, then every use case as a card, grouped by the search it starts from. */
 export function UseCasesIndex({ app, contactEmail }: { app: string; contactEmail: string }) {
   const copy = copyFor("use-cases");
-  const groups = INDEX_GROUPS.map((g) => ({ ...g, cases: USE_CASES.filter((u) => u.kind === g.kind) })).filter((g) => g.cases.length);
+  const groups = INDEX_GROUPS.map((g) => ({ ...g, cases: g.keys.map((k) => USE_CASES.find((u) => u.key === k)).filter((u): u is (typeof USE_CASES)[number] => !!u) }));
+  const listed = new Set(groups.flatMap((g) => g.cases.map((u) => u.key)));
+  if (USE_CASES.some((u) => !listed.has(u.key))) throw new Error("Every use case must be in one /use-cases group.");
   return (
     <SiteShell app={app} contactEmail={contactEmail}>
       <JsonLd data={breadcrumbLd([{ name: "Home", url: `${SITE}/` }, { name: "Use cases", url: `${SITE}${copy.path}` }])} />
@@ -336,30 +339,30 @@ export function UseCasesIndex({ app, contactEmail }: { app: string; contactEmail
           </div>
           <nav aria-label="Use cases by search" className="mx-auto mt-10 flex max-w-[44rem] flex-wrap justify-center gap-2">
             {groups.map((g) => {
-              const Icon = KIND_ICON[g.kind];
-              return <a key={g.kind} href={`#cases-${g.kind}`} className="inline-flex items-center gap-2 rounded-full border border-black/10 bg-white px-4 py-2 text-[14px] font-semibold text-black hover:border-olive"><span aria-hidden className="flex size-6 items-center justify-center rounded-full bg-sage text-olive"><Icon size={13} /></span>{SEARCH_NAME[g.kind]}<span className="text-cream-muted">{g.cases.length}</span></a>;
+              const Icon = KIND_ICON[g.icon];
+              return <a key={g.id} href={`#cases-${g.id}`} className="inline-flex items-center gap-2 rounded-full border border-black/10 bg-white px-4 py-2 text-[14px] font-semibold text-black hover:border-olive"><span aria-hidden className="flex size-6 items-center justify-center rounded-full bg-sage text-olive"><Icon size={13} /></span>{g.title}<span className="text-cream-muted">{g.cases.length}</span></a>;
             })}
           </nav>
         </div>
       </section>
       <div id="all-cases" className="scroll-mt-24 space-y-4 pb-28">
         {groups.map((g) => {
-          const Icon = KIND_ICON[g.kind];
+          const Icon = KIND_ICON[g.icon];
           return (
-            <section key={g.kind} id={`cases-${g.kind}`} aria-labelledby={`cases-${g.kind}-title`} className="scroll-mt-24 py-10">
+            <section key={g.id} id={`cases-${g.id}`} aria-labelledby={`cases-${g.id}-title`} className="scroll-mt-24 py-10">
               <div className={WRAP}>
                 <div className="flex flex-wrap items-end justify-between gap-4 border-b border-black/10 pb-5">
                   <div className="flex items-center gap-3">
                     <span aria-hidden className="flex size-11 items-center justify-center rounded-2xl bg-olive text-cream"><Icon size={20} /></span>
-                    <div><h2 id={`cases-${g.kind}-title`} className="text-[22px] font-semibold text-black">{g.title}</h2><p className="text-[14.5px] text-cream-muted">{g.line}</p></div>
+                    <div><h2 id={`cases-${g.id}-title`} className="text-[22px] font-semibold text-black">{g.title}</h2><p className="text-[14.5px] text-cream-muted">{g.line}</p></div>
                   </div>
-                  <a href={`${app}${SEARCH_PATH[g.kind]}`} className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-olive hover:underline">Open the {SEARCH_NAME[g.kind]} search<ArrowUpRight size={15} aria-hidden /></a>
+                  {g.search && <a href={`${app}${SEARCH_PATH[g.search]}`} className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-olive hover:underline">Open the {SEARCH_NAME[g.search]} search<ArrowUpRight size={15} aria-hidden /></a>}
                 </div>
                 <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {g.cases.map((u) => (
                     <li key={u.key}>
                       <a href={copyFor(u.key).path} className="group flex h-full flex-col rounded-[22px] border border-black/10 bg-white p-6 transition-colors hover:border-olive">
-                        <span className="text-[19px] font-semibold text-black group-hover:text-olive">{u.name}</span>
+                        <span className="flex items-start justify-between gap-3"><span className="text-[19px] font-semibold text-black group-hover:text-olive">{u.name}</span><span className="shrink-0 rounded-full bg-sage px-2.5 py-0.5 text-[11.5px] font-semibold text-olive-dark">{SEARCH_NAME[u.kind]}</span></span>
                         <span className="mt-3 text-[15px] leading-7 text-black/85">{u.situation.title}</span>
                         <span className="mt-3 flex-1 text-[13.5px] leading-6 text-cream-muted">{u.audience}</span>
                         <span className="mt-5 flex items-center justify-between border-t border-black/10 pt-4 text-[13.5px] font-semibold text-olive">See the workflow<ArrowRight size={15} aria-hidden className="transition-transform group-hover:translate-x-0.5" /></span>
