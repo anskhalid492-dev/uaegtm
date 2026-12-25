@@ -255,3 +255,21 @@ test("/use-cases lists every use case with real links", async ({ page }) => {
   expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
   await linksAreReal(page);
 });
+
+// Emirate pages in the product pages' theme (C-137): app screenshot hero, area explorer with real searches,
+// step demo, sample table and the homepage closing section.
+test("emirate page: app screenshot hero, area explorer, step demo and the homepage closing section", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto("/uae/dubai");
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Locations" })).toHaveAttribute("href", "/uae");
+  const tabs = page.getByRole("tablist", { name: /Business areas in Dubai/ });
+  await tabs.getByRole("tab", { name: "DIFC" }).click();
+  await expect(page.getByRole("tabpanel").getByRole("link", { name: /Search local businesses in Dubai/ })).toHaveAttribute("href", "/app/search?emirate=AE-DU");
+  const demo = page.locator("#search");
+  await demo.getByRole("button", { name: /Add Has: Phone/ }).click();
+  await expect(demo.getByText("Has: Phone", { exact: true }).last()).toBeVisible();
+  await expect(page.getByRole("table", { name: /Dubai businesses/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "See your market before you spend a dirham." })).toBeVisible();
+  expect(await page.locator("main").textContent()).not.toMatch(/AED\s*\d|\d+\s*credits?\b/i);
+  if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/location-dubai.png", fullPage: true });
+});

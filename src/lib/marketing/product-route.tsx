@@ -4,7 +4,7 @@
 import { IntegrationsPage, McpPage } from "@/components/marketing/integrations-page";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { Metadata } from "next";
-import { LocationPage } from "@/components/marketing/audience-pages";
+import { LocationPage } from "@/components/marketing/location-page";
 import { ProfessionalPage } from "@/components/marketing/professional-page";
 import { IndustryPage } from "@/components/marketing/industry-page";
 import { OpportunityPage } from "@/components/marketing/opportunity-page";

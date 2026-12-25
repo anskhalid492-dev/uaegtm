@@ -67,7 +67,6 @@ describe("emirate pages (C-105 phase 4)", () => {
       expect(copyFor(l.key).status, l.key).toBe("live");
       expect(copyFor(l.key).path, l.key).toMatch(/^\/uae\/[a-z-]+$/);
       expect(copyFor(l.key).h1, l.key).toContain(l.mark);
-      expect(l.final.title, l.key).toContain(l.final.mark);
       for (const s of l.sectors) expect(industryKeys, `${l.key} → ${s}`).toContain(s);
       for (const r of l.related) expect(LOCATION_CONTENT.map((x) => x.key), `${l.key} → ${r}`).toContain(r);
       expect(l.related, l.key).not.toContain(l.key);
@@ -75,7 +74,7 @@ describe("emirate pages (C-105 phase 4)", () => {
   });
 
   it("emirate pages don't share copy and make no counts or coverage claims", () => {
-    const all = LOCATION_CONTENT.flatMap((l) => [...l.overview, ...l.uses.map((u) => u[1]), l.final.title, l.final.line, l.sample.caption, ...l.faqs.map((f) => f.q)]);
+    const all = LOCATION_CONTENT.flatMap((l) => [...l.overview, ...l.uses.map((u) => u[1]), l.sample.caption, ...l.faqs.map((f) => f.q)]);
     expect(all.map(fp).filter((x, i, a) => a.indexOf(x) !== i)).toEqual([]);
     for (const l of LOCATION_CONTENT) {
       const text = JSON.stringify(l);

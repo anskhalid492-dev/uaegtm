@@ -21,7 +21,6 @@ export type LocationContent = {
   sample: { caption: string; rows: [string, string, string, string, Channel[]][] };
   related: string[];
   faqs: Faq[];
-  final: { title: string; mark: string; line: string };
 };
 
 const ch = (website: boolean, phone: boolean, social: boolean): Channel[] => [["Website", website], ["Phone", phone], ["Instagram", social]];
@@ -43,7 +42,6 @@ export const LOCATION_CONTENT: LocationContent[] = [
       { q: "Are free zone companies included?", a: "Companies are searchable by emirate and industry whatever their licence type. A dedicated free-zone filter isn't available yet." },
       { q: "Is Dubai too crowded to prospect well?", a: "Not if you narrow it. Combine area, industry, size and channels on file and a huge market becomes a list you can actually work." },
     ],
-    final: { title: "Turn the busiest market into a short list.", mark: "a short list.", line: "Search Dubai by area, sector and size, free, and reach the people worth calling." },
   },
   {
     key: "abu-dhabi", name: "Abu Dhabi", code: "AE-AZ", mark: "buys at scale.",
@@ -61,7 +59,6 @@ export const LOCATION_CONTENT: LocationContent[] = [
       { q: "Who decides at large Abu Dhabi companies?", a: "Usually several people: a business owner plus procurement, finance and IT. Search those titles and build a small map of each account." },
       { q: "Can I search ADGM firms?", a: "You can search financial firms in Abu Dhabi by industry and size. There's no dedicated free-zone filter yet." },
     ],
-    final: { title: "Map the account before the meeting.", mark: "before the meeting.", line: "Find Abu Dhabi companies and their decision-makers, free, and reach the right ones." },
   },
   {
     key: "sharjah", name: "Sharjah", code: "AE-SH", mark: "Dubai lists forget.",
@@ -79,7 +76,6 @@ export const LOCATION_CONTENT: LocationContent[] = [
       { q: "Is Sharjah a good market for B2B?", a: "For manufacturing suppliers, education, healthcare and local-business services, yes: it's a large market that many competitors skip." },
       { q: "Can I search Sharjah and Dubai together?", a: "Yes. Include several emirates at once, or exclude the ones you don't cover." },
     ],
-    final: { title: "The market next door is worth its own list.", mark: "its own list.", line: "Search Sharjah's factories, schools, clinics and shops, free." },
   },
   {
     key: "ajman", name: "Ajman", code: "AE-AJ", mark: "runs on small business.",
@@ -97,7 +93,6 @@ export const LOCATION_CONTENT: LocationContent[] = [
       { q: "Can I find Ajman businesses without a website?", a: "Yes. Filter local businesses by \"doesn't have\" a website." },
       { q: "Can I combine Ajman with nearby emirates?", a: "Yes. Include Sharjah and Umm Al Quwain to cover the northern corridor in one list." },
     ],
-    final: { title: "Small emirate. Lots of owners to talk to.", mark: "owners to talk to.", line: "Find Ajman's businesses and their owners, free." },
   },
   {
     key: "ras-al-khaimah", name: "Ras Al Khaimah", code: "AE-RK", mark: "room to grow.",
@@ -115,7 +110,6 @@ export const LOCATION_CONTENT: LocationContent[] = [
       { q: "Who buys at a RAK manufacturer?", a: "Operations and plant managers for equipment, procurement for materials, the managing director at smaller firms." },
       { q: "Can I search Al Marjan Island specifically?", a: "Yes, for people and local businesses where the area is on file." },
     ],
-    final: { title: "Two economies. Two very different lists.", mark: "very different lists.", line: "Search Ras Al Khaimah's industry and hospitality, free." },
   },
   {
     key: "fujairah", name: "Fujairah", code: "AE-FU", mark: "faces the other coast.",
@@ -133,7 +127,6 @@ export const LOCATION_CONTENT: LocationContent[] = [
       { q: "Is Fujairah too small to prospect?", a: "It's specialised rather than small: if you sell to marine, port, quarrying or coastal hospitality businesses, it's one of the most relevant emirates." },
       { q: "Does Dibba count as Fujairah?", a: "Dibba is split between Fujairah, Sharjah and Oman. Search by the area name for local businesses where it's on file." },
     ],
-    final: { title: "The east coast deserves its own pitch.", mark: "its own pitch.", line: "Find Fujairah's port, industrial and coastal businesses, free." },
   },
   {
     key: "umm-al-quwain", name: "Umm Al Quwain", code: "AE-UQ", mark: "is still underserved.",
@@ -151,7 +144,6 @@ export const LOCATION_CONTENT: LocationContent[] = [
       { q: "Can I search UAQ alongside other emirates?", a: "Yes. Include any combination of the seven emirates in one search." },
       { q: "How do I reach UAQ business owners?", a: "Search the Owner or Managing Director title with Umm Al Quwain as the location." },
     ],
-    final: { title: "Where fewer pitches land, yours gets read.", mark: "yours gets read.", line: "Find Umm Al Quwain's businesses and owners, free." },
   },
 ];
 

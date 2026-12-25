@@ -87,7 +87,7 @@ export function ComparePage({ c, d, app, contactEmail }: { c: Competitor; d: Pri
       <section id="compare" aria-labelledby="table-title" className="scroll-mt-24 bg-white pb-20 md:pb-28">
         <div className={WRAP}>
           <h2 id="table-title" className={cx(H2, "max-w-[18ch]")}>UAEGTM and {c.name}, <Mark>side by side</Mark></h2>
-          <div tabIndex={0} role="region" aria-label={`UAEGTM and ${c.name} compared`} className="mt-10 overflow-x-auto rounded-[24px] border border-black/10 focus-visible:outline-2 focus-visible:outline-olive">
+          <div tabIndex={0} role="region" aria-label={`UAEGTM and ${c.name} compared`} className="relative mt-10 overflow-x-auto rounded-[24px] border border-black/10 focus-visible:outline-2 focus-visible:outline-olive">
             <table className="w-full min-w-[720px] border-collapse text-left">
               <thead>
                 <tr>
