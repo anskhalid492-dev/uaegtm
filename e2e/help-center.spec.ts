@@ -87,18 +87,23 @@ test("admin Help Center: create, preview, publish, revise, unpublish and delete"
   // Not public until published.
   expect((await page.request.get("/help/articles/zebra-test-article")).status()).toBe(404);
   await page.getByRole("button", { name: "Save and publish" }).click();
-  await expect(page.getByText("Published.")).toBeVisible();
+  await expect(page.getByText("Published.").first()).toBeVisible();
+  await page.waitForLoadState("networkidle");
   expect((await page.request.get("/help/articles/zebra-test-article")).status()).toBe(200);
 
   // Revisions are kept and can be compared.
   await page.getByLabel("Article content").fill("## First\n\nChanged text.\n\n## Second\n\nMore.");
   await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page.getByText("Saved.")).toBeVisible();
+  await expect(page.getByText("Saved.").first()).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  // Created, saved on publish, saved again: three revisions, two "previous" comparisons.
+  await expect(page.getByRole("button", { name: "Compare with previous" })).toHaveCount(2);
   await page.getByRole("button", { name: "Compare with previous" }).first().click();
   await expect(page.getByLabel("Differences")).toContainText("Changed text.");
 
   await page.getByRole("button", { name: "Unpublish" }).click();
-  await expect(page.getByText("Unpublished.")).toBeVisible();
+  await expect(page.getByText("Unpublished.").first()).toBeVisible();
+  await page.waitForLoadState("networkidle");
   expect((await page.request.get("/help/articles/zebra-test-article")).status()).toBe(404);
 
   await page.getByRole("button", { name: "Delete", exact: true }).click();

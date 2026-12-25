@@ -2,13 +2,14 @@
 // Admin → Help Center: category management, settings, and the small article-list actions (order, feature).
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Button, Choice, ConfirmDialog, Field, Input, Notice, Select, StatusBadge, Textarea } from "@/components/ui";
+import { Button, Choice, ConfirmDialog, Field, Input, Notice, Select, StatusBadge, Textarea, useToast } from "@/components/ui";
 import { helpPost } from "./post";
 
 type Cat = { id: string; slug: string; title: string; description: string; icon: string; visible: boolean; archivedAt: string | null; articles: number };
 
 function useAct() {
   const router = useRouter();
+  const { toast } = useToast();
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const act = async (key: string, body: Record<string, unknown>, ok?: string) => {
@@ -17,7 +18,7 @@ function useAct() {
     const r = await helpPost(body);
     setBusy(null);
     if (!r.ok) setMsg({ tone: "error", text: r.error });
-    else { if (ok) setMsg({ tone: "success", text: ok }); router.refresh(); }
+    else { if (ok) toast({ title: ok }); router.refresh(); }
     return r.ok;
   };
   return { busy, msg, act };

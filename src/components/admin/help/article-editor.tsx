@@ -4,7 +4,7 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { ArticleBody } from "@/components/help/article-body";
-import { Button, Choice, ConfirmDialog, Field, Input, Notice, Select, StatusBadge, Textarea, cx, type StatusTone } from "@/components/ui";
+import { Button, Choice, ConfirmDialog, Field, Input, Notice, Select, StatusBadge, Textarea, cx, useToast, type StatusTone } from "@/components/ui";
 import { fill, parse, placeholders, slugify, textOf, wordCount } from "@/lib/help/markdown";
 import { helpPost } from "./post";
 
@@ -39,6 +39,7 @@ function diff(a: string, b: string) {
 
 export function ArticleEditor({ initial, categories, values, revisions, media: initialMedia, slugs }: { initial: EditorArticle; categories: { id: string; title: string }[]; values: Record<string, string>; revisions: EditorRevision[]; media: Media[]; slugs: string[] }) {
   const router = useRouter();
+  const { toast } = useToast();
   const [a, setA] = useState(initial);
   const [slugTouched, setSlugTouched] = useState(!!initial.id);
   const [tab, setTab] = useState<"write" | "preview">("write");
@@ -95,8 +96,9 @@ export function ArticleEditor({ initial, categories, values, revisions, media: i
     setMsg(null);
     const r = await helpPost(payload);
     setBusy(null);
+    // Success goes to a toast: a refresh can remount the editor (new updatedAt) and would drop inline state.
     if (!r.ok) setMsg({ tone: "error", text: r.error });
-    else if (ok) setMsg({ tone: "success", text: ok });
+    else if (ok) toast({ title: ok });
     return r;
   };
   const payload = () => ({ ...a, tags: a.tags, related: a.related });
