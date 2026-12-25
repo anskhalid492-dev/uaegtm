@@ -5,6 +5,7 @@
 // change makes the whole batch fail instead of half-applying. The database's last-owner triggers
 // (core/0008) stay the final word on ownership. No impersonation; no credit balance is ever edited here.
 
+import { historyStatement } from "@/lib/credits/spending-limits";
 import { auditStatement, type AuditAction } from "@/lib/audit/log";
 import { dubaiMonth } from "@/lib/credits/ledger";
 import { CONTROL_REASON_MIN } from "@/lib/credits/model";
@@ -191,6 +192,7 @@ export async function setWorkspaceCap(core: Db, a: Admin, ws: string, rawLimit: 
   const prev = await core.prepare("SELECT monthly_limit FROM credit_workspace_limits WHERE workspace_id = ?").bind(ws).first<{ monthly_limit: number | null }>();
   const at = nowIso();
   return commit(core, [
+    historyStatement(core, ws, "workspace_admin", null, "SELECT monthly_limit FROM credit_workspace_limits WHERE workspace_id = ?", [ws], limit, `admin:${a.email}`, reason, at),
     core
       .prepare("INSERT INTO credit_workspace_limits (workspace_id, monthly_limit, updated_by, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT (workspace_id) DO UPDATE SET monthly_limit = excluded.monthly_limit, updated_by = excluded.updated_by, updated_at = excluded.updated_at")
       .bind(ws, limit, `admin:${a.email}`, at),

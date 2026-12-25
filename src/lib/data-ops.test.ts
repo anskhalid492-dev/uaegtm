@@ -56,6 +56,7 @@ describe("migrations", () => {
       "credit_failures",
       "credit_holds",
       "credit_ledger",
+      "credit_limit_history", // 0037
       "credit_lot_moves",
       "credit_lots",
       "credit_member_limits",
@@ -63,6 +64,7 @@ describe("migrations", () => {
       "credit_prices",
       "credit_shortfalls",
       "credit_workspace_limits", // 0032
+      "credit_workspace_owner_limits", // 0037
       "credit_workspace_usage", // 0032
       "customer_access", // launch controls access list (0007)
       "customer_profiles",

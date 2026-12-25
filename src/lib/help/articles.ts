@@ -45,7 +45,7 @@ export const ARTICLES: Article[] = [
     summary: "How reveals work, what they cost and when you're never charged.",
     body: [
       { p: "Emails and phone numbers are hidden until your workspace reveals them. Click Reveal next to the field; you always see the cost and your balance before you confirm." },
-      { list: ["A revealed detail stays visible to everyone in your workspace and is never charged twice.", "Details that are unavailable or removed for privacy are never charged.", "Your owner can cap each member's monthly spending or turn it off (Settings → Credits & spending).", "Your owner may limit reveals to owners and admins (Settings → Security policies)."] },
+      { list: ["A revealed detail stays visible to everyone in your workspace and is never charged twice.", "Details that are unavailable or removed for privacy are never charged.", "Your owner can set a monthly limit for the workspace and for each member, or pause someone's spending (Settings → Spending limits).", "Your owner may limit reveals to owners and admins (Settings → Security policies)."] },
     ],
   },
   {
@@ -92,7 +92,7 @@ export const ARTICLES: Article[] = [
     title: "Settings overview",
     summary: "Where to change your profile, notifications, time zone, integrations, policies and billing.",
     body: [
-      { list: ["Profile, Login & security, Preferences (search defaults, time zone and date format) and Notifications are yours alone.", "General, Team & permissions, Credits & spending, Data & resources, Integrations, Security policies, Billing and Activity log belong to the workspace; what you can change depends on your role.", "Notifications are emails about low balance, team changes and purchases, sent to owners and admins; the owner can also post them to Slack.", "Billing sells one-time credit packs; there are no subscriptions. Payments are in test mode until launch."] },
+      { list: ["Profile, Login & security, Preferences (search defaults, time zone and date format) and Notifications are yours alone.", "General, Team & permissions, Credits, Spending limits, Data & resources, Integrations, Security policies, Billing and Activity log belong to the workspace; what you can change depends on your role.", "Notifications are emails about low balance, team changes, purchases and spending limits, sent to owners and admins; the owner can also post them to Slack.", "Billing sells one-time credit packs; there are no subscriptions. Payments are in test mode until launch."] },
     ],
   },
   {

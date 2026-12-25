@@ -75,7 +75,7 @@ export default async function ResourcesPage() {
       <Panel icon={Download} title="Exports and reveals">
         <ul className="space-y-1.5 text-sm">
           <li>Owners, admins and members can export and reveal contacts; every export and reveal uses workspace credits and is logged.</li>
-          <li>Each member&rsquo;s spending can be turned off or capped in <Link className="font-medium text-brand-green hover:underline" href="/app/settings/credits">Credits &amp; spending</Link>.</li>
+          <li>Each member&rsquo;s spending can be paused or capped in <Link className="font-medium text-brand-green hover:underline" href="/app/settings/spending">Spending limits</Link>.</li>
           <li>Exported files aren&rsquo;t stored: an export re-downloads free for 7 days by its creator only.</li>
           <li>You {can(role, "exports.create") ? "can" : "can't"} export in this workspace.</li>
         </ul>

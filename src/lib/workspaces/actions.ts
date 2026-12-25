@@ -16,7 +16,8 @@ import { savePreferencesStep, saveProfileStep, saveWorkspaceStep } from "@/lib/o
 import { saveWorkspacePreferences } from "./preferences";
 import { restrictionMessage } from "./restrictions";
 import { completeOnboarding, skipOnboarding, updateNotifications, updatePreferences, updateProfile, updateTimePrefs } from "@/lib/account/preferences";
-import { memberLimitStatement, memberLimitValid } from "@/lib/credits/ledger";
+import { memberLimitValid } from "@/lib/credits/ledger";
+import { setMemberSpending, setOwnerLimit } from "@/lib/credits/spending-limits";
 import { confirmExport, previewExport, type ExportDeps } from "@/lib/b2b/exports";
 import { confirmSheetsExport, disconnectSheets, pickedSpreadsheet, retrySheetsExport, sheetsStatus, type SheetsServiceDeps } from "@/lib/integrations/google/service";
 import { creditFail } from "@/lib/credits/model";
@@ -27,7 +28,6 @@ import { fail, ROLES, type Actor, type Fail, type Role } from "./model";
 import {
   authorize,
   changeRole,
-  eventStatement,
   createWorkspace,
   deleteWorkspace,
   getMembership,
@@ -87,7 +87,7 @@ export async function runAction(core: Db, actor: Actor, raw: unknown, deps: Acti
     case "profile.update":
       return updateProfile(core, actor.userId, { fullName: b.fullName, jobTitle: b.jobTitle, phone: b.phone });
     case "notifications.update":
-      return updateNotifications(core, actor.userId, { lowCredits: b.lowCredits, team: b.team, purchases: b.purchases });
+      return updateNotifications(core, actor.userId, { lowCredits: b.lowCredits, team: b.team, purchases: b.purchases, spending: b.spending });
     case "time.update":
       return updateTimePrefs(core, actor.userId, { timezone: b.timezone, dateFormat: b.dateFormat, timeFormat: b.timeFormat });
     case "policy.update":
@@ -125,12 +125,14 @@ export async function runAction(core: Db, actor: Actor, raw: unknown, deps: Acti
       if (!target) return fail(404, "That person isn't in this workspace.");
       const v = { spendingEnabled: b.spendingEnabled === true, monthlyLimit: b.monthlyLimit === null || b.monthlyLimit === "" || b.monthlyLimit === undefined ? null : Number(b.monthlyLimit) };
       if (!memberLimitValid(v)) return fail(400, "Enter a whole number of credits, or leave it empty for no limit.");
-      // Through the credit service's statement, with the workspace activity entry in the same batch.
-      await core.batch([
-        memberLimitStatement(core, ws, id(b.userId), actor.userId, v),
-        eventStatement(core, ws, actor.userId, "credits.member_limit_changed", id(b.userId), { spendingEnabled: v.spendingEnabled, monthlyLimit: v.monthlyLimit }),
-      ]);
-      return { ok: true };
+      // Limit, history row and workspace activity in one batch (spending-limits.ts).
+      return setMemberSpending(core, ws, id(b.userId), actor.userId, v);
+    }
+    // ---------- workspace monthly limit (the owner's own, beside the UAEGTM admin cap) ----------
+    case "credits.set_workspace_limit": {
+      const a = await authorize(core, actor, ws, "credits.manage_limits");
+      if (!a.ok) return a;
+      return setOwnerLimit(core, ws, actor.userId, b.monthlyLimit);
     }
     case "create_workspace": {
       if (!(await canCreateWorkspace(core, deps.controls, actor.email))) return fail(403, "Creating workspaces needs an invitation during the private beta.");

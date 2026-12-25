@@ -28,7 +28,7 @@ export type Preferences = {
   onboardingSkippedAt: string | null;
   /** What they do at their company (onboarding step 2). Personal. */
   companyRole: string | null;
-  notify: { lowCredits: boolean; team: boolean; purchases: boolean };
+  notify: { lowCredits: boolean; team: boolean; purchases: boolean; spending: boolean };
   time: TimePrefs;
 };
 
@@ -47,6 +47,7 @@ type Row = {
   notify_low_credits: number;
   notify_team: number;
   notify_purchases: number;
+  notify_spending: number;
   timezone: string | null;
   date_format: string | null;
   time_format: string | null;
@@ -64,7 +65,7 @@ const arr = (v: string | null): string[] => {
 
 export async function getPreferences(core: Db, userId: string): Promise<Preferences> {
   const r = await core
-    .prepare("SELECT job_title, phone, avatar_key, default_search, page_size, objectives, target_emirates, onboarding_step, onboarding_completed_at, onboarding_skipped_at, company_role, notify_low_credits, notify_team, notify_purchases, timezone, date_format, time_format FROM user_preferences WHERE user_id = ?")
+    .prepare("SELECT job_title, phone, avatar_key, default_search, page_size, objectives, target_emirates, onboarding_step, onboarding_completed_at, onboarding_skipped_at, company_role, notify_low_credits, notify_team, notify_purchases, notify_spending, timezone, date_format, time_format FROM user_preferences WHERE user_id = ?")
     .bind(userId)
     .first<Row>();
   return {
@@ -80,7 +81,7 @@ export async function getPreferences(core: Db, userId: string): Promise<Preferen
     onboardingSkippedAt: r?.onboarding_skipped_at ?? null,
     companyRole: r?.company_role ?? null,
     // Notifications are on unless the person switched them off.
-    notify: { lowCredits: r ? r.notify_low_credits !== 0 : true, team: r ? r.notify_team !== 0 : true, purchases: r ? r.notify_purchases !== 0 : true },
+    notify: { lowCredits: r ? r.notify_low_credits !== 0 : true, team: r ? r.notify_team !== 0 : true, purchases: r ? r.notify_purchases !== 0 : true, spending: r ? r.notify_spending !== 0 : true },
     time: {
       timezone: TIMEZONES.some(([z]) => z === r?.timezone) ? (r!.timezone as Timezone) : DEFAULT_TIME.timezone,
       dateFormat: r?.date_format && r.date_format in DATE_FORMATS ? (r.date_format as DateFormat) : DEFAULT_TIME.dateFormat,
@@ -90,9 +91,9 @@ export async function getPreferences(core: Db, userId: string): Promise<Preferen
 }
 
 /** Notification choices (C-81): each switch is used by the notification job, nothing else. */
-export async function updateNotifications(core: Db, userId: string, b: { lowCredits: unknown; team: unknown; purchases: unknown }): Promise<{ ok: true } | Fail> {
-  if (typeof b.lowCredits !== "boolean" || typeof b.team !== "boolean" || typeof b.purchases !== "boolean") return fail(400, "Invalid request.");
-  await write(core, userId, { notify_low_credits: b.lowCredits ? 1 : 0, notify_team: b.team ? 1 : 0, notify_purchases: b.purchases ? 1 : 0 });
+export async function updateNotifications(core: Db, userId: string, b: { lowCredits: unknown; team: unknown; purchases: unknown; spending?: unknown }): Promise<{ ok: true } | Fail> {
+  if (typeof b.lowCredits !== "boolean" || typeof b.team !== "boolean" || typeof b.purchases !== "boolean" || (b.spending !== undefined && typeof b.spending !== "boolean")) return fail(400, "Invalid request.");
+  await write(core, userId, { notify_low_credits: b.lowCredits ? 1 : 0, notify_team: b.team ? 1 : 0, notify_purchases: b.purchases ? 1 : 0, ...(typeof b.spending === "boolean" ? { notify_spending: b.spending ? 1 : 0 } : {}) });
   return { ok: true };
 }
 
@@ -111,7 +112,7 @@ export async function avatarKeyOf(core: Db, userId: string): Promise<string | nu
 }
 
 /** Writes some columns of the caller's own row (created on first write). Column names are fixed here, never from input. */
-export async function write(core: Db, userId: string, cols: Partial<Record<"company_role" | "job_title" | "phone" | "avatar_key" | "default_search" | "page_size" | "objectives" | "target_emirates" | "notify_low_credits" | "notify_team" | "notify_purchases" | "timezone" | "date_format" | "time_format", string | number | null>>, step?: number) {
+export async function write(core: Db, userId: string, cols: Partial<Record<"company_role" | "job_title" | "phone" | "avatar_key" | "default_search" | "page_size" | "objectives" | "target_emirates" | "notify_low_credits" | "notify_team" | "notify_purchases" | "notify_spending" | "timezone" | "date_format" | "time_format", string | number | null>>, step?: number) {
   const at = now();
   const keys = Object.keys(cols) as (keyof typeof cols)[];
   const values = keys.map((k) => cols[k] ?? null);

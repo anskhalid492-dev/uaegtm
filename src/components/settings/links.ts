@@ -1,7 +1,7 @@
 // The Settings menu in one place: the side menu and each page header read it, so the icon beside a
 // page title always matches its menu entry. Which links show is decided on the server (role checks
 // in the layout); every page and action checks access again.
-import { Activity, BookOpen, Building2, Coins, CreditCard, Database, Headset, KeyRound, Plug, ShieldCheck, SlidersHorizontal, UserRound, UsersRound, Bell, type LucideIcon } from "lucide-react";
+import { Activity, BookOpen, ChartColumn, Gauge, Building2, Coins, CreditCard, Database, Headset, KeyRound, Plug, ShieldCheck, SlidersHorizontal, UserRound, UsersRound, Bell, type LucideIcon } from "lucide-react";
 
 export type SettingsKey =
   | "profile"
@@ -11,6 +11,8 @@ export type SettingsKey =
   | "general"
   | "team"
   | "credits"
+  | "spending"
+  | "usage"
   | "resources"
   | "integrations"
   | "policies"
@@ -26,7 +28,9 @@ export const SETTINGS_LINKS: Record<SettingsKey, { href: string; label: string; 
   notifications: { href: "/app/settings/notifications", label: "Notifications", icon: Bell },
   general: { href: "/app/settings", label: "General", icon: Building2 },
   team: { href: "/app/settings/team", label: "Team & permissions", icon: UsersRound },
-  credits: { href: "/app/settings/credits", label: "Credits & spending", icon: Coins },
+  credits: { href: "/app/settings/credits", label: "Credits", icon: Coins },
+  spending: { href: "/app/settings/spending", label: "Spending limits", icon: Gauge },
+  usage: { href: "/app/settings/usage", label: "Team usage", icon: ChartColumn },
   resources: { href: "/app/settings/resources", label: "Data & resources", icon: Database },
   integrations: { href: "/app/settings/integrations", label: "Integrations", icon: Plug },
   policies: { href: "/app/settings/policies", label: "Security policies", icon: ShieldCheck },

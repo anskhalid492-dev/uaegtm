@@ -6,6 +6,9 @@
 // - team: someone joined, left, was removed, changed role, or ownership moved. To owners and admins
 //   who keep it on, except the person who did it.
 // - purchases: a credit purchase was paid. To owners and admins who keep it on.
+// - spending: the workspace or a member reached 80% or 100% of a monthly spending limit (100% also when the
+//   limit refused a charge). Once per level, limit holder and UAE month; reaching 100% first marks 80% as
+//   done so nobody gets two emails at once. To owners and admins who keep it on (and the member, for theirs).
 // Each (event, recipient, channel) is logged once by a unique key before anything is sent, so a
 // repeated or overlapping run never sends twice. Slack, when connected, gets the same events the
 // owner chose. No message bodies or addresses are logged.
@@ -13,23 +16,25 @@ import { nowIso, type Db } from "@/lib/db/types";
 import { sendEmail, type EmailEnv } from "@/lib/email";
 import type { PrivacyKeyEnv } from "@/lib/privacy/keys";
 import { getPolicy, postToSlack, type Poster, type SlackEvent } from "@/lib/workspaces/policies";
+import { dubaiMonth } from "@/lib/credits/ledger";
+import { effectiveLimit, monthBounds, reachedLevels } from "@/lib/credits/spending-limits";
 
 export type NotifyEnv = EmailEnv & PrivacyKeyEnv & { PUBLIC_APP_URL?: string };
 export type NotifyDeps = { core: Db; env: NotifyEnv; send?: typeof sendEmail; slackFetcher?: Poster; now?: Date };
-type Kind = SlackEvent;
+type Kind = SlackEvent | "spending";
 type Recipient = { user_id: string; email: string; name: string | null };
 
-const PREF: Record<Kind, string> = { low_credits: "notify_low_credits", team: "notify_team", purchases: "notify_purchases" };
+const PREF: Record<Kind, string> = { low_credits: "notify_low_credits", team: "notify_team", purchases: "notify_purchases", spending: "notify_spending" };
 const uaeDay = (d: Date) => new Date(d.getTime() + 4 * 3600_000).toISOString().slice(0, 10);
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
-async function recipients(core: Db, ws: string, kind: Kind, except: string | null): Promise<Recipient[]> {
+async function recipients(core: Db, ws: string, kind: Kind, except: string | null, also: string | null = null): Promise<Recipient[]> {
   const { results } = await core
     .prepare(
       `SELECT m.user_id, u.email, u.name FROM workspace_members m JOIN "user" u ON u.id = m.user_id LEFT JOIN user_preferences p ON p.user_id = m.user_id
-       WHERE m.workspace_id = ? AND m.role IN ('owner', 'admin') AND COALESCE(p.${PREF[kind]}, 1) = 1 AND (? IS NULL OR m.user_id <> ?)`,
+       WHERE m.workspace_id = ? AND (m.role IN ('owner', 'admin') OR m.user_id = ?) AND COALESCE(p.${PREF[kind]}, 1) = 1 AND (? IS NULL OR m.user_id <> ?)`,
     )
-    .bind(ws, except, except)
+    .bind(ws, also, except, except)
     .all<Recipient>();
   return results;
 }
@@ -42,10 +47,10 @@ async function claim(core: Db, key: string, ws: string, kind: Kind, channel: "em
 }
 const mark = (core: Db, id: string, status: "sent" | "failed" | "skipped") => core.prepare("UPDATE notification_log SET status = ? WHERE id = ?").bind(status, id).run();
 
-async function deliver(d: NotifyDeps, ws: string, kind: Kind, key: string, except: string | null, msg: { subject: string; text: string; link: string }) {
+async function deliver(d: NotifyDeps, ws: string, kind: Kind, key: string, except: string | null, msg: { subject: string; text: string; link: string }, also: string | null = null) {
   const send = d.send ?? sendEmail;
   const app = (d.env.PUBLIC_APP_URL ?? "https://uaegtm.com").replace(/\/$/, "");
-  for (const r of await recipients(d.core, ws, kind, except)) {
+  for (const r of await recipients(d.core, ws, kind, except, also)) {
     const id = await claim(d.core, `${key}:email:${r.user_id}`, ws, kind, "email", r.user_id);
     if (!id) continue;
     const res = await send(d.env, {
@@ -57,7 +62,7 @@ async function deliver(d: NotifyDeps, ws: string, kind: Kind, key: string, excep
     await mark(d.core, id, res.ok ? ("skipped" in res ? "skipped" : "sent") : "failed");
   }
   const policy = await getPolicy(d.core, ws);
-  if (policy.slack.connected && policy.slack.events.includes(kind)) {
+  if (kind !== "spending" && policy.slack.connected && policy.slack.events.includes(kind)) {
     const id = await claim(d.core, `${key}:slack`, ws, kind, "slack", null);
     if (id) await mark(d.core, id, (await postToSlack(d.core, d.env, ws, `${msg.text} ${app}${msg.link}`, d.slackFetcher)) === "sent" ? "sent" : "failed");
   }
@@ -71,10 +76,73 @@ const TEAM: Record<string, (who: string, whom: string) => string> = {
   "ownership.transferred": (who, whom) => `${who} transferred ownership to ${whom}.`,
 };
 
-export async function runNotifications(d: NotifyDeps): Promise<{ lowCredits: number; team: number; purchases: number }> {
+/** Marks lower alert levels as done for everyone who would get them, without sending anything. */
+async function skipLevels(d: NotifyDeps, ws: string, keys: string[], also: string | null) {
+  for (const r of await recipients(d.core, ws, "spending", null, also)) for (const k of keys) await claim(d.core, `${k}:email:${r.user_id}`, ws, "spending", "email", r.user_id);
+}
+
+async function spendingAlerts(d: NotifyDeps, now: Date): Promise<number> {
+  const month = dubaiMonth(now);
+  const { start, end } = monthBounds(month);
+  let sent = 0;
+  const { results: wss } = await d.core
+    .prepare(
+      `SELECT w.id, w.name, o.monthly_limit AS owner, a.monthly_limit AS admin, COALESCE(u.used, 0) AS used,
+              EXISTS (SELECT 1 FROM credit_failures f WHERE f.workspace_id = w.id AND f.code = 'workspace_limit_reached' AND f.created_at >= ? AND f.created_at < ?) AS refused
+         FROM workspaces w LEFT JOIN credit_workspace_owner_limits o ON o.workspace_id = w.id LEFT JOIN credit_workspace_limits a ON a.workspace_id = w.id
+         LEFT JOIN credit_workspace_usage u ON u.workspace_id = w.id AND u.month = ?
+        WHERE w.status = 'active' AND (o.monthly_limit IS NOT NULL OR a.monthly_limit IS NOT NULL)`,
+    )
+    .bind(start, end, month)
+    .all<{ id: string; name: string; owner: number | null; admin: number | null; used: number; refused: number }>();
+  for (const w of wss) {
+    const limit = effectiveLimit(w.owner, w.admin);
+    const levels = reachedLevels(w.used, limit, w.refused === 1);
+    if (!levels.length || limit === null) continue;
+    const top = levels[levels.length - 1];
+    const key = (l: number) => `spending:ws:${w.id}:${month}:${l}`;
+    await skipLevels(d, w.id, levels.slice(0, -1).map(key), null);
+    sent++;
+    await deliver(d, w.id, "spending", key(top), null, {
+      subject: `${w.name}: ${top}% of the monthly spending limit`,
+      text: top === 100
+        ? `${w.name} has reached its monthly credit spending limit (${limit.toLocaleString("en-US")} credits). Reveals and exports are paused until the limit is raised or the month ends.`
+        : `${w.name} has used ${w.used.toLocaleString("en-US")} of its ${limit.toLocaleString("en-US")}-credit monthly spending limit.`,
+      link: "/app/settings/spending",
+    });
+  }
+  const { results: members } = await d.core
+    .prepare(
+      `SELECT l.workspace_id AS ws, l.user_id AS uid, w.name AS ws_name, COALESCE(NULLIF(x.name, ''), x.email) AS who, l.monthly_limit AS lim, COALESCE(g.used, 0) AS used,
+              EXISTS (SELECT 1 FROM credit_failures f WHERE f.workspace_id = l.workspace_id AND f.actor_id = l.user_id AND f.code = 'member_limit_reached' AND f.created_at >= ? AND f.created_at < ?) AS refused
+         FROM credit_member_limits l JOIN workspaces w ON w.id = l.workspace_id JOIN workspace_members m ON m.workspace_id = l.workspace_id AND m.user_id = l.user_id JOIN "user" x ON x.id = l.user_id
+         LEFT JOIN credit_member_usage g ON g.workspace_id = l.workspace_id AND g.user_id = l.user_id AND g.month = ?
+        WHERE w.status = 'active' AND l.monthly_limit IS NOT NULL`,
+    )
+    .bind(start, end, month)
+    .all<{ ws: string; uid: string; ws_name: string; who: string; lim: number; used: number; refused: number }>();
+  for (const m of members) {
+    const levels = reachedLevels(m.used, m.lim, m.refused === 1);
+    if (!levels.length) continue;
+    const top = levels[levels.length - 1];
+    const key = (l: number) => `spending:member:${m.ws}:${m.uid}:${month}:${l}`;
+    await skipLevels(d, m.ws, levels.slice(0, -1).map(key), m.uid);
+    sent++;
+    await deliver(d, m.ws, "spending", key(top), null, {
+      subject: `${m.ws_name}: ${m.who} at ${top}% of their monthly allowance`,
+      text: top === 100
+        ? `${m.ws_name}: ${m.who} has reached their monthly credit allowance (${m.lim.toLocaleString("en-US")} credits).`
+        : `${m.ws_name}: ${m.who} has used ${m.used.toLocaleString("en-US")} of their ${m.lim.toLocaleString("en-US")}-credit monthly allowance.`,
+      link: "/app/settings/spending",
+    }, m.uid);
+  }
+  return sent;
+}
+
+export async function runNotifications(d: NotifyDeps): Promise<{ lowCredits: number; team: number; purchases: number; spending: number }> {
   const now = d.now ?? new Date();
   const since = new Date(now.getTime() - 2 * 3600_000).toISOString();
-  const out = { lowCredits: 0, team: 0, purchases: 0 };
+  const out = { lowCredits: 0, team: 0, purchases: 0, spending: 0 };
 
   // Low balance (workspaces that have had credits), once per UAE day.
   const { results: low } = await d.core
@@ -120,5 +188,6 @@ export async function runNotifications(d: NotifyDeps): Promise<{ lowCredits: num
     out.purchases++;
     await deliver(d, o.workspace_id, "purchases", `purchase:${o.id}`, null, { subject: `${o.ws_name}: credits purchased`, text: `${o.ws_name}: a purchase of ${o.credits.toLocaleString("en-US")} credits was paid and added to the workspace.`, link: "/app/settings/billing" });
   }
+  out.spending = await spendingAlerts(d, now);
   return out;
 }

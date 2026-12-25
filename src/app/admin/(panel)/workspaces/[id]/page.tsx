@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { workspaceSpending } from "@/lib/credits/spending-limits";
 import { notFound } from "next/navigation";
 import { AccessDenied } from "@/components/admin/access-denied";
 import { NotesPanel } from "@/components/admin/customer-admin";
@@ -146,8 +147,9 @@ export default async function WorkspaceAdminPage({ params, searchParams }: { par
             <StatCard label="Used, all time" value={credits.consumed.toLocaleString("en-US")} />
             <StatCard label="Received, all time" value={credits.received.toLocaleString("en-US")} />
           </div>
-          <Panel title="Workspace monthly limit" description="One limit for the whole workspace, on top of each member's own limit. Enforced by the database.">
+          <Panel title="Workspace monthly limit" description="UAEGTM's cap for the whole workspace, on top of each member's own limit. The owner can also set their own limit; the lower one applies. Enforced by the database.">
             <CapPanel workspaceId={id} cap={cap} editable={editable} />
+            <p className="mt-3 text-sm text-muted">Owner&apos;s own monthly limit: {(await workspaceSpending(core, id, now)).ownerLimit?.toLocaleString("en-US") ?? "none"}{" "}(changed in the customer&apos;s Settings → Spending limits).</p>
           </Panel>
           <Panel title="Member spending limits" description="Turn a member's spending off or cap their credits per month. Each change needs a reason and is recorded in the audit log.">
             <MemberLimitsTable workspaceId={id} rows={await memberLimits(core, id, now)} month={dubaiMonth(now)} />

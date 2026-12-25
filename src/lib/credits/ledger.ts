@@ -210,6 +210,7 @@ async function run<R>(
       if (msg.includes("hold_closed")) return creditFail("hold_closed", "These reserved credits were already settled or released.", 409);
       if (msg.includes("member_spending_disabled")) return logFail(core, ws, failure, MEMBER_DISABLED);
       if (msg.includes("member_limit")) return logFail(core, ws, failure, MEMBER_LIMIT);
+      if (msg.includes("workspace_owner_limit")) return logFail(core, ws, failure, WORKSPACE_OWNER_LIMIT);
       if (msg.includes("workspace_limit")) return logFail(core, ws, failure, WORKSPACE_LIMIT);
       if (msg.includes("workspace_restricted")) return logFail(core, ws, failure, RESTRICTED);
       if (!RETRYABLE.test(msg)) throw e;
@@ -377,7 +378,9 @@ async function priceLines(core: Db, lines: ChargeLine[]) {
 }
 
 const MEMBER_DISABLED = creditFail("member_spending_disabled", "Your workspace owner has turned off credit spending for your account.", 403);
-const MEMBER_LIMIT = creditFail("member_limit_reached", "This would go over your monthly credit limit in this workspace.", 403);
+const MEMBER_LIMIT = creditFail("member_limit_reached", "You have reached your monthly credit allowance. Contact your workspace administrator if you need additional allowance.", 403);
+// The owner's own limit (0037): the founder's wording. Same code as the admin cap, so callers treat them alike.
+const WORKSPACE_OWNER_LIMIT = creditFail("workspace_limit_reached", "Your workspace has reached its monthly credit spending limit. Contact your workspace owner or administrator to review the limit.", 403);
 const WORKSPACE_LIMIT = creditFail("workspace_limit_reached", "This would go over this workspace's monthly credit limit. Contact UAEGTM support.", 403);
 const RESTRICTED = creditFail("workspace_restricted", "This workspace is restricted: reveals, exports and credit purchases are paused. Contact UAEGTM support.", 403);
 
@@ -389,6 +392,11 @@ async function memberCheck(core: Db, ws: string, actor: CreditActor, credits: nu
     .bind(dubaiMonth(now), ws)
     .first<{ monthly_limit: number | null; used: number }>();
   if (cap && cap.monthly_limit !== null && cap.used + credits > cap.monthly_limit) return { ...WORKSPACE_LIMIT, detail: { limit: cap.monthly_limit, used: cap.used } };
+  const own = await core
+    .prepare("SELECT l.monthly_limit, COALESCE(u.used, 0) AS used FROM credit_workspace_owner_limits l LEFT JOIN credit_workspace_usage u ON u.workspace_id = l.workspace_id AND u.month = ? WHERE l.workspace_id = ?")
+    .bind(dubaiMonth(now), ws)
+    .first<{ monthly_limit: number; used: number }>();
+  if (own && own.used + credits > own.monthly_limit) return { ...WORKSPACE_OWNER_LIMIT, detail: { limit: own.monthly_limit, used: own.used } };
   const lim = await core.prepare("SELECT spending_enabled, monthly_limit FROM credit_member_limits WHERE workspace_id = ? AND user_id = ?").bind(ws, actor.id).first<{ spending_enabled: number; monthly_limit: number | null }>();
   if (!lim) return null;
   if (!lim.spending_enabled) return MEMBER_DISABLED;

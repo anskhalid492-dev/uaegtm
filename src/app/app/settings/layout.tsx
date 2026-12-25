@@ -23,7 +23,7 @@ export default async function SettingsLayout({ children }: { children: React.Rea
             links: [
               "general",
               "team",
-              ...(can(role, "credits.view") ? (["credits"] as const) : []),
+              ...(can(role, "credits.view") ? (["credits", "spending"] as const) : []),
               "resources",
               "integrations",
               "policies",

@@ -8,6 +8,7 @@ import { nowIso } from "@/lib/db/types";
 import { adminDebit, adminReleaseHold, changeExpiry, grant, memberLimitStatement, memberLimitValid, refund, resolveShortfall, revokeLot, setReview, setSpendingBlocked } from "./ledger";
 import { CONTROL_REASON_MIN, creditFail, SOURCES, type CreditFail, type Source } from "./model";
 import { changePrice } from "./prices";
+import { historyStatement } from "./spending-limits";
 import { savePolicies, saveTrialSettings, validatePolicies, validateTrial } from "./settings";
 import { overrideTrial } from "./trials";
 
@@ -121,6 +122,8 @@ async function setMemberLimitAdmin(core: Db, a: Admin, ws: string, userId: strin
     .first<{ spending_enabled: number; monthly_limit: number | null }>();
   const at = nowIso();
   await core.batch([
+    historyStatement(core, ws, "member_spending", userId, "SELECT COALESCE((SELECT spending_enabled FROM credit_member_limits WHERE workspace_id = ? AND user_id = ?), 1)", [ws, userId], v.spendingEnabled ? 1 : 0, `admin:${a.email}`, reason, at),
+    historyStatement(core, ws, "member_limit", userId, "SELECT monthly_limit FROM credit_member_limits WHERE workspace_id = ? AND user_id = ?", [ws, userId], v.monthlyLimit, `admin:${a.email}`, reason, at),
     memberLimitStatement(core, ws, userId, a.email, v, at),
     auditStatement(
       core,
