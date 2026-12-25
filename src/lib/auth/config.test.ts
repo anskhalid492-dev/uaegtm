@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { authConfig, e2eLocal } from "./config";
-import { deliveryFor, magicLinkMessage } from "./mail";
+import { render } from "@/lib/email/render";
+import { templateFor } from "@/lib/email/templates";
+import { deliveryFor } from "./mail";
 
 const base = { BETTER_AUTH_SECRET: "s".repeat(40), TURNSTILE_SITE_KEY: "site", TURNSTILE_SECRET_KEY: "secret" };
 
@@ -55,10 +57,12 @@ describe("magic-link email delivery", () => {
     expect(deliveryFor(withTesters, "stranger@example.com")).toBe("skip");
   });
 
-  it("the email names the expiry, escapes the link and has a text version", () => {
-    const m = magicLinkMessage('https://uaegtm.com/api/auth/magic-link/verify?token=a"b&c=1');
+  it("the sign-in email names the expiry, escapes the link and has a text version", () => {
+    const t = templateFor("auth.magic_link")!;
+    const m = render(t, t.defaults, { login_url: 'https://uaegtm.com/api/auth/magic-link/verify?token=a"b&c=1', expires_minutes: 15 }, { siteUrl: "https://uaegtm.com", appUrl: "https://app.uaegtm.com", contactEmail: "hello@uaegtm.com" });
     expect(m.subject).toBe("Your UAEGTM sign-in link");
-    expect(m.html).toContain("expires in 15 minutes");
+    expect(m.html).toContain("expires in <strong");
+    expect(m.html).toContain("15 minutes");
     expect(m.html).toContain("token=a&quot;b&amp;c=1");
     expect(m.html).not.toContain('a"b');
     expect(m.html).toContain('alt="UAEGTM"');

@@ -70,6 +70,9 @@ describe("migrations", () => {
       "customer_profiles",
       "data_sources",
       "dataset_checks", // 0013
+      "email_log", // system emails (0044)
+      "email_template_revisions", // 0044
+      "email_templates", // 0044
       "email_verification_events", // 0026
       "email_verifications", // 0026
       "emirates",

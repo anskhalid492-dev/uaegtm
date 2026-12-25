@@ -21,8 +21,8 @@ const jobs = [
   ["social-avatar-dark.png", 800, 800, "#30342D", img("app-icon-dark.svg", "width:560px;height:560px")],
   // Email clients don't show SVG: 2x PNG, shown at 28px tall
   ["lockup-email@2x.png", 0, 56, "transparent", img("lockup.svg", "height:56px")],
-  // The same for the Olive Forest email header (C-140)
-  ["lockup-email-on-dark@2x.png", 0, 56, "transparent", img("lockup-on-dark.svg", "height:56px")],
+  // Email header (C-140): the Gateway icon (C-139) beside the wordmark, 2x for a 32 px tall logo
+  ["email-logo@2x.png", 0, 64, "transparent", `<div style="display:flex;align-items:center;gap:18px">${img("app-icon.svg", "width:64px;height:64px")}${img("wordmark.svg", "height:34px;width:auto")}</div>`],
   // Transparent lockups for slides, documents and partners (1200 px wide)
   ["lockup-1200.png", W, LH, "transparent", img("lockup.svg", "width:1200px;height:auto")],
   ["lockup-on-dark-1200.png", W, LH, "transparent", img("lockup-on-dark.svg", "width:1200px;height:auto")],

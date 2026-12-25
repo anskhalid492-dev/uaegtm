@@ -1,20 +1,20 @@
-// Support emails: a link to the request, never the message itself. Same delivery rules as other app
-// mail: production sends to everyone; staging and previews only to allow-listed addresses.
+// Support emails (system emails C-140): a link to the request, never the message itself. Same delivery rules
+// as other app mail: production sends to everyone; staging and previews only to allow-listed addresses.
 import type { Db } from "@/lib/db/types";
-import { deliveryFor, emailLayout, type MailEnv } from "@/lib/auth/mail";
-import { sendEmail } from "@/lib/email";
+import type { MailEnv } from "@/lib/auth/mail";
+import { sendSystem, type SystemEnv } from "@/lib/email/send";
 import { getContactEmail } from "@/lib/settings/contact";
 import type { Notifier } from "./service";
 
-export function supportNotifier(env: MailEnv & { PUBLIC_APP_URL?: string }, core: Db, origin: string): Notifier {
+export function supportNotifier(env: MailEnv & SystemEnv, core: Db, origin: string): Notifier {
   return async (n) => {
     const contact = await getContactEmail(core);
     const to = n.to === "support" ? contact : (await core.prepare(`SELECT email FROM "user" WHERE id = ?`).bind(n.to.userId).first<{ email: string }>())?.email;
-    if (!to || deliveryFor(env, to) !== "send") return;
-    const url = `${(env.PUBLIC_APP_URL ?? origin).replace(/\/$/, "")}${n.path}`;
-    const html = emailLayout({ heading: n.heading, paragraphs: n.lines, action: { label: "Open the request", url }, footnote: "You get this email because of a UAEGTM support request." });
-    const res = await sendEmail({ ...env, EMAIL_SEND_IN_NONPROD: "true" }, { to, subject: n.subject, html, text: `${n.heading}\n\n${n.lines.join("\n")}\n${url}`, replyTo: n.to === "support" ? undefined : contact });
-    if (!res.ok) throw new Error("support email failed");
+    if (!to) return;
+    // Team emails link to the admin address, customer emails to the app (C-96).
+    const base = n.path.startsWith("/admin") ? env.PUBLIC_ADMIN_URL ?? origin : env.PUBLIC_APP_URL ?? origin;
+    const r = await sendSystem({ core, env }, n.template, to, { ...n.vars, ticket_url: `${base.replace(/\/$/, "")}${n.path}` }, { replyTo: n.to === "support" ? undefined : contact });
+    if (r === "failed") throw new Error("support email failed");
   };
 }
 

@@ -148,6 +148,7 @@ Search engine migration if benchmarks require it; Opportunity Finder advanced si
 
 ## Change log
 
+- 2026-12-25: System emails (C-140) on staging: one registry, branded design, sending service with dedupe and retries, Admin → Communications → System emails.
 - 2026-12-25: Legal and trust pages (C-138) and the Gateway app icon / favicon (C-139) on staging.
 - 2026-12-26: Comparison pages (C-136) released to production; emirate pages rebuilt in the product pages' theme (C-137).
 - 2026-12-25: Competitor comparison pages (C-136) on staging: Lusha, Apollo, Cognism, Adapt and GulfLeads, with a dated, sourced research file and live UAEGTM pricing.

@@ -8,7 +8,9 @@ import type { Db } from "@/lib/db/types";
 import { sendEmail, type EmailEnv } from "@/lib/email";
 import { turnstileHostnames } from "@/lib/hosts";
 import { clientIp, json, readJson } from "@/lib/http";
+import { sendSystem } from "@/lib/email/send";
 import { composeEmail, validate } from "@/lib/legal/contact";
+import { ENQUIRIES, REQUEST_TYPES } from "@/lib/legal/pages";
 import { DEFAULT_CONTACT_EMAIL, getContactEmail } from "@/lib/settings/contact";
 import { verifyTurnstile } from "@/lib/turnstile";
 
@@ -44,6 +46,15 @@ export async function POST(request: Request) {
   if (!sent.ok || "skipped" in sent) {
     console.error("contact form email failed", { form: v.m.form });
     return json({ error: "send_failed", contact: to }, 502);
+  }
+  // A short acknowledgement to the sender (C-140). It never repeats their message, and a failure here
+  // doesn't undo the team email that already went out.
+  if (e.DB) {
+    const first = v.m.name.split(/\s+/)[0];
+    const ack = v.m.form === "contact"
+      ? sendSystem({ core: e.DB, env: e }, "contact.acknowledgement", v.m.email, { first_name: first, enquiry: ENQUIRIES.find((x) => x.id === (v.m as { enquiry: string }).enquiry)!.label })
+      : sendSystem({ core: e.DB, env: e }, "privacy.acknowledgement", v.m.email, { first_name: first, request_type: REQUEST_TYPES.find((x) => x.id === (v.m as { requestType: string }).requestType)!.label });
+    await ack.catch(() => undefined);
   }
   return json({ ok: true });
 }

@@ -80,6 +80,12 @@ export const ADMIN_NAV: NavSection[] = [
     ],
   },
   {
+    label: "Communications",
+    items: [
+      { label: "System emails", slug: "system-emails", status: "available", icon: Mail, purpose: "Every email UAEGTM sends: content, previews, test sends, switches for optional emails and the send log." },
+    ],
+  },
+  {
     label: "Content",
     items: [
       { label: "Help Center", slug: "help", status: "available", icon: BookOpen, purpose: "Help articles and categories: write, publish, schedule, revisions, feedback and settings.", subpages: { articles: "Articles", categories: "Categories", feedback: "Feedback", settings: "Settings" } },
@@ -104,7 +110,6 @@ export const ADMIN_NAV: NavSection[] = [
       { label: "Backup management", slug: "backups", status: "available", icon: HardDrive, purpose: "Scheduled database backups, history, retention and restores." },
       { label: "Security", slug: "security", status: "planned", phase: "Not scheduled", icon: KeyRound, purpose: "Admin access, sessions and security review results (one admin level for now, C-67)." },
       { label: "Email verification", slug: "email-verification", status: "available", icon: MailCheck, purpose: "The email verification provider: API settings, encrypted key, response mapping, reveal policy, connection test and usage." },
-      { label: "System emails", slug: "system-emails", status: "planned", phase: "Not scheduled", icon: Mail, purpose: "Transactional email templates and delivery status." },
       { label: "Design system", slug: "design-system", status: "available", icon: Palette, purpose: "Colours, type and components used across the product, with their rules." },
     ],
   },

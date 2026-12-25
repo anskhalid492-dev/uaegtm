@@ -2,6 +2,11 @@
 import type { AuditAction } from "./log";
 
 export const ACTION_LABELS: Record<AuditAction, string> = {
+  "email.draft_saved": "System email draft saved",
+  "email.published": "System email published",
+  "email.enabled": "System email switched on",
+  "email.disabled": "System email switched off",
+  "email.test_sent": "System email test sent",
   "help.settings_changed": "Help Center settings changed",
   "help.article_created": "Help article created",
   "help.article_updated": "Help article edited",

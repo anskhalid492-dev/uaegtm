@@ -2,7 +2,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { authConfig } from "@/lib/auth/config";
-import { deliver, invitationMessage } from "@/lib/auth/mail";
+import { deliverSystem, INVITATION_DAYS } from "@/lib/auth/mail";
 import { getContactEmail } from "@/lib/settings/contact";
 import { getAuthEnv } from "@/lib/auth/server";
 import { getCustomerSession } from "@/lib/auth/session";
@@ -60,7 +60,11 @@ export async function sendInvitationEmail(inv: Pick<InvitationRow, "email" | "ro
   const base = cfg.ok ? cfg.baseURL : (env as { PUBLIC_APP_URL?: string }).PUBLIC_APP_URL ?? "https://uaegtm.com";
   const url = `${base.replace(/\/$/, "")}/invite/${token}`;
   const replyTo = await getContactEmail(env.DB as unknown as Db);
-  await deliver(env, env.KV, inv.email, { ...invitationMessage({ url, workspaceName, inviterName, role: inv.role }), replyTo }, url, cfg.ok && cfg.e2e, "invite");
+  const core = env.DB as unknown as Db;
+  const o = { url, e2e: cfg.ok && cfg.e2e, kind: "invite" as const, replyTo };
+  if (workspaceName)
+    await deliverSystem(core, env, env.KV, inv.email, "workspace.invitation", { inviter_name: inviterName?.trim() || "A colleague", workspace_name: workspaceName, member_role: inv.role === "admin" ? "Admin" : "Member", invitation_url: url, expires_days: INVITATION_DAYS }, o);
+  else await deliverSystem(core, env, env.KV, inv.email, "auth.beta_invitation", { invitation_url: url, expires_days: INVITATION_DAYS }, o);
 }
 
 /**

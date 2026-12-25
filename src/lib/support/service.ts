@@ -17,7 +17,8 @@ import { getMembership } from "@/lib/workspaces/service";
 import { SUPPORT_CATEGORIES, SUPPORT_LIMITS, SUPPORT_PRIORITIES, SUPPORT_STATUSES, type SupportCategory, type SupportPriority, type SupportStatus } from "./model";
 
 export type FilePort = { put(key: string, bytes: Uint8Array, mime: string): Promise<void>; remove(key: string): Promise<void> };
-export type Notice = { to: "support" | { userId: string }; subject: string; heading: string; lines: string[]; path: string };
+/** A support email to send: which system email (C-140), its values (never message text) and the page it links to. */
+export type Notice = { to: "support" | { userId: string }; template: "support.request_received" | "support.customer_replied" | "support.team_replied"; vars: Record<string, string>; path: string };
 export type Notifier = (n: Notice) => Promise<void>;
 export type UploadFile = { name: string; bytes: Uint8Array };
 
@@ -199,7 +200,7 @@ export async function createTicket(d: SupportDeps, actor: Actor, input: { worksp
     ...attachmentStatements(core, id, messageId, prepared, at),
   ]);
   const t = (await core.prepare("SELECT number FROM support_tickets WHERE id = ?").bind(id).first<{ number: number }>())!;
-  await notifySafely(d.notify, { to: "support", subject: `New support request #${t.number}`, heading: `New support request #${t.number}`, lines: [`${m.workspace.name} opened a support request: "${subject}".`, "Open it in Admin → Support to reply."], path: `/admin/support/${id}` });
+  await notifySafely(d.notify, { to: "support", template: "support.request_received", vars: { workspace_name: m.workspace.name, ticket_number: String(t.number), ticket_subject: subject }, path: `/admin/support/${id}` });
   return { ok: true, id, number: t.number };
 }
 
@@ -221,7 +222,7 @@ export async function customerReply(d: SupportDeps, actor: Actor, ticketId: unkn
     core.prepare("UPDATE support_tickets SET status = 'open', resolved_at = NULL, updated_at = ?, last_customer_at = ? WHERE id = ?").bind(at, at, a.ticket.id),
     ...attachmentStatements(core, a.ticket.id, id, prepared, at),
   ]);
-  await notifySafely(d.notify, { to: "support", subject: `New reply on support request #${a.ticket.number}`, heading: `New reply on #${a.ticket.number}`, lines: [`The customer replied to "${a.ticket.subject}".`, "Open it in Admin → Support to reply."], path: `/admin/support/${a.ticket.id}` });
+  await notifySafely(d.notify, { to: "support", template: "support.customer_replied", vars: { ticket_number: String(a.ticket.number), ticket_subject: a.ticket.subject }, path: `/admin/support/${a.ticket.id}` });
   return { ok: true, id };
 }
 
@@ -345,9 +346,8 @@ export async function adminReply(
   if (!input.internal)
     await notifySafely(d.notify, {
       to: { userId: t.requester_id },
-      subject: `UAEGTM replied to your support request #${t.number}`,
-      heading: `We replied to #${t.number}`,
-      lines: [`UAEGTM Support replied to your request "${t.subject}".`, "Open it in UAEGTM to read the reply and answer."],
+      template: "support.team_replied",
+      vars: { ticket_number: String(t.number), ticket_subject: t.subject },
       path: `/app/support/${ticketId}`,
     });
   return { ok: true, id };

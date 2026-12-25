@@ -29,7 +29,7 @@ export async function getAuth(requestOrigin?: string) {
       e2e: cfg.e2e,
       google: cfg.google,
       turnstileSecret: cfg.turnstile.secret,
-      sendMagicLink: async ({ email, url }) => deliverMagicLink(env, env.KV, email, url, cfg.e2e, await getContactEmail(env.DB as unknown as Db)),
+      sendMagicLink: async ({ email, url }) => deliverMagicLink(env.DB as unknown as Db, env, env.KV, email, url, cfg.e2e, await getContactEmail(env.DB as unknown as Db)),
       waitUntil: (p) => ctx.waitUntil(p),
       gate: dbGate(env.DB as unknown as Db, env),
     }),

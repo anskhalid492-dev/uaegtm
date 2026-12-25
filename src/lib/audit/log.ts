@@ -5,6 +5,11 @@ import type { Db, DbStatement } from "../db/types";
 import { nowIso } from "../db/types";
 
 export type AuditAction =
+  | "email.draft_saved"
+  | "email.published"
+  | "email.enabled"
+  | "email.disabled"
+  | "email.test_sent"
   | "help.settings_changed"
   | "help.article_created"
   | "help.article_updated"

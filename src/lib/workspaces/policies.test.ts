@@ -5,6 +5,7 @@ import { getPreferences, updateNotifications, updateTimePrefs } from "@/lib/acco
 import { grant } from "@/lib/credits/ledger";
 import { createTestDb } from "@/lib/db/sqlite-d1.testutil";
 import { runNotifications } from "@/lib/notifications/job";
+import { setWorkspaceStatus } from "./admin";
 import { acceptInvitation, inviteToWorkspace } from "./invitations";
 import type { Actor } from "./model";
 import { actionAllowed, connectSlack, getPolicy, inviteAllowed, postToSlack, testSlack, updatePolicy } from "./policies";
@@ -109,6 +110,25 @@ describe("notifications", () => {
     const before = sent.length;
     await runNotifications({ core: db, env: { ...env, APP_ENV: "production" }, send: send as never });
     expect(sent.length).toBe(before);
+  });
+});
+
+describe("required emails to owners and expiring credits (C-140)", () => {
+  it("status changes reach owners once, whatever their preferences; expiring credits warn once per lot", async () => {
+    const sent: string[] = [];
+    const send = async (_e: unknown, m: { to: string | string[]; subject: string }) => (sent.push(`${m.to}|${m.subject}`), { ok: true as const, id: "x" });
+    await updateNotifications(db, owner.userId, { lowCredits: true, team: false, purchases: false });
+    await setWorkspaceStatus(db, { email: "ops@uaegtm.com", ip: null } as never, ws, "suspended", "Testing the status emails");
+    await setWorkspaceStatus(db, { email: "ops@uaegtm.com", ip: null } as never, ws, "active", "Testing the status emails");
+    await grant(db, { workspaceId: ws, source: "admin_grant", credits: 500, expiresAt: new Date(Date.now() + 3 * 86_400_000).toISOString(), actor: { type: "admin", id: "a@example.com" }, reason: "Test grant", idempotencyKey: "k-expiring-0123456789", audit: { email: "a@example.com" } });
+    const r = await runNotifications({ core: db, env: { ...env, APP_ENV: "production" }, send: send as never });
+    expect(r.status).toBe(2);
+    expect(sent.filter((x) => x.startsWith("owner@acme.ae") && /suspended|active again/.test(x))).toHaveLength(2);
+    expect(sent.some((x) => x.startsWith("member@acme.ae"))).toBe(false);
+    expect(sent.filter((x) => x.includes("credits expire on")).map((x) => x.split("|")[0]).sort()).toEqual(["admin@acme.ae", "owner@acme.ae"]);
+    const n = sent.length;
+    await runNotifications({ core: db, env: { ...env, APP_ENV: "production" }, send: send as never });
+    expect(sent).toHaveLength(n);
   });
 });
 

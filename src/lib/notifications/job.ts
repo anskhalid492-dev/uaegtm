@@ -13,20 +13,21 @@
 // repeated or overlapping run never sends twice. Slack, when connected, gets the same events the
 // owner chose. No message bodies or addresses are logged.
 import { nowIso, type Db } from "@/lib/db/types";
-import { sendEmail, type EmailEnv } from "@/lib/email";
+import type { EmailEnv } from "@/lib/email";
+import { sendSystem, type SystemDeps } from "@/lib/email/send";
+import { day, money } from "@/lib/email/format";
 import type { PrivacyKeyEnv } from "@/lib/privacy/keys";
 import { getPolicy, postToSlack, type Poster, type SlackEvent } from "@/lib/workspaces/policies";
 import { dubaiMonth } from "@/lib/credits/ledger";
 import { effectiveLimit, monthBounds, reachedLevels } from "@/lib/credits/spending-limits";
 
 export type NotifyEnv = EmailEnv & PrivacyKeyEnv & { PUBLIC_APP_URL?: string };
-export type NotifyDeps = { core: Db; env: NotifyEnv; send?: typeof sendEmail; slackFetcher?: Poster; now?: Date };
+export type NotifyDeps = { core: Db; env: NotifyEnv; send?: SystemDeps["send"]; slackFetcher?: Poster; now?: Date };
 type Kind = SlackEvent | "spending";
 type Recipient = { user_id: string; email: string; name: string | null };
 
 const PREF: Record<Kind, string> = { low_credits: "notify_low_credits", team: "notify_team", purchases: "notify_purchases", spending: "notify_spending" };
 const uaeDay = (d: Date) => new Date(d.getTime() + 4 * 3600_000).toISOString().slice(0, 10);
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 async function recipients(core: Db, ws: string, kind: Kind, except: string | null, also: string | null = null): Promise<Recipient[]> {
   const { results } = await core
@@ -47,26 +48,25 @@ async function claim(core: Db, key: string, ws: string, kind: Kind, channel: "em
 }
 const mark = (core: Db, id: string, status: "sent" | "failed" | "skipped") => core.prepare("UPDATE notification_log SET status = ? WHERE id = ?").bind(status, id).run();
 
-async function deliver(d: NotifyDeps, ws: string, kind: Kind, key: string, except: string | null, msg: { subject: string; text: string; link: string }, also: string | null = null) {
-  const send = d.send ?? sendEmail;
+/** A notification: which system email (C-140), its values, and the one-line text for Slack. */
+type Msg = { template: string; vars: Record<string, string>; slack: string; link: string };
+
+async function deliver(d: NotifyDeps, ws: string, kind: Kind, key: string, except: string | null, msg: Msg, also: string | null = null) {
   const app = (d.env.PUBLIC_APP_URL ?? "https://uaegtm.com").replace(/\/$/, "");
   for (const r of await recipients(d.core, ws, kind, except, also)) {
     const id = await claim(d.core, `${key}:email:${r.user_id}`, ws, kind, "email", r.user_id);
     if (!id) continue;
-    const res = await send(d.env, {
-      to: r.email,
-      subject: msg.subject,
-      text: `${msg.text}\n\n${app}${msg.link}\n\nYou can change these emails in Settings → Notifications.`,
-      html: `<p>${esc(msg.text)}</p><p><a href="${esc(app + msg.link)}">Open UAEGTM</a></p><p style="color:#666;font-size:12px">You can change these emails in Settings → Notifications.</p>`,
-    }).catch(() => ({ ok: false as const, error: "send failed" }));
-    await mark(d.core, id, res.ok ? ("skipped" in res ? "skipped" : "sent") : "failed");
+    const out = await sendSystem({ core: d.core, env: d.env, send: d.send }, msg.template, r.email, msg.vars, { workspaceId: ws }).catch(() => "failed" as const);
+    await mark(d.core, id, out === "sent" ? "sent" : out === "failed" ? "failed" : "skipped");
   }
   const policy = await getPolicy(d.core, ws);
   if (kind !== "spending" && policy.slack.connected && policy.slack.events.includes(kind)) {
     const id = await claim(d.core, `${key}:slack`, ws, kind, "slack", null);
-    if (id) await mark(d.core, id, (await postToSlack(d.core, d.env, ws, `${msg.text} ${app}${msg.link}`, d.slackFetcher)) === "sent" ? "sent" : "failed");
+    if (id) await mark(d.core, id, (await postToSlack(d.core, d.env, ws, `${msg.slack} ${app}${msg.link}`, d.slackFetcher)) === "sent" ? "sent" : "failed");
   }
 }
+
+const n = (x: number) => x.toLocaleString("en-US");
 
 const TEAM: Record<string, (who: string, whom: string) => string> = {
   "invitation.accepted": (who) => `${who} joined the workspace.`,
@@ -104,10 +104,9 @@ async function spendingAlerts(d: NotifyDeps, now: Date): Promise<number> {
     await skipLevels(d, w.id, levels.slice(0, -1).map(key), null);
     sent++;
     await deliver(d, w.id, "spending", key(top), null, {
-      subject: `${w.name}: ${top}% of the monthly spending limit`,
-      text: top === 100
-        ? `${w.name} has reached its monthly credit spending limit (${limit.toLocaleString("en-US")} credits). Reveals and exports are paused until the limit is raised or the month ends.`
-        : `${w.name} has used ${w.used.toLocaleString("en-US")} of its ${limit.toLocaleString("en-US")}-credit monthly spending limit.`,
+      template: "workspace.spending_limit",
+      vars: { workspace_name: w.name, percent: String(top), used: n(w.used), limit: n(limit), paused_line: top === 100 ? "Reveals and exports are paused until the limit is raised or the month ends." : "" },
+      slack: `${w.name} has used ${n(w.used)} of its ${n(limit)}-credit monthly spending limit.`,
       link: "/app/settings/spending",
     });
   }
@@ -129,20 +128,32 @@ async function spendingAlerts(d: NotifyDeps, now: Date): Promise<number> {
     await skipLevels(d, m.ws, levels.slice(0, -1).map(key), m.uid);
     sent++;
     await deliver(d, m.ws, "spending", key(top), null, {
-      subject: `${m.ws_name}: ${m.who} at ${top}% of their monthly allowance`,
-      text: top === 100
-        ? `${m.ws_name}: ${m.who} has reached their monthly credit allowance (${m.lim.toLocaleString("en-US")} credits).`
-        : `${m.ws_name}: ${m.who} has used ${m.used.toLocaleString("en-US")} of their ${m.lim.toLocaleString("en-US")}-credit monthly allowance.`,
+      template: "workspace.member_limit",
+      vars: { workspace_name: m.ws_name, member_name: m.who, percent: String(top), used: n(m.used), limit: n(m.lim) },
+      slack: `${m.ws_name}: ${m.who} has used ${n(m.used)} of their ${n(m.lim)}-credit monthly allowance.`,
       link: "/app/settings/spending",
     }, m.uid);
   }
   return sent;
 }
 
-export async function runNotifications(d: NotifyDeps): Promise<{ lowCredits: number; team: number; purchases: number; spending: number }> {
+/**
+ * Required emails to a workspace's owners (C-140): account status, refunds and disputes. No preference can
+ * turn them off; the email log's dedupe key (event + owner) makes sure each one goes out once.
+ */
+async function toOwners(d: NotifyDeps, ws: string, template: string, vars: Record<string, string>, key: string): Promise<number> {
+  const { results } = await d.core.prepare(`SELECT m.user_id, u.email FROM workspace_members m JOIN "user" u ON u.id = m.user_id WHERE m.workspace_id = ? AND m.role = 'owner'`).bind(ws).all<{ user_id: string; email: string }>();
+  let sent = 0;
+  for (const o of results) if ((await sendSystem({ core: d.core, env: d.env, send: d.send }, template, o.email, vars, { workspaceId: ws, dedupeKey: `${key}:${o.user_id}` }).catch(() => "failed")) === "sent") sent++;
+  return sent;
+}
+
+const STATUS_EMAIL: Record<string, string> = { "workspace.restricted": "workspace.restricted", "workspace.restriction_lifted": "workspace.restriction_lifted", "workspace.suspended": "workspace.suspended", "workspace.reactivated": "workspace.reactivated" };
+
+export async function runNotifications(d: NotifyDeps): Promise<{ lowCredits: number; team: number; purchases: number; spending: number; status: number; billing: number; expiring: number }> {
   const now = d.now ?? new Date();
   const since = new Date(now.getTime() - 2 * 3600_000).toISOString();
-  const out = { lowCredits: 0, team: 0, purchases: 0, spending: 0 };
+  const out = { lowCredits: 0, team: 0, purchases: 0, spending: 0, status: 0, billing: 0, expiring: 0 };
 
   // Low balance (workspaces that have had credits), once per UAE day.
   const { results: low } = await d.core
@@ -157,8 +168,9 @@ export async function runNotifications(d: NotifyDeps): Promise<{ lowCredits: num
   for (const w of low.filter((x) => x.threshold > 0 && x.available < x.threshold)) {
     out.lowCredits++;
     await deliver(d, w.id, "low_credits", `low_credits:${w.id}:${uaeDay(now)}`, null, {
-      subject: `${w.name}: ${w.available} credits left`,
-      text: `${w.name} has ${w.available.toLocaleString("en-US")} credits available, below the ${w.threshold.toLocaleString("en-US")}-credit alert set for the workspace.`,
+      template: "credits.low_balance",
+      vars: { workspace_name: w.name, available: n(w.available), threshold: n(w.threshold) },
+      slack: `${w.name} has ${n(w.available)} credits available, below the ${n(w.threshold)}-credit alert set for the workspace.`,
       link: "/app/credits",
     });
   }
@@ -176,18 +188,64 @@ export async function runNotifications(d: NotifyDeps): Promise<{ lowCredits: num
     out.team++;
     const who = e.actor_name || e.actor_email || (e.actor_id ? "Someone" : "UAEGTM support"); // admin changes have no customer actor
     const whom = e.target_name || e.target_email || "a member";
-    await deliver(d, e.workspace_id, "team", `team:${e.id}`, e.actor_id, { subject: `${e.ws_name}: team change`, text: `${e.ws_name}: ${TEAM[e.action](who, whom)}`, link: "/app/settings/team" });
+    const change = TEAM[e.action](who, whom);
+    await deliver(d, e.workspace_id, "team", `team:${e.id}`, e.actor_id, { template: "workspace.team_change", vars: { workspace_name: e.ws_name, change }, slack: `${e.ws_name}: ${change}`, link: "/app/settings/team" });
   }
 
   // Paid credit purchases in the last two hours.
   const { results: orders } = await d.core
-    .prepare("SELECT o.id, o.workspace_id, o.credits, w.name AS ws_name FROM billing_orders o JOIN workspaces w ON w.id = o.workspace_id WHERE o.status = 'paid' AND o.paid_at >= ? LIMIT 500")
+    .prepare(
+      `SELECT o.id, o.workspace_id, o.credits, o.amount_minor, o.currency, o.paid_at, w.name AS ws_name, COALESCE(k.name, 'Credits') AS pack,
+              (SELECT l.expires_at FROM billing_payments p JOIN credit_lots l ON l.id = p.credit_lot_id WHERE p.order_id = o.id LIMIT 1) AS expires_at
+         FROM billing_orders o JOIN workspaces w ON w.id = o.workspace_id LEFT JOIN billing_packs k ON k.id = o.pack_id
+        WHERE o.status = 'paid' AND o.paid_at >= ? LIMIT 500`,
+    )
     .bind(since)
-    .all<{ id: string; workspace_id: string; credits: number; ws_name: string }>();
+    .all<{ id: string; workspace_id: string; credits: number; amount_minor: number; currency: string; paid_at: string; ws_name: string; pack: string; expires_at: string | null }>();
   for (const o of orders) {
     out.purchases++;
-    await deliver(d, o.workspace_id, "purchases", `purchase:${o.id}`, null, { subject: `${o.ws_name}: credits purchased`, text: `${o.ws_name}: a purchase of ${o.credits.toLocaleString("en-US")} credits was paid and added to the workspace.`, link: "/app/settings/billing" });
+    await deliver(d, o.workspace_id, "purchases", `purchase:${o.id}`, null, {
+      template: "credits.purchased",
+      vars: { workspace_name: o.ws_name, package_name: o.pack, credits_added: n(o.credits), amount: money(o.amount_minor, o.currency), payment_date: day(o.paid_at), expiry_date: o.expires_at ? day(o.expires_at) : "", transaction_id: o.id },
+      slack: `${o.ws_name}: a purchase of ${n(o.credits)} credits was paid and added to the workspace.`,
+      link: "/app/settings/billing",
+    });
   }
   out.spending = await spendingAlerts(d, now);
+
+  // Workspace status changes made by UAEGTM (restricted, lifted, suspended, reactivated): owners, always.
+  const { results: status } = await d.core
+    .prepare(`SELECT e.id, e.workspace_id, e.action, w.name FROM workspace_events e JOIN workspaces w ON w.id = e.workspace_id WHERE e.created_at >= ? AND e.action IN ('workspace.restricted', 'workspace.restriction_lifted', 'workspace.suspended', 'workspace.reactivated') ORDER BY e.created_at LIMIT 200`)
+    .bind(since)
+    .all<{ id: string; workspace_id: string; action: string; name: string }>();
+  for (const e of status) out.status += await toOwners(d, e.workspace_id, STATUS_EMAIL[e.action], { workspace_name: e.name }, `status:${e.id}`);
+
+  // Refunds the payment provider confirmed, and disputes it reported: owners, always.
+  const { results: refunds } = await d.core
+    .prepare(`SELECT r.id, r.workspace_id, r.amount_minor, r.currency, p.order_id, w.name FROM billing_refunds r JOIN billing_payments p ON p.id = r.payment_id JOIN workspaces w ON w.id = r.workspace_id WHERE r.status = 'succeeded' AND r.updated_at >= ? LIMIT 200`)
+    .bind(since)
+    .all<{ id: string; workspace_id: string; amount_minor: number; currency: string; order_id: string | null; name: string }>();
+  for (const r of refunds) out.billing += await toOwners(d, r.workspace_id, "billing.refund_completed", { workspace_name: r.name, amount: money(r.amount_minor, r.currency), transaction_id: r.order_id ?? r.id }, `refund:${r.id}`);
+  const { results: disputes } = await d.core
+    .prepare(`SELECT x.id, x.workspace_id, x.amount_minor, x.currency, p.order_id, w.name FROM billing_disputes x JOIN billing_payments p ON p.id = x.payment_id JOIN workspaces w ON w.id = x.workspace_id WHERE x.created_at >= ? LIMIT 200`)
+    .bind(since)
+    .all<{ id: string; workspace_id: string; amount_minor: number; currency: string; order_id: string | null; name: string }>();
+  for (const x of disputes) out.billing += await toOwners(d, x.workspace_id, "billing.dispute_opened", { workspace_name: x.name, amount: money(x.amount_minor, x.currency), transaction_id: x.order_id ?? x.id }, `dispute:${x.id}`);
+
+  // Credits expiring within 7 days, once per lot (owners and admins who keep balance alerts on).
+  const week = new Date(now.getTime() + 7 * 86_400_000).toISOString();
+  const { results: lots } = await d.core
+    .prepare(`SELECT l.id, l.workspace_id, l.remaining, l.expires_at, w.name FROM credit_lots l JOIN workspaces w ON w.id = l.workspace_id WHERE w.status = 'active' AND l.status = 'active' AND l.remaining > 0 AND l.expires_at > ? AND l.expires_at <= ? LIMIT 500`)
+    .bind(now.toISOString(), week)
+    .all<{ id: string; workspace_id: string; remaining: number; expires_at: string; name: string }>();
+  for (const l of lots) {
+    out.expiring++;
+    await deliver(d, l.workspace_id, "low_credits", `expiring:${l.id}`, null, {
+      template: "credits.expiring_soon",
+      vars: { workspace_name: l.name, credits: n(l.remaining), expiry_date: day(l.expires_at) },
+      slack: `${l.name}: ${n(l.remaining)} credits expire on ${day(l.expires_at)}.`,
+      link: "/app/credits",
+    });
+  }
   return out;
 }
