@@ -28,7 +28,7 @@ describe("surfaceOf", () => {
     for (const p of ["/app", "/app/people", "/sign-in", "/sign-up", "/onboarding", "/invite/abc", "/api/auth/sign-in/magic-link", "/api/app/actions", "/oauth/authorize", "/oauth/token", "/oauth/register", "/mcp", "/.well-known/oauth-authorization-server", "/api/integrations/google-sheets/callback"])
       expect(surfaceOf(p)).toBe("app");
     for (const p of ["/_next/static/chunks/a.js", "/api/health", "/api/billing/webhooks/stripe", "/favicon.ico", "/brand/logo.svg", "/flags/ae.svg", "/apple-icon.png", "/manifest.webmanifest"]) expect(surfaceOf(p)).toBe("shared");
-    for (const p of ["/", "/pricing", "/application", "/admins", "/apps"]) expect(surfaceOf(p)).toBe("site");
+    for (const p of ["/", "/pricing", "/application", "/admins", "/apps", "/integrations", "/integrations/mcp"]) expect(surfaceOf(p)).toBe("site");
   });
 
   it("knows each address; unknown addresses are the website", () => {

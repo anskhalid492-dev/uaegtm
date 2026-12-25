@@ -42,6 +42,9 @@ export const MEGA_PROFESSIONALS = ["ceos", "founders", "owners", "managing-direc
 
 /** The public pricing page (C-127). */
 export const PRICING_PAGE: SitePage = { key: "pricing", label: "Pricing", path: copyFor("pricing").path, live: true };
+/** Integrations and MCP (founder brief, 2026-12-25). */
+export const INTEGRATIONS_PAGE: SitePage = { key: "integrations", label: "Integrations", path: copyFor("integrations").path, live: true };
+export const MCP_PAGE: SitePage = { key: "mcp", label: "MCP & AI assistants", path: copyFor("mcp").path, live: true };
 
 /** Use case pages (C-126) and their index. */
 export const USE_CASE_PAGES: SitePage[] = USE_CASES.map((u) => ({ key: u.key, label: u.name, path: copyFor(u.key).path, live: true, hint: u.audience }));
@@ -57,4 +60,4 @@ export const INDEX_PAGES: SitePage[] = [
 export const pageFor = (key: string) => [...PRODUCT_PAGES, OPPORTUNITY_PAGE, ...INDUSTRY_PAGES, ...PROFESSIONAL_PAGES, ...LOCATION_PAGES, ...USE_CASE_PAGES, USE_CASE_INDEX].find((p) => p.key === key)!;
 
 /** Pages to list in sitemap.xml (the homepage plus every live landing page). */
-export const LIVE_PATHS = ["/", ...[...PRODUCT_PAGES, OPPORTUNITY_PAGE, ...INDEX_PAGES, ...INDUSTRY_PAGES, ...PROFESSIONAL_PAGES, ...LOCATION_PAGES, USE_CASE_INDEX, ...USE_CASE_PAGES, PRICING_PAGE].filter((p) => p.live).map((p) => p.path)];
+export const LIVE_PATHS = ["/", ...[...PRODUCT_PAGES, OPPORTUNITY_PAGE, ...INDEX_PAGES, ...INDUSTRY_PAGES, ...PROFESSIONAL_PAGES, ...LOCATION_PAGES, USE_CASE_INDEX, ...USE_CASE_PAGES, PRICING_PAGE, INTEGRATIONS_PAGE, MCP_PAGE].filter((p) => p.live).map((p) => p.path)];

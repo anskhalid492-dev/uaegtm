@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { outfit, plexArabic } from "@/app/fonts";
 import { cx, Logo } from "@/components/ui";
-import { Briefcase, Building2, Calculator, Car, CircleHelp, Coins, Compass, Cpu, Crown, Factory, GraduationCap, Handshake, HardHat, Hotel, Landmark, ListOrdered, LogIn, Mail, MapPin, Megaphone, MessageSquare, Monitor, PackageCheck, Radar, Rocket, Settings2, ShieldCheck, ShoppingBag, Stethoscope, Store, Target, TrendingUp, Truck, UserPlus, UserRound, Users, UsersRound, Layers, Workflow, type LucideIcon } from "lucide-react";
+import { Bot, Plug, Briefcase, Building2, Calculator, Car, CircleHelp, Coins, Compass, Cpu, Crown, Factory, GraduationCap, Handshake, HardHat, Hotel, Landmark, ListOrdered, LogIn, Mail, MapPin, Megaphone, MessageSquare, Monitor, PackageCheck, Radar, Rocket, Settings2, ShieldCheck, ShoppingBag, Stethoscope, Store, Target, TrendingUp, Truck, UserPlus, UserRound, Users, UsersRound, Layers, Workflow, type LucideIcon } from "lucide-react";
 import { INDUSTRY_PAGES, LOCATION_PAGES, OPPORTUNITY_PAGE, PRODUCT_PAGES, pageFor } from "@/lib/marketing/site-map";
 import { LOCATION_CONTENT } from "@/lib/marketing/locations";
 import { WRAP } from "./kit";
@@ -117,6 +117,8 @@ export function SiteShell({ app, contactEmail, home = false, children }: { app: 
           { label: "How it works", href: at("how"), hint: "Five steps, from search to saved list", icon: <ListOrdered size={16} /> },
           { label: "Use cases", href: "/use-cases", hint: "Twelve prospecting jobs, worked through", icon: <Target size={16} /> },
           { label: "Pricing", href: "/pricing", hint: "Credits in one-time packs, no subscription", icon: <Coins size={16} /> },
+          { label: "Integrations", href: "/integrations", hint: "CSV, Slack, Google Sheets and more", icon: <Plug size={16} /> },
+          { label: "MCP & AI assistants", href: "/integrations/mcp", hint: "Claude and ChatGPT, in development", icon: <Bot size={16} /> },
           { label: "FAQ", href: at("faq"), hint: "Data, credits and previews", icon: <CircleHelp size={16} /> },
         ],
       },
@@ -164,7 +166,7 @@ export function SiteShell({ app, contactEmail, home = false, children }: { app: 
           <FooterCol title="Platform" links={[...PRODUCT_PAGES.map((p): [string, string] => [p.label, p.path]), [OPPORTUNITY_PAGE.label, OPPORTUNITY_PAGE.path]]} />
           <FooterCol title="Industries" links={INDUSTRY_PAGES.slice(0, 6).map((p): [string, string] => [p.label, p.path])} />
           <FooterCol title="Locations" links={LOCATION_PAGES.map((p): [string, string] => [p.label, p.path])} />
-          <FooterCol title="Resources" links={[["How it works", at("how")], ["Use cases", "/use-cases"], ["FAQ", at("faq")], ["Pricing", "/pricing"]]} />
+          <FooterCol title="Resources" links={[["How it works", at("how")], ["Use cases", "/use-cases"], ["FAQ", at("faq")], ["Pricing", "/pricing"], ["Integrations", "/integrations"], ["MCP & AI assistants", "/integrations/mcp"]]} />
           <FooterCol title="Company" links={[["Contact", mail], ["Log in", signIn], ["Create account", signUp], ["Privacy requests", mail]]} />
         </div>
         <div className="border-t border-white/10">

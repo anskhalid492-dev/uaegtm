@@ -49,6 +49,27 @@ export const INVENTORY: readonly PageCopy[] = [
     meta: "One-time UAEGTM credit packs in AED with no monthly subscription. Add extra credits at checkout and see what each reveal costs before you confirm.",
   },
 
+  // Integrations and MCP (founder brief 2026-12-25). Status words follow the audit: CSV built in, Slack live,
+  // Google Sheets and the MCP connections for Claude and ChatGPT in development (staging only).
+  {
+    key: "integrations", group: "Core", path: "/integrations", status: "live", keyword: "UAEGTM integrations",
+    h1: "Your UAE business intelligence, connected to your workflow.",
+    tagline: "Bring UAEGTM business intelligence into the tools your team already uses.",
+    body: "Send exports where your team works, get workspace alerts in Slack and follow the AI connections in development. Every connection shows its real status.",
+    cta: "Explore integrations",
+    seoTitle: "Integrations: Sheets, Slack, Claude, ChatGPT | UAEGTM",
+    meta: "How UAEGTM connects to your tools: CSV exports, Slack alerts, Google Sheets exports and AI assistants, each marked available or in development.",
+  },
+  {
+    key: "mcp", group: "Core", path: "/integrations/mcp", status: "live", keyword: "UAEGTM MCP server",
+    h1: "UAE business intelligence, ready for your AI assistant.",
+    tagline: "Connect supported AI assistants to UAEGTM and explore business intelligence through the tools you already use.",
+    body: "MCP lets an assistant such as Claude or ChatGPT use UAEGTM's searches with your permission, inside one workspace, with every paid step confirmed by you.",
+    cta: "Ask about early access",
+    seoTitle: "MCP for Claude and ChatGPT: UAE B2B Data | UAEGTM",
+    meta: "Connect Claude or ChatGPT to UAEGTM through MCP: workspace permissions, OAuth sign-in and confirmed credit costs. In development, tested on staging.",
+  },
+
   // Index pages behind the menu's "View all" links (C-114).
   {
     key: "industries", group: "Core", path: "/industries", status: "live", keyword: "UAE companies by industry",
