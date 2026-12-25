@@ -91,7 +91,7 @@ export default async function SpendingLimitsPage() {
       </Panel>
 
       <Panel icon={History} title="Limit history" description={seeTeam ? "Every change to the workspace limit and member limits, newest first." : "Changes to the workspace limit and to your own allowance."}>
-        <div className="relative overflow-x-auto px-5 pb-5 pt-3">
+        <div tabIndex={0} role="region" aria-label="Limit changes (scrolls sideways)" className="relative overflow-x-auto px-5 pb-5 pt-3">
           {history.length ? (
             <table className="w-full text-sm">
               <caption className="sr-only">Limit changes</caption>

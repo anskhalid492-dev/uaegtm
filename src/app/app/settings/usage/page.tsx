@@ -92,7 +92,7 @@ export default async function TeamUsagePage({ searchParams }: { searchParams: Pr
       <Panel icon={ChartColumn} title="Credit consumption over time" description={`${BUCKETS.find((b) => b[0] === bucket)![1]}, UAE time. ${p.fromDate} to ${p.toDate}.`}>
         <div className="px-5 pb-5 pt-3">
           {r.series.length ? (
-            <ol aria-label="Credits consumed per period" className="flex h-44 items-end gap-1 overflow-x-auto border-b border-line pb-px">
+            <ol tabIndex={0} aria-label="Credits consumed per period" className="flex h-44 items-end gap-1 overflow-x-auto border-b border-line pb-px">
               {r.series.map((s) => (
                 <li key={s.bucket} className="flex h-full min-w-[22px] flex-1 flex-col justify-end" title={`${s.bucket}: ${s.credits} credits`}>
                   <span className="sr-only">{s.bucket}: {s.credits} credits</span>
@@ -140,7 +140,7 @@ export default async function TeamUsagePage({ searchParams }: { searchParams: Pr
 
       {team && (
         <Panel icon={UsersRound} title="Members" actions={<span className="flex flex-wrap gap-1 text-xs">{([["high", "Highest"], ["low", "Lowest"], ["name", "Name"], ["recent", "Most recent"]] as const).map(([k, v]) => <Link key={k} href={q({ sort: k, before: undefined })} aria-current={sort === k ? "true" : undefined} className={`rounded-full border px-2.5 py-1 ${sort === k ? "border-forest bg-forest text-white" : "border-line hover:bg-[#F4F6F2]"}`}>{v}</Link>)}</span>}>
-          <div className="relative overflow-x-auto px-5 pb-5 pt-3">
+          <div tabIndex={0} role="region" aria-label="Usage per member (scrolls sideways)" className="relative overflow-x-auto px-5 pb-5 pt-3">
             <table className="w-full text-sm">
               <caption className="sr-only">Usage per member</caption>
               <thead><tr className="border-b border-line text-left text-xs text-muted">{["Member", "Role", "Total usage", "Email reveals", "Phone reveals", "Usage share", "Reserved now", "Last activity"].map((h, i) => <th key={h} scope="col" className={`py-2 pr-3 font-medium ${i >= 2 && i <= 6 ? "text-right" : ""}`}>{h}</th>)}</tr></thead>
@@ -164,7 +164,7 @@ export default async function TeamUsagePage({ searchParams }: { searchParams: Pr
       )}
 
       <Panel icon={Activity} title="Activity" description="Every credit-consuming entry in the ledger for these filters, newest first. Contact values are never shown.">
-        <div className="relative overflow-x-auto px-5 pb-5 pt-3">
+        <div tabIndex={0} role="region" aria-label="Credit activity (scrolls sideways)" className="relative overflow-x-auto px-5 pb-5 pt-3">
           {activity.rows.length ? (
             <table className="w-full text-sm">
               <caption className="sr-only">Credit activity</caption>

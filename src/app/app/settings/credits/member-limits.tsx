@@ -26,7 +26,7 @@ export function MemberLimits({ workspaceId, rows, canManage, selfId }: { workspa
     router.refresh();
   }
   return (
-    <div className="relative overflow-x-auto">
+    <div tabIndex={0} role="region" aria-label="Member spending limits (scrolls sideways)" className="relative overflow-x-auto">
       <table className="w-full text-sm">
         <caption className="sr-only">Member spending limits</caption>
         <thead>
