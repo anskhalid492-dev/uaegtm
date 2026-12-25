@@ -9,6 +9,7 @@ import { billingDeps, returnOrigin, type BillingEnv } from "@/lib/billing/env";
 import { existsIn } from "@/lib/lists/exists";
 import { privacyGuard, searchEnv } from "@/lib/search/env";
 import { runAction } from "@/lib/workspaces/actions";
+import { aiEnv, loadVocabulary } from "@/lib/ai/env";
 import { e2eLocal } from "@/lib/auth/config";
 import type { PrivacyKeyEnv } from "@/lib/privacy/keys";
 import { mockSlackFetch } from "@/lib/notifications/mock";
@@ -40,6 +41,7 @@ export async function POST(request: Request) {
         const e = env as unknown as PrivacyKeyEnv & { APP_ENV?: string; E2E_MODE?: string; PUBLIC_APP_URL?: string };
         return { env: e, fetcher: e2eLocal(e, e.PUBLIC_APP_URL ?? "") ? mockSlackFetch : undefined };
       },
+      vocabulary: async () => loadVocabulary(await aiEnv()),
       // Billing: test mode only; the success/cancel pages use the configured app URL.
       billing: async () => {
         const { env } = await getCloudflareContext({ async: true });

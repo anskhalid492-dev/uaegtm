@@ -224,6 +224,67 @@ test("Habibi on Home: CEOs in Dubai, refinement, chips, unsupported and failing 
   await other.close();
 });
 
+test("Habibi Research Assistant: what you sell → audiences, review, real searches, saved research private to its author", async ({ browser, page }) => {
+  test.setTimeout(180_000);
+  await newCustomer(page, "habibi.audience@example.com", "Rana Research", "Audience Research Co");
+  await page.setViewportSize(SIZES.desktop);
+  await page.goto("/app/research");
+  await expect(page.getByRole("heading", { level: 1, name: "Tell Habibi what you sell. Discover who to target." })).toBeVisible();
+  // Ambiguous → one question.
+  await page.getByLabel("What do you sell?").fill("hello");
+  const first = page.waitForRequest((r) => r.url().endsWith("/api/app/habibi/research"));
+  await page.getByRole("button", { name: "Research my audience" }).click();
+  const ws = (JSON.parse((await first).postData() ?? "{}") as { workspaceId: string }).workspaceId;
+  await expect(page.getByText("Habibi asks: What do you sell, and to which kind of business?")).toBeVisible();
+  // A commercial scenario → a structured report, labelled as suggestions.
+  await page.getByLabel("What do you sell?").fill("I sell POS software. Find the types of businesses I should target in Dubai.");
+  await page.getByRole("button", { name: "Research my audience" }).click();
+  const report = page.getByRole("article", { name: "Research report" });
+  await expect(report.getByRole("heading", { name: "POS software" })).toBeVisible();
+  await expect(report.getByText("not verified purchasing requirements")).toBeVisible();
+  await expect(report.getByText("Keyword match: bakery")).toBeVisible(); // the model's invented category became keywords
+  await expect(report.getByRole("button", { name: "Dubai", pressed: true })).toBeVisible();
+  await report.getByText("Why this audience").first().click();
+  await expect(report.getByText("Restaurants may use point-of-sale systems")).toBeVisible();
+  await axeClean(page);
+  await shot(page, "research-report", true);
+  // Build → review; nothing runs until a search is opened.
+  await report.getByLabel("Cafés").uncheck();
+  await report.getByRole("button", { name: "Build My Target Audience" }).click();
+  const review = page.getByRole("region", { name: "Review your target audience" });
+  await expect(review.getByText("Cafés")).toHaveCount(0);
+  await review.getByRole("textbox").first().fill("bakery shop");
+  const runs = review.getByRole("link", { name: "Run search" });
+  await expect(runs.first()).toBeVisible();
+  const hrefs = await runs.evaluateAll((as) => as.map((a) => a.getAttribute("href")));
+  expect(hrefs).toContain("/app/search?q=bakery+shop&emirate=AE-DU");
+  for (const h of hrefs) expect(h).toMatch(/^\/app\/(search|companies|people)\?/);
+  await axeClean(page);
+  await shot(page, "research-review", true);
+  // Save as a targeting profile; it reopens with the same choices.
+  await review.getByRole("button", { name: "Save as targeting profile" }).click();
+  await expect(page.getByText("Targeting profile saved")).toBeVisible();
+  const saved = page.getByRole("complementary", { name: "Saved research" });
+  await expect(saved.getByText("Targeting profile ·")).toBeVisible();
+  await saved.getByRole("link", { name: /POS software/ }).click();
+  await expect(page).toHaveURL(/\/app\/research\?id=/);
+  await expect(page.getByRole("article", { name: "Research report" }).getByLabel("Cafés")).not.toBeChecked();
+  const researchId = new URL(page.url()).searchParams.get("id")!;
+  // Opening a run search uses the real search page.
+  await page.goto(hrefs[0]!);
+  await expect(page).toHaveURL(/\/app\/search\?/);
+
+  // Another customer can't open, change or delete it.
+  const other = await (await browser.newContext()).newPage();
+  await newCustomer(other, "habibi.audience2@example.com", "Omar Other", "Other Audience Co");
+  await other.goto(`/app/research?id=${researchId}`);
+  await expect(other.getByRole("article", { name: "Research report" })).toHaveCount(0);
+  expect((await call(other, "/api/app/actions", "POST", { action: "research.delete", workspaceId: ws, researchId })).status).toBe(404); // not their workspace
+  expect((await call(other, "/api/app/habibi/research", "POST", { workspaceId: ws, message: "I sell POS software" })).status).toBe(403);
+  // Input bounds and failures.
+  expect((await call(page, "/api/app/habibi/research", "POST", { workspaceId: "x", message: "x".repeat(700) })).status).toBe(400);
+});
+
 test("Habibi research assistant: multi-condition, suggestions, comparison, gaps, companies, lists and export preparation", async ({ page }) => {
   test.setTimeout(300_000);
   // A company name from the published synthetic data (read through the normal Companies search).

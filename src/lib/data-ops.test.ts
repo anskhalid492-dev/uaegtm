@@ -79,6 +79,7 @@ describe("migrations", () => {
       "geo_aliases", // 0013
       "geo_places", // 0013
       "google_connections", // Google Sheets (0034)
+      "habibi_research", // 0038
       "import_file_parts",
       "import_files",
       "import_job_events",

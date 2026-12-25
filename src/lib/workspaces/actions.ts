@@ -18,6 +18,8 @@ import { restrictionMessage } from "./restrictions";
 import { completeOnboarding, skipOnboarding, updateNotifications, updatePreferences, updateProfile, updateTimePrefs } from "@/lib/account/preferences";
 import { memberLimitValid } from "@/lib/credits/ledger";
 import { setMemberSpending, setOwnerLimit } from "@/lib/credits/spending-limits";
+import type { Vocabulary } from "@/lib/habibi/interpret";
+import { deleteResearch, saveProfile, saveResearch } from "@/lib/habibi/research-store";
 import { confirmExport, previewExport, type ExportDeps } from "@/lib/b2b/exports";
 import { confirmSheetsExport, disconnectSheets, pickedSpreadsheet, retrySheetsExport, sheetsStatus, type SheetsServiceDeps } from "@/lib/integrations/google/service";
 import { creditFail } from "@/lib/credits/model";
@@ -57,6 +59,8 @@ export type ActionDeps = {
   billing?: () => Promise<{ deps: BillingDeps & { checkoutLimiter?: Limiter }; origin: string }>;
   /** Integrations (C-81): the Worker secrets that encrypt a Slack address, and the HTTP client. */
   integrations?: () => Promise<{ env: PrivacyKeyEnv; fetcher?: Poster }>;
+  /** Habibi research (2026-12-24): the values the searches accept, to re-check saved suggestions. */
+  vocabulary?: () => Promise<Vocabulary>;
 };
 
 export type ActionResult = { ok: true; [k: string]: unknown } | Fail;
@@ -127,6 +131,18 @@ export async function runAction(core: Db, actor: Actor, raw: unknown, deps: Acti
       if (!memberLimitValid(v)) return fail(400, "Enter a whole number of credits, or leave it empty for no limit.");
       // Limit, history row and workspace activity in one batch (spending-limits.ts).
       return setMemberSpending(core, ws, id(b.userId), actor.userId, v);
+    }
+    // ---------- Habibi research (saved reports and targeting profiles; private to their author) ----------
+    case "research.save":
+    case "research.save_profile":
+    case "research.delete": {
+      const a = await authorize(core, actor, ws, "workspace.view");
+      if (!a.ok) return a;
+      if (b.action === "research.delete") return deleteResearch(core, ws, actor.userId, id(b.researchId));
+      if (!deps.vocabulary) return fail(400, "Research isn't available here.");
+      const v = await deps.vocabulary();
+      if (b.action === "research.save") return saveResearch(core, v, ws, actor.userId, { id: b.researchId ? id(b.researchId) : undefined, title: str(b.title, 200), prompt: str(b.prompt, 600), report: b.report });
+      return saveProfile(core, v, ws, actor.userId, id(b.researchId), b.profile);
     }
     // ---------- workspace monthly limit (the owner's own, beside the UAEGTM admin cap) ----------
     case "credits.set_workspace_limit": {

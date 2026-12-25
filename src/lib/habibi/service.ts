@@ -127,14 +127,52 @@ export async function runTask(r: Interpretation, req: HabibiRequest, ctx: ToolCt
   }
 }
 
-export async function interpret(req: HabibiRequest, d: HabibiDeps): Promise<HabibiOutcome> {
-  const now = d.now?.() ?? Date.now();
+type Fail = Extract<HabibiOutcome, { ok: false }>;
+export type AiReady = { provider: NonNullable<AiSettings["active"]>; model: string; apiKey: string; settings: AiSettings };
+
+/** The active provider, its model and key; a failure when Habibi isn't switched on. */
+export async function aiReady(d: Pick<HabibiDeps, "core" | "env" | "settings">): Promise<AiReady | Fail> {
   const s = d.settings ?? (await getAiSettings(d.core));
   const provider = s.active;
   const cfg = provider ? s.providers[provider] : null;
   if (!provider || !cfg?.enabled || !cfg.model) return { ok: false, status: 503, error: "not_configured", message: "Habibi isn't switched on yet. Use the People, Companies or Local businesses search meanwhile." };
   const apiKey = await decryptKey(d.env, s, provider);
   if (!apiKey) return { ok: false, status: 503, error: "not_configured", message: "Habibi isn't available right now. Use the search pages meanwhile." };
+  return { provider, model: cfg.model, apiKey, settings: s };
+}
+
+/**
+ * Counts one message against the burst limit and the admin-set daily limits (per person, per workspace).
+ * Shared by every Habibi feature, so research and filters use the same allowance. Counted before the
+ * provider call, so failing calls still count (a broken provider can't be hammered).
+ */
+export async function countMessage(d: Pick<HabibiDeps, "kv" | "userId">, workspaceId: string, s: AiSettings, now: number): Promise<Fail | null> {
+  const recent = (bursts.get(d.userId) ?? []).filter((t) => now - t < BURST.windowMs);
+  if (recent.length >= BURST.max) return { ok: false, status: 429, error: "busy", message: "That's a lot of messages at once. Wait a few seconds and try again." };
+  // KV counters: eventually consistent, so simultaneous messages can pass a limit by a few; they exist to
+  // cap cost, not to bill. No KV binding = fail closed.
+  if (!d.kv) return { ok: false, status: 503, error: "not_configured", message: "Habibi isn't available right now. Use the search pages meanwhile." };
+  const day = uaeDay(now);
+  const uKey = `habibi:u:${d.userId}:${day}`;
+  const wKey = `habibi:w:${workspaceId}:${day}`;
+  const [u, w] = await Promise.all([d.kv.get(uKey), d.kv.get(wKey)]);
+  const used = { u: Number(u) || 0, w: Number(w) || 0 };
+  if (used.u >= s.limits.perUserPerDay) return { ok: false, status: 429, error: "limit_user", message: `You've used today's ${s.limits.perUserPerDay} Habibi messages. The limit resets at midnight UAE time; the search pages work as usual.` };
+  if (used.w >= s.limits.perWorkspacePerDay) return { ok: false, status: 429, error: "limit_workspace", message: "Your workspace has used today's Habibi messages. The limit resets at midnight UAE time; the search pages work as usual." };
+  recent.push(now);
+  bursts.set(d.userId, recent);
+  await Promise.all([d.kv.put(uKey, String(used.u + 1), { expirationTtl: 2 * 86_400 }), d.kv.put(wKey, String(used.w + 1), { expirationTtl: 2 * 86_400 })]);
+  return null;
+}
+
+export const failureMessage = (code: AiFailure) => MESSAGES[code];
+
+export async function interpret(req: HabibiRequest, d: HabibiDeps): Promise<HabibiOutcome> {
+  const now = d.now?.() ?? Date.now();
+  const ready = await aiReady(d);
+  if ("ok" in ready) return ready;
+  const { provider, apiKey, settings: s } = ready;
+  const cfg = { model: ready.model };
 
   const vocab = await d.vocabulary();
   const system = systemPrompt(vocab);
@@ -143,23 +181,8 @@ export async function interpret(req: HabibiRequest, d: HabibiDeps): Promise<Habi
   const hit = cache.get(key);
   if (hit && now - hit.at < CACHE_MS) return finish(hit.result, true);
 
-  const recent = (bursts.get(d.userId) ?? []).filter((t) => now - t < BURST.windowMs);
-  if (recent.length >= BURST.max) return { ok: false, status: 429, error: "busy", message: "That's a lot of messages at once. Wait a few seconds and try again." };
-
-  // Daily limits (admin-set). KV counters: eventually consistent, so simultaneous messages can pass
-  // a limit by a few; they exist to cap cost, not to bill. No KV binding = fail closed.
-  if (!d.kv) return { ok: false, status: 503, error: "not_configured", message: "Habibi isn't available right now. Use the search pages meanwhile." };
-  const day = uaeDay(now);
-  const uKey = `habibi:u:${d.userId}:${day}`;
-  const wKey = `habibi:w:${req.workspaceId}:${day}`;
-  const [u, w] = await Promise.all([d.kv.get(uKey), d.kv.get(wKey)]);
-  const used = { u: Number(u) || 0, w: Number(w) || 0 };
-  if (used.u >= s.limits.perUserPerDay) return { ok: false, status: 429, error: "limit_user", message: `You've used today's ${s.limits.perUserPerDay} Habibi messages. The limit resets at midnight UAE time; the search pages work as usual.` };
-  if (used.w >= s.limits.perWorkspacePerDay) return { ok: false, status: 429, error: "limit_workspace", message: "Your workspace has used today's Habibi messages. The limit resets at midnight UAE time; the search pages work as usual." };
-  recent.push(now);
-  bursts.set(d.userId, recent);
-  // Counted before the call, so failing calls still count (a broken provider can't be hammered).
-  await Promise.all([d.kv.put(uKey, String(used.u + 1), { expirationTtl: 2 * 86_400 }), d.kv.put(wKey, String(used.w + 1), { expirationTtl: 2 * 86_400 })]);
+  const limited = await countMessage(d, req.workspaceId, s, now);
+  if (limited) return limited;
 
   const r = await callJson(provider, { apiKey, model: cfg.model, system, user, schema: responseSchema(), fetcher: d.fetcher, timeoutMs: d.timeoutMs });
   if (!r.ok) return { ok: false, status: r.code === "malformed" || r.code === "refused" ? 422 : 503, error: r.code, message: MESSAGES[r.code] };

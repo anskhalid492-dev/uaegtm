@@ -18,10 +18,37 @@ const EMIRATES: [RegExp, string][] = [
   [/fujairah/i, "AE-FU"],
 ];
 
+/** Habibi research (RESEARCH_MODE): a fixed set of audiences per product, using only listed categories. */
+function research(system: string, msg: string): Record<string, unknown> {
+  const m = msg.toLowerCase();
+  const base = { kind: "report", question: "", product: "", purpose: "", audiences: [] as Record<string, string>[], emirates: [] as string[], characteristics: [] as string[], roles: [] as Record<string, unknown>[], next_steps: [] as string[], unsupported: [] as string[] };
+  if (/^(hi|hello|help)\b/.test(m) || m.split(" ").length < 2) return { ...base, kind: "clarify", question: "What do you sell, and to which kind of business?" };
+  if (/weather|joke|poem/.test(m)) return { ...base, kind: "unsupported", question: "I can help you find UAE business customers for what you sell." };
+  const cats = (/Allowed local business category ids \(id=label\): (.*)\./.exec(system)?.[1] ?? "").split(" | ").filter((x) => x.includes("=")).map((x) => x.split("="));
+  const cat = (word: RegExp) => cats.find(([, l]) => word.test(l.toLowerCase()))?.[0] ?? "";
+  const emirates = EMIRATES.filter(([re]) => re.test(m)).map(([, c]) => c);
+  if (/pos|point of sale/.test(m))
+    return {
+      ...base, product: "POS software", purpose: "Taking orders and payments at the counter.", emirates,
+      audiences: [
+        { name: "Restaurants", why: "Restaurants may use point-of-sale systems for orders and payments.", category: cat(/restaurant/), industry: "", keywords: "restaurant" },
+        { name: "Cafés", why: "Coffee shops often take many small payments each day.", category: cat(/caf/), industry: "", keywords: "cafe" },
+        { name: "Retail stores", why: "Shops that process in-store purchases could use a POS.", category: cat(/retail|shop/), industry: "", keywords: "store" },
+        { name: "Bakeries", why: "Food retailers that may use transaction systems.", category: "martian-bakeries", industry: "", keywords: "bakery" },
+      ],
+      characteristics: ["Takes payments in person", "Several staff at the counter"],
+      roles: [{ title: "Owner", why: "In small food businesses the owner often chooses the till.", seniority: ["owner", "made_up"], function: "" }],
+      next_steps: ["Review the suggested audiences", "Build the target audience", "Save the businesses that fit to a list"],
+      unsupported: /budget/.test(m) ? ["budget"] : [],
+    };
+  return { ...base, product: msg.slice(0, 60), purpose: "General business use.", emirates, audiences: [{ name: "Small businesses", why: "Small businesses could use this.", category: "", industry: "", keywords: "trading" }], next_steps: ["Refine what you sell"] };
+}
+
 function answer(system: string, user: string): Record<string, unknown> | "garbage" | "timeout" {
   const msg = /LATEST_MESSAGE: ([\s\S]*)$/.exec(user)?.[1] ?? "";
   if (msg.includes("[timeout]")) return "timeout";
   if (msg.includes("[garbage]")) return "garbage";
+  if (system.startsWith("RESEARCH_MODE")) return research(system, msg);
   const state = JSON.parse(/CURRENT_STATE: (.*)/.exec(user)?.[1] ?? "{}") as State;
   const prev = new URLSearchParams(state.filters ?? "");
   const m = msg.toLowerCase();
