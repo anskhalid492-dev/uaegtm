@@ -516,6 +516,28 @@ export async function move(core: Db, admin: string, id: string, baseVersion: num
   return { ok: true, version: next };
 }
 
+/**
+ * SEO fields changed from Admin → Marketing → SEO (C-142): written to the article itself and to its pending
+ * changes, so the Blog editor and the SEO dashboard always show the same values. The share image stays the
+ * editor's (it is a media id). Version-checked like every other save; keeps a revision.
+ */
+export async function updateSeo(core: Db, admin: string, id: string, baseVersion: number, seo: Omit<Content["seo"], "ogImage">): Promise<{ ok: true; version: number } | Fail> {
+  const cur = await adminArticle(core, id);
+  if (!cur) return fail(404, "That article doesn't exist.");
+  if (cur.version !== baseVersion) return fail(409, `This article was changed by ${cur.updatedBy} at ${cur.updatedAt}. Reload before saving.`);
+  const apply = (c: Content): Content => cleanContent({ ...c, seo: { ...c.seo, ...seo } });
+  const content = apply(cur.content);
+  const draft = cur.draft ? apply(cur.draft) : null;
+  const at = nowIso();
+  const next = cur.version + 1;
+  const r = await core.batch([
+    core.prepare("UPDATE blog_articles SET content = ?, draft = ?, version = ?, updated_by = ?, updated_at = ? WHERE id = ? AND version = ?").bind(JSON.stringify(content), draft ? JSON.stringify(draft) : null, next, admin, at, id, baseVersion),
+    revision(core, id, next, cur.status, draft ?? content, admin, "SEO settings changed in the SEO dashboard", at),
+    audit(core, admin, "blog.article_saved", id, { seo: true, version: next }, at),
+  ]);
+  return r[0].meta.changes ? { ok: true, version: next } : fail(409, "Someone else saved this article a moment ago. Reload before saving.");
+}
+
 /** Throws away unpublished changes to a published article (the published version stays as it is). */
 export async function discardDraft(core: Db, admin: string, id: string, baseVersion: number): Promise<{ ok: true; version: number } | Fail> {
   const cur = await adminArticle(core, id);

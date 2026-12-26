@@ -114,6 +114,14 @@ describe("migrations", () => {
       "restore_drills",
       "review_items", // 0013
       "saved_searches", // C-71 (0023)
+      "seo_audit_runs", // 0046
+      "seo_issues", // 0046
+      "seo_keywords", // 0046
+      "seo_overlap_reviews", // 0046
+      "seo_overrides", // 0046
+      "seo_page_facts", // 0046
+      "seo_redirect_history", // 0046
+      "seo_redirects", // 0046
       "session",
       "source_field_classes", // 0013
       "support_attachments", // 0035

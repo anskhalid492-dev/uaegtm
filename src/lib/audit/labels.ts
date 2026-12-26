@@ -2,6 +2,16 @@
 import type { AuditAction } from "./log";
 
 export const ACTION_LABELS: Record<AuditAction, string> = {
+  "seo.metadata_changed": "SEO metadata changed",
+  "seo.redirect_changed": "Redirect changed",
+  "seo.robots_changed": "robots.txt rules changed",
+  "seo.audit_started": "SEO audit started",
+  "seo.issue_changed": "SEO issue status changed",
+  "seo.keyword_changed": "SEO keyword changed",
+  "seo.overlap_reviewed": "Keyword overlap reviewed",
+  "seo.gsc_connected": "Search Console connected",
+  "seo.gsc_disconnected": "Search Console disconnected",
+  "seo.settings_changed": "SEO settings changed",
   "blog.article_created": "Blog article created",
   "blog.article_saved": "Blog article version saved",
   "blog.article_review": "Blog article sent for review",

@@ -4,6 +4,8 @@ import type { Db } from "@/lib/db/types";
 import { getSettings as blogSettings, publicPaths as blogPaths } from "@/lib/blog/service";
 import { getSettings, isOpen, publicPaths } from "@/lib/help/service";
 import { LIVE_PATHS } from "@/lib/marketing/site-map";
+import { listOverrides } from "@/lib/seo/overrides";
+import { listRedirects } from "@/lib/seo/redirects";
 
 // Public pages only: the homepage, every live landing page in the site map (C-97, C-105) and the Help Center's
 // published categories and articles (read fresh; drafts and unpublished articles never appear). The Help
@@ -19,7 +21,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const { env } = await getCloudflareContext({ async: true });
     const core = (env as unknown as { DB?: Db }).DB;
     if (!core) return pages;
-    return [...pages, ...(await blogEntries(core)), ...(await helpEntries(core))];
+    const all = [...pages, ...(await blogEntries(core)), ...(await helpEntries(core))];
+    // SEO overrides and redirects (C-142): pages set to noindex, pointed at another canonical, or redirected away
+    // are left out, so the sitemap only lists public canonical addresses.
+    const [o, r] = await Promise.all([listOverrides(core).catch(() => []), listRedirects(core).catch(() => [])]);
+    const drop = new Set([...o.filter((x) => x.fields.noindex || (x.fields.canonical && x.fields.canonical.replace(SITE, "") !== x.path)).map((x) => x.path), ...r.filter((x) => x.enabled).map((x) => x.source)]);
+    return all.filter((e) => !drop.has(e.url.replace(SITE, "") || "/"));
   } catch {
     return pages;
   }

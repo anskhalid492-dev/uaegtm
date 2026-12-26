@@ -5,6 +5,16 @@ import type { Db, DbStatement } from "../db/types";
 import { nowIso } from "../db/types";
 
 export type AuditAction =
+  | "seo.metadata_changed"
+  | "seo.redirect_changed"
+  | "seo.robots_changed"
+  | "seo.audit_started"
+  | "seo.issue_changed"
+  | "seo.keyword_changed"
+  | "seo.overlap_reviewed"
+  | "seo.gsc_connected"
+  | "seo.gsc_disconnected"
+  | "seo.settings_changed"
   | "blog.article_created"
   | "blog.article_saved"
   | "blog.article_review"

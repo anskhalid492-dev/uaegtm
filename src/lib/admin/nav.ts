@@ -5,7 +5,7 @@ import {
   MailCheck,
   Activity, BadgeCheck, Ban, BotMessageSquare, Building2, ClipboardCheck, Coins, CreditCard, Database, FileSearch, FolderInput, GitMerge, HardDrive, KeyRound, LayoutDashboard, ListChecks, Mail, MapPin, Network, Palette, Plug, Receipt, RefreshCw, Rocket, ScrollText, Settings, ShieldCheck, SlidersHorizontal, Store, Tags, Users, UserSquare, Workflow,
   type LucideIcon,
-  FileSpreadsheet, LifeBuoy, BookOpen, Newspaper } from "lucide-react";
+  FileSpreadsheet, LifeBuoy, BookOpen, Newspaper, SearchCheck } from "lucide-react";
 
 /**
  * - available: a real, working page.
@@ -90,6 +90,12 @@ export const ADMIN_NAV: NavSection[] = [
     items: [
       { label: "Blog", slug: "blog", status: "available", icon: Newspaper, purpose: "The public Blog: write, review, schedule and publish articles, with SEO checks, revisions, topics, authors and images.", subpages: { articles: "Articles", categories: "Topics", tags: "Tags", authors: "Authors", media: "Media", seo: "SEO", settings: "Settings" } },
       { label: "Help Center", slug: "help", status: "available", icon: BookOpen, purpose: "Help articles and categories: write, publish, schedule, revisions, feedback and settings.", subpages: { articles: "Articles", categories: "Categories", feedback: "Feedback", settings: "Settings" } },
+    ],
+  },
+  {
+    label: "Marketing",
+    items: [
+      { label: "SEO", slug: "seo", status: "available", icon: SearchCheck, purpose: "SEO for the whole public website: page metadata, audits, Search Console, keywords, links, sitemap, robots.txt, redirects and structured data.", subpages: { pages: "Pages", issues: "Issues", search: "Search Console", keywords: "Keywords", links: "Internal links", content: "Content", schema: "Structured data", sitemap: "Sitemap & robots", redirects: "Redirects", reports: "Reports" } },
     ],
   },
   {
