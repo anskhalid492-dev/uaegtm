@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { outfit, plexArabic } from "@/app/fonts";
 import { cx, Logo } from "@/components/ui";
-import { Bot, Plug, Briefcase, Building2, Calculator, Car, CircleHelp, Coins, Compass, Cpu, Crown, Factory, GraduationCap, Handshake, HardHat, Hotel, Landmark, ListOrdered, LogIn, Mail, MapPin, Megaphone, MessageSquare, Monitor, PackageCheck, Radar, Rocket, Settings2, ShieldCheck, ShoppingBag, Stethoscope, Store, Target, TrendingUp, Truck, UserPlus, UserRound, Users, UsersRound, Layers, Workflow, type LucideIcon } from "lucide-react";
+import { Bot, Newspaper, Plug, Briefcase, Building2, Calculator, Car, CircleHelp, Coins, Compass, Cpu, Crown, Factory, GraduationCap, Handshake, HardHat, Hotel, Landmark, ListOrdered, LogIn, Mail, MapPin, Megaphone, MessageSquare, Monitor, PackageCheck, Radar, Rocket, Settings2, ShieldCheck, ShoppingBag, Stethoscope, Store, Target, TrendingUp, Truck, UserPlus, UserRound, Users, UsersRound, Layers, Workflow, type LucideIcon } from "lucide-react";
 import { COMPARE_PAGES, INDUSTRY_PAGES, LOCATION_PAGES, OPPORTUNITY_PAGE, PRODUCT_PAGES, pageFor } from "@/lib/marketing/site-map";
 import { LOCATION_CONTENT } from "@/lib/marketing/locations";
 import { LEGAL_GROUPS, LEGAL_PAGES } from "@/lib/legal/pages";
@@ -137,6 +137,7 @@ export function SiteShell({ app, contactEmail, home = false, children }: { app: 
         items: [
           { label: "Contact sales", href: mail, hint: contactEmail, icon: <Mail size={16} /> },
           { label: "Privacy and data removal", href: mail, hint: "Ask what we hold, or remove it", icon: <ShieldCheck size={16} /> },
+          { label: "Press & media kit", href: "/press", hint: "Logos, screenshots and company facts", icon: <Newspaper size={16} /> },
           { label: "Log in", href: signIn, hint: "Back to your workspace", icon: <LogIn size={16} /> },
           { label: "Create account", href: signUp, hint: "Search and preview for free", icon: <UserPlus size={16} /> },
         ],
