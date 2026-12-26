@@ -79,6 +79,15 @@ export const INVENTORY: readonly PageCopy[] = [
     seoTitle: "UAEGTM Help Center: Guides and Answers | UAEGTM",
     meta: "Help articles for UAEGTM's searches, databases, credits, exports, workspaces and integrations, written from how the product works today.",
   },
+  {
+    key: "blog", group: "Core", path: "/blog", status: "live", keyword: "UAE B2B sales blog",
+    h1: "Ideas for finding your next opportunity in the UAE",
+    tagline: "Field notes on UAE markets, prospecting and business data, written for the people who do the selling.",
+    body: "How UAE companies are licensed and organised, how to build and work a target list, what local listings reveal, and which sectors are opening up.",
+    cta: "Read the latest",
+    seoTitle: "UAEGTM Blog: UAE Prospecting and Market Notes | UAEGTM",
+    meta: "Articles on selling into the UAE: free zones and mainland companies, B2B prospecting, local business discovery, market research and sector notes.",
+  },
 
   // Index pages behind the menu's "View all" links (C-114).
   {

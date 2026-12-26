@@ -72,7 +72,7 @@ The variables each template can use, with their labels and sample values, are li
 |---|---|
 | From address `UAEGTM <noreply@send.uaegtm.com>` (Resend, region eu-west-1) | In use since 2026-12-13 |
 | Reply-To `hello@uaegtm.com` (Hostinger mailbox) | In use. Reply test passed 2026-12-14 |
-| SPF, DKIM and DMARC for `send.uaegtm.com` | Set up when the Resend domain was verified. **Re-check in Resend → Domains before production** (it can't be read from this workspace) |
+| SPF, DKIM and DMARC for `send.uaegtm.com` | Verified in Resend → Domains (founder confirmed, 2026-12-25) |
 | Root domain `uaegtm.com` DMARC `p=reject` | Keep. Never send app mail as the root domain |
 | Separate senders for billing, support and privacy | Not configured. One sender is used, with Reply-To going to the team mailbox |
 | Bounce and complaint tracking | Not connected: needs a Resend webhook endpoint and secret (a later step) |

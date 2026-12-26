@@ -148,6 +148,7 @@ Search engine migration if benchmarks require it; Opportunity Finder advanced si
 
 ## Change log
 
+- 2026-12-25: Blog and CMS (C-141) on staging: public /blog with topics, search, articles, sitemap and feed; Admin → Content → Blog with editor, autosave, previews, scheduling, revisions, SEO checks, media, authors and redirects.
 - 2026-12-25: System emails (C-140) on staging: one registry, branded design, sending service with dedupe and retries, Admin → Communications → System emails.
 - 2026-12-25: Legal and trust pages (C-138) and the Gateway app icon / favicon (C-139) on staging.
 - 2026-12-26: Comparison pages (C-136) released to production; emirate pages rebuilt in the product pages' theme (C-137).

@@ -56,6 +56,16 @@ Voice: a sharp UAE go-to-market operator. Sales-floor language, real prospecting
 - **SEO title** (47): UAEGTM Help Center: Guides and Answers | UAEGTM
 - **Meta description** (136): Help articles for UAEGTM's searches, databases, credits, exports, workspaces and integrations, written from how the product works today.
 
+### Ideas for finding your next opportunity in the UAE
+
+`/blog` · live · search intent: *UAE B2B sales blog*
+
+- **Tagline:** Field notes on UAE markets, prospecting and business data, written for the people who do the selling.
+- **Supporting copy:** How UAE companies are licensed and organised, how to build and work a target list, what local listings reveal, and which sectors are opening up.
+- **CTA:** Read the latest
+- **SEO title** (54): UAEGTM Blog: UAE Prospecting and Market Notes | UAEGTM
+- **Meta description** (145): Articles on selling into the UAE: free zones and mainland companies, B2B prospecting, local business discovery, market research and sector notes.
+
 ### Every UAE sector has a buyer. Pick yours.
 
 `/industries` · live · search intent: *UAE companies by industry*

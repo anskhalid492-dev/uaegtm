@@ -7,6 +7,12 @@
 //   ![alt](/help/media/ID "caption")     ```code``` blocks
 //   > [!NOTE] / [!TIP] / [!WARNING] text callouts, continued on following "> " lines
 //   :::steps … ::: with "1. Title: detail" lines      {{price:pack_id}} style values (see fill)
+//
+// Blog articles (parse(md, { blog: true }), C-141) also get:
+//   #### Minor heading                   > quote text / > — Attribution      --- (divider)
+//   :::gallery … ::: with one image per line          !video(https://www.youtube.com/watch?v=ID "caption")
+//   :::cta key                           (a UAEGTM product box; keys in src/lib/blog/ctas.ts)
+//   images from /blog/media/ID (uploaded in Admin → Blog → Media)
 
 export type Inline = { t: "text"; v: string } | { t: "b"; c: Inline[] } | { t: "i"; c: Inline[] } | { t: "code"; v: string } | { t: "a"; href: string; c: Inline[] };
 export type Block =
@@ -17,7 +23,15 @@ export type Block =
   | { t: "img"; src: string; alt: string; caption: string }
   | { t: "callout"; kind: "note" | "tip" | "warning"; c: Inline[][] }
   | { t: "steps"; items: { title: Inline[]; detail: Inline[] }[] }
-  | { t: "code"; v: string };
+  | { t: "code"; v: string }
+  // Blog only (parse with { blog: true }).
+  | { t: "h4"; id: string; c: Inline[]; text: string }
+  | { t: "quote"; c: Inline[][]; cite: string }
+  | { t: "hr" }
+  | { t: "gallery"; images: { src: string; alt: string; caption: string }[] }
+  | { t: "video"; provider: "youtube" | "vimeo"; id: string; caption: string }
+  | { t: "cta"; key: string };
+export type ParseOptions = { blog?: boolean };
 
 export const slugify = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
 
@@ -30,7 +44,20 @@ export function safeHref(href: string): string | null {
   return null;
 }
 /** Images only from UAEGTM's own Help media route or public files. */
-export const safeImage = (src: string) => (/^\/(help\/media\/[A-Za-z0-9-]{8,64}|help-images\/[\w.-]+\.(png|jpe?g|webp))$/.test(src.trim()) ? src.trim() : null);
+export const safeImage = (src: string, o: ParseOptions = {}) => {
+  const s = src.trim();
+  if (/^\/(help\/media\/[A-Za-z0-9-]{8,64}|help-images\/[\w.-]+\.(png|jpe?g|webp))$/.test(s)) return s;
+  return o.blog && /^\/blog\/media\/[A-Za-z0-9-]{8,64}$/.test(s) ? s : null;
+};
+
+/** Approved video providers (C-141): YouTube (no-cookie embed) and Vimeo. Anything else is dropped. */
+export function videoOf(url: string): { provider: "youtube" | "vimeo"; id: string } | null {
+  const u = url.trim();
+  let m = u.match(/^https:\/\/(?:www\.|m\.)?youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/)([A-Za-z0-9_-]{11})(?:[&?#].*)?$/) ?? u.match(/^https:\/\/youtu\.be\/([A-Za-z0-9_-]{11})(?:[?#].*)?$/);
+  if (m) return { provider: "youtube", id: m[1] };
+  m = u.match(/^https:\/\/(?:www\.|player\.)?vimeo\.com\/(?:video\/)?(\d{6,12})(?:[/?#].*)?$/);
+  return m ? { provider: "vimeo", id: m[1] } : null;
+}
 
 export function inline(src: string): Inline[] {
   const out: Inline[] = [];
@@ -62,7 +89,7 @@ export const plain = (c: Inline[]): string => c.map((x) => (x.t === "text" || x.
 const cells = (line: string) => line.trim().replace(/^\||\|$/g, "").split("|").map((s) => inline(s.trim()));
 
 /** Parses an article body (after values are filled in) into blocks. Never throws. */
-export function parse(md: string): Block[] {
+export function parse(md: string, o: ParseOptions = {}): Block[] {
   const lines = md.replace(/\r\n?/g, "\n").split("\n");
   const blocks: Block[] = [];
   const ids = new Map<string, number>();
@@ -86,12 +113,44 @@ export function parse(md: string): Block[] {
       blocks.push({ t: "code", v: code.join("\n") });
       continue;
     }
-    if ((m = s.match(/^(#{1,3})\s+(.+)$/))) {
+    if ((m = s.match(/^(#{1,4})\s+(.+)$/)) && (m[1].length < 4 || o.blog)) {
       const c = inline(m[2]);
       const text = plain(c);
-      blocks.push({ t: m[1].length === 3 ? "h3" : "h2", id: headingId(text), c, text });
+      blocks.push({ t: m[1].length === 4 ? "h4" : m[1].length === 3 ? "h3" : "h2", id: headingId(text), c, text });
       i++;
       continue;
+    }
+    if (o.blog) {
+      if (/^(-{3,}|\*{3,})$/.test(s)) { blocks.push({ t: "hr" }); i++; continue; }
+      if (s === ":::gallery") {
+        const images: { src: string; alt: string; caption: string }[] = [];
+        i++;
+        while (i < lines.length && lines[i].trim() !== ":::") {
+          const x = lines[i].trim().match(/^!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)$/);
+          const src = x ? safeImage(x[2], o) : null;
+          if (x && src) images.push({ src, alt: x[1], caption: x[3] ?? "" });
+          i++;
+        }
+        i++;
+        if (images.length) blocks.push({ t: "gallery", images });
+        continue;
+      }
+      if ((m = s.match(/^:::cta\s+([a-z0-9-]{2,40})\s*$/))) { blocks.push({ t: "cta", key: m[1] }); i++; continue; }
+      if ((m = s.match(/^!video\(([^)\s]+)(?:\s+"([^"]*)")?\)$/))) {
+        const v = videoOf(m[1]);
+        if (v) blocks.push({ t: "video", ...v, caption: m[2] ?? "" });
+        i++;
+        continue;
+      }
+      if (s.startsWith(">") && !/^>\s*\[!(NOTE|TIP|WARNING)\]/i.test(s)) {
+        const raw: string[] = [];
+        while (i < lines.length && lines[i].trim().startsWith(">")) raw.push(lines[i++].trim().replace(/^>\s?/, ""));
+        const last = raw[raw.length - 1] ?? "";
+        const cite = /^(—|--|–)\s*\S/.test(last) ? last.replace(/^(—|--|–)\s*/, "") : "";
+        const body = (cite ? raw.slice(0, -1) : raw).join("\n").split(/\n\s*\n/).map((p) => p.replace(/\n/g, " ").trim()).filter(Boolean);
+        if (body.length) blocks.push({ t: "quote", c: body.map(inline), cite });
+        continue;
+      }
     }
     if (s === ":::steps") {
       const items: { title: Inline[]; detail: Inline[] }[] = [];
@@ -117,7 +176,7 @@ export function parse(md: string): Block[] {
       continue;
     }
     if ((m = s.match(/^!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)$/))) {
-      const src = safeImage(m[2]);
+      const src = safeImage(m[2], o);
       if (src) blocks.push({ t: "img", src, alt: m[1], caption: m[3] ?? "" });
       i++;
       continue;
@@ -139,7 +198,7 @@ export function parse(md: string): Block[] {
     }
     const para: string[] = [s];
     i++;
-    while (i < lines.length && lines[i].trim() && !/^(#{1,3}\s|[-*]\s|\d+\.\s|>|\||!\[|```|:::)/.test(lines[i].trim())) para.push(lines[i++].trim());
+    while (i < lines.length && lines[i].trim() && !/^(#{1,4}\s|[-*]\s|\d+\.\s|>|\||!\[|```|:::)/.test(lines[i].trim()) && !(o.blog && /^(!video\(|-{3,}$|\*{3,}$)/.test(lines[i].trim()))) para.push(lines[i++].trim());
     blocks.push({ t: "p", c: inline(para.join(" ")) });
   }
   return blocks;
@@ -149,7 +208,10 @@ export function parse(md: string): Block[] {
 export function textOf(blocks: Block[]): string {
   const parts: string[] = [];
   for (const b of blocks) {
-    if (b.t === "h2" || b.t === "h3") parts.push(b.text);
+    if (b.t === "h2" || b.t === "h3" || b.t === "h4") parts.push(b.text);
+    else if (b.t === "quote") parts.push(...b.c.map(plain), b.cite);
+    else if (b.t === "gallery") parts.push(...b.images.map((x) => x.caption || x.alt));
+    else if (b.t === "video") parts.push(b.caption);
     else if (b.t === "p") parts.push(plain(b.c));
     else if (b.t === "ul" || b.t === "ol") parts.push(...b.items.map(plain));
     else if (b.t === "table") parts.push(...b.head.map(plain), ...b.rows.flat().map(plain));

@@ -50,6 +50,13 @@ describe("migrations", () => {
       "billing_refunds", // 0021
       "billing_review_decisions", // 0021
       "billing_reviews", // 0021
+      "blog_articles", // 0045
+      "blog_authors", // 0045
+      "blog_categories", // 0045
+      "blog_media", // 0045
+      "blog_redirects", // 0045
+      "blog_revisions", // 0045
+      "blog_tags", // 0045
       "category_mappings", // 0013
       "credit_accounts", // credits (0009)
       "credit_actions",

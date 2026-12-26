@@ -5,7 +5,7 @@ import {
   MailCheck,
   Activity, BadgeCheck, Ban, BotMessageSquare, Building2, ClipboardCheck, Coins, CreditCard, Database, FileSearch, FolderInput, GitMerge, HardDrive, KeyRound, LayoutDashboard, ListChecks, Mail, MapPin, Network, Palette, Plug, Receipt, RefreshCw, Rocket, ScrollText, Settings, ShieldCheck, SlidersHorizontal, Store, Tags, Users, UserSquare, Workflow,
   type LucideIcon,
-  FileSpreadsheet, LifeBuoy, BookOpen } from "lucide-react";
+  FileSpreadsheet, LifeBuoy, BookOpen, Newspaper } from "lucide-react";
 
 /**
  * - available: a real, working page.
@@ -88,6 +88,7 @@ export const ADMIN_NAV: NavSection[] = [
   {
     label: "Content",
     items: [
+      { label: "Blog", slug: "blog", status: "available", icon: Newspaper, purpose: "The public Blog: write, review, schedule and publish articles, with SEO checks, revisions, topics, authors and images.", subpages: { articles: "Articles", categories: "Topics", tags: "Tags", authors: "Authors", media: "Media", seo: "SEO", settings: "Settings" } },
       { label: "Help Center", slug: "help", status: "available", icon: BookOpen, purpose: "Help articles and categories: write, publish, schedule, revisions, feedback and settings.", subpages: { articles: "Articles", categories: "Categories", feedback: "Feedback", settings: "Settings" } },
     ],
   },

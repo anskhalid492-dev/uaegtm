@@ -12,6 +12,7 @@ import { sweepCredits } from "./src/lib/credits/ledger";
 import { journalPending, replayJournal, type JournalStore } from "./src/lib/privacy/journal";
 import { getPolicies } from "./src/lib/credits/settings";
 import { publishDue } from "./src/lib/help/service";
+import { publishDue as publishDueBlog } from "./src/lib/blog/service";
 import type { Db } from "./src/lib/db/types";
 import { handleJobBatch } from "./src/lib/jobs/consumer";
 import { requeueDeliveries, type RunnerEnv } from "./src/lib/integrations/google/runner";
@@ -75,6 +76,13 @@ export default {
           publishDue(db)
             .then((n) => n && console.log("help articles published", { count: n }))
             .catch((e) => console.error("help publish failed", { error: String(e) })),
+        );
+      // Blog (C-141): the same for scheduled articles (pages show them from the minute they're due).
+      if (db)
+        ctx.waitUntil(
+          publishDueBlog(db)
+            .then((n) => n && console.log("blog articles published", { count: n }))
+            .catch((e) => console.error("blog publish failed", { error: String(e) })),
         );
       // Exports (C-57): delete record id lists past their re-download window; downloads whose lease
       // ran out without an ending become "interrupted" (never "completed").
