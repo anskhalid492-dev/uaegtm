@@ -38,7 +38,9 @@ function rehearsal(db: keyof typeof PRODUCTION_AT) {
   };
   const counts = () => {
     const tables = query<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name <> 'd1_migrations' ORDER BY name").map((r) => r.name);
-    const row = query<Record<string, number>>(`SELECT ${tables.map((t) => `(SELECT COUNT(*) FROM "${t}") AS "${t}"`).join(", ")}`)[0];
+    // D1 returns at most 100 columns per row, so count in groups of 50 tables.
+    const row: Record<string, number> = {};
+    for (let i = 0; i < tables.length; i += 50) Object.assign(row, query<Record<string, number>>(`SELECT ${tables.slice(i, i + 50).map((t) => `(SELECT COUNT(*) FROM "${t}") AS "${t}"`).join(", ")}`)[0]);
     return row;
   };
   return { wrangler, query, copy, counts };
