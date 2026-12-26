@@ -24,7 +24,7 @@ test("homepage: one H1, metadata, accessible, and links only to real places", as
   expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
 
   // Product previews are labelled as samples; no live counts.
-  expect(await page.getByText(/^(Sample data|Demonstration data)$/).count()).toBeGreaterThanOrEqual(6);
+  expect(await page.getByText(/^(Sample data|Demonstration data)$/).count()).toBeGreaterThanOrEqual(5);
   // Pay as you go, never "ready-made" (founder, 2026-12-22).
   expect(await page.locator("body").innerText()).not.toMatch(/ready[- ]made/i);
   // Habibi is a preview: every action opens sign-in.
@@ -72,21 +72,29 @@ test("homepage: Help Center guides, the industry/emirate picker opens the real s
   await expect(page).toHaveURL(/\/use-cases$/);
 });
 
-test("homepage: How UAEGTM works walks through five real steps, with no prices and a closing call to action", async ({ page }) => {
+test("homepage: How UAEGTM works walks through four stages on real screens, with no prices and a closing call to action", async ({ page }) => {
   await page.goto("/");
   const how = page.locator("#how");
-  await expect(how.getByRole("heading", { level: 2 })).toHaveText("From ‘who should we target?’ to ‘here’s the list.’");
+  await expect(how.getByRole("heading", { level: 2 })).toHaveText("Know who to target. Know where to start.");
   for (const s of WALKTHROUGH) {
     await expect(how.getByRole("heading", { level: 3, name: s.title })).toBeVisible();
-    await expect(how.getByRole("link", { name: s.link.label })).toBeVisible();
+    await expect(how.getByRole("link", { name: s.link.label }).first()).toBeVisible();
     await expect(page.locator(`#step-${s.n}`)).toHaveCount(1);
   }
-  await how.getByRole("link", { name: /Inspect before spending/ }).click();
+  await how.getByRole("navigation").or(how.getByRole("list", { name: "The four stages" })).getByRole("link", { name: /Spot the openings/ }).click();
   await expect(page).toHaveURL(/#step-03$/);
-  // No credit prices while they're test values; the quote says the cost is shown before confirming.
-  await expect(how).toContainText("Shown here, in credits, before you confirm");
+  await expect(how).toContainText("not proof the business needs one");
+  // Every screen is a real image that loaded, with alt text.
+  for (const img of await how.locator("img").all()) {
+    await img.scrollIntoViewIfNeeded();
+    if (!(await img.isVisible())) continue;
+    await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
+    expect((await img.getAttribute("alt"))!.length).toBeGreaterThan(20);
+  }
   expect(await how.textContent()).not.toMatch(/\d+\s*credits?\b/i);
-  await expect(how.getByRole("link", { name: "Explore the Database" })).toHaveAttribute("href", "/sign-up");
+  await expect(how.getByRole("link", { name: "Explore UAEGTM" })).toHaveAttribute("href", "/sign-up");
+  await expect(how.getByRole("link", { name: "Explore the Database" })).toHaveAttribute("href", "/uae-b2b-database");
+  await expect(how.getByRole("link", { name: "Restaurants in Dubai" })).toHaveAttribute("href", /\/app\/search\?q=restaurant&emirate=AE-DU$/);
   if (process.env.E2E_SCREENSHOTS) await how.screenshot({ path: "test-results/site-home-how.png" });
 });
 

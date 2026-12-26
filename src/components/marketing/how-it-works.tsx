@@ -1,252 +1,156 @@
-// "How UAEGTM works" on the homepage (C-110, rebuilt C-112): five short steps, each a headline, one line,
-// three details and a button, beside the app page that step happens on (app-style page header, the app's
-// own wording). Alternating cream and white surfaces, step 03 on Olive Forest. Fictional records; contact
-// values are never shown; no credit prices while those are test values (O-03). Text: WALKTHROUGH, home.ts.
-import { ArrowRight, Building2, Check, Download, ListChecks, Lock, Search, Sparkles, Store, UserRound } from "lucide-react";
+// "How UAEGTM works" (C-145, replaces C-110/C-112): four stages from a market to a list a team can work, each
+// beside a real app screen captured from UAEGTM on synthetic data (public/marketing/how). Text lives in
+// WALKTHROUGH (home.ts). Every link is a real route; no credit prices (O-03); missing information is described as
+// a listing gap, never as proof of need. Used on the homepage and, with their own title, the industry,
+// professional and location pages.
+import { ArrowDown, ArrowRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { cx } from "@/components/ui";
-import { Handles, type HandleKey } from "@/components/search/handles";
-import { WALKTHROUGH, type WalkStep } from "@/lib/marketing/home";
-import { AppPage, Box, Chip, Monogram } from "./app-screen";
-import { DemoTag, Eyebrow, H2, Mark, Painted, WRAP } from "./kit";
+import { WALKTHROUGH, type WalkLink, type WalkStep } from "@/lib/marketing/home";
+import { Eyebrow, H2, Mark, Painted, WRAP } from "./kit";
+
+type Shot = { src: string; sm: string; w: number; h: number; smW: number; smH: number; alt: string; route: string };
+type Overlay = { src: string; w: number; h: number; alt: string; side: "left" | "right" };
+
+/** The real screens, one per stage, plus the second screen that overlaps stages 02 and 04 on wider screens. */
+const SHOTS: { main: Shot; overlay?: Overlay }[] = [
+  { main: { src: "/marketing/how/market.webp", sm: "/marketing/how/market-sm.webp", w: 1640, h: 1256, smW: 1000, smH: 887, route: "Find local businesses", alt: "UAEGTM local business search filtered to Dubai with the keyword fitness: an exact count of 85 businesses, category and emirate filters, and a results table with category, emirate and website columns (synthetic data)" } },
+  {
+    main: { src: "/marketing/how/discover.webp", sm: "/marketing/how/discover-sm.webp", w: 1640, h: 1256, smW: 1000, smH: 675, route: "Find companies", alt: "UAEGTM company search with industry and company size filters, and a table of companies with industry, employees, headquarters and people columns (synthetic data)" },
+    overlay: { src: "/marketing/how/discover-profile.webp", w: 1000, h: 582, side: "left", alt: "A local business profile: name, category, emirate and rating, with the phone number masked and locked, and Instagram and LinkedIn marked as on file (synthetic data)" },
+  },
+  { main: { src: "/marketing/how/opportunity.webp", sm: "/marketing/how/opportunity-sm.webp", w: 1640, h: 1256, smW: 1000, smH: 783, route: "Opportunity Finder", alt: "UAEGTM Opportunity Finder with the filters Has: Instagram and Doesn't have: Website, listing 24 businesses with their category, location and the channels on file (synthetic data)" } },
+  {
+    main: { src: "/marketing/how/workflow.webp", sm: "/marketing/how/workflow-sm.webp", w: 1640, h: 837, smW: 1000, smH: 783, route: "Saved lists", alt: "A UAEGTM saved list named Dubai logistics, decision-makers, shared with the workspace, holding five people with their roles (synthetic data)" },
+    overlay: { src: "/marketing/how/workflow-export.webp", w: 900, h: 1075, side: "right", alt: "The UAEGTM export window: selected records, which contact details to include, and export to a CSV file, before anything is confirmed (synthetic data)" },
+  },
+];
 
 type Tone = "cream" | "white" | "olive";
-
-function StepText({ s, tone, href, home }: { s: WalkStep; tone: Tone; href: (p: string) => string; home: boolean }) {
-  const dark = tone === "olive";
-  return (
-    <div className="min-w-0">
-      <p className={cx("inline-flex items-center gap-2 text-[13px] font-semibold", dark ? "text-cream/85" : "text-olive")}>
-        <span className={cx("flex h-7 min-w-7 items-center justify-center rounded-full px-2 text-[12px] font-bold", dark ? "bg-cream text-olive" : "bg-olive text-cream")}>{s.n}</span>
-        {s.name}
-      </p>
-      <h3 className={cx("display mt-4 max-w-[16ch] text-balance text-[32px] leading-[1.08] md:text-[40px]", dark ? "text-cream" : "text-black")}><Painted text={s.title} mark={s.mark} dark={dark} /></h3>
-      <p className={cx("mt-4 max-w-[28rem] text-[17px] leading-7", dark ? "text-cream/85" : "text-cream-muted")}>{s.body}</p>
-      <ul className="mt-5 flex flex-wrap gap-2">
-        {s.details.map((d) => (
-          <li key={d} className={cx("inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-semibold", dark ? "bg-white/10 text-cream" : "border border-black/10 bg-white text-black")}>
-            <Check size={13} strokeWidth={3} aria-hidden className={dark ? "text-sage" : "text-olive"} />{d}
-          </li>
-        ))}
-      </ul>
-      <a href={s.link.app ? href(s.link.path) : !home && s.link.path.startsWith("#") ? `/${s.link.path}` : s.link.path} className={cx("pill pill-lg mt-7", dark ? "pill-sage" : "pill-olive")}>
-        {s.link.label}<ArrowRight size={17} aria-hidden />
-      </a>
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ the app pages, one per step */
-
-function SearchPage() {
-  const suggestions: [ReactNode, string, string][] = [
-    [<Building2 key="b" size={14} />, "Logistics companies in Dubai", "Companies"],
-    [<UserRound key="u" size={14} />, "Logistics operations managers", "People"],
-    [<Store key="s" size={14} />, "Warehouses in Jebel Ali", "Local businesses"],
-  ];
-  return (
-    <AppPage icon={<Search size={19} />} title="Search" label="Example: choosing a record type and typing a first search (fictional).">
-      <div className="p-5">
-        <ul className="inline-flex rounded-xl bg-cream p-1" aria-label="Record type">
-          {["Companies", "People", "Local businesses"].map((t, i) => (
-            <li key={t} className={cx("rounded-lg px-3.5 py-1.5 text-[13px] font-semibold", i === 0 ? "bg-white shadow-[0_1px_3px_rgb(48_52_45/0.18)]" : "text-cream-muted")}>{t}{i === 0 && <span className="sr-only"> (selected)</span>}</li>
-          ))}
-        </ul>
-        <p className="mt-4 flex h-11 items-center gap-2.5 rounded-xl border border-black/15 px-3.5 text-[15px] ring-4 ring-olive/10"><Search size={16} aria-hidden className="text-olive" />logistics</p>
-        <div className="mt-2 overflow-hidden rounded-xl border border-black/10">
-          <p className="flex items-center gap-1.5 border-b border-black/[0.07] bg-[#FBF8F2] px-3.5 py-2 text-[11.5px] font-semibold text-cream-muted"><Sparkles size={12} aria-hidden className="text-olive" />Suggested searches</p>
-          <ul className="divide-y divide-black/[0.06]">
-            {suggestions.map(([icon, t, kind], i) => (
-              <li key={t} className={cx("flex items-center gap-3 px-3.5 py-3 text-[13.5px]", i === 0 && "bg-sage-faint")}>
-                <span aria-hidden className="flex size-8 items-center justify-center rounded-lg bg-sage text-olive-dark">{icon}</span>
-                <span className="min-w-0 flex-1 truncate font-semibold">{t}</span>
-                <span className="text-[12px] text-cream-muted">{kind}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-    </AppPage>
-  );
-}
-
-function FilterPage() {
-  const rows: [string, string, HandleKey[]][] = [["Pearl Smile Dental", "Al Majaz", ["instagram", "whatsapp"]], ["Al Khan Family Dental", "Al Khan", ["instagram"]], ["Nahda Bright Smiles", "Al Nahda", ["instagram", "facebook"]]];
-  return (
-    <AppPage icon={<Store size={19} />} title="Find local businesses" label="Example: dental clinics in three Sharjah areas with Instagram and no website (fictional).">
-      <div className="grid sm:grid-cols-[13rem_minmax(0,1fr)]">
-        <div className="border-b border-black/[0.08] bg-[#FBF8F2] p-4 sm:border-b-0 sm:border-r">
-          <p className="text-[12px] font-bold">Active filters</p>
-          <p className="mt-2 flex flex-wrap gap-1.5">
-            <Chip label="Category" value="Dental clinic" />
-            <Chip label="Area" value="Al Majaz +2" />
-            <Chip label="Has" value="Instagram" />
-            <Chip label="Doesn't have" value="Website" exclude />
-            <Chip label="Rating" value="4.0+" />
-          </p>
-        </div>
-        <ul className="divide-y divide-black/[0.06]">
-          {rows.map(([n, area, h]) => (
-            <li key={n} className="flex items-center gap-3 px-4 py-3.5">
-              <Monogram name={n} />
-              <span className="min-w-0 flex-1"><span className="block truncate text-[13.5px] font-semibold">{n}</span><span className="block text-[12px] text-cream-muted">Dental clinic · {area}, Sharjah</span></span>
-              <span className="hidden rounded-full border border-dashed border-black/30 px-2 py-0.5 text-[11px] font-semibold sm:inline">No website</span>
-              <Handles items={h} />
-            </li>
-          ))}
-        </ul>
-      </div>
-    </AppPage>
-  );
-}
-
-function ProfilePage() {
-  return (
-    <AppPage icon={<UserRound size={19} />} title="Noura K." label="Example: a person's profile with free details and hidden contact values (fictional)." action={<span className="flex items-center gap-2"><DemoTag className="hidden sm:inline-flex" /><span className="inline-flex items-center gap-1.5 rounded-full border border-black/15 px-3 py-1 text-[12px] font-semibold"><ListChecks size={13} aria-hidden />Save to list</span></span>}>
-      <div className="grid sm:grid-cols-2">
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-b border-black/[0.08] p-5 sm:border-b-0 sm:border-r">
-          {[["Job title", "Head of Procurement"], ["Seniority", "Head"], ["Company", "Saadiyat Build Co."], ["Industry", "Construction"], ["Location", "Abu Dhabi"], ["Company size", "201-500 employees"]].map(([k, v]) => (
-            <div key={k}><dt className="text-[11px] font-semibold text-cream-muted">{k}</dt><dd className="text-[13px] font-medium">{v}</dd></div>
-          ))}
-        </dl>
-        <ul className="space-y-2 p-5">
-          {([["Work email", true], ["Direct phone", true], ["LinkedIn", false]] as const).map(([k, reveal]) => (
-            <li key={k} className="flex items-center justify-between gap-3 rounded-xl border border-black/[0.08] px-3.5 py-3">
-              <span>
-                <span className="block text-[13px] font-semibold">{k}</span>
-                <span className="block text-[11.5px] text-cream-muted">{reveal ? "On file · hidden" : "Profile on file"}</span>
-              </span>
-              {reveal ? <span className="inline-flex items-center gap-1 rounded-lg border border-olive/25 bg-sage-faint px-2.5 py-1 text-[11.5px] font-semibold text-olive-dark"><Lock size={11} aria-hidden />Reveal</span> : <Handles items={["linkedin"]} />}
-            </li>
-          ))}
-        </ul>
-      </div>
-    </AppPage>
-  );
-}
-
-function ExportPage() {
-  const quote: [string, string][] = [["Records selected", "12"], ["New details to unlock", "10"], ["Already unlocked here (free)", "2"], ["Not available (never charged)", "0"]];
-  return (
-    <AppPage icon={<Download size={19} />} title="Export people" label="Example: exporting selected people with emails only, and the quote shown before confirming (fictional).">
-      <div className="grid sm:grid-cols-2">
-        <div className="space-y-4 border-b border-black/[0.08] p-5 sm:border-b-0 sm:border-r">
-          <div>
-            <p className="text-[12px] font-bold">Contact details to include</p>
-            <p className="mt-2 flex items-center gap-2 text-[13px]"><Box on />Emails<span className="sr-only"> (selected)</span></p>
-            <p className="mt-1.5 flex items-center gap-2 text-[13px]"><Box on={false} />Direct phones</p>
-          </div>
-          <div>
-            <p className="text-[12px] font-bold">Export to</p>
-            <p className="mt-2 flex items-center gap-2 text-[13px]"><span aria-hidden className="size-4 rounded-full border-[5px] border-olive" />CSV file</p>
-          </div>
-        </div>
-        <div className="p-5">
-          <dl className="divide-y divide-black/[0.07] rounded-xl border border-black/[0.08]">
-            {quote.map(([k, v]) => <div key={k} className="flex items-center justify-between px-3.5 py-2 text-[12.5px]"><dt className="text-cream-muted">{k}</dt><dd className="font-semibold tabular-nums">{v}</dd></div>)}
-          </dl>
-          <p className="mt-3 rounded-xl bg-sage-faint px-3.5 py-2.5 text-[12.5px] font-semibold text-olive-dark">Shown here, in credits, before you confirm</p>
-          <p className="mt-3 flex justify-end"><span className="inline-flex items-center gap-1.5 rounded-full bg-olive px-3.5 py-1.5 text-[12px] font-semibold text-cream">Confirm and use credits</span></p>
-        </div>
-      </div>
-    </AppPage>
-  );
-}
-
-function ListsPage() {
-  const lists: [string, string, string][] = [["Abu Dhabi construction · procurement", "People", "Shared"], ["Sharjah clinics, no website", "Local businesses", "Shared"], ["Logistics accounts", "Companies", "Only you"]];
-  const leads: [string, string][] = [["Rashid M.", "Meeting"], ["Noura K.", "Contacted"], ["Imran S.", "New"]];
-  return (
-    <AppPage icon={<ListChecks size={19} />} title="Saved lists" label="Example: a workspace's shared lists and lead statuses (fictional).">
-      <ul className="flex gap-1 border-b border-black/[0.08] px-5" aria-label="Show">
-        {["All lists", "My lists", "Shared with me"].map((t, i) => <li key={t} className={cx("px-2.5 py-2.5 text-[12.5px] font-semibold", i === 0 ? "border-b-2 border-olive" : "text-cream-muted")}>{t}</li>)}
-      </ul>
-      <div className="grid sm:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
-        <ul className="divide-y divide-black/[0.06] border-b border-black/[0.08] sm:border-b-0 sm:border-r">
-          {lists.map(([name, kind, share], i) => (
-            <li key={name} className={cx("flex items-center gap-3 px-5 py-3", i === 0 && "bg-sage-faint")}>
-              <span className="min-w-0 flex-1"><span className="block truncate text-[13.5px] font-semibold">{name}</span><span className="block text-[12px] text-cream-muted">{kind}</span></span>
-              <span className={cx("rounded-full px-2 py-0.5 text-[11px] font-semibold", share === "Shared" ? "bg-black text-cream" : "border border-black/15 text-cream-muted")}>{share}</span>
-            </li>
-          ))}
-        </ul>
-        <ul className="space-y-1.5 p-4">
-          {leads.map(([n, st]) => (
-            <li key={n} className="flex items-center gap-2.5 rounded-lg bg-[#FBF8F2] px-3 py-2 text-[12.5px]">
-              <Monogram name={n} round />
-              <span className="flex-1 font-semibold">{n}</span>
-              <span className={cx("rounded-full px-2 py-0.5 text-[11px] font-semibold", st === "Meeting" ? "bg-olive text-cream" : st === "Contacted" ? "bg-sage text-olive-dark" : "border border-black/15")}>{st}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </AppPage>
-  );
-}
-
-const SCREENS = [SearchPage, FilterPage, ProfilePage, ExportPage, ListsPage];
-const TONES: Tone[] = ["cream", "white", "olive", "cream", "white"];
+const TONES: Tone[] = ["white", "cream", "olive", "white"];
 const SURFACE: Record<Tone, string> = { cream: "bg-cream", white: "bg-white", olive: "bg-olive text-cream" };
 
-/* ------------------------------------------------------------------ section */
+function go(l: WalkLink, href: (p: string) => string) {
+  return l.app ? href(l.path) : l.path;
+}
 
-/** `title` gives other pages their own heading (industry pages, C-118); `home` keeps homepage anchors on the page. */
+function Screen({ i }: { i: number }) {
+  const { main, overlay } = SHOTS[i];
+  return (
+    <figure className="min-w-0">
+      <div className={cx("relative", overlay && (overlay.side === "left" ? "lg:pl-[10%]" : "lg:pr-[14%]"), overlay && "lg:pb-[12%]")}>
+      <div className="overflow-hidden rounded-[18px] border border-black/10 bg-white shadow-[0_30px_60px_-38px_rgb(48_52_45/0.55)]">
+        <p className="flex items-center gap-2 border-b border-black/[0.07] bg-[#FBF8F2] px-4 py-2.5 text-[12px] font-semibold text-cream-muted">
+          <span aria-hidden className="size-2 rounded-full bg-olive" />
+          UAEGTM app<span aria-hidden className="text-black/25">/</span><span className="text-black">{main.route}</span>
+        </p>
+        <picture>
+          <source media="(max-width: 639px)" srcSet={main.sm} width={main.smW} height={main.smH} />
+          {/* Real app screens captured on synthetic data; static files, sized to avoid layout shift. */}
+          <img src={main.src} alt={main.alt} width={main.w} height={main.h} loading="lazy" decoding="async" className="block h-auto w-full" />
+        </picture>
+      </div>
+      {overlay && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={overlay.src}
+          alt={overlay.alt}
+          width={overlay.w}
+          height={overlay.h}
+          loading="lazy"
+          decoding="async"
+          className={cx(
+            "absolute bottom-0 hidden h-auto rounded-2xl border border-black/10 bg-white shadow-[0_28px_50px_-24px_rgb(48_52_45/0.6)] lg:block",
+            overlay.side === "left" ? "left-0 w-[46%]" : "right-0 w-[34%]",
+          )}
+        />
+      )}
+      </div>
+      <figcaption className="mt-3 flex flex-wrap items-center gap-2 text-[12.5px]">
+        <span className="rounded-full border border-current/30 px-2 py-0.5 font-semibold">Demonstration data</span>
+        <span className="opacity-75">A real UAEGTM screen with synthetic records.</span>
+      </figcaption>
+    </figure>
+  );
+}
+
+function Stage({ s, i, href }: { s: WalkStep; i: number; href: (p: string) => string }) {
+  const tone = TONES[i];
+  const dark = tone === "olive";
+  const flip = i % 2 === 1;
+  const next = WALKTHROUGH[i + 1];
+  return (
+    <section id={`step-${s.n}`} aria-labelledby={`step-${s.n}-title`} className={cx("scroll-mt-20 py-16 md:py-24", SURFACE[tone])}>
+      <div className={cx(WRAP, "grid gap-10 lg:items-center lg:gap-16", flip ? "lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.65fr)]" : "lg:grid-cols-[minmax(0,0.65fr)_minmax(0,1.35fr)]")}>
+        <div className={cx("min-w-0", flip && "lg:order-2")}>
+          <p className="flex items-baseline gap-4">
+            <span aria-hidden className={cx("display text-[64px] leading-none md:text-[84px]", dark ? "text-sage" : "text-olive")}>{s.n}</span>
+            <span className={cx("text-[13px] font-semibold", dark ? "text-sage" : "text-olive")}><span className="sr-only">Stage {s.n}: </span>{s.name}</span>
+          </p>
+          <h3 id={`step-${s.n}-title`} className={cx("display mt-4 max-w-[17ch] text-balance text-[32px] leading-[1.08] md:text-[42px]", dark ? "text-cream" : "text-black")}><Painted text={s.title} mark={s.mark} dark={dark} /></h3>
+          <p className={cx("mt-5 max-w-[30rem] text-[17px] leading-7", dark ? "text-cream/90" : "text-black/80")}>{s.body}</p>
+          <p className={cx("mt-5 max-w-[30rem] border-l-2 pl-4 text-[15px] leading-6", dark ? "border-sage/50 text-cream/75" : "border-olive/30 text-cream-muted")}>{s.instead}</p>
+          {s.note && <p className={cx("mt-4 max-w-[30rem] rounded-xl px-4 py-3 text-[14px] leading-6", dark ? "bg-white/10 text-cream" : "bg-sage-faint text-olive-dark")}>{s.note}</p>}
+          <div className="mt-6">
+            <p className={cx("text-[13px] font-semibold", dark ? "text-cream/80" : "text-black")}>{s.n === "01" || s.n === "03" ? "Try a search" : "Go further"}</p>
+            <ul className="mt-2.5 flex flex-wrap gap-2">
+              {s.examples.map((e) => (
+                <li key={e.label}>
+                  <a href={go(e, href)} className={cx("inline-flex items-center rounded-full px-3.5 py-1.5 text-[13.5px] font-semibold transition-colors", dark ? "bg-white/10 text-cream hover:bg-white/20" : "border border-black/12 bg-white text-black hover:border-olive hover:text-olive")}>{e.label}</a>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+            <a href={go(s.link, href)} className={cx("pill pill-lg", dark ? "pill-sage" : "pill-olive")}>{s.link.label}<ArrowRight size={17} aria-hidden /></a>
+            {next && <a href={`#step-${next.n}`} className={cx("inline-flex items-center gap-1.5 text-[14px] font-semibold underline underline-offset-4", dark ? "text-cream decoration-sage/60" : "text-black decoration-olive/40")}>Next: {next.name.toLowerCase()}<ArrowDown size={15} aria-hidden /></a>}
+          </div>
+        </div>
+        <div className={cx("min-w-0", flip && "lg:order-1")}><Screen i={i} /></div>
+      </div>
+    </section>
+  );
+}
+
+/** `title` gives other pages their own heading (industry pages, C-118); `home` only changes the intro line. */
 export function HowItWorks({ href, signUp, title, home = true }: { href: (path: string) => string; signUp: string; title?: ReactNode; home?: boolean }) {
   return (
     <div id="how" className="scroll-mt-20">
-      <section aria-labelledby="how-title" className="bg-cream pb-6 pt-20 md:pt-28">
-        <div className={cx(WRAP, "grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] lg:items-end")}>
+      <section aria-labelledby="how-title" className="bg-cream pb-14 pt-20 md:pb-16 md:pt-28">
+        <div className={cx(WRAP, "grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:items-end")}>
           <div>
             <Eyebrow>How UAEGTM works</Eyebrow>
-            <h2 id="how-title" className={cx(H2, "mt-5 max-w-[18ch] text-balance")}>{title ?? <>From &lsquo;who should we target?&rsquo; to <Mark>&lsquo;here&rsquo;s the list.&rsquo;</Mark></>}</h2>
+            <h2 id="how-title" className={cx(H2, "mt-5 max-w-[18ch] text-balance")}>{title ?? <>Know who to target. <Mark>Know where to start.</Mark></>}</h2>
           </div>
-          <p className="max-w-[28rem] text-[17px] leading-8 text-cream-muted lg:pb-2">Five steps, and you only pay at step four, for the records you choose.</p>
+          <p className="max-w-[30rem] text-[17px] leading-8 text-cream-muted lg:pb-2">
+            {home ? "Four stages, from the UAE market you want to reach to a shared list of businesses and decision-makers. " : "The same four stages, from the market you want to reach to a shared list. "}
+            Searching and profiles are free; credits only pay for the contact details you choose.
+          </p>
         </div>
-        <div className={cx(WRAP, "mt-10")}>
-          {home ? (
-            <ol className="grid gap-2 sm:grid-cols-5" aria-label="The five steps">
-              {WALKTHROUGH.map((s) => (
-                <li key={s.n}>
-                  <a href={`#step-${s.n}`} className="flex h-full items-center gap-2.5 rounded-2xl border border-black/10 bg-white px-3.5 py-3 text-[13.5px] font-semibold leading-5 transition-colors hover:border-olive">
-                    <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-olive text-[11px] font-bold text-cream">{s.n}</span>{s.name}
-                  </a>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            // Industry and professional pages (C-125): the same five steps on thin lines.
-            <ol className="grid border-t border-black/15 sm:grid-cols-5" aria-label="The five steps">
-              {WALKTHROUGH.map((s, i) => (
-                <li key={s.n} className={cx("border-b border-black/15 sm:border-b-0", i > 0 && "sm:border-l")}>
-                  <a href={`#step-${s.n}`} className="group -mt-px flex h-full flex-col gap-1.5 border-t-2 border-transparent px-1 py-4 transition-colors hover:border-olive sm:px-4">
-                    <span className="font-mono text-[12.5px] tabular-nums text-olive">{s.n}</span>
-                    <span className="text-[15px] font-semibold leading-5 text-black">{s.name}</span>
-                  </a>
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
+        <ol aria-label="The four stages" className={cx(WRAP, "mt-12 grid gap-px overflow-hidden rounded-2xl border border-black/10 bg-black/10 sm:grid-cols-4")}>
+          {WALKTHROUGH.map((s) => (
+            <li key={s.n} className="bg-cream">
+              <a href={`#step-${s.n}`} className="group flex h-full items-center gap-3 px-5 py-4 transition-colors hover:bg-white sm:flex-col sm:items-start sm:gap-2 sm:py-5">
+                <span className="font-mono text-[12.5px] tabular-nums text-olive">{s.n}</span>
+                <span className="text-[15px] font-semibold leading-5 text-black group-hover:text-olive">{s.name}</span>
+              </a>
+            </li>
+          ))}
+        </ol>
       </section>
 
-      {WALKTHROUGH.map((s, i) => {
-        const Screen = SCREENS[i];
-        const tone = TONES[i];
-        const flip = i % 2 === 1;
-        return (
-          <section key={s.n} id={`step-${s.n}`} className={cx("scroll-mt-20 py-16 md:py-24", SURFACE[tone])}>
-            <div className={cx(WRAP, "grid gap-10 lg:items-center lg:gap-16", flip ? "lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)]" : "lg:grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)]")}>
-              <div className={cx(flip && "lg:order-2")}><StepText s={s} tone={tone} href={href} home={home} /></div>
-              <div className={cx("min-w-0", flip && "lg:order-1")}><Screen /></div>
-            </div>
-          </section>
-        );
-      })}
+      {WALKTHROUGH.map((s, i) => <Stage key={s.n} s={s} i={i} href={href} />)}
 
-      <section className="bg-cream py-16 md:py-20">
-        <div className={cx(WRAP, "flex flex-col items-start justify-between gap-6 rounded-[28px] bg-black px-7 py-10 text-cream md:flex-row md:items-center md:px-12")}>
-          <h3 className="display max-w-[20ch] text-[30px] leading-tight md:text-[38px]">Ready to build your first <Mark dark>UAE prospect list?</Mark></h3>
-          <a href={signUp} className="pill pill-sage pill-lg shrink-0">Explore the Database<ArrowRight size={17} aria-hidden /></a>
+      <section aria-labelledby="how-cta" className="bg-cream py-16 md:py-20">
+        <div className={cx(WRAP, "grid gap-8 rounded-[28px] bg-black px-7 py-12 text-cream md:px-12 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] lg:items-end")}>
+          <div>
+            <h3 id="how-cta" className="display max-w-[20ch] text-balance text-[32px] leading-tight md:text-[44px]">Your next UAE market starts with <Mark dark>knowing where to look.</Mark></h3>
+            <p className="mt-5 max-w-[34rem] text-[17px] leading-7 text-cream/80">Run your first search, open as many profiles as you need and build your first list before you spend a single credit.</p>
+          </div>
+          <div className="flex flex-wrap gap-3 lg:justify-end">
+            <a href={signUp} className="pill pill-sage pill-lg">Explore UAEGTM<ArrowRight size={17} aria-hidden /></a>
+            <a href="/uae-b2b-database" className="pill pill-lg border border-cream/30 text-cream hover:bg-cream/10">Explore the Database</a>
+          </div>
         </div>
       </section>
     </div>

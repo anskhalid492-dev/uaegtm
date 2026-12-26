@@ -55,56 +55,88 @@ export const STARTERS: { name: string; kind: "Companies" | "Local businesses" | 
 ];
 
 /**
- * "How UAEGTM works" (C-110, shortened C-112): five steps of the real customer journey, one line each, with
- * what the app actually does. Only real features and destinations; no prices while they are test values (O-03).
+ * How UAEGTM works (C-145, replaces the five steps of C-110/C-112): four stages from a market to a working list.
+ * Each has a headline with its highlight, one line, the old way it replaces, real example searches or links, and
+ * the real app screen it happens on (public/marketing/how, captured from the app on synthetic data).
  */
-export type WalkStep = { n: string; name: string; title: string; mark: string; body: string; details: string[]; link: { label: string; path: string; app?: boolean } };
+export type WalkLink = { label: string; path: string; app?: boolean };
+export type WalkStep = {
+  n: string;
+  name: string;
+  title: string;
+  mark: string;
+  body: string;
+  /** What visitors do without UAEGTM, stated plainly (no figures). */
+  instead: string;
+  details: string[];
+  /** Example searches or next steps, each a real route. */
+  examples: WalkLink[];
+  link: WalkLink;
+  note?: string;
+};
 
 export const WALKTHROUGH: WalkStep[] = [
   {
     n: "01",
-    name: "Start with your market",
-    title: "Who are you trying to reach?",
-    mark: "trying to reach?",
-    body: "Type a company type, a business category, a job title or a place. Broad is fine, and searching is free.",
-    details: ["Companies, people, local businesses", "All seven emirates", "Free to search"],
-    link: { label: "Explore search", path: "/app/search", app: true },
+    name: "Define your market",
+    title: "Start with the businesses you want to reach.",
+    mark: "want to reach.",
+    body: "Pick a business category or keyword and an emirate. You see the exact count for that market before you open a single record.",
+    instead: "Instead of piecing a market together from directories, map tabs and old spreadsheets.",
+    details: ["All seven emirates", "Categories and keywords", "Exact counts"],
+    examples: [
+      { label: "Restaurants in Dubai", path: "/app/search?q=restaurant&emirate=AE-DU", app: true },
+      { label: "Clinics in Abu Dhabi", path: "/app/search?q=clinic&emirate=AE-AZ", app: true },
+      { label: "Salons in Sharjah", path: "/app/search?q=salon&emirate=AE-SH", app: true },
+      { label: "Gyms in Ajman", path: "/app/search?q=gym&emirate=AE-AJ", app: true },
+    ],
+    link: { label: "Search local businesses", path: "/app/search", app: true },
   },
   {
     n: "02",
-    name: "Get specific",
-    title: "Not every business belongs on your list.",
-    mark: "belongs on your list.",
-    body: "Narrow by emirate, area, industry, size, job title and the channels a record has, or doesn't.",
-    details: ["Include or exclude", "Exact job titles", "Has / doesn't have"],
-    link: { label: "See available filters", path: "/uae-b2b-database#search" },
+    name: "Find the right businesses",
+    title: "Find the companies that fit, then check them properly.",
+    mark: "check them properly.",
+    body: "Filter UAE companies by industry, size and headquarters, or local businesses by area. Open any profile free to see what's on file.",
+    instead: "Instead of opening one website after another to work out who is worth a call.",
+    details: ["Companies and local businesses", "Free profiles", "On-file markers"],
+    examples: [
+      { label: "UAE company database", path: "/uae-company-database" },
+      { label: "UAE local business database", path: "/uae-local-business-database" },
+      { label: "Decision-makers by job title", path: "/uae-decision-maker-database" },
+    ],
+    link: { label: "Search companies", path: "/app/companies", app: true },
   },
   {
     n: "03",
-    name: "Inspect before spending",
-    title: "A name alone isn't enough to make a decision.",
-    mark: "isn't enough",
-    body: "Open any record free. Contact details stay hidden, but you see whether an email or phone is on file.",
-    details: ["Profiles are free", "Values stay hidden", "On-file markers"],
-    link: { label: "Preview records", path: "/uae-b2b-database#sample" },
+    name: "Spot the openings",
+    title: "See which listings leave room for what you sell.",
+    mark: "room for what you sell.",
+    body: "Opportunity Finder lists businesses by what their listing has and doesn't have, such as a phone on file but no website.",
+    instead: "Instead of guessing which businesses might need a website, a booking page or better reach.",
+    details: ["Has / doesn't have", "Any emirate or area", "No scores, no guesses"],
+    examples: [
+      { label: "No website listed", path: "/app/opportunities?has_not=website", app: true },
+      { label: "Instagram, no website", path: "/app/opportunities?has=instagram&has_not=website", app: true },
+      { label: "Website, no business email", path: "/app/opportunities?has=website&has_not=email", app: true },
+      { label: "Phone on file", path: "/app/opportunities?has=phone", app: true },
+    ],
+    link: { label: "Open Opportunity Finder", path: "/app/opportunities", app: true },
+    note: "A missing website is a gap in the listing we hold, not proof the business needs one. Check before you pitch.",
   },
   {
     n: "04",
-    name: "Choose what you pay for",
-    title: "Keep the records. Skip what you don't need.",
-    mark: "Skip what you don't need.",
-    body: "Reveal one contact or export a selection. You see what's new and what's free before you confirm.",
-    details: ["Quote before charging", "Unlocked details are free", "CSV export"],
-    link: { label: "Understand credit pricing", path: "#pricing" },
-  },
-  {
-    n: "05",
-    name: "Put your list to work",
-    title: "Your research shouldn't end in another spreadsheet.",
-    mark: "another spreadsheet.",
-    body: "Save records to lists your team shares, track each lead's status, and see every credit used.",
-    details: ["Shared lists", "Lead status", "Team roles and limits"],
-    link: { label: "Explore saved lists", path: "/app/lists", app: true },
+    name: "Organise and act",
+    title: "Turn your research into a list your team can work.",
+    mark: "a list your team can work.",
+    body: "Save businesses and people to shared lists. Reveal a contact or export a selection with credits; you see the cost before you confirm.",
+    instead: "Instead of a research spreadsheet nobody else can find, with no record of what was used.",
+    details: ["Shared lists", "Cost shown first", "CSV export"],
+    examples: [
+      { label: "Saved lists", path: "/app/lists", app: true },
+      { label: "How credits work", path: "/pricing" },
+    ],
+    link: { label: "Start a list", path: "/app/lists", app: true },
   },
 ];
 

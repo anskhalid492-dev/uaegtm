@@ -115,7 +115,7 @@ export function SiteShell({ app, contactEmail, home = false, children }: { app: 
       {
         key: "learn", title: "Learn",
         items: [
-          { label: "How it works", href: at("how"), hint: "Five steps, from search to saved list", icon: <ListOrdered size={16} /> },
+          { label: "How it works", href: at("how"), hint: "Four stages, from a market to a saved list", icon: <ListOrdered size={16} /> },
           { label: "Use cases", href: "/use-cases", hint: "Thirteen prospecting jobs, worked through", icon: <Target size={16} /> },
           { label: "Pricing", href: "/pricing", hint: "Credits in one-time packs, no subscription", icon: <Coins size={16} /> },
           { label: "Integrations", href: "/integrations", hint: "CSV, Slack, Google Sheets and more", icon: <Plug size={16} /> },
