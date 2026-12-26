@@ -66,6 +66,16 @@ Voice: a sharp UAE go-to-market operator. Sales-floor language, real prospecting
 - **SEO title** (54): UAEGTM Blog: UAE Prospecting and Market Notes | UAEGTM
 - **Meta description** (145): Articles on selling into the UAE: free zones and mainland companies, B2B prospecting, local business discovery, market research and sector notes.
 
+### How UAEGTM turns a UAE market into a working list.
+
+`/how-it-works` · live · search intent: *how UAEGTM works*
+
+- **Tagline:** Pick the businesses you want to reach, check them for free, spot the listing gaps worth pitching and save the right ones to a list your team shares.
+- **Supporting copy:** Four stages on the real product, what each one replaces, and exactly where credits come in.
+- **CTA:** Create a free account
+- **SEO title** (59): How UAEGTM Works: From UAE Market to Prospect List | UAEGTM
+- **Meta description** (158): See how UAEGTM works: search UAE companies and local businesses by emirate and category, spot listing gaps, and save the right ones to a shared prospect list.
+
 ### Everything you need to know about UAEGTM.
 
 `/press` · live · search intent: *UAEGTM press kit*

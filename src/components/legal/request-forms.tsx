@@ -88,7 +88,7 @@ function Sent({ title, line, onAgain }: { title: string; line: string; onAgain: 
 function Footer({ state, label, siteKey, contact, note }: { state: State; label: string; siteKey: string; contact: string; note: ReactNode }) {
   return (
     <>
-      {siteKey && <div className="cf-turnstile min-h-[65px]" data-sitekey={siteKey} data-action="contact" data-size="flexible" />}
+      {siteKey && <div className="cf-turnstile min-h-[65px] max-w-full overflow-hidden" data-sitekey={siteKey} data-action="contact" data-size="flexible" />}
       {state.kind === "failed" && (
         <p role="alert" className="flex gap-3 rounded-2xl border border-[#B42318]/25 bg-[#FEF3F2] px-4 py-3 text-[14px] leading-6 text-[#7A271A]">
           <Mail size={17} aria-hidden className="mt-0.5 shrink-0" />

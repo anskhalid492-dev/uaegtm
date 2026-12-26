@@ -301,7 +301,7 @@ export function ComparePage({ c, d, app, contactEmail }: { c: Competitor; d: Pri
           <div>
             <h2 className="text-[15px] font-semibold text-black">Explore UAEGTM</h2>
             <ul className="mt-4 flex flex-wrap gap-2">
-              {[["UAE B2B Database", "/uae-b2b-database"], ["UAE Company Database", "/uae-company-database"], ["UAE Local Business Database", "/uae-local-business-database"], ["Opportunity Finder", "/opportunity-finder"], ["Pricing", "/pricing"], ["How it works", "/#how"], ["Help Center", "/help"]].map(([l, h]) => (
+              {[["UAE B2B Database", "/uae-b2b-database"], ["UAE Company Database", "/uae-company-database"], ["UAE Local Business Database", "/uae-local-business-database"], ["Opportunity Finder", "/opportunity-finder"], ["Pricing", "/pricing"], ["How it works", "/how-it-works"], ["Help Center", "/help"]].map(([l, h]) => (
                 <li key={h}><a href={h} className="pill pill-light text-sm">{l}</a></li>
               ))}
             </ul>

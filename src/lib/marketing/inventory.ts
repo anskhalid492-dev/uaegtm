@@ -90,6 +90,16 @@ export const INVENTORY: readonly PageCopy[] = [
   },
 
   {
+    key: "how", group: "Core", path: "/how-it-works", status: "live", keyword: "how UAEGTM works",
+    h1: "How UAEGTM turns a UAE market into a working list.",
+    tagline: "Pick the businesses you want to reach, check them for free, spot the listing gaps worth pitching and save the right ones to a list your team shares.",
+    body: "Four stages on the real product, what each one replaces, and exactly where credits come in.",
+    cta: "Create a free account",
+    seoTitle: "How UAEGTM Works: From UAE Market to Prospect List | UAEGTM",
+    meta: "See how UAEGTM works: search UAE companies and local businesses by emirate and category, spot listing gaps, and save the right ones to a shared prospect list.",
+  },
+
+  {
     key: "press", group: "Core", path: "/press", status: "live", keyword: "UAEGTM press kit",
     h1: "Everything you need to know about UAEGTM.",
     tagline: "Explore UAEGTM's brand assets, product visuals, company information and media resources. Everything you need to introduce, feature or write about UAEGTM.",

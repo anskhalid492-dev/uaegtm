@@ -1,6 +1,7 @@
 // Shared route helpers for the marketing landing pages (C-105): metadata from the content inventory, the
 // page from its template. Product routes are two lines each; industries and professionals use one dynamic
 // route per group, limited to the pages in the site map (anything else is a 404).
+import { HowPage } from "@/components/marketing/how-page";
 import { IntegrationsPage, McpPage } from "@/components/marketing/integrations-page";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { Metadata } from "next";
@@ -88,6 +89,10 @@ export async function renderIntegrations() {
 }
 export async function renderMcp() {
   return <McpPage {...await site()} />;
+}
+
+export async function renderHow() {
+  return <HowPage {...await site()} />;
 }
 
 export async function renderUseCases() {

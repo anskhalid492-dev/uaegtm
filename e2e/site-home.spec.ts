@@ -119,3 +119,28 @@ test("homepage on a phone: drawer menu, no sideways scrolling", async ({ browser
   }
   await ctx.close();
 });
+
+test("/how-it-works: its own page with the four stages, free vs credits, FAQs, structured data, accessible on every size", async ({ page }) => {
+  await page.goto("/how-it-works");
+  await expect(page.locator("h1")).toHaveCount(1);
+  await expect(page.locator("h1")).toHaveText("How UAEGTM turns a UAE market into a working list.");
+  await expect(page).toHaveTitle("How UAEGTM Works: From UAE Market to Prospect List | UAEGTM");
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/how-it-works$/);
+  const ld = await page.locator('script[type="application/ld+json"]').allTextContents();
+  expect(ld.map((j) => JSON.parse(j)["@type"]).sort()).toEqual(["BreadcrumbList", "FAQPage"]);
+  for (const s of WALKTHROUGH) await expect(page.getByRole("heading", { level: 3, name: s.title })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Uses credits" })).toBeVisible();
+  expect(await page.locator("main").textContent()).not.toMatch(/\d+\s*credits?\b/i);
+  await page.getByRole("link", { name: "See the four stages" }).click();
+  await expect(page).toHaveURL(/#how$/);
+  const hrefs = [...new Set(await page.locator('main a[href^="/"]').evaluateAll((as) => as.map((a) => a.getAttribute("href")!.split("#")[0].split("?")[0]).filter(Boolean)))];
+  for (const h of hrefs) expect((await page.request.get(h)).status(), h).toBeLessThan(400);
+  const axe = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+  expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+  await expect(page.locator("footer").getByRole("link", { name: "How it works" })).toHaveAttribute("href", "/how-it-works");
+  expect(await (await page.request.get("/sitemap.xml")).text()).toContain("/how-it-works</loc>");
+  if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/how-page.png", fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/how-it-works");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});

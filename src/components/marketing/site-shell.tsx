@@ -51,8 +51,6 @@ export function SiteShell({ app, contactEmail, home = false, children }: { app: 
   const signUp = `${app}/sign-up`;
   const mail = `mailto:${contactEmail}`;
   const href = (path: string, q: Record<string, string> = {}) => `${app}${path}${Object.keys(q).length ? `?${new URLSearchParams(q)}` : ""}`;
-  // Homepage sections: same page on the homepage, the homepage section anywhere else.
-  const at = (id: string) => (home ? `#${id}` : `/#${id}`);
 
   // One panel per top item (C-124). Columns are built from the site map, so every link is a live page.
   const group = (key: string, title: string, keys: string[], label: (k: string) => string = (k) => pageFor(k).label): MegaColumn => ({
@@ -110,12 +108,12 @@ export function SiteShell({ app, contactEmail, home = false, children }: { app: 
   };
   // Resources panel (C-116): homepage sections, index pages and the contact address only.
   const resources: Mega = {
-    intro: { kicker: "Resources", title: "Learn the platform before you spend a credit", line: "How searches, previews, reveals and exports work, who UAEGTM is for, and where to get help.", cta: { label: "See how it works", href: at("how") } },
+    intro: { kicker: "Resources", title: "Learn the platform before you spend a credit", line: "How searches, previews, reveals and exports work, who UAEGTM is for, and where to get help.", cta: { label: "See how it works", href: "/how-it-works" } },
     columns: [
       {
         key: "learn", title: "Learn",
         items: [
-          { label: "How it works", href: at("how"), hint: "Four stages, from a market to a saved list", icon: <ListOrdered size={16} /> },
+          { label: "How it works", href: "/how-it-works", hint: "Four stages, from a market to a saved list", icon: <ListOrdered size={16} /> },
           { label: "Use cases", href: "/use-cases", hint: "Thirteen prospecting jobs, worked through", icon: <Target size={16} /> },
           { label: "Pricing", href: "/pricing", hint: "Credits in one-time packs, no subscription", icon: <Coins size={16} /> },
           { label: "Integrations", href: "/integrations", hint: "CSV, Slack, Google Sheets and more", icon: <Plug size={16} /> },
@@ -168,7 +166,7 @@ export function SiteShell({ app, contactEmail, home = false, children }: { app: 
           <FooterCol title="Platform" links={[...PRODUCT_PAGES.map((p): [string, string] => [p.label, p.path]), [OPPORTUNITY_PAGE.label, OPPORTUNITY_PAGE.path]]} />
           <FooterCol title="Industries" links={INDUSTRY_PAGES.slice(0, 6).map((p): [string, string] => [p.label, p.path])} />
           <FooterCol title="Locations" links={LOCATION_PAGES.map((p): [string, string] => [p.label, p.path])} />
-          <FooterCol title="Resources" links={[["How it works", at("how")], ["Use cases", "/use-cases"], ["Help Center", "/help"], ["Pricing", "/pricing"], ["Integrations", "/integrations"], ["MCP & AI assistants", "/integrations/mcp"], ["Press & media kit", "/press"]]} />
+          <FooterCol title="Resources" links={[["How it works", "/how-it-works"], ["Use cases", "/use-cases"], ["Help Center", "/help"], ["Pricing", "/pricing"], ["Integrations", "/integrations"], ["MCP & AI assistants", "/integrations/mcp"], ["Press & media kit", "/press"]]} />
           <FooterCol title="Compare" links={COMPARE_PAGES.map((p): [string, string] => [p.label, p.path])} />
           <FooterCol title="Company" links={[["Contact", "/contact"], ["Log in", signIn], ["Create account", signUp]]} />
         </div>
