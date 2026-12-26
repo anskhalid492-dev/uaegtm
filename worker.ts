@@ -8,6 +8,7 @@ import { cleanupAuth } from "./src/lib/auth/cleanup";
 import { expireExports } from "./src/lib/b2b/export-expiry";
 import { reconcileBilling } from "./src/lib/billing/core";
 import { billingDeps, type BillingEnv } from "./src/lib/billing/env";
+import { withStoredStripe } from "./src/lib/billing/credentials";
 import { sweepCredits } from "./src/lib/credits/ledger";
 import { journalPending, replayJournal, type JournalStore } from "./src/lib/privacy/journal";
 import { getPolicies } from "./src/lib/credits/settings";
@@ -116,7 +117,8 @@ export default {
       // Billing (Phase 4.1): stuck events and open orders re-checked with the provider (test mode only).
       if (db)
         ctx.waitUntil(
-          reconcileBilling(billingDeps(env as unknown as BillingEnv))
+          withStoredStripe(env as unknown as BillingEnv)
+            .then((e) => reconcileBilling(billingDeps(e)))
             .then((r) => (r.events || r.orders) && console.log("billing reconciliation", r))
             .catch((e) => console.error("billing reconciliation failed", { error: String(e) })),
         );

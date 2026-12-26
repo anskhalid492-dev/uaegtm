@@ -1,6 +1,7 @@
 // Admin billing API (Phase 4.1a; test mode only). Every request: requireAdminApi (admin session,
 // same origin for changes). Every change is audit-logged by the service it calls. No secrets are
 // read back: only whether each one is set. No UI yet (P4-4: billing screens wait for W0).
+import { withStoredStripe } from "@/lib/billing/credentials";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { requireAdminApi } from "@/lib/admin/guard";
 import { writeAudit } from "@/lib/audit/log";
@@ -15,8 +16,8 @@ export const dynamic = "force-dynamic";
 
 async function context() {
   const { env } = await getCloudflareContext({ async: true });
-  const e = env as unknown as BillingEnv;
   const core = await getCoreDb();
+  const e = await withStoredStripe(env as unknown as BillingEnv, core);
   return { e, core, deps: { ...billingDeps(e), core } };
 }
 

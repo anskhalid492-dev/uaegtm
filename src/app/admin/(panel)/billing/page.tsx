@@ -5,7 +5,11 @@ import { BillingTabs } from "@/components/admin/billing-tabs";
 import { DescriptionList, Notice, PageHeader, Panel, StatCard, StatusBadge } from "@/components/ui";
 import { getAdminAccess } from "@/lib/admin/guard";
 import { billingCounts } from "@/lib/billing/admin-read";
+import { StripeKeys } from "@/components/admin/stripe-keys";
+import { stripeCredentialView, withStoredStripe } from "@/lib/billing/credentials";
 import { billingSecretStatus, type BillingEnv } from "@/lib/billing/env";
+import { appBase } from "@/lib/hosts";
+import type { PrivacyKeyEnv } from "@/lib/privacy/keys";
 import { BILLING_LIVE_APPROVED, getBilling, PROVIDER_NAMES } from "@/lib/billing/settings";
 import { getCoreDb } from "@/lib/db/core";
 
@@ -17,9 +21,9 @@ export default async function BillingOverview() {
   const access = await getAdminAccess();
   if (!access.ok) return <AccessDenied reason={access.reason} email={access.email} missing={access.missing} />;
   const { env } = await getCloudflareContext({ async: true });
-  const e = env as unknown as BillingEnv;
+  const raw = env as unknown as BillingEnv & PrivacyKeyEnv;
   const core = await getCoreDb();
-  const [settings, c] = await Promise.all([getBilling(core), billingCounts(core)]);
+  const [settings, c, e, stripeView] = await Promise.all([getBilling(core), billingCounts(core), withStoredStripe(raw, core), stripeCredentialView(core, raw)]);
   const secrets = billingSecretStatus(e);
   const appEnv = e.APP_ENV ?? "development";
   const orders = (s: string) => c.orders[s] ?? 0;
@@ -74,6 +78,9 @@ export default async function BillingOverview() {
             ))}
           </ul>
         </Panel>
+      </div>
+      <div className="mt-6">
+        <StripeKeys view={stripeView} webhookUrl={`${raw.PUBLIC_APP_URL ?? appBase(env)}/api/billing/webhooks/stripe`} />
       </div>
     </>
   );

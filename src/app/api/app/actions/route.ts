@@ -1,5 +1,6 @@
 // All customer workspace actions (C-41). Checks: same origin, signed in, launch controls
 // (session reader), then the action's own membership/role/status checks in src/lib/workspaces.
+import { withStoredStripe } from "@/lib/billing/credentials";
 import { json, readJson } from "@/lib/http";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { revealDepsFor } from "@/lib/b2b/reveal-env";
@@ -45,7 +46,7 @@ export async function POST(request: Request) {
       // Billing: test mode only; the success/cancel pages use the configured app URL.
       billing: async () => {
         const { env } = await getCloudflareContext({ async: true });
-        const be = env as unknown as BillingEnv;
+        const be = await withStoredStripe(env as unknown as BillingEnv, c.core);
         return { deps: { ...billingDeps(be), core: c.core }, origin: returnOrigin(be, request) };
       },
     });

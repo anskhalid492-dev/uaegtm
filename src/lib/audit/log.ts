@@ -5,6 +5,9 @@ import type { Db, DbStatement } from "../db/types";
 import { nowIso } from "../db/types";
 
 export type AuditAction =
+  | "billing.stripe_key_set"
+  | "billing.stripe_key_cleared"
+  | "billing.stripe_key_checked"
   | "press.item_added"
   | "press.item_changed"
   | "press.item_file_replaced"

@@ -1,3 +1,4 @@
+import { withStoredStripe } from "@/lib/billing/credentials";
 import { processEvent } from "@/lib/billing/core";
 import { billingDeps, type BillingEnv } from "@/lib/billing/env";
 import { runDelivery, type RunnerEnv } from "@/lib/integrations/google/runner";
@@ -21,7 +22,7 @@ export async function handleJobBatch(
           if (!latestPing || msg.body.sentAt > latestPing) latestPing = msg.body.sentAt;
           break;
         case "billing.event": {
-          const r = await processEvent(billingDeps(env as unknown as BillingEnv), msg.body.eventRowId);
+          const r = await processEvent(billingDeps(await withStoredStripe(env as unknown as BillingEnv)), msg.body.eventRowId);
           // A failed event stays stored; the reconciliation cron retries it (up to 5 attempts).
           if (r.status === "failed") console.warn("billing event failed", { eventRowId: msg.body.eventRowId, detail: r.detail });
           break;

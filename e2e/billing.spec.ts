@@ -49,3 +49,28 @@ test("admin billing API: test purchases are refused outside staging, secrets nev
   // Switch it back off.
   expect((await page.request.put("/api/admin/billing", { headers: { origin: ORIGIN }, data: { enabled: false, providers: { stripe: { enabled: false }, dodo: { enabled: false } }, defaultProvider: "stripe" } })).status()).toBe(200);
 });
+
+test("Stripe keys in Admin → Billing (C-147): live keys refused, saved keys never shown, removal falls back", async ({ page }) => {
+  await adminSignIn(page);
+  await page.goto("/admin/billing");
+  const panel = page.locator("section", { has: page.getByRole("heading", { name: "Stripe connection" }) }).first();
+  await expect(panel.getByText("Not set").first()).toBeVisible();
+  const secret = panel.locator("form").first();
+  await secret.getByLabel("Secret key").fill("sk_live_abcdef123456");
+  await secret.getByRole("button", { name: "Save" }).click();
+  await expect(panel.getByText("Live keys aren't accepted", { exact: false }).first()).toBeVisible();
+  const key = "sk_test_e2eFakeKey0123456789abcdef";
+  await secret.getByLabel("Secret key").fill(key);
+  await secret.getByRole("button", { name: "Save" }).click();
+  await expect(panel.getByText("Secret key saved.")).toBeVisible();
+  await expect(panel.getByText("Set here").first()).toBeVisible();
+  expect(await page.content()).not.toContain(key);
+  expect(await (await page.request.get("/api/admin/billing")).text()).not.toContain(key);
+  await panel.getByRole("button", { name: "Remove" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
+  await expect(panel.getByText("Removed.", { exact: false })).toBeVisible();
+  // No session: refused.
+  const anon = await page.context().browser()!.newContext();
+  expect((await (await anon.newPage()).request.post(`${ORIGIN}/api/admin/billing/stripe`, { data: { op: "set", field: "secret", value: key }, headers: { origin: ORIGIN } })).status()).toBeGreaterThanOrEqual(400);
+  await anon.close();
+});

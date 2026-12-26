@@ -2,6 +2,7 @@
 // founder approves it (C-61 §4); until then Cloudflare Access stops requests before they get here.
 // Every check happens in intakeWebhook; nothing is stored before the signature and mode are verified.
 // Logs carry the rejection reason only: never the body, headers or secrets.
+import { withStoredStripe } from "@/lib/billing/credentials";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { intakeWebhook } from "@/lib/billing/core";
 import { billingDeps, webhookSecrets, type BillingEnv } from "@/lib/billing/env";
@@ -16,7 +17,8 @@ export const DELETE = notAllowed;
 
 export async function POST(request: Request) {
   const { env } = await getCloudflareContext({ async: true });
-  const e = env as unknown as BillingEnv;
+  // Stripe keys entered in Admin → Billing take the place of the Worker secrets (C-147).
+  const e = await withStoredStripe(env as unknown as BillingEnv);
   const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
   if (e.BILLING_WEBHOOK_LIMIT && !(await e.BILLING_WEBHOOK_LIMIT.limit({ key: ip })).success) return new Response(null, { status: 429 });
   const deps = billingDeps(e);
