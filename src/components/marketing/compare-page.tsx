@@ -5,7 +5,7 @@
 import { ArrowRight, Check, Coins, MapPin, Scale, Search, Share2, ShieldCheck, Sparkles, Store, Wallet, type LucideIcon } from "lucide-react";
 import { cx, Logo } from "@/components/ui";
 import type { PricingData } from "@/lib/billing/public-pricing";
-import { aed, credits } from "@/lib/billing/quote";
+import { aed, credits, perThousandText } from "@/lib/billing/quote";
 import { expiryWords } from "@/lib/credits/settings";
 import { COMPETITORS, type Competitor } from "@/lib/marketing/compare";
 import { copyFor } from "@/lib/marketing/inventory";
@@ -197,51 +197,69 @@ export function ComparePage({ c, d, app, contactEmail }: { c: Competitor; d: Pri
         </div>
       </section>
 
-      {/* 6. Pricing: UAEGTM's packs read live, next to how the other tool charges */}
+      {/* 6. Pricing (C-136, rebuilt 2026-12-25): one price sheet, UAEGTM's packs read live beside how the other tool charges */}
       <section aria-labelledby="pricing-title" className="bg-white py-20 md:py-28">
         <div className={WRAP}>
           <div className="mx-auto max-w-[44rem] text-center">
             <Eyebrow>Pricing</Eyebrow>
             <h2 id="pricing-title" className={cx(H2, "mt-5")}>Two ways to <Mark>pay for data</Mark></h2>
+            <p className="mx-auto mt-5 max-w-[34rem] text-[17px] leading-8 text-cream-muted">UAEGTM sells credit packs you buy when you need them. Here is that next to how {c.name} charges.</p>
           </div>
-          <div className="mt-14 grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
-            <div className="flex flex-col rounded-[28px] bg-olive p-8 text-cream md:p-10">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <OurMark dark />
-                <span className="rounded-full bg-white/10 px-3 py-1 text-[12.5px] font-semibold text-cream">Pay as you go</span>
+          <div className="mt-14 overflow-hidden rounded-[26px] border border-black/10 bg-white shadow-[0_30px_70px_-50px_rgb(48_52_45/0.55)]">
+            <div className="grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+              {/* UAEGTM */}
+              <div className="flex flex-col border-b border-black/10 lg:border-b-0 lg:border-r">
+                <div className="flex flex-wrap items-center justify-between gap-3 bg-olive px-7 py-5 md:px-9">
+                  <OurMark dark />
+                  <span className="text-[14px] font-semibold text-sage">Pay as you go</span>
+                </div>
+                <div className="flex flex-1 flex-col px-7 py-7 md:px-9 md:py-8">
+                  {d.packs.length > 0 ? (
+                    <table className="w-full text-left">
+                      <caption className="sr-only">UAEGTM credit packs</caption>
+                      <thead>
+                        <tr className="text-[13px] text-cream-muted"><th scope="col" className="pb-3 font-medium">Pack</th><th scope="col" className="pb-3 font-medium">Credits</th><th scope="col" className="hidden pb-3 font-medium sm:table-cell">Per 1,000 credits</th><th scope="col" className="pb-3 text-right font-medium">Price</th></tr>
+                      </thead>
+                      <tbody>
+                        {d.packs.map((p) => (
+                          <tr key={p.id} className="border-t border-black/10">
+                            <th scope="row" className="py-4 text-[16px] font-semibold text-black">{p.name}</th>
+                            <td className="py-4 text-[15px] tabular-nums text-black/80">{p.credits.toLocaleString("en-US")}</td>
+                            <td className="hidden py-4 text-[15px] tabular-nums text-cream-muted sm:table-cell">{perThousandText(p.amountMinor, p.credits)}</td>
+                            <td className="display py-4 text-right text-[24px] tabular-nums text-black">{aed(p.amountMinor)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  ) : (
+                    <p className="text-[15.5px] leading-7 text-cream-muted">Current packs are listed on the pricing page.</p>
+                  )}
+                  <dl className="mt-6 grid gap-x-6 gap-y-3 rounded-2xl bg-sage-faint px-5 py-5 text-[14.5px] sm:grid-cols-2">
+                    <div className="flex items-baseline justify-between gap-3 sm:block"><dt className="text-cream-muted">Searching and previews</dt><dd className="font-semibold text-black">Free</dd></div>
+                    {d.email !== null && <div className="flex items-baseline justify-between gap-3 sm:block"><dt className="text-cream-muted">Email reveal</dt><dd className="font-semibold text-black">{credits(d.email)}</dd></div>}
+                    {d.phone !== null && <div className="flex items-baseline justify-between gap-3 sm:block"><dt className="text-cream-muted">Phone reveal</dt><dd className="font-semibold text-black">{credits(d.phone)}</dd></div>}
+                    <div className="flex items-baseline justify-between gap-3 sm:block"><dt className="text-cream-muted">Credits</dt><dd className="font-semibold text-black">{d.expiry.mode === "never" ? "Never expire" : d.expiry.mode === "period_end" ? "Expire at the end of the month" : `Expire ${expiryWords(d.expiry)}`}</dd></div>
+                    {d.trial.enabled && <div className="flex items-baseline justify-between gap-3 sm:block"><dt className="text-cream-muted">Free trial</dt><dd className="font-semibold text-black">{credits(d.trial.credits)} for {d.trial.days} days</dd></div>}
+                  </dl>
+                  <p className="mt-5 text-[14.5px] leading-7 text-cream-muted">A field you unlock stays unlocked for your whole workspace, so nobody pays for it twice.</p>
+                  <a href="/pricing" className="pill pill-olive mt-7 self-start">See full pricing<ArrowRight size={16} aria-hidden /></a>
+                </div>
               </div>
-              <p className="mt-6 text-[15.5px] leading-7 text-cream/85">Search and preview for free. Credits go on reveals and exports, and a field you unlock stays unlocked for your workspace.</p>
-              {d.packs.length > 0 ? (
-                <ul className="mt-8 grid gap-3 sm:grid-cols-3">
-                  {d.packs.map((p) => (
-                    <li key={p.id} className="rounded-2xl bg-white/[0.08] p-5 ring-1 ring-white/15">
-                      <span className="block text-[14px] font-semibold text-sage">{p.name}</span>
-                      <span className="display mt-2 block text-[30px] tabular-nums">{aed(p.amountMinor)}</span>
-                      <span className="mt-1 block text-[13.5px] text-cream/75">{credits(p.credits)}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="mt-8 rounded-2xl bg-white/[0.08] p-5 text-[15px] text-cream/85 ring-1 ring-white/15">Current packs are listed on the pricing page.</p>
-              )}
-              <ul className="mt-6 flex flex-wrap gap-2 text-[13px]">
-                {d.email !== null && <li className="rounded-full bg-white/10 px-3 py-1.5">Email reveal: {credits(d.email)}</li>}
-                {d.phone !== null && <li className="rounded-full bg-white/10 px-3 py-1.5">Phone reveal: {credits(d.phone)}</li>}
-                <li className="rounded-full bg-white/10 px-3 py-1.5">{d.expiry.mode === "never" ? "Credits never expire" : d.expiry.mode === "period_end" ? "Credits expire at the end of the month" : `Credits expire ${expiryWords(d.expiry)}`}</li>
-                {d.trial.enabled && <li className="rounded-full bg-white/10 px-3 py-1.5">Free trial: {credits(d.trial.credits)} for {d.trial.days} days</li>}
-              </ul>
-              <a href="/pricing" className="pill pill-sage mt-8 self-start">See full pricing<ArrowRight size={16} aria-hidden /></a>
-            </div>
-            <div className="flex flex-col rounded-[28px] border border-black/10 bg-[#FBF8F2] p-8 md:p-10">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <TheirMark c={c} size={32} />
-                <span className="rounded-full border border-black/10 bg-white px-3 py-1 text-[12.5px] font-semibold text-black">{c.pricing.model}</span>
+              {/* The other tool */}
+              <div className="flex flex-col bg-[#FBF8F2]">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/10 px-7 py-5 md:px-9">
+                  <TheirMark c={c} size={30} />
+                  <span className="text-[14px] font-semibold text-black/70">How {c.name} charges</span>
+                </div>
+                <div className="px-7 py-7 md:px-9 md:py-8">
+                  <p className="text-[19px] font-semibold leading-snug text-black">{c.pricing.model}</p>
+                  <ul className="mt-5 space-y-3.5">
+                    {c.pricing.detail.map((x) => (
+                      <li key={x} className="relative pl-6 text-[15.5px] leading-7 text-black/80 before:absolute before:left-0 before:top-[0.8em] before:h-[2px] before:w-3 before:bg-black/30">{x}</li>
+                    ))}
+                  </ul>
+                </div>
               </div>
-              <ul className="mt-8 divide-y divide-black/[0.08] border-y border-black/[0.08]">
-                {c.pricing.detail.map((x) => (
-                  <li key={x} className="py-3.5 text-[15px] leading-7 text-black/80">{x}</li>
-                ))}
-              </ul>
             </div>
           </div>
         </div>
