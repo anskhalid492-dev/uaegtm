@@ -30,10 +30,12 @@ describe("brand assets (C-102)", () => {
     }
   });
 
-  it("the in-app symbol matches the asset geometry", async () => {
-    const { ARCH } = await import("@/components/ui/logo-paths");
-    expect(readFileSync(join(brand, "symbol.svg"), "utf8")).toContain(ARCH);
-    expect(readFileSync(join(root, "src/components/ui/logo.tsx"), "utf8")).toContain("d={ARCH}");
+  it("the in-app symbol is the Gateway, matching the asset geometry (C-139)", async () => {
+    const { GATE, TILE } = await import("@/components/ui/logo-paths");
+    const sym = readFileSync(join(brand, "symbol.svg"), "utf8");
+    expect(sym).toContain(TILE);
+    for (const d of GATE) expect(sym).toContain(d);
+    expect(readFileSync(join(root, "src/components/ui/logo.tsx"), "utf8")).toContain("d={TILE}");
   });
 
   it("the app favicon is the brand favicon", () => {

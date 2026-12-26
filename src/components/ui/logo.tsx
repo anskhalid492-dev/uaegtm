@@ -1,8 +1,9 @@
-// UAEGTM logo (C-102): the Arch symbol + the custom C-42 wordmark, recoloured to the approved palette.
+// UAEGTM logo (C-102; symbol C-139, site-wide 2026-12-26): the Gateway symbol + the custom C-42 wordmark.
 // Source of truth for shapes: scripts/brand/generate.py (writes ./logo-paths.ts and public/brand/).
 // Rules: docs/brand/brand.md#logo. Never recolour, stretch, retype or rebuild it by hand.
+import { useId } from "react";
 import { cx } from "./cx";
-import { ARCH, DOT, DOT_PATH, LOCKUP, WORDMARK_GLYPHS, WORDMARK_SHIFT } from "./logo-paths";
+import { GATE, LOCKUP, TILE, WORDMARK_GLYPHS, WORDMARK_SHIFT } from "./logo-paths";
 
 type Tone = "light" | "dark" | "mono";
 const FOREST = "#244B3B";
@@ -13,28 +14,42 @@ const CREAM = "#F5EFE3";
 /** light: on cream or white. dark: on Olive Forest or charcoal. mono: one colour, currentColor. */
 const colours = (tone: Tone) =>
   tone === "dark"
-    ? { arch: SAGE, dot: FOREST, ink: CREAM, accent: SAGE }
+    ? { tile: CREAM, tiers: [FOREST, CREAM, SAGE], ink: CREAM, accent: SAGE }
     : tone === "mono"
-      ? { arch: "currentColor", dot: null, ink: "currentColor", accent: "currentColor" }
-      : { arch: FOREST, dot: SAGE, ink: CHARCOAL, accent: FOREST };
+      ? { tile: "currentColor", tiers: null, ink: "currentColor", accent: "currentColor" }
+      : { tile: FOREST, tiers: [CREAM, FOREST, SAGE], ink: CHARCOAL, accent: FOREST };
 
+/** The Gateway: three receding arches on a superellipse tile, exactly as public/brand/symbol.svg. */
 function SymbolShapes({ tone }: { tone: Tone }) {
   const c = colours(tone);
-  if (!c.dot) return <path fill={c.arch} fillRule="evenodd" d={ARCH + DOT_PATH} />;
+  const id = `gw${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   return (
     <>
-      <path fill={c.arch} d={ARCH} />
-      <circle cx={DOT.cx} cy={DOT.cy} r={DOT.r} fill={c.dot} />
+      <defs>
+        <clipPath id={id}>
+          <path d={TILE} />
+        </clipPath>
+      </defs>
+      {c.tiers ? (
+        <>
+          <path fill={c.tile} d={TILE} />
+          <g clipPath={`url(#${id})`}>
+            {GATE.map((d, i) => <path key={d} fill={c.tiers![i]} d={d} />)}
+          </g>
+        </>
+      ) : (
+        <path fill={c.tile} fillRule="evenodd" clipPath={`url(#${id})`} d={TILE + GATE.join("")} />
+      )}
     </>
   );
 }
 
-/** The symbol on its own: a pointed arch holding one point (the buyer you found). */
+/** The symbol on its own: the Gateway tile. */
 export function LogoSymbol({ size = 24, tone = "light", title, className }: { size?: number; tone?: Tone; title?: string; className?: string }) {
   return (
     <svg
-      viewBox="6 2 36 44"
-      width={Math.round((size * 36) / 44)}
+      viewBox="0 0 48 48"
+      width={size}
       height={size}
       className={cx("shrink-0", className)}
       {...(title ? { role: "img", "aria-label": title } : { "aria-hidden": true })}
@@ -45,7 +60,7 @@ export function LogoSymbol({ size = 24, tone = "light", title, className }: { si
 }
 
 /**
- * Symbol + wordmark, exactly as public/brand/lockup.svg. `size` sets the arch's height in px
+ * Symbol + wordmark, exactly as public/brand/lockup.svg. `size` sets the symbol's height in px
  * (`size * 1.05`, so older call sites keep their visual weight). The g's descender hangs below
  * without taking layout space, so the logo lines up with text by the arch. Reads out as "UAEGTM".
  */
