@@ -108,6 +108,12 @@ describe("migrations", () => {
       "mcp_connections", // 0033
       "mcp_tool_calls", // 0033
       "notification_log", // 0027
+      "press_cases", // 0047
+      "press_facts", // 0047
+      "press_items", // 0047
+      "press_packages", // 0047
+      "press_products", // 0047
+      "press_texts", // 0047
       "privacy_guard", // 0011
       "rateLimit",
       "reference_sources", // 0013

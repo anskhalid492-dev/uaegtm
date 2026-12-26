@@ -9,4 +9,6 @@ export type JobMessage =
   // Google Sheets export delivery (C-91): our delivery id only, never rows or tokens.
   | { type: "sheets.deliver"; deliveryId: string }
   // SEO audit (C-142): our run id only; each message renders the next chunk of pages.
-  | { type: "seo.audit"; runId: string };
+  | { type: "seo.audit"; runId: string }
+  // Press kit ZIP (C-144): our package id only.
+  | { type: "press.package"; packageId: string };

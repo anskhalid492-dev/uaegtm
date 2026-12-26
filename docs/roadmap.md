@@ -152,6 +152,7 @@ Search engine migration if benchmarks require it; Opportunity Finder advanced si
 - 2026-12-25: Blog and CMS (C-141) on staging: public /blog with topics, search, articles, sitemap and feed; Admin → Content → Blog with editor, autosave, previews, scheduling, revisions, SEO checks, media, authors and redirects.
 - 2026-12-25: System emails (C-140) on staging: one registry, branded design, sending service with dedupe and retries, Admin → Communications → System emails.
 - 2026-12-25: Legal and trust pages (C-138) and the Gateway app icon / favicon (C-139) on staging.
+- 2026-12-26: Press & Media Kit (C-144): public `/press` and Admin → Marketing → Press & Media Kit with workflow, uploads, facts, product areas, results and the ZIP package. Staging.
 - 2026-12-26: Gateway is the site-wide symbol (C-143): every lockup, `<Logo>`/`<LogoSymbol>`, emails and the stacked lockup; old single-arch symbol retired. Staging.
 - 2026-12-26: Comparison pages (C-136) released to production; emirate pages rebuilt in the product pages' theme (C-137).
 - 2026-12-25: Competitor comparison pages (C-136) on staging: Lusha, Apollo, Cognism, Adapt and GulfLeads, with a dated, sourced research file and live UAEGTM pricing.

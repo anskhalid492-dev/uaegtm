@@ -1,6 +1,8 @@
 import { processEvent } from "@/lib/billing/core";
 import { billingDeps, type BillingEnv } from "@/lib/billing/env";
 import { runDelivery, type RunnerEnv } from "@/lib/integrations/google/runner";
+import type { Db } from "@/lib/db/types";
+import { runPackageJob } from "@/lib/press/runtime";
 import type { JobMessage } from "./types";
 
 // Runs in the Worker's `queue` handler (see worker.ts at the repo root).
@@ -28,6 +30,12 @@ export async function handleJobBatch(
           // Leased, resumable and idempotent; a follow-up message is sent when more work is due.
           const r = await runDelivery(env as unknown as RunnerEnv, msg.body.deliveryId);
           if (r.status === "failed") console.warn("sheets delivery failed", { deliveryId: msg.body.deliveryId, error: r.error });
+          break;
+        }
+        case "press.package": {
+          // Never throws: a failed build is recorded on the package row with its reason.
+          const r = await runPackageJob(env as unknown as { DB: Db; FILES: R2Bucket; ASSETS?: Fetcher; APP_ENV?: string }, msg.body.packageId);
+          if (r.status === "failed") console.warn("press package failed", { packageId: msg.body.packageId, error: r.error });
           break;
         }
         case "enrich.company":

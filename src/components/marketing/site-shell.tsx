@@ -167,7 +167,7 @@ export function SiteShell({ app, contactEmail, home = false, children }: { app: 
           <FooterCol title="Platform" links={[...PRODUCT_PAGES.map((p): [string, string] => [p.label, p.path]), [OPPORTUNITY_PAGE.label, OPPORTUNITY_PAGE.path]]} />
           <FooterCol title="Industries" links={INDUSTRY_PAGES.slice(0, 6).map((p): [string, string] => [p.label, p.path])} />
           <FooterCol title="Locations" links={LOCATION_PAGES.map((p): [string, string] => [p.label, p.path])} />
-          <FooterCol title="Resources" links={[["How it works", at("how")], ["Use cases", "/use-cases"], ["Help Center", "/help"], ["Pricing", "/pricing"], ["Integrations", "/integrations"], ["MCP & AI assistants", "/integrations/mcp"]]} />
+          <FooterCol title="Resources" links={[["How it works", at("how")], ["Use cases", "/use-cases"], ["Help Center", "/help"], ["Pricing", "/pricing"], ["Integrations", "/integrations"], ["MCP & AI assistants", "/integrations/mcp"], ["Press & media kit", "/press"]]} />
           <FooterCol title="Compare" links={COMPARE_PAGES.map((p): [string, string] => [p.label, p.path])} />
           <FooterCol title="Company" links={[["Contact", "/contact"], ["Log in", signIn], ["Create account", signUp]]} />
         </div>

@@ -5,6 +5,19 @@ import type { Db, DbStatement } from "../db/types";
 import { nowIso } from "../db/types";
 
 export type AuditAction =
+  | "press.item_added"
+  | "press.item_changed"
+  | "press.item_file_replaced"
+  | "press.item_status"
+  | "press.item_deleted"
+  | "press.items_reordered"
+  | "press.text_saved"
+  | "press.text_status"
+  | "press.fact_changed"
+  | "press.product_changed"
+  | "press.case_changed"
+  | "press.package_started"
+  | "press.package_published"
   | "seo.metadata_changed"
   | "seo.redirect_changed"
   | "seo.robots_changed"

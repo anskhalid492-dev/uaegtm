@@ -5,7 +5,7 @@ import {
   MailCheck,
   Activity, BadgeCheck, Ban, BotMessageSquare, Building2, ClipboardCheck, Coins, CreditCard, Database, FileSearch, FolderInput, GitMerge, HardDrive, KeyRound, LayoutDashboard, ListChecks, Mail, MapPin, Network, Palette, Plug, Receipt, RefreshCw, Rocket, ScrollText, Settings, ShieldCheck, SlidersHorizontal, Store, Tags, Users, UserSquare, Workflow,
   type LucideIcon,
-  FileSpreadsheet, LifeBuoy, BookOpen, Newspaper, SearchCheck } from "lucide-react";
+  FileSpreadsheet, LifeBuoy, BookOpen, Newspaper, SearchCheck, Megaphone } from "lucide-react";
 
 /**
  * - available: a real, working page.
@@ -96,6 +96,7 @@ export const ADMIN_NAV: NavSection[] = [
     label: "Marketing",
     items: [
       { label: "SEO", slug: "seo", status: "available", icon: SearchCheck, purpose: "SEO for the whole public website: page metadata, audits, Search Console, keywords, links, sitemap, robots.txt, redirects and structured data.", subpages: { pages: "Pages", issues: "Issues", search: "Search Console", keywords: "Keywords", links: "Internal links", content: "Content", schema: "Structured data", sitemap: "Sitemap & robots", redirects: "Redirects", reports: "Reports" } },
+      { label: "Press & Media Kit", slug: "press", status: "available", icon: Megaphone, purpose: "The public /press page: brand assets, screenshots, videos, company descriptions and facts, results and the downloadable press kit ZIP, with approval before anything is public.", subpages: { assets: "Brand assets", screenshots: "Screenshots", videos: "Videos", company: "Company information", cases: "Results", packages: "Press kit ZIP" } },
     ],
   },
   {

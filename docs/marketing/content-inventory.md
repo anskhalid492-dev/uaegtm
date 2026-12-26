@@ -66,6 +66,16 @@ Voice: a sharp UAE go-to-market operator. Sales-floor language, real prospecting
 - **SEO title** (54): UAEGTM Blog: UAE Prospecting and Market Notes | UAEGTM
 - **Meta description** (145): Articles on selling into the UAE: free zones and mainland companies, B2B prospecting, local business discovery, market research and sector notes.
 
+### Everything you need to know about UAEGTM.
+
+`/press` · live · search intent: *UAEGTM press kit*
+
+- **Tagline:** Explore UAEGTM's brand assets, product visuals, company information and media resources. Everything you need to introduce, feature or write about UAEGTM.
+- **Supporting copy:** Official logos, real product screenshots on demonstration data, approved company descriptions and facts, and a direct line to the team.
+- **CTA:** Download press kit
+- **SEO title** (55): UAEGTM Press Kit: Logos, Screenshots and Facts | UAEGTM
+- **Meta description** (156): The UAEGTM media kit: official logo files, brand colours, real product screenshots, company descriptions you can copy, verified facts and the press contact.
+
 ### Every UAE sector has a buyer. Pick yours.
 
 `/industries` · live · search intent: *UAE companies by industry*

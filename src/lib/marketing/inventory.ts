@@ -89,6 +89,16 @@ export const INVENTORY: readonly PageCopy[] = [
     meta: "Articles on selling into the UAE: free zones and mainland companies, B2B prospecting, local business discovery, market research and sector notes.",
   },
 
+  {
+    key: "press", group: "Core", path: "/press", status: "live", keyword: "UAEGTM press kit",
+    h1: "Everything you need to know about UAEGTM.",
+    tagline: "Explore UAEGTM's brand assets, product visuals, company information and media resources. Everything you need to introduce, feature or write about UAEGTM.",
+    body: "Official logos, real product screenshots on demonstration data, approved company descriptions and facts, and a direct line to the team.",
+    cta: "Download press kit",
+    seoTitle: "UAEGTM Press Kit: Logos, Screenshots and Facts | UAEGTM",
+    meta: "The UAEGTM media kit: official logo files, brand colours, real product screenshots, company descriptions you can copy, verified facts and the press contact.",
+  },
+
   // Index pages behind the menu's "View all" links (C-114).
   {
     key: "industries", group: "Core", path: "/industries", status: "live", keyword: "UAE companies by industry",
