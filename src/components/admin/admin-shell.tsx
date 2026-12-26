@@ -239,7 +239,8 @@ function NotificationsMenu({ notifications }: { notifications: AdminNotification
         </span>
         <span className="sr-only sm:not-sr-only">Notifications</span>
         {unread > 0 && (
-          <span className="ml-1 rounded bg-danger px-1 text-xs font-medium text-white">{unread}</span>
+          // On phones the count sits on the bell, so it never takes room from the page name.
+          <span className="absolute -right-1 -top-1 rounded bg-danger px-1 text-[10px] font-medium leading-4 text-white sm:static sm:ml-1 sm:text-xs">{unread}<span className="sr-only"> unread</span></span>
         )}
       </button>
       {open && (
