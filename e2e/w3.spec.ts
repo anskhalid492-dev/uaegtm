@@ -250,8 +250,10 @@ test("W3.6 billing: overview with inferred reconciliation, read-only lists with 
   await expect(main.getByText("its run results aren't stored, so this is not a reconciliation result", { exact: false })).toBeVisible();
   await expect(main.getByText("Not connected (deferred)")).toBeVisible();
   await expect(main.getByText("Subscriptions and Dodo Payments are deferred", { exact: false })).toBeVisible();
-  // No control on this page changes billing settings.
-  await expect(main.getByRole("button")).toHaveCount(0);
+  // No control on this page changes billing settings; the only buttons are the Stripe key panel's (C-147).
+  await expect(main.getByText("Stripe connection", { exact: true })).toBeVisible();
+  const buttons = await main.getByRole("button").allTextContents();
+  expect(buttons.every((t) => /save|check|remove|cancel/i.test(t))).toBe(true);
   for (const [tab, empty] of [["Orders", "No orders"], ["Payments", "No payments"], ["Reviews", "No reviews"], ["Payment events", "No payment events"]] as const) {
     await page.getByRole("navigation", { name: "Billing" }).getByRole("link", { name: tab }).click();
     await expect(page.getByRole("navigation", { name: "Billing" }).getByRole("link", { name: tab })).toHaveAttribute("aria-current", "page");
