@@ -115,10 +115,10 @@ describe("B2B Normalise", () => {
     expect(r3.counts.contactsCreated).toBe(manifest.people);
   }, 180_000);
 
-  it("refuses real data until L3 is reviewed", async () => {
+  it("accepts real data now that the founder approved processing (C-148)", async () => {
     const { csv } = generateB2B({ people: 5, seed: 1 });
     const imp = await importCsvForTest(csv, { product: "b2b", dataKind: "real" });
     const s = await startB2BNormalize({ core: imp.core, b2b: imp.intake }, imp.jobId, "test");
-    expect(s.ok).toBe(false);
+    expect(s.ok).toBe(true);
   }, 60_000);
 });

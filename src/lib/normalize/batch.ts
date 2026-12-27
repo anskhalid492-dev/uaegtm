@@ -27,11 +27,13 @@ import { sourceKey } from "@/lib/sources/key";
 import { RULESET_VERSION } from "./rules";
 
 /**
- * C-49 (founder, 2026-12-14): real personal data is not normalised into the identity database until
- * L3 is reviewed and the permitted scope is confirmed. Changing this needs the founder's approval
- * and a decision-register entry.
+ * C-148 (founder, 2026-12-27): real data may be normalised, published, revealed and exported. The founder
+ * confirmed the B2B data is built in-house from permission-based contacts and the local business data is
+ * collected with permission, and accepted the open legal review (L3) as a business decision. Before this,
+ * C-49 kept real personal data out until L3. Each source still needs approved usage and publishing in the
+ * registry before its records are published. Changing this needs a decision-register entry.
  */
-export const REAL_DATA_PROCESSING_APPROVED = false;
+export const REAL_DATA_PROCESSING_APPROVED = true;
 
 /**
  * Private R2 (FILES): earlier versions of field history are archived here, and per-field provenance

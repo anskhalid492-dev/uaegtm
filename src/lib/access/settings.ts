@@ -2,16 +2,20 @@
 // on read and write, audit-logged, and enforced on the server by every reveal and export path.
 //
 // Hard rules that no setting can override:
-// - Production: reveals and exports stay off until the founder approves activation
-//   (PRODUCTION_ACTIVATION_APPROVED, a reviewed code change, never a toggle).
-// - Real data: refused until L3 is reviewed (REAL_DATA_PROCESSING_APPROVED in normalize/batch.ts).
+// - Production: reveals and exports may run only because the founder approved activation
+//   (PRODUCTION_ACTIVATION_APPROVED, C-148); each still needs its admin switch turned on.
+// - Real data: allowed by the founder's approval (REAL_DATA_PROCESSING_APPROVED in normalize/batch.ts, C-148).
 // - Test prices are never treated as commercial prices: on production a test price refuses the charge.
 
 import { auditStatement } from "@/lib/audit/log";
 import { nowIso, type Db } from "@/lib/db/types";
 
-/** Founder approval for production activation (C-56 §6). Changing it needs a decision-register entry. */
-export const PRODUCTION_ACTIVATION_APPROVED = false;
+/**
+ * Founder approval for production activation (C-56 §6; approved C-148, 2026-12-27). The admin switches
+ * (reveals, exports) still start off and are turned on in Admin → Data access. Changing this needs a
+ * decision-register entry.
+ */
+export const PRODUCTION_ACTIVATION_APPROVED = true;
 /**
  * Founder approval (C-134, 2026-12-25): the MCP server and Google Sheets connections may run in production.
  * Separate from PRODUCTION_ACTIVATION_APPROVED on purpose: reveals and exports stay locked in production, so
@@ -100,7 +104,9 @@ export type Gate = { ok: true } | { ok: false; code: "disabled" | "production_lo
 
 /** Whether reveals or exports may run here at all (before any record-level check). */
 export function gate(feature: "reveals" | "exports", settings: AccessSettings, appEnv: string | undefined): Gate {
-  if (appEnv !== "staging" && appEnv !== "development" && !PRODUCTION_ACTIVATION_APPROVED)
+  // An unknown or missing environment never runs (fail closed); production only with the founder's approval.
+  const known = appEnv === "staging" || appEnv === "development" || appEnv === "production";
+  if (!known || (appEnv === "production" && !PRODUCTION_ACTIVATION_APPROVED))
     return { ok: false, code: "production_locked", message: feature === "reveals" ? "Revealing contact details isn't available yet." : "Exports aren't available yet." };
   const on = feature === "reveals" ? settings.revealsEnabled : settings.exportsEnabled;
   return on ? { ok: true } : { ok: false, code: "disabled", message: feature === "reveals" ? "Revealing contact details is switched off." : "Exports are switched off." };

@@ -32,7 +32,7 @@ function describe(i: ReviewItem): string {
     case "duplicate_candidate":
       return `Signal: ${d.signal}. ${((d.records as unknown[]) ?? []).length} records. A signal, not proof: confirm before linking (Phase 3.1).`;
     case "personal_field":
-      return `${d.filled} value(s) · ${String(d.privacy).replace(/_/g, " ")}${d.confirmed ? " (confirmed)" : " (suggested)"}. Counted only; legal basis not reviewed (L3).`;
+      return `${d.filled} value(s) · ${String(d.privacy).replace(/_/g, " ")}${d.confirmed ? " (confirmed)" : " (suggested)"}. Counted only.`;
     case "restricted_field":
       return Array.isArray(d.columns) ? `${d.note}: ${(d.columns as string[]).length} columns` : `${d.note ?? d.licence}`;
   }

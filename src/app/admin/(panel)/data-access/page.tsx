@@ -117,11 +117,12 @@ export default async function DataAccessPage() {
           </Notice>
         ) : (
           <Notice tone="info">
-            Staging: reveals are {reveals.ok ? "on" : "off"}, exports are{" "}
-            {exportsGate.ok ? "on" : "off"}. Only synthetic records can be
-            revealed or exported until the legal basis (L3) is reviewed; the
-            server refuses real records whatever is set here. Credit prices are
-            test values.
+            {appEnv === "production" ? "Production" : "Staging"}: reveals are{" "}
+            {reveals.ok ? "on" : "off"}, exports are{" "}
+            {exportsGate.ok ? "on" : "off"}. Real and synthetic records can be
+            revealed and exported (founder decision C-148); suppressed,
+            deleted and restricted records never can. Check that credit prices
+            are real before turning these on in production.
           </Notice>
         )}
         <p className="text-sm text-muted">

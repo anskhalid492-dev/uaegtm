@@ -37,7 +37,7 @@ export default async function DataSourcePage({ params }: PageProps<"/admin/data-
           </ul>
         )}
         <p className="mt-3 text-sm text-muted">
-          {source.dataKind === "synthetic" ? "Synthetic (test) data." : "Real data: contact-level processing stays refused until the legal review (L3) is complete."}
+          {source.dataKind === "synthetic" ? "Synthetic (test) data." : "Real data: can be normalised and published once usage is approved and publishing is allowed (C-148)."}
         </p>
       </Panel>
       <Panel title="Imports from this source" description="Newest first. Staged and published record counts are on Data overview.">

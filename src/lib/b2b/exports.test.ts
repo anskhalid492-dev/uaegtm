@@ -602,10 +602,8 @@ describe("exports: expiry, limits and switches", () => {
       code: "action_disabled",
     });
     await access({});
-    for (const env of ["production", undefined])
-      expect(
-        await previewExport({ ...deps, appEnv: env }, a, ws, sel),
-      ).toMatchObject({ ok: false, code: "action_disabled" });
+    // C-148: production follows the switch; an unknown environment never runs.
+    expect(await previewExport({ ...deps, appEnv: undefined }, a, ws, sel)).toMatchObject({ ok: false, code: "action_disabled" });
     expect(
       await previewExport(deps, a, ws, {
         kind: "people",

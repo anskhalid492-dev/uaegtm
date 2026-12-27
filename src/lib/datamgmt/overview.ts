@@ -41,7 +41,7 @@ export async function listDatasets(core: Db, intakeFor: (p: Product) => Db): Pro
     if (!s.publish_allowed) readiness.push("Publishing not switched on for this source");
     if (!check) readiness.push("Checks not run yet");
     if (openTotal) readiness.push(`${openTotal} open review item${openTotal === 1 ? "" : "s"}`);
-    if (openBy.personal_field) readiness.push("Contains possibly personal data: legal basis not reviewed (L3)");
+    if (openBy.personal_field) readiness.push("Contains possibly personal data: check usage permission");
     if (openBy.restricted_field) readiness.push("Columns with uncertain or restricted licence (C-09 for Google-sourced content)");
     readiness.push("Normalised records and publishing arrive in Phase 3.1");
     rows.push({

@@ -89,16 +89,16 @@ The registry records each source's collection method, usage permission and publi
 | Customer sign-up, workspaces, lists, team roles, credits ledger | **Ready after specific corrections**: needs the registered company, production Google sign-in, secrets rotation, and real prices (O-03) |
 | Billing (Stripe) | **Ready after specific corrections**: test mode only; live keys refused in code until `BILLING_LIVE_APPROVED` and a registered company with a live Stripe account. Keys can now be entered in Admin → Billing (C-147) |
 | Synthetic demonstration data | Staging only. **Not approved for production** (it would be fake records) |
-| B2B real data (people, contact details) | **Not approved for production** |
-| Local businesses, business facts only | **Restricted pending evidence** |
-| Local businesses: ratings, reviews, hours, photos, owner fields | **Not approved for production** |
-| Contact reveals | **Restricted pending evidence** |
-| Exports (CSV, Google Sheets) | **Restricted pending evidence** |
-| Opportunity Finder | Follows local business facts: **Restricted pending evidence**. Without ratings, the rating and review filters must be off |
+| B2B real data (people, contact details) | **Unrestricted by founder decision (C-148, 2026-12-27)** |
+| Local businesses, business facts only | **Unrestricted by founder decision (C-148)** |
+| Local businesses: ratings, reviews, hours, photos, owner fields | **Unrestricted by founder decision (C-148)** |
+| Contact reveals | **Unrestricted by founder decision (C-148)**; production switch in Admin → Reveals & exports starts off |
+| Exports (CSV, Google Sheets) | **Unrestricted by founder decision (C-148)**; production switch starts off |
+| Opportunity Finder | Follows local business facts: **unrestricted (C-148)** |
 | Habibi | **Ready after specific corrections**: provider key in production, privacy policy names the provider category (C-73) |
 | MCP server | **Restricted pending evidence**: paid tools follow the reveal and export locks; "Return revealed contact values" stays off |
 
-None of these are switched on to make a launch date.
+**Update 2026-12-27 (C-148):** the founder clarified that the B2B data is built by the in-house team and permission-based (not taken from Apollo), that the local business data was collected with permission from Google Maps, and that the company will be registered after going live. On that basis the founder lifted the restrictions above. The evidence list in §11 stays open as recommended follow-up; it no longer blocks the code.
 
 ## 11. Evidence needed (in this order)
 

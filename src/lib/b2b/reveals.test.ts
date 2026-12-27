@@ -162,17 +162,17 @@ describe("reveals", () => {
     }
   });
 
-  it("switches: off by setting, always off in production or an unknown environment, real data refused", async () => {
+  it("switches: off by setting, production only with its switch on, never an unknown environment; real data allowed (C-148)", async () => {
     const sel = { refs: [people[1]], fields: ["email"] };
-    expect(await previewReveal({ ...deps, appEnv: "production" }, ws, sel)).toMatchObject({ ok: false, code: "action_disabled" });
     expect(await previewReveal({ ...deps, appEnv: undefined }, ws, sel)).toMatchObject({ ok: false, code: "action_disabled" });
     await saveAccess(deps.core, { ...DEFAULT_ACCESS, revealsEnabled: false }, ADMIN);
     expect(await previewReveal(deps, ws, sel)).toMatchObject({ ok: false, code: "action_disabled" });
+    expect(await previewReveal({ ...deps, appEnv: "production" }, ws, sel)).toMatchObject({ ok: false, code: "action_disabled" });
     await saveAccess(deps.core, { ...DEFAULT_ACCESS, revealsEnabled: true }, ADMIN);
     // data_kind can't change in the product (a trigger); the test drops that guard to simulate a real source.
     await deps.core.prepare("DROP TRIGGER data_sources_data_kind_fixed").run();
     await deps.core.prepare("UPDATE data_sources SET data_kind = 'real'").run();
-    expect(await previewReveal(deps, ws, sel)).toMatchObject({ ok: false, code: "action_disabled" });
+    expect(await previewReveal(deps, ws, sel)).toMatchObject({ ok: true });
     await deps.core.prepare("UPDATE data_sources SET data_kind = 'synthetic'").run();
     expect(await previewReveal(deps, ws, { refs: ["b2b:ct_x"], fields: ["email"] })).toMatchObject({ ok: false, code: "invalid" });
   });

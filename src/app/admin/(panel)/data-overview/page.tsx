@@ -46,7 +46,7 @@ export default async function DataOverviewPage() {
         <Stat label="Rejected rows" value={n(sum((r) => r.job?.rejected ?? 0))} hint="in latest imports" />
         <Stat label="Open review items" value={n(sum((r) => r.openTotal))} />
         <Stat label="Duplicate/branch candidates" value={n(env.identity ? matchOpen : sum((r) => (r.open.duplicate_candidate ?? 0) + (r.open.branch_candidate ?? 0)))} hint={env.identity ? "to review in Duplicates & branches" : undefined} />
-        <Stat label="Published records" value={n(published?.n ?? 0)} hint="publishing is blocked until L3 and C-09" />
+        <Stat label="Published records" value={n(published?.n ?? 0)} hint="each source needs approved usage and publishing" />
       </dl>
       <OverviewTable
         rows={rows.map((r) => ({

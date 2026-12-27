@@ -60,10 +60,9 @@ test("data management: import, checks, profiling, review, taxonomy and geography
   await expect(page.getByRole("heading", { name: "Columns (8)" })).toBeVisible();
   await expect(page.getByText("5 damaged by Excel")).toBeVisible(); // 3 rows + 2 duplicated copies
   await expect(page.getByRole("heading", { name: "Import readiness" })).toBeVisible();
-  // This source is "real" (the default): the server refuses contact-level processing until L3 (C-49).
+  // This source is "real" (the default): real data may be normalised now (C-148); not started here.
   await expect(page.getByRole("heading", { name: "Normalise" })).toBeVisible();
-  await page.getByRole("button", { name: "Normalise records" }).click();
-  await expect(page.getByText(/legal review \(L3\)/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Normalise records" })).toBeVisible();
   const confirm = page.getByRole("row", { name: /Logo URL/ }).getByRole("button", { name: "Confirm" });
   await confirm.click();
   await expect(page.getByRole("row", { name: /Logo URL/ }).getByRole("button", { name: "Confirmed" })).toBeVisible();

@@ -55,7 +55,7 @@ export async function publicationReadiness(deps: { core: Db; local: Db; identity
     { key: "normalized", label: "Normalise step finished", ok: b.status === "normalized" || b.status === "published", detail: `Status: ${b.status}` },
     { key: "real", label: "Real dataset", ok: src?.data_kind === "real", detail: src?.data_kind === "synthetic" ? "Synthetic test data is never published to customers" : "Real data" },
     { key: "permission", label: "Usage permission approved and publishing allowed", ok: src?.usage_permission === "approved" && src.publish_allowed === 1, detail: `Permission: ${src?.usage_permission ?? "unknown"}, publishing ${src?.publish_allowed ? "allowed" : "not allowed"}` },
-    { key: "l3", label: "Legal basis for personal data (L3)", ok: REAL_DATA_PROCESSING_APPROVED, detail: REAL_DATA_PROCESSING_APPROVED ? "Reviewed" : "Not reviewed: launch blocker" },
+    { key: "l3", label: "Founder approval for real data (C-148)", ok: REAL_DATA_PROCESSING_APPROVED, detail: REAL_DATA_PROCESSING_APPROVED ? "Approved by the founder" : "Not approved: launch blocker" },
     { key: "c09", label: "Licence of shown values (C-09)", ok: GOOGLE_CONTENT_LICENCE_CLEARED || (uncertain?.n ?? 0) === 0, detail: (uncertain?.n ?? 0) ? `${uncertain!.n} shown values with an uncertain or restricted licence` : "All shown values permitted" },
     { key: "review", label: "Blocking review items closed", ok: (review?.n ?? 0) === 0, detail: `${review?.n ?? 0} open (personal, restricted or damaged columns)` },
     { key: "reconcile", label: "Databases reconciled since normalising", ok: fresh("reconcile") && run.get("reconcile")!.status === "ok", detail: run.get("reconcile") ? `Last run: ${run.get("reconcile")!.status}` : "Never run" },

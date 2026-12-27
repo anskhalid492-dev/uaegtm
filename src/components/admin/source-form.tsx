@@ -117,7 +117,7 @@ export function SourceForm({ source }: { source?: DataSource }) {
         <Field
           label="Real or synthetic"
           error={e("dataKind")}
-          hint={editing ? "Can't be changed after a source is created." : "Synthetic = fictional test records only. Until the legal review (L3), only synthetic data can be normalised."}
+          hint={editing ? "Can't be changed after a source is created." : "Synthetic = fictional test records only. Real = your own collected data; it needs approved usage before publishing."}
         >
           <Select value={values.dataKind ?? "real"} onChange={(ev) => set("dataKind", ev.target.value as SourceInput["dataKind"])} disabled={editing}>
             <option value="real">Real data</option>

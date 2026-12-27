@@ -77,22 +77,19 @@ describe("reveal and export settings", () => {
     ).toBe(false);
   });
 
-  it("a saved switch never opens production or an unknown environment", () => {
+  it("a saved switch opens production only after approval, and never an unknown environment", () => {
     const on = {
       ...DEFAULT_ACCESS,
       revealsEnabled: true,
       exportsEnabled: true,
     };
-    expect(PRODUCTION_ACTIVATION_APPROVED).toBe(false);
-    for (const env of ["production", undefined, "prod", ""]) {
-      expect(gate("reveals", on, env)).toMatchObject({
-        ok: false,
-        code: "production_locked",
-      });
-      expect(gate("exports", on, env)).toMatchObject({
-        ok: false,
-        code: "production_locked",
-      });
+    // C-148: production runs once its admin switch is on; an unknown environment never does.
+    expect(PRODUCTION_ACTIVATION_APPROVED).toBe(true);
+    expect(gate("reveals", on, "production").ok).toBe(true);
+    expect(gate("exports", DEFAULT_ACCESS, "production")).toMatchObject({ ok: false, code: "disabled" });
+    for (const env of [undefined, "prod", ""]) {
+      expect(gate("reveals", on, env)).toMatchObject({ ok: false, code: "production_locked" });
+      expect(gate("exports", on, env)).toMatchObject({ ok: false, code: "production_locked" });
     }
     expect(gate("reveals", on, "staging").ok).toBe(true);
     expect(gate("exports", DEFAULT_ACCESS, "staging")).toMatchObject({

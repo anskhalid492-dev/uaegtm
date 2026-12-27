@@ -12,7 +12,8 @@ import { KIND_LABEL, REVIEW_KINDS } from "@/lib/datamgmt/review";
 import { formatUaeTime } from "@/lib/format";
 import { importEnv } from "@/lib/imports/env";
 import { emirateName } from "@/lib/imports/transform";
-import { publicationReadiness } from "@/lib/normalize/publish";
+import { REAL_DATA_PROCESSING_APPROVED } from "@/lib/normalize/batch";
+import { GOOGLE_CONTENT_LICENCE_CLEARED, publicationReadiness } from "@/lib/normalize/publish";
 import { b2bNormalizeStatus, normalizeStatus } from "@/lib/normalize/status";
 import { b2bPublicationReadiness } from "@/lib/normalize/b2b-publish";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
@@ -36,7 +37,6 @@ export default async function DataProfilingPage({ params }: PageProps<"/admin/da
       : p.source.product === "b2b"
         ? await b2bNormalizeStatus(env.core, env.intakeFor("b2b"), env.identity, id)
         : null;
-  // Publishing B2B records is a later, approved step (reveals and exports stay off until L3).
   const { env: raw } = await getCloudflareContext({ async: true });
   const publish = norm?.product === "b2b" && norm.batch
     ? await b2bPublicationReadiness({ core: env.core, b2b: env.intakeFor("b2b"), identity: env.identity, appEnv: (raw as unknown as { APP_ENV?: string }).APP_ENV }, norm.batch.batch_id)
@@ -45,8 +45,8 @@ export default async function DataProfilingPage({ params }: PageProps<"/admin/da
   const damagedCols = p.columns.filter((x) => x.scientific > 0);
   const readiness: Array<{ label: string; ok: boolean; detail: string }> = [
     { label: "Usage permission", ok: p.source.usagePermission === "approved", detail: p.source.usagePermission === "approved" ? "Approved" : `Currently "${p.source.usagePermission}"` },
-    { label: "Legal basis for personal data (L3)", ok: false, detail: "Not reviewed: launch blocker" },
-    { label: "Google-sourced content licence (C-09)", ok: !p.columns.some((x) => x.cls.note?.includes("C-09")), detail: p.columns.some((x) => x.cls.note?.includes("C-09")) ? "Columns from Google Maps / Business Profiles: launch blocker" : "No such columns" },
+    { label: "Founder approval for real data (C-148)", ok: REAL_DATA_PROCESSING_APPROVED, detail: REAL_DATA_PROCESSING_APPROVED ? "Approved by the founder" : "Not approved: launch blocker" },
+    { label: "Listing content licence (C-09)", ok: GOOGLE_CONTENT_LICENCE_CLEARED || !p.columns.some((x) => x.cls.note?.includes("C-09")), detail: GOOGLE_CONTENT_LICENCE_CLEARED ? "Cleared by the founder (C-148)" : p.columns.some((x) => x.cls.note?.includes("C-09")) ? "Listing columns with an unconfirmed licence: launch blocker" : "No such columns" },
     { label: "Damaged columns", ok: damagedCols.length === 0, detail: damagedCols.length ? `${damagedCols.length} column(s) with values lost to Excel: re-export as text` : "None" },
     { label: "Places mapped", ok: !!c && c.geography.review === 0, detail: c ? `${n(c.geography.matched)} of ${n(c.records)} records` : "Run checks" },
     { label: "Categories mapped", ok: !!c && c.category.review === 0, detail: c ? `${n(c.category.matched)} of ${n(c.records)} records` : "Run checks" },
