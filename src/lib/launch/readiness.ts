@@ -45,18 +45,20 @@ export async function readinessChecks(core: Db, appEnv: string, now = new Date()
     detail: last ? `Last run ${ageMin} min ago: ${last.expiredWorkspaces} workspaces with expired credits, ${last.releasedHolds} abandoned holds released` : "No run recorded yet (first run within 15 minutes of deploy)",
   });
 
+  // C-150: launch prices are real. What must never happen in production is a charge on a test value, so an
+  // enabled price that is still marked as a test value fails the check.
   const prices = await core
     .prepare(
-      `SELECT COUNT(*) AS total, SUM(p.enabled) AS enabled, SUM(1 - p.is_test) AS real
+      `SELECT COUNT(*) AS total, SUM(p.enabled) AS enabled, SUM(1 - p.is_test) AS real, SUM(p.enabled * p.is_test) AS enabled_test
          FROM credit_prices p WHERE p.version = (SELECT MAX(version) FROM credit_prices x WHERE x.action_key = p.action_key AND x.effective_at <= ?)`,
     )
     .bind(now.toISOString())
-    .first<{ total: number; enabled: number | null; real: number | null }>();
+    .first<{ total: number; enabled: number | null; real: number | null; enabled_test: number | null }>();
   out.push({
     key: "prices",
     label: "Credit prices",
-    ok: appEnv !== "production" || ((prices?.enabled ?? 0) === 0 && (prices?.real ?? 0) === 0),
-    detail: `${prices?.total ?? 0} actions: ${prices?.enabled ?? 0} enabled, ${prices?.real ?? 0} marked as real prices`,
+    ok: appEnv !== "production" || (prices?.enabled_test ?? 0) === 0,
+    detail: `${prices?.total ?? 0} actions: ${prices?.enabled ?? 0} enabled, ${prices?.real ?? 0} marked as real prices${prices?.enabled_test ? `, ${prices.enabled_test} enabled test values` : ""}`,
   });
 
   const trial = await getTrialSettings(core);

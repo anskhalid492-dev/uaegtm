@@ -23,13 +23,16 @@ describe("launch readiness checks", () => {
     expect(c.reconciliation.ok).toBe(true);
   });
 
-  it("flags an enabled or real price, trials turned on, and a missing sweep", async () => {
+  it("flags an enabled test price, trials turned on, and a missing sweep", async () => {
     const db = createTestDb("core");
-    await changePrice(db, admin, "b2b.email_reveal", { credits: 2, description: "Real price", enabled: true, isTest: false, effectiveAt: "", reason: "test" });
+    await changePrice(db, admin, "b2b.email_reveal", { credits: 2, description: "Test value", enabled: true, isTest: true, effectiveAt: "", reason: "test" });
     await saveTrialSettings(db, { ...DEFAULT_TRIAL, enabled: true }, admin, "test");
     const c = byKey(await readinessChecks(db, "production"));
-    expect(c.prices).toMatchObject({ ok: false, detail: "11 actions: 1 enabled, 1 marked as real prices" });
+    expect(c.prices).toMatchObject({ ok: false, detail: "11 actions: 1 enabled, 0 marked as real prices, 1 enabled test values" });
     expect(c.trials.ok).toBe(false);
+    // C-150: an enabled real price is what launch looks like, so it passes.
+    await changePrice(db, admin, "b2b.email_reveal", { credits: 1, description: "Launch price", enabled: true, isTest: false, effectiveAt: "", reason: "launch" });
+    expect(byKey(await readinessChecks(db, "production")).prices).toMatchObject({ ok: true, detail: "11 actions: 1 enabled, 1 marked as real prices" });
     expect(c.sweep.ok).toBe(false);
   });
 
