@@ -34,6 +34,13 @@
       "migrations_dir": "migrations/local"
     },
     {
+      // Global identity (ADR-0009): organisations, people, contact points. Production since 2026-12-28 (founder: load real data).
+      "binding": "IDENTITY_DB",
+      "database_name": "uaegtm-identity-db",
+      "database_id": "724cb69d-835a-47d0-8bfb-4e719ff16898",
+      "migrations_dir": "migrations/identity"
+    },
+    {
       // Restore drills only: always emptied before a drill, never migrated (not in DATABASES of deploy-target.mjs).
       "binding": "RESTORE_DRILL_DB",
       "database_name": "uaegtm-restore-drill-db",
@@ -42,7 +49,8 @@
   ],
   "workflows": [
     { "name": "uaegtm-import", "binding": "IMPORT_WORKFLOW", "class_name": "ImportWorkflow" },
-    { "name": "uaegtm-backup", "binding": "BACKUP_WORKFLOW", "class_name": "BackupWorkflow" }
+    { "name": "uaegtm-backup", "binding": "BACKUP_WORKFLOW", "class_name": "BackupWorkflow" },
+    { "name": "uaegtm-normalize", "binding": "NORMALIZE_WORKFLOW", "class_name": "NormalizeWorkflow" }
   ],
   // 22:00 UTC = 02:00 UAE: nightly maintenance; backup files only on the 1st of the month (C-52).
   // Every 15 minutes: credit sweep (expire allocations, release abandoned holds), C-43.
@@ -92,7 +100,7 @@
   "vars": {
     "APP_ENV": "production",
     // Database ids for the D1 export API (backups). Not secret.
-    "D1_DATABASE_IDS": { "core": "b3a7918e-b6ca-45c6-bd61-77080a6e51da", "b2b": "1e0f0ec5-ec8d-4dc1-aebe-cc45a96a9724", "local": "c51ec3b7-84b0-4426-bdcc-61ce838e4584" },
+    "D1_DATABASE_IDS": { "core": "b3a7918e-b6ca-45c6-bd61-77080a6e51da", "b2b": "1e0f0ec5-ec8d-4dc1-aebe-cc45a96a9724", "local": "c51ec3b7-84b0-4426-bdcc-61ce838e4584", "identity": "724cb69d-835a-47d0-8bfb-4e719ff16898" },
     "CF_ACCOUNT_ID": "4d98f031d7294625a7d3ff01ed41d4de",
     "RESTORE_DRILL_DB_ID": "d8bf3022-df75-4371-98ab-ef20de1e4ab2",
     // Three addresses (C-96, ADR-0011): website, customer app, admin. The Worker routes by address;

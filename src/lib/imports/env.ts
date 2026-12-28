@@ -15,7 +15,7 @@ export async function importEnv() {
     core: e.DB,
     bucket: e.FILES,
     workflow: e.IMPORT_WORKFLOW,
-    // Phase 3.1: staging and previews only, until Phase 3 reaches production.
+    // Phase 3.1: bound in every environment since C-151 (production 2026-12-28).
     identity: e.IDENTITY_DB ?? null,
     normalizeWorkflow: e.NORMALIZE_WORKFLOW ?? null,
     intakeFor: (product: Product): Db => (product === "b2b" ? e.B2B_DB : e.LOCAL_DB),

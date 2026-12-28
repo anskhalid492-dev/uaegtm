@@ -63,11 +63,11 @@ export function resolveDeployTarget({ isWorkersCI, branch, deployTarget }) {
 
 /**
  * Databases migrated per environment: core + one per intelligence product.
- * The identity database (ADR-0009) exists on staging only until Phase 3 is
- * approved for production. Development (previews) uses uaegtm-dev-identity-db.
+ * The identity database (ADR-0009) is in every environment since 2026-12-28 (C-151):
+ * production uaegtm-identity-db, staging uaegtm-staging-identity-db, previews uaegtm-dev-identity-db.
  */
 export const DATABASES = {
-  production: ["DB", "B2B_DB", "LOCAL_DB"],
+  production: ["DB", "B2B_DB", "LOCAL_DB", "IDENTITY_DB"],
   staging: ["DB", "B2B_DB", "LOCAL_DB", "IDENTITY_DB"],
   development: ["DB", "B2B_DB", "LOCAL_DB", "IDENTITY_DB"],
 };

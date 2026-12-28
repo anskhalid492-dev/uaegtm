@@ -15,6 +15,7 @@ describe("resolveDeployTarget", () => {
       ["d1", "migrations", "apply", "DB", "--remote"],
       ["d1", "migrations", "apply", "B2B_DB", "--remote"],
       ["d1", "migrations", "apply", "LOCAL_DB", "--remote"],
+      ["d1", "migrations", "apply", "IDENTITY_DB", "--remote"],
     ]);
   });
 
