@@ -13,13 +13,14 @@ import type { PageCopy } from "@/lib/marketing/inventory";
 
 
 
+const SIGN_UP_POINTS = ["Search for free", "Preview before you pay", "Reveal only what you need"];
 const HEAD = "font-[family-name:var(--font-outfit)] font-semibold tracking-[-0.025em]";
 
 export type Benefit = { icon?: LucideIcon; text: string };
 /** A live price line for the sign-up panel; values come from the price service on the server. */
 export type RateRow = { label: string; value: string };
 
-export function AuthShell({ copy, home, benefits, rates, showcase = false, heading, intro, switcher, children }: {
+export function AuthShell({ copy, home, benefits, rates, showcase = false, points = SIGN_UP_POINTS, heading, intro, switcher, children }: {
   copy: PageCopy;
   home: string;
   benefits: Benefit[];
@@ -27,6 +28,8 @@ export function AuthShell({ copy, home, benefits, rates, showcase = false, headi
   rates?: { rows: RateRow[]; note: string } | null;
   /** Sign up: the panel shows the seven emirates as display type, then the headline and three short points. */
   showcase?: boolean;
+  /** The short points under the headline when `showcase` is on. */
+  points?: string[];
   /** The card's own heading and line (the page H1 is the panel headline). */
   heading: string;
   intro: string;
@@ -51,7 +54,7 @@ export function AuthShell({ copy, home, benefits, rates, showcase = false, headi
               <h1 className={cx(HEAD, "max-w-[34rem] text-[28px] leading-[1.1] sm:mt-10 sm:text-[32px] xl:text-[36px]")}>{copy.h1}</h1>
               <p className="mt-3 max-w-[30rem] text-[15px] leading-[1.6] text-sage/90 sm:text-[16px]">{copy.tagline}</p>
               <p className="mt-6 flex max-w-[34rem] flex-wrap gap-x-5 gap-y-2 text-[14px] text-cream/95">
-                {["Search for free", "Preview before you pay", "Reveal only what you need"].map((t) => (
+                {points.map((t) => (
                   <span key={t} className="inline-flex items-center gap-2">
                     <span aria-hidden className="size-1.5 rounded-full bg-sage" />
                     {t}

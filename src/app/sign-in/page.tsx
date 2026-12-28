@@ -34,6 +34,8 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
       home={siteHome(env)}
       heading="Log in"
       intro={copy.body}
+      showcase
+      points={["Your saved lists, where you left them", "Unlocked contacts stay unlocked", "Every emirate in one search"]}
       benefits={[
         { icon: ListChecks, text: "Your saved lists, right where you left them." },
         { icon: LockOpen, text: "Contacts your workspace unlocked stay unlocked." },
