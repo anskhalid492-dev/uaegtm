@@ -12,6 +12,8 @@ import { DoneTick, KeywordInput } from "@/components/onboarding/targeting";
 import { Button, cx, Field, Icon, Input, Logo, Notice, Select } from "@/components/ui";
 import { ALL_UAE } from "@/lib/account/preferences-shared";
 import { APP_PALETTE as PALETTE } from "@/lib/design/approved-palette";
+import { outfit } from "@/app/fonts";
+import { Lattice, PanelSkyline } from "@/app/sign-in/auth-shell";
 import { COMPANY_SIZES, INDUSTRIES } from "@/lib/workspaces/model";
 import { COMPANY_ROLES, CONTACT_LEVELS } from "@/lib/workspaces/preferences-shared";
 
@@ -187,34 +189,52 @@ export function OnboardingWizard({
   const marketWords = markets.includes(ALL_UAE) ? "All UAE" : markets.length ? emirates.filter((e) => markets.includes(e.id)).map((e) => e.label).join(", ") : "Not chosen";
 
   return (
-    <main className="min-h-screen bg-[#F6F4EE] text-ink" style={PALETTE}>
-      <div className="mx-auto flex min-h-screen w-full max-w-[760px] flex-col px-4 pb-10 pt-5 sm:px-6 sm:pt-7">
-        <header className="flex items-center justify-between gap-4">
-          <Logo size={19} />
+    <main className={cx(outfit.variable, "min-h-screen bg-white text-ink lg:grid lg:grid-cols-[minmax(340px,30%)_1fr]")} style={PALETTE}>
+      {/* Brand rail: the sign-up panel's lattice and skyline, with the five steps. */}
+      <aside className="relative isolate overflow-hidden bg-olive text-cream lg:sticky lg:top-0 lg:h-screen">
+        <Lattice />
+        <PanelSkyline />
+        <div className="relative flex h-full flex-col px-5 pb-5 pt-5 sm:px-8 lg:px-10 lg:pb-[190px] lg:pt-9 xl:px-12">
+          <Logo size={20} tone="dark" />
+          <div className="mt-10 hidden lg:block">
+            <p className={cx(DISPLAY, "text-[34px] leading-[1.05] xl:text-[40px]")}>Set up UAEGTM for the way you sell.</p>
+            <p className="mt-3 max-w-[22rem] text-[14.5px] leading-6 text-sage/90">Five short steps. Your answers save as you go, and you can change them later in Settings.</p>
+          </div>
+          <div className="mt-5 lg:mt-12">
+            <Progress step={step} reached={reached} onPick={(n) => n < step && go(n)} />
+          </div>
+        </div>
+      </aside>
+
+      {/* The step */}
+      <section aria-labelledby="step-title" className="flex min-h-[calc(100vh-7rem)] flex-col lg:min-h-screen">
+        <div className="flex items-center justify-between gap-4 px-5 pt-5 sm:px-10 lg:px-16 lg:pt-9 xl:px-24">
+          <p className="text-[13px] font-medium text-muted">
+            Step {step} of {STEPS.length}
+            <span aria-hidden className="ml-3 inline-block h-1 w-24 overflow-hidden rounded-full bg-line align-middle sm:w-40">
+              <span className="block h-full rounded-full bg-forest transition-[width] duration-300" style={{ width: `${(step / STEPS.length) * 100}%` }} />
+            </span>
+          </p>
           {canSkip && (
             <button type="button" onClick={() => void skip()} disabled={busy !== null} className="rounded-sm text-[13.5px] font-medium text-muted underline decoration-line-strong underline-offset-4 hover:text-ink hover:decoration-ink disabled:opacity-60">
               {busy === "skip" ? "Skipping…" : "Skip onboarding"}
             </button>
           )}
-        </header>
+        </div>
 
-        <div className="pt-8 sm:pt-[7vh]">
-          <Progress step={step} reached={reached} onPick={(n) => n < step && go(n)} />
-
-          <section aria-labelledby="step-title" className="mt-4 overflow-hidden rounded-xl border border-line bg-white shadow-[0_1px_2px_rgb(48_52_45/0.04),0_16px_36px_-28px_rgb(48_52_45/0.35)]">
+        <div className="flex-1 px-5 pb-10 pt-8 sm:px-10 sm:pt-12 lg:px-16 lg:pt-[9vh] xl:px-24">
+          <div className="max-w-[56rem]">
             {step < 5 ? (
-              <div className="border-b border-line px-5 pb-4 pt-5 sm:px-8 sm:pt-6">
-                <p className="text-[12.5px] font-medium text-muted">
-                  Step {step} of {STEPS.length}
-                </p>
-                <h1 id="step-title" ref={heading} tabIndex={-1} className="mt-1 text-[21px] font-semibold leading-7 tracking-[-0.015em] outline-none sm:text-[22px]">
+              <div className="mb-8 sm:mb-10">
+                <span aria-hidden className={cx(DISPLAY, "block text-[15px] tracking-normal text-forest")}>{String(step).padStart(2, "0")} / {String(STEPS.length).padStart(2, "0")}</span>
+                <h1 id="step-title" ref={heading} tabIndex={-1} className={cx(DISPLAY, "mt-2 text-[32px] leading-[1.08] text-ink outline-none sm:text-[44px] xl:text-[52px]")}>
                   {head.title}
                 </h1>
-                <p className="mt-1 text-[14.5px] leading-6 text-muted">{step === 1 ? <>Signed in as <span className="font-medium text-ink">{email}</span>. {head.text}</> : head.text}</p>
+                <p className="mt-3 max-w-[40rem] text-[16px] leading-7 text-muted sm:text-[17px]">{step === 1 ? <>Signed in as <span className="font-medium text-ink">{email}</span>. {head.text}</> : head.text}</p>
               </div>
             ) : null}
 
-            <div className={step < 5 ? "px-5 py-5 sm:px-8 sm:py-6" : ""}>
+            <div>
               {step === 1 && (
                 <form
                   id="ob-step-1"
@@ -367,15 +387,15 @@ export function OnboardingWizard({
               )}
 
               {step === 5 && (
-                <div className="px-5 pb-6 pt-7 sm:px-8 sm:pt-8">
-                  <span aria-hidden className="grid size-10 place-items-center rounded-full bg-forest text-white">
-                    <Icon icon={Check} className="h-5 w-5" />
+                <div>
+                  <span aria-hidden className="grid size-14 place-items-center rounded-full bg-forest text-white">
+                    <Icon icon={Check} className="h-7 w-7" />
                   </span>
-                  <h1 id="step-title" ref={heading} tabIndex={-1} className="mt-4 text-[22px] font-semibold leading-7 tracking-[-0.015em] outline-none">
+                  <h1 id="step-title" ref={heading} tabIndex={-1} className={cx(DISPLAY, "mt-6 text-[36px] leading-[1.05] outline-none sm:text-[52px]")}>
                     You&rsquo;re all set!
                   </h1>
-                  <p className="mt-1 text-[14.5px] text-muted">Your workspace is ready. Here&rsquo;s what you set up.</p>
-                  <ul aria-label="Setup summary" className="mt-5 divide-y divide-line rounded-lg border border-line text-[14.5px]">
+                  <p className="mt-3 text-[17px] text-muted">Your workspace is ready. Here&rsquo;s what you set up.</p>
+                  <ul aria-label="Setup summary" className="mt-8 grid gap-px overflow-hidden rounded-xl border border-line bg-line text-[14.5px] sm:grid-cols-2">
                     <Row label="Account" value="Account configured" detail={name.trim() || email} />
                     <Row label="Workspace" value={`Workspace ready${ws ? `: ${ws.name}` : ""}`} detail={ws ? `You're ${/^[AEIOU]/.test(ws.role) ? "an" : "a"} ${ws.role.toLowerCase()}` : undefined} />
                     <Row label="Target market" value={marketWords} />
@@ -387,6 +407,8 @@ export function OnboardingWizard({
                 </div>
               )}
             </div>
+          </div>
+        </div>
 
             <Footer>
               {step === 1 && <Nav busy={busy} id="1" form="ob-step-1" />}
@@ -397,52 +419,59 @@ export function OnboardingWizard({
                 <Nav busy={busy} id="5" onBack={() => go(4)} backLabel="Back" onNext={() => void run("5", () => act({ action: "onboarding.complete" }) as Promise<Res>, "home")} nextLabel="Go to Dashboard" />
               )}
             </Footer>
-          </section>
-          <p className="mt-3 text-center text-[12.5px] text-muted">Your answers save as you go. You can change them later in Settings.</p>
-        </div>
-      </div>
+      </section>
     </main>
   );
 }
 
-const FIELD = "h-11 rounded-md px-3 text-[15px] placeholder:text-subtle focus:border-forest focus:outline-2 focus:outline-offset-0 focus:outline-forest/20";
+const DISPLAY = "font-[family-name:var(--font-outfit)] font-semibold tracking-[-0.03em]";
+const FIELD = "h-12 rounded-lg px-3.5 text-[15.5px] placeholder:text-subtle focus:border-forest focus:outline-2 focus:outline-offset-0 focus:outline-forest/20";
 
-/** Five steps on one thin line: done (olive, tick, can be reopened), current (olive ring), upcoming (grey). */
+const STEP_HINTS = ["Your name and role", "Your company", "Where you sell", "Who you look for", "Review and start"];
+
+/** The five steps: a vertical list on the rail (large screens), one thin line on phones. Done steps reopen. */
 function Progress({ step, reached, onPick }: { step: number; reached: number; onPick: (n: number) => void }) {
   return (
     <nav aria-label="Setup progress">
-      <ol className="flex items-center">
+      <ol className="flex items-center lg:flex-col lg:items-stretch">
         {STEPS.map((label, i) => {
           const n = i + 1;
           const done = n < step || (n < reached && n !== step);
           const current = n === step;
+          const last = i === STEPS.length - 1;
           const dot = (
             <span
               className={cx(
-                "grid size-6 shrink-0 place-items-center rounded-full text-[12px] font-semibold tabular-nums",
-                done ? "bg-forest text-white" : current ? "border-2 border-forest bg-white text-forest" : "border border-line-strong bg-white text-muted",
+                "grid size-7 shrink-0 place-items-center rounded-full text-[12.5px] font-semibold tabular-nums lg:size-9 lg:text-[14px]",
+                done ? "bg-cream text-olive" : current ? "bg-cream text-olive ring-4 ring-cream/20" : "border border-sage/45 text-sage/85",
               )}
             >
-              {done ? <Icon icon={Check} className="h-3.5 w-3.5" /> : n}
+              {done ? <Icon icon={Check} className="h-4 w-4" /> : n}
             </span>
           );
-          const text = <span className={cx("whitespace-nowrap text-[13px]", current ? "font-semibold text-ink" : done ? "text-ink" : "text-muted", !current && "hidden sm:inline")}>{label}</span>;
+          const text = (
+            <span className="hidden min-w-0 text-left lg:block">
+              <span className={cx("block whitespace-nowrap text-[14px] lg:text-[15.5px]", current ? "font-semibold text-cream" : done ? "text-cream" : "text-sage/85")}>{label}</span>
+              <span className="hidden text-[13px] text-sage/80 lg:block">{STEP_HINTS[i]}</span>
+            </span>
+          );
           return (
-            <li key={label} aria-current={current ? "step" : undefined} className={cx("flex min-w-0 items-center", i < STEPS.length - 1 && "flex-1")}>
+            <li key={label} aria-current={current ? "step" : undefined} className={cx("relative flex min-w-0 items-center", !last && "flex-1 lg:pb-6", "lg:flex-none")}>
               {n < step ? (
-                <button type="button" onClick={() => onPick(n)} className="flex items-center gap-2 rounded-md py-1 pr-1 hover:[&>span:last-of-type]:underline">
+                <button type="button" onClick={() => onPick(n)} className="flex items-center gap-3 rounded-md py-1 pr-1 text-left hover:[&_span.block:first-child]:underline">
                   {dot}
                   {text}
                   <span className="sr-only">(done, open this step again)</span>
                 </button>
               ) : (
-                <span className="flex items-center gap-2 py-1 pr-1">
+                <span className="flex items-center gap-3 py-1 pr-1">
                   {dot}
                   {text}
                   {current && <span className="sr-only">(current step)</span>}
                 </span>
               )}
-              {i < STEPS.length - 1 && <span aria-hidden className={cx("mx-2 h-px min-w-3 flex-1", n < step ? "bg-forest" : "bg-line-strong")} />}
+              {!last && <span aria-hidden className={cx("mx-2 h-px min-w-3 flex-1 lg:hidden", n < step ? "bg-cream" : "bg-sage/30")} />}
+              {!last && <span aria-hidden className={cx("absolute bottom-0 left-[17px] top-[46px] hidden w-px lg:block", n < step ? "bg-cream/70" : "bg-sage/25")} />}
             </li>
           );
         })}
@@ -452,20 +481,24 @@ function Progress({ step, reached, onPick }: { step: number; reached: number; on
 }
 
 function Footer({ children }: { children: React.ReactNode }) {
-  return <div className="border-t border-line bg-surface/50 px-5 py-3.5 sm:px-8">{children}</div>;
+  return (
+    <div className="sticky bottom-0 z-10 border-t border-line bg-white/95 px-5 py-4 backdrop-blur sm:px-10 lg:px-16 xl:px-24">
+      <div className="max-w-[56rem]">{children}</div>
+    </div>
+  );
 }
 
 function Nav({ busy, id, onBack, onNext, form, nextLabel = "Continue", backLabel = "Back" }: { busy: string | null; id: string; onBack?: () => void; onNext?: () => void; form?: string; nextLabel?: string; backLabel?: string }) {
   return (
     <div className={cx("flex flex-col-reverse gap-2 sm:flex-row sm:items-center", onBack ? "sm:justify-between" : "sm:justify-end")}>
       {onBack && (
-        <Button variant="quiet" className="h-11 justify-center px-3 text-muted hover:text-ink" onClick={onBack}>
+        <Button variant="quiet" className="h-12 justify-center px-3 text-muted hover:text-ink" onClick={onBack}>
           <Icon icon={ArrowLeft} />
           {backLabel}
         </Button>
       )}
       {(form || onNext) && (
-        <Button type={form ? "submit" : "button"} form={form} className="h-11 w-full justify-center px-6 sm:w-auto sm:min-w-[9.5rem]" busy={busy === id} onClick={form ? undefined : onNext}>
+        <Button type={form ? "submit" : "button"} form={form} className="h-12 w-full justify-center px-7 text-[15px] sm:w-auto sm:min-w-[11rem]" busy={busy === id} onClick={form ? undefined : onNext}>
           {nextLabel}
           <Icon icon={ArrowRight} />
         </Button>
@@ -551,10 +584,10 @@ function Chip({ label, on, onToggle, small }: { label: string; on: boolean; onTo
 
 function Row({ label, value, detail }: { label: string; value: string; detail?: string }) {
   return (
-    <li className="grid gap-0.5 px-4 py-3 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-4">
+    <li className="bg-white px-5 py-4 odd:last:sm:col-span-2">
       <span className="text-[13px] text-muted">{label}</span>
-      <span className="min-w-0">
-        <span className="block font-medium">{value}</span>
+      <span className="mt-1 block min-w-0">
+        <span className="block text-[16px] font-medium">{value}</span>
         {detail && <span className="block text-[13px] text-muted">{detail}</span>}
       </span>
     </li>

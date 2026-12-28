@@ -155,7 +155,7 @@ Search engine migration if benchmarks require it; Opportunity Finder advanced si
 - 2026-12-26: Stripe keys in Admin → Billing (C-147) and the internal data-source compliance audit. Staging.
 - 2026-12-27: Real data unrestricted by the founder (C-148): real normalise/publish, reveals and exports allowed; production reveals/exports follow their admin switches (start off). Production identity database still to be created. Staging.
 - 2026-12-28: Admin redesign (C-149) stages 1–2 on staging: design language, sidebar and top bar, dashboard command centre with activity charts, General settings centre.
-- 2026-12-28: Onboarding redesign and Terms/Privacy acceptance (C-152) on staging: compact five-step setup, sign-up panel rebuilt (live rates when real prices are on), required Terms and Privacy Policy checkbox, acceptances recorded in `terms_acceptances` (core/0050).
+- 2026-12-28: Onboarding redesign and Terms/Privacy acceptance (C-152) on staging: full-width five-step setup with an olive step rail, sign-up panel rebuilt around the seven emirates (live rates when real prices are on), required Terms and Privacy Policy checkbox, acceptances recorded in `terms_acceptances` (core/0050).
 - 2026-12-28: Admin redesign (C-149) stages 3–5 on staging: column chooser on list tables, review queue by issue type with reviewer, Import center totals and row columns, data source summary, workspace credit breakdown, filter toolbars.
 - 2026-12-28: Admin redesign (C-149) stage 6 on staging: credits across all workspaces (spendable by origin, reserved, used, expired), billing activity chart, stat-card rows as one band on every admin page.
 - 2026-12-28: Admin redesign (C-149) released to production at the founder's request (`b1cdae5`, health stamp verified).

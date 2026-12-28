@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import { outfit } from "@/app/fonts";
 import { cx, Logo } from "@/components/ui";
 import { APP_PALETTE as PALETTE } from "@/lib/design/approved-palette";
+import { EmiratesWall } from "./emirates-wall";
 import type { PageCopy } from "@/lib/marketing/inventory";
 
 
@@ -18,12 +19,14 @@ export type Benefit = { icon?: LucideIcon; text: string };
 /** A live price line for the sign-up panel; values come from the price service on the server. */
 export type RateRow = { label: string; value: string };
 
-export function AuthShell({ copy, home, benefits, rates, heading, intro, switcher, children }: {
+export function AuthShell({ copy, home, benefits, rates, showcase = false, heading, intro, switcher, children }: {
   copy: PageCopy;
   home: string;
   benefits: Benefit[];
   /** Sign up: what things cost, read live (shown only when real prices are on). */
   rates?: { rows: RateRow[]; note: string } | null;
+  /** Sign up: the panel shows the seven emirates as display type, then the headline and how paying works. */
+  showcase?: boolean;
   /** The card's own heading and line (the page H1 is the panel headline). */
   heading: string;
   intro: string;
@@ -40,36 +43,64 @@ export function AuthShell({ copy, home, benefits, rates, heading, intro, switche
           <Link href={home} aria-label="UAEGTM home" className="inline-block self-start rounded-sm">
             <Logo size={22} tone="dark" />
           </Link>
-          <div className="mt-8 max-w-[30rem] sm:mt-10 lg:my-auto lg:pt-6">
-            <h1 className={cx(HEAD, "text-[28px] leading-[1.1] sm:text-[36px] lg:text-[42px] lg:leading-[1.06]")}>{copy.h1}</h1>
-            <p className="mt-4 max-w-[27rem] text-[15px] leading-[1.65] text-sage/90 sm:text-[16px]">{copy.tagline}</p>
-
-            {rates && rates.rows.length > 0 ? (
-              <div className="mt-8 max-w-[26rem] rounded-lg border border-sage/20 bg-[rgb(16_40_30/0.35)] sm:mt-10">
-                <p className="border-b border-sage/15 px-4 py-2.5 text-[12.5px] font-medium text-sage/80">What it costs</p>
-                <dl className="divide-y divide-sage/15">
-                  {rates.rows.map((r) => (
-                    <div key={r.label} className="flex items-baseline justify-between gap-4 px-4 py-2.5">
-                      <dt className="text-[14px] text-cream/90">{r.label}</dt>
-                      <dd className={cx(HEAD, "text-[15px] tracking-[-0.01em] text-cream")}>{r.value}</dd>
+          {showcase ? (
+            <div className="mt-8 sm:mt-10 lg:my-auto lg:pt-6">
+              <div className="hidden sm:block">
+                <EmiratesWall />
+              </div>
+              <h1 className={cx(HEAD, "max-w-[34rem] text-[28px] leading-[1.1] sm:mt-10 sm:text-[32px] xl:text-[36px]")}>{copy.h1}</h1>
+              <p className="mt-3 max-w-[30rem] text-[15px] leading-[1.6] text-sage/90 sm:text-[16px]">{copy.tagline}</p>
+              <p className="mt-6 flex max-w-[34rem] flex-wrap gap-x-5 gap-y-2 text-[14px] text-cream/95">
+                {["Search for free", "Preview before you pay", "Reveal only what you need"].map((t) => (
+                  <span key={t} className="inline-flex items-center gap-2">
+                    <span aria-hidden className="size-1.5 rounded-full bg-sage" />
+                    {t}
+                  </span>
+                ))}
+              </p>
+              {rates && rates.rows.length > 1 && (
+                <dl className="mt-3 flex max-w-[34rem] flex-wrap gap-x-5 gap-y-1 text-[13px] text-sage/85">
+                  {rates.rows.slice(1).map((r) => (
+                    <div key={r.label} className="flex gap-1.5">
+                      <dt>{r.label}</dt>
+                      <dd className="font-semibold text-cream">{r.value}</dd>
                     </div>
                   ))}
                 </dl>
-                <p className="border-t border-sage/15 px-4 py-2.5 text-[12.5px] leading-5 text-sage/80">{rates.note}</p>
-              </div>
-            ) : (
-              <ul className="mt-8 max-w-[26rem] divide-y divide-sage/15 border-y border-sage/15 sm:mt-10">
-                {benefits.map(({ text }) => (
-                  <li key={text} className="flex items-start gap-3 py-3 text-[14.5px] leading-6 text-cream/95">
-                    <svg aria-hidden viewBox="0 0 16 16" className="mt-[5px] size-3.5 shrink-0 text-sage" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M3 8.5l3.2 3L13 4.5" />
-                    </svg>
-                    {text}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+              )}
+            </div>
+          ) : (
+          <div className="mt-8 max-w-[30rem] sm:mt-10 lg:my-auto lg:pt-6">
+              <h1 className={cx(HEAD, "text-[28px] leading-[1.1] sm:text-[36px] lg:text-[42px] lg:leading-[1.06]")}>{copy.h1}</h1>
+              <p className="mt-4 max-w-[27rem] text-[15px] leading-[1.65] text-sage/90 sm:text-[16px]">{copy.tagline}</p>
+  
+              {rates && rates.rows.length > 0 ? (
+                <div className="mt-8 max-w-[26rem] rounded-lg border border-sage/20 bg-[rgb(16_40_30/0.35)] sm:mt-10">
+                  <p className="border-b border-sage/15 px-4 py-2.5 text-[12.5px] font-medium text-sage/80">What it costs</p>
+                  <dl className="divide-y divide-sage/15">
+                    {rates.rows.map((r) => (
+                      <div key={r.label} className="flex items-baseline justify-between gap-4 px-4 py-2.5">
+                        <dt className="text-[14px] text-cream/90">{r.label}</dt>
+                        <dd className={cx(HEAD, "text-[15px] tracking-[-0.01em] text-cream")}>{r.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <p className="border-t border-sage/15 px-4 py-2.5 text-[12.5px] leading-5 text-sage/80">{rates.note}</p>
+                </div>
+              ) : (
+                <ul className="mt-8 max-w-[26rem] divide-y divide-sage/15 border-y border-sage/15 sm:mt-10">
+                  {benefits.map(({ text }) => (
+                    <li key={text} className="flex items-start gap-3 py-3 text-[14.5px] leading-6 text-cream/95">
+                      <svg aria-hidden viewBox="0 0 16 16" className="mt-[5px] size-3.5 shrink-0 text-sage" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M3 8.5l3.2 3L13 4.5" />
+                      </svg>
+                      {text}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
         </div>
       </section>
 
@@ -90,7 +121,7 @@ export function AuthShell({ copy, home, benefits, rates, heading, intro, switche
 }
 
 /** Eight-point star lattice, the geometry of UAE screens and courtyards, as a barely-there texture. */
-function Lattice() {
+export function Lattice() {
   return (
     <svg aria-hidden className="pointer-events-none absolute inset-0 -z-10 h-full w-full opacity-[0.07]">
       <defs>
@@ -108,7 +139,7 @@ function Lattice() {
 }
 
 /** Architectural city line along the bottom of the panel, in two quiet sage tones (decorative). */
-function PanelSkyline() {
+export function PanelSkyline() {
   return (
     <svg aria-hidden viewBox="0 0 700 160" preserveAspectRatio="xMidYMax slice" className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 hidden h-[170px] w-full lg:block">
       <g fill="var(--color-sage)" opacity="0.10">
@@ -133,3 +164,4 @@ function PanelSkyline() {
     </svg>
   );
 }
+

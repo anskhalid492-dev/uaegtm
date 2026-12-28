@@ -44,6 +44,7 @@ export default async function SignUpPage({ searchParams }: { searchParams: Promi
       heading="Create your account"
       intro={copy.body}
       rates={rates}
+      showcase
       benefits={[
         { icon: ScanSearch, text: "Search and preview before spending credits." },
         { icon: Contact, text: "Reveal only the contacts you actually need." },
