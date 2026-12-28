@@ -185,20 +185,50 @@ html {
   border-radius: 8px;
   box-shadow: var(--admin-raise);
 }
-.admin-ui main .ui-table thead tr {
+.admin-ui main table thead tr {
   background: var(--color-surface);
   border-bottom-color: var(--color-line);
+}
+.admin-ui main table thead th {
+  color: var(--color-muted);
 }
 .admin-ui main .ui-table thead th {
   padding-top: 0.625rem;
   padding-bottom: 0.625rem;
-  color: var(--color-muted);
 }
-.admin-ui main .ui-table tbody tr {
+.admin-ui main table tbody tr {
   border-color: var(--color-line);
 }
-.admin-ui main .ui-table tbody tr:hover {
+.admin-ui main table tbody tr:hover {
   background: #fbfaf7;
+}
+/* A data table standing on the page canvas becomes its own white surface; inside a panel it stays flat. */
+.admin-ui main .ui-table-wrap {
+  background: #ffffff;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  box-shadow: var(--admin-raise);
+}
+.admin-ui main .ui-panel .ui-table-wrap {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.admin-ui main .ui-table-wrap thead tr:first-child th:first-child {
+  border-top-left-radius: 8px;
+}
+/* Filter forms read as one toolbar above the table they filter. */
+.admin-ui main .ui-filters {
+  background: #ffffff;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  box-shadow: var(--admin-raise);
+}
+.admin-ui main .ui-panel .ui-filters {
+  border: 0;
+  box-shadow: none;
+  padding: 0;
 }
 .admin-rail-link {
   color: var(--admin-rail-text);

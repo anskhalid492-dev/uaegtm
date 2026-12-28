@@ -11,7 +11,7 @@ export type FilterField =
 export function AdminFilters({ fields, values, clearHref, label = "Filters", hidden = {} }: { fields: FilterField[]; values: Record<string, string>; clearHref: string; label?: string; hidden?: Record<string, string> }) {
   const active = fields.some((f) => values[f.name]);
   return (
-    <form method="get" role="search" aria-label={label} className="mb-4 flex flex-wrap items-end gap-2">
+    <form method="get" role="search" aria-label={label} className="ui-filters mb-4 flex flex-wrap items-end gap-2">
       {Object.entries(hidden).map(([k, v]) => (v ? <input key={k} type="hidden" name={k} value={v} /> : null))}
       {fields.map((f) => (
         <label key={f.name} className="flex min-w-0 flex-col gap-1 text-xs text-muted">
