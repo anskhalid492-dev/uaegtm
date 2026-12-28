@@ -31,8 +31,10 @@ export async function readinessChecks(core: Db, appEnv: string, now = new Date()
   out.push({
     key: "signin",
     label: "Customer sign-in",
-    ok: appEnv !== "production" || !controls.customerSignIn,
-    detail: `${controls.customerSignIn ? "Sign-in on" : "Sign-in off"}, registration ${controls.registration}, status ${controls.status.replace("_", " ")}${appEnv === "production" ? (closed ? "" : " (production should stay closed until approved)") : ""}`,
+    // C-150: the founder approved the launch, so open sign-in in production is expected. The check now
+    // fails only when sign-in is on while the launch status says pre-launch (a half-applied change).
+    ok: appEnv !== "production" || !controls.customerSignIn || controls.status !== "prelaunch",
+    detail: `${controls.customerSignIn ? "Sign-in on" : "Sign-in off"}, registration ${controls.registration}, status ${controls.status.replace("_", " ")}${appEnv === "production" && !closed && controls.status === "prelaunch" ? " (status says pre-launch but sign-in is open)" : ""}`,
   });
 
   const sweep = await core.prepare("SELECT value FROM app_settings WHERE key = 'credit_sweep_last'").first<{ value: string }>();

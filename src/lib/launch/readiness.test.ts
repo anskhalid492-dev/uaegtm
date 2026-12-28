@@ -1,3 +1,4 @@
+import { saveLaunchControls } from "@/lib/launch/controls";
 import { describe, expect, it } from "vitest";
 import { createTestDb } from "@/lib/db/sqlite-d1.testutil";
 import { changePrice } from "@/lib/credits/prices";
@@ -17,6 +18,11 @@ describe("launch readiness checks", () => {
     await sweepCredits(db, { graceMinutes: 5 });
     const c = byKey(await readinessChecks(db, "production"));
     expect(c.signin).toMatchObject({ ok: true, detail: expect.stringContaining("Sign-in off") });
+    // C-150: a public launch passes; sign-in left on under a pre-launch status doesn't.
+    await saveLaunchControls(db, { status: "public", customerSignIn: true, registration: "open", googleSignIn: true, magicLinkSignIn: true, privateBeta: false, maintenance: false }, admin);
+    expect(byKey(await readinessChecks(db, "production")).signin.ok).toBe(true);
+    await saveLaunchControls(db, { status: "prelaunch", customerSignIn: true, registration: "open", googleSignIn: true, magicLinkSignIn: true, privateBeta: false, maintenance: false }, admin);
+    expect(byKey(await readinessChecks(db, "production")).signin.ok).toBe(false);
     expect(c.prices).toMatchObject({ ok: true, detail: "11 actions: 0 enabled, 0 marked as real prices" });
     expect(c.trials).toMatchObject({ ok: true, detail: "Off" });
     expect(c.sweep).toMatchObject({ ok: true });
