@@ -39,8 +39,8 @@ export default async function Page({ searchParams }: PageProps<"/admin/imports">
         label="Import totals"
         items={[
           { label: "Import jobs", value: c(t?.jobs) },
-          { label: "Being set up", value: c(t?.setup), hint: "Uploaded, mapping or ready" },
-          { label: "Running", value: c(t?.running), hint: "Analysing, validating, processing" },
+          { label: "Being set up", value: c(t?.setup), hint: "Not started yet" },
+          { label: "Running", value: c(t?.running), hint: "In progress now" },
           { label: "Completed", value: c(t?.completed), href: "/admin/imports?status=completed" },
           { label: "Failed", value: c(t?.failed), href: "/admin/imports?status=failed" },
           { label: "Rows received", value: c(t?.received), hint: `${c(t?.rejected)} rejected` },
