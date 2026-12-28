@@ -25,7 +25,7 @@ export function AuthShell({ copy, home, benefits, rates, showcase = false, headi
   benefits: Benefit[];
   /** Sign up: what things cost, read live (shown only when real prices are on). */
   rates?: { rows: RateRow[]; note: string } | null;
-  /** Sign up: the panel shows the seven emirates as display type, then the headline and how paying works. */
+  /** Sign up: the panel shows the seven emirates as display type, then the headline and three short points. */
   showcase?: boolean;
   /** The card's own heading and line (the page H1 is the panel headline). */
   heading: string;
@@ -58,16 +58,6 @@ export function AuthShell({ copy, home, benefits, rates, showcase = false, headi
                   </span>
                 ))}
               </p>
-              {rates && rates.rows.length > 1 && (
-                <dl className="mt-3 flex max-w-[34rem] flex-wrap gap-x-5 gap-y-1 text-[13px] text-sage/85">
-                  {rates.rows.slice(1).map((r) => (
-                    <div key={r.label} className="flex gap-1.5">
-                      <dt>{r.label}</dt>
-                      <dd className="font-semibold text-cream">{r.value}</dd>
-                    </div>
-                  ))}
-                </dl>
-              )}
             </div>
           ) : (
           <div className="mt-8 max-w-[30rem] sm:mt-10 lg:my-auto lg:pt-6">
