@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { getPreferences } from "@/lib/account/preferences";
+import { siteHome, type HostEnv } from "@/lib/hosts";
+import { acceptedFromSignUp, hasAccepted, recordAcceptance } from "@/lib/legal/acceptance";
 import { getPolicies } from "@/lib/credits/settings";
 import { canEditSetup, setupWorkspace, trialState } from "@/lib/onboarding/service";
 import { canCreateWorkspace } from "@/lib/workspaces/access";
@@ -17,8 +20,13 @@ export const metadata: Metadata = { title: "Set up UAEGTM" };
 // First-time setup v2 (founder brief and approval, 2026-12-20): Profile, Workspace, Target market,
 // Preferences, Finish. Saved step by step on the server; resumes at the saved step after a refresh or
 // sign-out. People who skipped can come back here from Home or Settings to finish.
-export default async function OnboardingPage() {
+export default async function OnboardingPage({ searchParams }: { searchParams: Promise<{ terms?: string | string[] }> }) {
   const { core, actor, session, controls } = await requireSignedInPage("/onboarding");
+  // A new account from the sign-up form arrives with the version it accepted there: record it for this person.
+  if (acceptedFromSignUp((await searchParams).terms) && !(await hasAccepted(core, actor.userId))) await recordAcceptance(core, actor.userId, "sign_up");
+  const termsAccepted = await hasAccepted(core, actor.userId);
+  const { env } = await getCloudflareContext({ async: true });
+  const site = siteHome(env as unknown as HostEnv).replace(/\/$/, "");
   const [prefs, memberships, invites, canCreate, emirates, policies] = await Promise.all([
     getPreferences(core, actor.userId),
     listMemberships(core, actor.userId),
@@ -37,6 +45,7 @@ export default async function OnboardingPage() {
   return (
     <OnboardingWizard
       email={actor.email}
+      terms={termsAccepted ? null : { termsUrl: `${site}/terms`, privacyUrl: `${site}/privacy-policy` }}
       initial={{
         step,
         name,

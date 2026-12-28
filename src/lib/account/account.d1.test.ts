@@ -51,7 +51,10 @@ describe("first-time setup (v2)", () => {
     const a = await person("");
     expect(await act(a, { action: "onboarding.complete" })).toMatchObject({ ok: false });
     expect(await act(a, { action: "onboarding.skip" })).toMatchObject({ ok: false }); // no workspace yet
-    expect(await act(a, { action: "onboarding.profile", fullName: "Amal Ahmed", jobTitle: "Head of Sales", phone: "" })).toMatchObject({ ok: true });
+    // The Terms and Privacy Policy must be accepted first; the acceptance is recorded once, on the server.
+    expect(await act(a, { action: "onboarding.profile", fullName: "Amal Ahmed", jobTitle: "Head of Sales", phone: "" })).toMatchObject({ ok: false, error: expect.stringContaining("Terms of Service") });
+    expect(await act(a, { action: "onboarding.profile", fullName: "Amal Ahmed", jobTitle: "Head of Sales", phone: "", acceptTerms: true })).toMatchObject({ ok: true });
+    expect(await db.prepare("SELECT method FROM terms_acceptances WHERE user_id = ?").bind(a.userId).all()).toMatchObject({ results: [{ method: "onboarding" }] });
     expect((await getPreferences(db, a.userId)).onboardingStep).toBe(2);
     const first = await act(a, { action: "onboarding.workspace", companyRole: "Sales", workspace: { name: "Amal Trading", website: "amal.ae", industry: "Real estate", companySize: null, primaryUse: null } });
     expect(first).toMatchObject({ ok: true, created: true });

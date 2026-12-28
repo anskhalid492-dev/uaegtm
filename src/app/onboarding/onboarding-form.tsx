@@ -4,13 +4,14 @@
 // (POST /api/app/actions), so a refresh or a new sign-in resumes where the person stopped, and Back
 // keeps what was entered. Skip opens the app once a workspace exists; nothing saved is lost.
 
-import { ArrowLeft, ArrowRight, Building2, CalendarClock, Check, Coins, Tag, UserRound, Users, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { act } from "@/components/app/act";
-import { SkylineScene } from "@/components/app/skyline-art";
-import { DoneTick, KeywordInput, MarketPicker, MultiPick } from "@/components/onboarding/targeting";
+import { DoneTick, KeywordInput } from "@/components/onboarding/targeting";
 import { Button, cx, Field, Icon, Input, Logo, Notice, Select } from "@/components/ui";
+import { ALL_UAE } from "@/lib/account/preferences-shared";
+import { APP_PALETTE as PALETTE } from "@/lib/design/approved-palette";
 import { COMPANY_SIZES, INDUSTRIES } from "@/lib/workspaces/model";
 import { COMPANY_ROLES, CONTACT_LEVELS } from "@/lib/workspaces/preferences-shared";
 
@@ -22,10 +23,10 @@ type Res = { ok: boolean; error?: string; [k: string]: unknown };
 
 const STEPS = ["Profile", "Workspace", "Target market", "Preferences", "Finish"];
 const HEAD: { title: string; text: string }[] = [
-  { title: "Your profile", text: "Let\u2019s set up your account with a few basic details." },
-  { title: "Set up your workspace", text: "Tell us about your company so UAEGTM fits the way you work." },
-  { title: "Choose your target market", text: "Select the UAE locations you want to focus on. You can change this later." },
-  { title: "Your preferences", text: "Tell us who you\u2019re looking for. You can still search everything." },
+  { title: "Your profile", text: "A few details for your account." },
+  { title: "Set up your workspace", text: "Your company, so UAEGTM fits the way you work." },
+  { title: "Choose your target market", text: "Where in the UAE you sell. You can change this later." },
+  { title: "Your preferences", text: "Who you\u2019re looking for. None of this limits what you can search." },
   { title: "You\u2019re all set", text: "" },
 ];
 const BUSINESS_TYPES: Option[] = INDUSTRIES.map((i) => ({ id: i, label: i }));
@@ -40,8 +41,11 @@ export function OnboardingWizard({
   invites,
   canCreate,
   emirates,
+  terms,
 }: {
   email: string;
+  /** Set when this person hasn't accepted the current Terms and Privacy Policy yet (step 1 asks). */
+  terms: { termsUrl: string; privacyUrl: string } | null;
   initial: { step: number; name: string; jobTitle: string; phone: string; companyRole: string; markets: string[]; businessTypes: string[]; contactLevels: string[]; keywords: string[] };
   workspace: Ws | null;
   trial: { credits: number; expiresAt: string | null } | null;
@@ -57,6 +61,7 @@ export function OnboardingWizard({
   const [name, setName] = useState(initial.name);
   const [jobTitle, setJobTitle] = useState(initial.jobTitle);
   const [phone, setPhone] = useState(initial.phone);
+  const [acceptTerms, setAcceptTerms] = useState(false);
   const [ws, setWs] = useState<Ws | null>(workspace);
   const [draft, setDraft] = useState({ name: workspace?.name ?? "", website: workspace?.website ?? "", industry: workspace?.industry ?? "", companySize: workspace?.companySize ?? "" });
   const [companyRole, setCompanyRole] = useState(initial.companyRole);
@@ -101,9 +106,10 @@ export function OnboardingWizard({
     if (name.trim().length < 2 || name.trim().length > 80) e.name = "Enter your full name.";
     if (jobTitle.trim().length > 80) e.jobTitle = "Keep the job title under 80 characters.";
     if (phone.trim() && !/^\+?[0-9 ()-]{7,20}$/.test(phone.trim())) e.phone = "Enter a phone number like +971 50 123 4567, or leave it empty.";
+    if (terms && !acceptTerms) e.terms = "Accept the Terms of Service and Privacy Policy to continue.";
     return e;
   };
-  const saveProfile = () => act({ action: "onboarding.profile", fullName: name.trim(), jobTitle: jobTitle.trim(), phone: phone.trim() }) as Promise<Res>;
+  const saveProfile = () => act({ action: "onboarding.profile", fullName: name.trim(), jobTitle: jobTitle.trim(), phone: phone.trim(), acceptTerms: terms ? acceptTerms : undefined }) as Promise<Res>;
   const submitProfile = () => {
     const e = profileErrors();
     if (Object.keys(e).length) return setErrors(e);
@@ -178,63 +184,40 @@ export function OnboardingWizard({
 
   const showWsForm = !joined && (ws || (canCreate && (invites.length === 0 || createInstead)));
   const head = HEAD[step - 1];
+  const marketWords = markets.includes(ALL_UAE) ? "All UAE" : markets.length ? emirates.filter((e) => markets.includes(e.id)).map((e) => e.label).join(", ") : "Not chosen";
 
   return (
-    <main className="min-h-screen bg-surface px-4 py-5 sm:px-6 sm:py-8">
-      <div className="mx-auto max-w-5xl">
+    <main className="min-h-screen bg-[#F6F4EE] text-ink" style={PALETTE}>
+      <div className="mx-auto flex min-h-screen w-full max-w-[760px] flex-col px-4 pb-10 pt-5 sm:px-6 sm:pt-7">
         <header className="flex items-center justify-between gap-4">
-          <Logo size={20} />
+          <Logo size={19} />
           {canSkip && (
-            <button type="button" onClick={() => void skip()} disabled={busy !== null} className="text-sm font-medium text-ink underline underline-offset-4 hover:text-forest disabled:opacity-60">
+            <button type="button" onClick={() => void skip()} disabled={busy !== null} className="rounded-sm text-[13.5px] font-medium text-muted underline decoration-line-strong underline-offset-4 hover:text-ink hover:decoration-ink disabled:opacity-60">
               {busy === "skip" ? "Skipping…" : "Skip onboarding"}
             </button>
           )}
         </header>
 
-        <Progress step={step} reached={reached} onPick={(n) => n < step && go(n)} />
+        <div className="pt-8 sm:pt-[7vh]">
+          <Progress step={step} reached={reached} onPick={(n) => n < step && go(n)} />
 
-        <section aria-labelledby="step-title" className="mt-5 overflow-hidden rounded-xl border border-line bg-white shadow-[0_18px_40px_-34px_rgb(23_23_23/0.4)]">
-          <div className="grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-            {/* Left: step intro over a quiet skyline */}
-            <div className={cx("relative flex flex-col overflow-hidden bg-mint/60 px-6 pb-28 pt-6 sm:px-8 sm:pt-8 lg:min-h-[420px]", step === 5 && "items-center text-center lg:justify-center")}>
-              {step < 5 ? (
-                <>
-                  <span className="self-start rounded-md bg-mint px-2 py-1 text-xs font-semibold text-forest ring-1 ring-mint-line">
-                    Step {step} of {STEPS.length}
-                  </span>
-                  <h1 id="step-title" ref={heading} tabIndex={-1} className="mt-3 text-[26px] font-bold leading-tight tracking-tight outline-none sm:text-[30px]">
-                    {head.title}
-                  </h1>
-                  <p className="mt-2 max-w-sm text-[15px] text-muted">{head.text}</p>
-                  {step === 1 && (
-                    <ul className="mt-6 space-y-2.5 text-[14.5px]">
-                      {["Personalize your workspace", "Keep your account secure", "Get a tailored experience"].map((t) => (
-                        <li key={t} className="flex items-center gap-2.5">
-                          <DoneTick />
-                          {t}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </>
-              ) : (
-                <>
-                  <span aria-hidden className="grid h-16 w-16 place-items-center rounded-full bg-mint ring-1 ring-mint-line">
-                    <Icon icon={Check} className="h-8 w-8 text-forest" />
-                  </span>
-                  <h1 id="step-title" ref={heading} tabIndex={-1} className="mt-4 text-[28px] font-bold tracking-tight outline-none sm:text-[32px]">
-                    You&rsquo;re all set!
-                  </h1>
-                  <p className="mt-2 max-w-sm text-[15px] text-muted">Your workspace is ready. Start finding companies, people and local businesses across the UAE.</p>
-                </>
-              )}
-              <SkylineScene className="absolute inset-x-0 bottom-0 h-24 w-full text-forest/70" />
-            </div>
+          <section aria-labelledby="step-title" className="mt-4 overflow-hidden rounded-xl border border-line bg-white shadow-[0_1px_2px_rgb(48_52_45/0.04),0_16px_36px_-28px_rgb(48_52_45/0.35)]">
+            {step < 5 ? (
+              <div className="border-b border-line px-5 pb-4 pt-5 sm:px-8 sm:pt-6">
+                <p className="text-[12.5px] font-medium text-muted">
+                  Step {step} of {STEPS.length}
+                </p>
+                <h1 id="step-title" ref={heading} tabIndex={-1} className="mt-1 text-[21px] font-semibold leading-7 tracking-[-0.015em] outline-none sm:text-[22px]">
+                  {head.title}
+                </h1>
+                <p className="mt-1 text-[14.5px] leading-6 text-muted">{step === 1 ? <>Signed in as <span className="font-medium text-ink">{email}</span>. {head.text}</> : head.text}</p>
+              </div>
+            ) : null}
 
-            {/* Right: the step's form */}
-            <div className="px-5 py-6 sm:px-8 sm:py-8">
+            <div className={step < 5 ? "px-5 py-5 sm:px-8 sm:py-6" : ""}>
               {step === 1 && (
                 <form
+                  id="ob-step-1"
                   noValidate
                   className="space-y-4"
                   onSubmit={(e) => {
@@ -242,39 +225,59 @@ export function OnboardingWizard({
                     submitProfile();
                   }}
                 >
-                  <Field label="Full name" error={errors.name} required>
-                    <Input value={name} onChange={(e) => (setName(e.target.value), clear("name"))} autoComplete="name" maxLength={80} />
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field label="Full name" error={errors.name} required>
+                      <Input value={name} onChange={(e) => (setName(e.target.value), clear("name"))} autoComplete="name" maxLength={80} className={FIELD} />
+                    </Field>
+                    <Field label="Job title" optional error={errors.jobTitle}>
+                      <Input value={jobTitle} onChange={(e) => (setJobTitle(e.target.value), clear("jobTitle"))} autoComplete="organization-title" maxLength={80} placeholder="e.g. Head of Sales" className={FIELD} />
+                    </Field>
+                  </div>
+                  <Field label="Phone number" optional error={errors.phone} className="sm:max-w-[calc(50%-0.5rem)]">
+                    <Input value={phone} onChange={(e) => (setPhone(e.target.value), clear("phone"))} type="tel" autoComplete="tel" inputMode="tel" maxLength={40} placeholder="+971 50 123 4567" className={FIELD} />
                   </Field>
-                  <Field label="Work email" hint="This is the email you sign in with.">
-                    <Input value={email} readOnly aria-readonly className="bg-surface text-muted" />
-                  </Field>
-                  <Field label="Job title" optional error={errors.jobTitle}>
-                    <Input value={jobTitle} onChange={(e) => (setJobTitle(e.target.value), clear("jobTitle"))} autoComplete="organization-title" maxLength={80} placeholder="e.g. Head of Sales" />
-                  </Field>
-                  <Field label="Phone number" optional error={errors.phone}>
-                    <Input value={phone} onChange={(e) => (setPhone(e.target.value), clear("phone"))} type="tel" autoComplete="tel" inputMode="tel" maxLength={40} placeholder="+971 50 123 4567" />
-                  </Field>
+                  {terms && (
+                    <div className="rounded-lg border border-line bg-surface/60 px-4 py-3">
+                      <label className="flex cursor-pointer items-start gap-2.5 text-[14px] leading-5">
+                        <input
+                          type="checkbox"
+                          checked={acceptTerms}
+                          onChange={(e) => (setAcceptTerms(e.target.checked), clear("terms"))}
+                          aria-invalid={errors.terms ? true : undefined}
+                          aria-describedby={errors.terms ? "ob-terms-error" : undefined}
+                          className="mt-0.5 size-4 shrink-0 cursor-pointer accent-[var(--color-forest)]"
+                        />
+                        <span>
+                          I agree to the{" "}
+                          <a href={terms.termsUrl} target="_blank" rel="noopener" className="font-medium text-forest underline underline-offset-2">Terms of Service</a> and{" "}
+                          <a href={terms.privacyUrl} target="_blank" rel="noopener" className="font-medium text-forest underline underline-offset-2">Privacy Policy</a>.
+                        </span>
+                      </label>
+                      {errors.terms && <p id="ob-terms-error" className="mt-1.5 pl-[26px] text-[13px] font-medium text-danger">{errors.terms}</p>}
+                    </div>
+                  )}
                   {error && <Notice tone="error">{error}</Notice>}
-                  <Nav busy={busy} id="1" submit />
                 </form>
               )}
 
               {step === 2 && (
                 <div className="space-y-4">
                   {joined && ws && (
-                    <div className="rounded-lg border border-mint-line bg-mint px-4 py-3.5">
-                      <p className="font-semibold">You&rsquo;re in {ws.name}</p>
-                      <p className="mt-0.5 text-sm text-muted">As {ws.role.toLowerCase()}. The workspace owner manages its company details.</p>
+                    <div className="flex items-center gap-3 rounded-lg border border-mint-line bg-mint px-4 py-3">
+                      <DoneTick />
+                      <p className="text-[14.5px]">
+                        <span className="font-semibold">You&rsquo;re in {ws.name}</span> <span className="text-muted">as {ws.role.toLowerCase()}. The owner manages its company details.</span>
+                      </p>
                     </div>
                   )}
                   {!ws && invites.length > 0 && (
-                    <div className="space-y-2">
-                      <p className="text-sm font-semibold">You&rsquo;ve been invited</p>
-                      <ul className="space-y-2">
+                    <div>
+                      <p className="mb-2 text-sm font-medium">You&rsquo;ve been invited</p>
+                      <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line">
                         {invites.map((inv) => (
-                          <li key={inv.id} className="flex items-center justify-between gap-3 rounded-lg border border-line px-4 py-3">
-                            <span>
-                              <span className="block font-semibold">{inv.workspaceName}</span>
+                          <li key={inv.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                            <span className="min-w-0">
+                              <span className="block truncate font-semibold">{inv.workspaceName}</span>
                               <span className="text-sm text-muted">as {inv.role.toLowerCase()}</span>
                             </span>
                             <Button size="sm" busy={busy === inv.id} onClick={() => join(inv)}>
@@ -284,7 +287,7 @@ export function OnboardingWizard({
                         ))}
                       </ul>
                       {canCreate && !createInstead && (
-                        <button type="button" onClick={() => setCreateInstead(true)} className="pt-1 text-sm font-medium text-forest hover:underline">
+                        <button type="button" onClick={() => setCreateInstead(true)} className="mt-2 text-sm font-medium text-forest underline underline-offset-4">
                           Set up a new workspace instead
                         </button>
                       )}
@@ -292,15 +295,15 @@ export function OnboardingWizard({
                   )}
                   {showWsForm && (
                     <>
-                      <Field label="Workspace name" error={errors.wsName} required>
-                        <Input value={draft.name} onChange={(e) => (setDraft({ ...draft, name: e.target.value }), clear("wsName"))} maxLength={80} autoComplete="organization" />
-                      </Field>
-                      <Field label="Company website" optional error={errors.website}>
-                        <Input value={draft.website} onChange={(e) => (setDraft({ ...draft, website: e.target.value }), clear("website"))} placeholder="https://company.ae" inputMode="url" autoComplete="url" maxLength={200} />
-                      </Field>
                       <div className="grid gap-4 sm:grid-cols-2">
+                        <Field label="Workspace name" error={errors.wsName} required hint="Usually your company name.">
+                          <Input value={draft.name} onChange={(e) => (setDraft({ ...draft, name: e.target.value }), clear("wsName"))} maxLength={80} autoComplete="organization" className={FIELD} />
+                        </Field>
+                        <Field label="Company website" optional error={errors.website}>
+                          <Input value={draft.website} onChange={(e) => (setDraft({ ...draft, website: e.target.value }), clear("website"))} placeholder="company.ae" inputMode="url" autoComplete="url" maxLength={200} className={FIELD} />
+                        </Field>
                         <Field label="Industry" error={errors.industry} required>
-                          <Select value={draft.industry} onChange={(e) => (setDraft({ ...draft, industry: e.target.value }), clear("industry"))}>
+                          <Select value={draft.industry} onChange={(e) => (setDraft({ ...draft, industry: e.target.value }), clear("industry"))} className={FIELD}>
                             <option value="">Choose…</option>
                             {INDUSTRIES.map((i) => (
                               <option key={i}>{i}</option>
@@ -308,7 +311,7 @@ export function OnboardingWizard({
                           </Select>
                         </Field>
                         <Field label="Company size" optional>
-                          <Select value={draft.companySize} onChange={(e) => setDraft({ ...draft, companySize: e.target.value })}>
+                          <Select value={draft.companySize} onChange={(e) => setDraft({ ...draft, companySize: e.target.value })} className={FIELD}>
                             <option value="">Not specified</option>
                             {COMPANY_SIZES.map((s) => (
                               <option key={s} value={s}>
@@ -321,8 +324,8 @@ export function OnboardingWizard({
                     </>
                   )}
                   {(ws || showWsForm) && (
-                    <Field label="Your role in the company" error={errors.companyRole} required>
-                      <Select value={companyRole} onChange={(e) => (setCompanyRole(e.target.value), clear("companyRole"))}>
+                    <Field label="Your role in the company" error={errors.companyRole} required className={showWsForm ? "sm:max-w-[calc(50%-0.5rem)]" : undefined}>
+                      <Select value={companyRole} onChange={(e) => (setCompanyRole(e.target.value), clear("companyRole"))} className={FIELD}>
                         <option value="">Choose…</option>
                         {COMPANY_ROLES.map((r) => (
                           <option key={r}>{r}</option>
@@ -336,106 +339,110 @@ export function OnboardingWizard({
                     </Notice>
                   )}
                   {error && <Notice tone="error">{error}</Notice>}
-                  <Nav busy={busy} id="2" onBack={() => go(1)} onNext={ws || showWsForm ? submitWorkspace : undefined} />
                 </div>
               )}
 
               {step === 3 && (
-                <div className="space-y-5">
+                <div className="space-y-4">
                   {readOnly && <ReadOnlyNote />}
-                  <MarketPicker value={markets} onChange={(v) => { setMarkets(v); setErrors({}); }} emirates={emirates} disabled={readOnly} error={errors.markets} />
+                  <EmiratePicker value={markets} onChange={(v) => (setMarkets(v), setErrors({}))} emirates={emirates} disabled={readOnly} error={errors.markets} />
                   {error && <Notice tone="error">{error}</Notice>}
-                  <Nav busy={busy} id="3" onBack={() => go(2)} onNext={submitMarket} />
                 </div>
               )}
 
               {step === 4 && (
-                <div className="space-y-4">
+                <div className="space-y-5">
                   {readOnly && <ReadOnlyNote />}
-                  <div className="divide-y divide-line rounded-lg border border-line px-4">
-                    <MultiPick icon={Building2} title="Business types" description="The business categories you work with" options={BUSINESS_TYPES} value={businessTypes} onChange={setBusinessTypes} disabled={readOnly} />
-                    <MultiPick icon={Users} title="Contact levels" description="The job levels you want to find" options={CONTACT_LEVELS} value={contactLevels} onChange={setContactLevels} disabled={readOnly} />
-                    <div className="py-4">
-                      <div className="flex items-center gap-3.5">
-                        <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-mint-line bg-mint text-forest">
-                          <Icon icon={Tag} className="h-5 w-5" />
-                        </span>
-                        <span>
-                          <label htmlFor="ob-keywords" className="block font-semibold">
-                            Keywords <span className="font-normal text-muted">(optional)</span>
-                          </label>
-                          <span className="block text-sm text-muted">Words that describe your target customers. Press Enter to add.</span>
-                        </span>
-                      </div>
-                      <div className="mt-3">
-                        <KeywordInput inputId="ob-keywords" value={keywords} onChange={setKeywords} disabled={readOnly} />
-                      </div>
-                    </div>
+                  <ChipGroup label="Business types" hint="The categories you sell to" options={BUSINESS_TYPES} value={businessTypes} onChange={setBusinessTypes} disabled={readOnly} />
+                  <ChipGroup label="Contact levels" hint="The job levels you want to reach" options={CONTACT_LEVELS} value={contactLevels} onChange={setContactLevels} disabled={readOnly} />
+                  <div>
+                    <label htmlFor="ob-keywords" className="block text-sm font-medium">
+                      Keywords <span className="font-normal text-muted">(optional)</span>
+                    </label>
+                    <p className="mb-2 text-xs text-muted">Words that describe your customers. Press Enter to add.</p>
+                    <KeywordInput inputId="ob-keywords" value={keywords} onChange={setKeywords} disabled={readOnly} />
                   </div>
                   {error && <Notice tone="error">{error}</Notice>}
-                  <Nav busy={busy} id="4" onBack={() => go(3)} onNext={submitPreferences} />
                 </div>
               )}
 
               {step === 5 && (
-                <div className="space-y-5">
-                  <ul aria-label="Setup summary" className="divide-y divide-line rounded-lg border border-line">
-                    <Done icon={UserRound} text="Account configured" />
-                    <Done icon={Building2} text={`Workspace ready${ws ? `: ${ws.name}` : ""}`} />
-                    {trial && <Done icon={Coins} text={`${trial.credits.toLocaleString("en-US")} free introductory credits added`} />}
-                    {trial?.expiresAt && <Done icon={CalendarClock} text={`Free trial started, ends ${shortDate(trial.expiresAt)}`} />}
+                <div className="px-5 pb-6 pt-7 sm:px-8 sm:pt-8">
+                  <span aria-hidden className="grid size-10 place-items-center rounded-full bg-forest text-white">
+                    <Icon icon={Check} className="h-5 w-5" />
+                  </span>
+                  <h1 id="step-title" ref={heading} tabIndex={-1} className="mt-4 text-[22px] font-semibold leading-7 tracking-[-0.015em] outline-none">
+                    You&rsquo;re all set!
+                  </h1>
+                  <p className="mt-1 text-[14.5px] text-muted">Your workspace is ready. Here&rsquo;s what you set up.</p>
+                  <ul aria-label="Setup summary" className="mt-5 divide-y divide-line rounded-lg border border-line text-[14.5px]">
+                    <Row label="Account" value="Account configured" detail={name.trim() || email} />
+                    <Row label="Workspace" value={`Workspace ready${ws ? `: ${ws.name}` : ""}`} detail={ws ? `You're ${/^[AEIOU]/.test(ws.role) ? "an" : "a"} ${ws.role.toLowerCase()}` : undefined} />
+                    <Row label="Target market" value={marketWords} />
+                    <Row label="Preferences" value={businessTypes.length + contactLevels.length + keywords.length ? [businessTypes.length && `${businessTypes.length} business type${businessTypes.length === 1 ? "" : "s"}`, contactLevels.length && `${contactLevels.length} contact level${contactLevels.length === 1 ? "" : "s"}`, keywords.length && `${keywords.length} keyword${keywords.length === 1 ? "" : "s"}`].filter(Boolean).join(", ") : "None set, you can add them in Settings"} />
+                    {trial && <Row label="Credits" value={`${trial.credits.toLocaleString("en-US")} free introductory credits added`} detail={trial.expiresAt ? `Free trial started, ends ${shortDate(trial.expiresAt)}` : undefined} />}
                   </ul>
-                  {trial && <p className="text-sm text-muted">Unused trial credits expire when the trial ends.{purchasedNeverExpire ? " Credits you buy don\u2019t expire." : ""}</p>}
-                  {error && <Notice tone="error">{error}</Notice>}
-                  <Button className="h-12 w-full text-base" busy={busy === "5"} onClick={() => void run("5", () => act({ action: "onboarding.complete" }) as Promise<Res>, "home")}>
-                    Go to Dashboard
-                    <Icon icon={ArrowRight} />
-                  </Button>
-                  <button type="button" onClick={() => go(4)} className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-ink">
-                    <Icon icon={ArrowLeft} className="h-4 w-4" />
-                    Back to preferences
-                  </button>
+                  {trial && <p className="mt-3 text-[13px] text-muted">Unused trial credits expire when the trial ends.{purchasedNeverExpire ? " Credits you buy don\u2019t expire." : ""}</p>}
+                  {error && <div className="mt-4"><Notice tone="error">{error}</Notice></div>}
                 </div>
               )}
             </div>
-          </div>
-        </section>
+
+            <Footer>
+              {step === 1 && <Nav busy={busy} id="1" form="ob-step-1" />}
+              {step === 2 && <Nav busy={busy} id="2" onBack={() => go(1)} onNext={ws || showWsForm ? submitWorkspace : undefined} />}
+              {step === 3 && <Nav busy={busy} id="3" onBack={() => go(2)} onNext={submitMarket} />}
+              {step === 4 && <Nav busy={busy} id="4" onBack={() => go(3)} onNext={submitPreferences} />}
+              {step === 5 && (
+                <Nav busy={busy} id="5" onBack={() => go(4)} backLabel="Back" onNext={() => void run("5", () => act({ action: "onboarding.complete" }) as Promise<Res>, "home")} nextLabel="Go to Dashboard" />
+              )}
+            </Footer>
+          </section>
+          <p className="mt-3 text-center text-[12.5px] text-muted">Your answers save as you go. You can change them later in Settings.</p>
+        </div>
       </div>
     </main>
   );
 }
 
-/** Five steps: done ones show a tick and can be revisited; the current one is highlighted. */
+const FIELD = "h-11 rounded-md px-3 text-[15px] placeholder:text-subtle focus:border-forest focus:outline-2 focus:outline-offset-0 focus:outline-forest/20";
+
+/** Five steps on one thin line: done (olive, tick, can be reopened), current (olive ring), upcoming (grey). */
 function Progress({ step, reached, onPick }: { step: number; reached: number; onPick: (n: number) => void }) {
   return (
-    <nav aria-label="Setup progress" className="mt-6">
-      <ol className="flex items-center gap-1.5 sm:gap-2">
+    <nav aria-label="Setup progress">
+      <ol className="flex items-center">
         {STEPS.map((label, i) => {
           const n = i + 1;
           const done = n < step || (n < reached && n !== step);
           const current = n === step;
           const dot = (
-            <span className={cx("grid h-7 w-7 shrink-0 place-items-center rounded-full text-[13px] font-semibold", done ? "bg-forest text-white" : current ? "bg-forest text-white ring-4 ring-mint" : "border border-line-strong bg-white text-muted")}>
-              {done ? <Icon icon={Check} className="h-4 w-4" /> : n}
+            <span
+              className={cx(
+                "grid size-6 shrink-0 place-items-center rounded-full text-[12px] font-semibold tabular-nums",
+                done ? "bg-forest text-white" : current ? "border-2 border-forest bg-white text-forest" : "border border-line-strong bg-white text-muted",
+              )}
+            >
+              {done ? <Icon icon={Check} className="h-3.5 w-3.5" /> : n}
             </span>
           );
-          const text = <span className={cx("whitespace-nowrap text-[13.5px]", current ? "font-semibold text-ink" : "text-muted", !current && "hidden md:inline")}>{label}</span>;
+          const text = <span className={cx("whitespace-nowrap text-[13px]", current ? "font-semibold text-ink" : done ? "text-ink" : "text-muted", !current && "hidden sm:inline")}>{label}</span>;
           return (
-            <li key={label} aria-current={current ? "step" : undefined} className={cx("flex min-w-0 items-center gap-2", i < STEPS.length - 1 && "flex-1")}>
+            <li key={label} aria-current={current ? "step" : undefined} className={cx("flex min-w-0 items-center", i < STEPS.length - 1 && "flex-1")}>
               {n < step ? (
-                <button type="button" onClick={() => onPick(n)} className="flex items-center gap-2 rounded-md">
+                <button type="button" onClick={() => onPick(n)} className="flex items-center gap-2 rounded-md py-1 pr-1 hover:[&>span:last-of-type]:underline">
                   {dot}
                   {text}
                   <span className="sr-only">(done, open this step again)</span>
                 </button>
               ) : (
-                <span className="flex items-center gap-2">
+                <span className="flex items-center gap-2 py-1 pr-1">
                   {dot}
                   {text}
                   {current && <span className="sr-only">(current step)</span>}
                 </span>
               )}
-              {i < STEPS.length - 1 && <span aria-hidden className={cx("h-px min-w-3 flex-1", n < step ? "bg-forest" : "bg-line-strong")} />}
+              {i < STEPS.length - 1 && <span aria-hidden className={cx("mx-2 h-px min-w-3 flex-1", n < step ? "bg-forest" : "bg-line-strong")} />}
             </li>
           );
         })}
@@ -444,18 +451,22 @@ function Progress({ step, reached, onPick }: { step: number; reached: number; on
   );
 }
 
-function Nav({ busy, id, onBack, onNext, submit }: { busy: string | null; id: string; onBack?: () => void; onNext?: () => void; submit?: boolean }) {
+function Footer({ children }: { children: React.ReactNode }) {
+  return <div className="border-t border-line bg-surface/50 px-5 py-3.5 sm:px-8">{children}</div>;
+}
+
+function Nav({ busy, id, onBack, onNext, form, nextLabel = "Continue", backLabel = "Back" }: { busy: string | null; id: string; onBack?: () => void; onNext?: () => void; form?: string; nextLabel?: string; backLabel?: string }) {
   return (
-    <div className={cx("flex items-center gap-3 pt-2", onBack ? "justify-between" : "justify-end")}>
+    <div className={cx("flex flex-col-reverse gap-2 sm:flex-row sm:items-center", onBack ? "sm:justify-between" : "sm:justify-end")}>
       {onBack && (
-        <Button variant="secondary" className="h-11 px-4" onClick={onBack}>
+        <Button variant="quiet" className="h-11 justify-center px-3 text-muted hover:text-ink" onClick={onBack}>
           <Icon icon={ArrowLeft} />
-          Back
+          {backLabel}
         </Button>
       )}
-      {(submit || onNext) && (
-        <Button type={submit ? "submit" : "button"} className={cx("h-11 px-6", !onBack && "w-full sm:w-auto sm:min-w-[11rem]")} busy={busy === id} onClick={submit ? undefined : onNext}>
-          Continue
+      {(form || onNext) && (
+        <Button type={form ? "submit" : "button"} form={form} className="h-11 w-full justify-center px-6 sm:w-auto sm:min-w-[9.5rem]" busy={busy === id} onClick={form ? undefined : onNext}>
+          {nextLabel}
           <Icon icon={ArrowRight} />
         </Button>
       )}
@@ -463,18 +474,94 @@ function Nav({ busy, id, onBack, onNext, submit }: { busy: string | null; id: st
   );
 }
 
+/** All UAE, or one or more of the seven emirates, as a compact switch and a row of toggles. */
+function EmiratePicker({ value, onChange, emirates, disabled, error }: { value: string[]; onChange: (v: string[]) => void; emirates: Option[]; disabled?: boolean; error?: string }) {
+  const [mode, setMode] = useState<"all" | "some">(value.length && !value.includes(ALL_UAE) ? "some" : "all");
+  const all = mode === "all" && value.includes(ALL_UAE);
+  const toggle = (id: string) => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value.filter((x) => x !== ALL_UAE), id]);
+  const opt = (on: boolean) => cx("relative flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-[5px] px-3 py-2 text-[14px] font-medium focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-forest", on ? "bg-white text-ink shadow-[0_1px_2px_rgb(48_52_45/0.12)] ring-1 ring-line" : "text-muted hover:text-ink");
+  return (
+    <fieldset disabled={disabled} aria-describedby={error ? "ob-market-error" : undefined} className="space-y-4">
+      <legend className="sr-only">Target market</legend>
+      <div className="flex gap-1 rounded-lg bg-surface p-1 sm:w-[24rem]">
+        <label className={opt(all)}>
+          <input type="radio" name="market-mode" checked={all} onChange={() => (setMode("all"), onChange([ALL_UAE]))} className="absolute inset-0 cursor-pointer appearance-none opacity-0" />
+          All UAE
+        </label>
+        <label className={opt(mode === "some")}>
+          <input type="radio" name="market-mode" checked={mode === "some"} onChange={() => (setMode("some"), onChange(value.filter((v) => v !== ALL_UAE)))} className="absolute inset-0 cursor-pointer appearance-none opacity-0" />
+          Select emirates
+        </label>
+      </div>
+      {mode === "some" ? (
+        <fieldset>
+          <legend className="mb-2 text-sm font-medium">
+            Emirates <span className="font-normal text-muted">· {value.filter((v) => v !== ALL_UAE).length} of {emirates.length} selected</span>
+          </legend>
+          <div className="flex flex-wrap gap-2">
+            {emirates.map((e) => (
+              <Chip key={e.id} label={e.label} on={value.includes(e.id)} onToggle={() => toggle(e.id)} />
+            ))}
+          </div>
+        </fieldset>
+      ) : (
+        <p className="text-[14px] text-muted">Searches start across all seven emirates. You can narrow any search later.</p>
+      )}
+      {error && (
+        <p id="ob-market-error" className="text-[13px] font-medium text-danger">
+          {error}
+        </p>
+      )}
+    </fieldset>
+  );
+}
+
+function ChipGroup({ label, hint, options, value, onChange, disabled }: { label: string; hint: string; options: readonly Option[]; value: string[]; onChange: (v: string[]) => void; disabled?: boolean }) {
+  const toggle = (id: string) => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id]);
+  return (
+    <fieldset disabled={disabled}>
+      <legend className="text-sm font-medium">
+        {label} <span className="font-normal text-muted">(optional){value.length ? ` · ${value.length} selected` : ""}</span>
+      </legend>
+      <p className="mb-2 text-xs text-muted">{hint}</p>
+      <div className="flex flex-wrap gap-1.5">
+        {options.map((o) => (
+          <Chip key={o.id} label={o.label} on={value.includes(o.id)} onToggle={() => toggle(o.id)} small />
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** A toggle shaped like a chip: a real checkbox inside, so it works with the keyboard and screen readers. */
+function Chip({ label, on, onToggle, small }: { label: string; on: boolean; onToggle: () => void; small?: boolean }) {
+  return (
+    <label
+      className={cx(
+        "inline-flex cursor-pointer select-none items-center gap-2 rounded-md border text-ink has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-forest",
+        small ? "h-8 px-2.5 text-[13.5px]" : "h-9 px-3 text-[14px]",
+        on ? "border-forest bg-mint font-medium" : "border-line-strong bg-white hover:border-ink",
+      )}
+    >
+      <input type="checkbox" checked={on} onChange={onToggle} className="size-3.5 shrink-0 cursor-pointer accent-[var(--color-forest)]" />
+      {label}
+    </label>
+  );
+}
+
+function Row({ label, value, detail }: { label: string; value: string; detail?: string }) {
+  return (
+    <li className="grid gap-0.5 px-4 py-3 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-4">
+      <span className="text-[13px] text-muted">{label}</span>
+      <span className="min-w-0">
+        <span className="block font-medium">{value}</span>
+        {detail && <span className="block text-[13px] text-muted">{detail}</span>}
+      </span>
+    </li>
+  );
+}
+
 function ReadOnlyNote() {
   return <p className="rounded-lg border border-line bg-surface px-4 py-3 text-sm text-muted">Your workspace owner or an admin sets these. They don&rsquo;t limit what you can search.</p>;
 }
 
-function Done({ icon, text }: { icon: LucideIcon; text: string }) {
-  return (
-    <li className="flex items-center gap-3 px-4 py-3.5 text-[15px] font-medium">
-      <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-mint-line bg-mint text-forest">
-        <Icon icon={icon} className="h-[18px] w-[18px]" />
-      </span>
-      <span className="flex-1">{text}</span>
-      <DoneTick />
-    </li>
-  );
-}

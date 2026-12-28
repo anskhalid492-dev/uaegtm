@@ -138,6 +138,7 @@ describe("migrations", () => {
       "taxonomy_aliases", // 0014
       "taxonomy_history", // 0014
       "taxonomy_nodes", // 0013
+      "terms_acceptances", // 0050
       "trial_attempts",
       "unlocks",
       "user",

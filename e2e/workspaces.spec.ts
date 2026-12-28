@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { adminSignIn, blockTurnstile, newCustomer, ORIGIN, outboxLink, requestLink, WCAG, setupAsInvited } from "./helpers";
+import { acceptTermsIfAsked, adminSignIn, blockTurnstile, newCustomer, ORIGIN, outboxLink, requestLink, WCAG, setupAsInvited } from "./helpers";
 
 /** The sidebar workspace switcher names the active workspace (the Home page no longer repeats it). */
 async function expectActiveWorkspace(page: Page, name: string) {
@@ -31,10 +31,11 @@ test("onboarding, invitation by email, and accepting it with the invited address
   await expect(owner).toHaveURL(/\/onboarding$/);
   await axeClean(owner);
   // Five steps (onboarding v2); required fields are explained, optional ones never block.
-  await expect(owner.getByLabel("Work email")).toHaveValue("owner@acme.example");
+  await expect(owner.getByText("Signed in as owner@acme.example.")).toBeVisible();
   await owner.getByRole("button", { name: "Continue" }).click();
   await expect(owner.getByText("Enter your full name.")).toBeVisible();
   await owner.getByLabel("Full name").fill("Omar Owner");
+  await acceptTermsIfAsked(owner);
   await owner.getByLabel("Job title").fill("Managing Director");
   await owner.getByRole("button", { name: "Continue" }).click();
   await owner.getByRole("button", { name: "Continue" }).click();

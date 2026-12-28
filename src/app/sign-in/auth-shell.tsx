@@ -14,12 +14,16 @@ import type { PageCopy } from "@/lib/marketing/inventory";
 
 const HEAD = "font-[family-name:var(--font-outfit)] font-semibold tracking-[-0.025em]";
 
-export type Benefit = { icon: LucideIcon; text: string };
+export type Benefit = { icon?: LucideIcon; text: string };
+/** A live price line for the sign-up panel; values come from the price service on the server. */
+export type RateRow = { label: string; value: string };
 
-export function AuthShell({ copy, home, benefits, heading, intro, switcher, children }: {
+export function AuthShell({ copy, home, benefits, rates, heading, intro, switcher, children }: {
   copy: PageCopy;
   home: string;
   benefits: Benefit[];
+  /** Sign up: what things cost, read live (shown only when real prices are on). */
+  rates?: { rows: RateRow[]; note: string } | null;
   /** The card's own heading and line (the page H1 is the panel headline). */
   heading: string;
   intro: string;
@@ -28,27 +32,43 @@ export function AuthShell({ copy, home, benefits, heading, intro, switcher, chil
 }) {
   return (
     <main className={cx(outfit.variable, "flex min-h-screen flex-col bg-cream font-sans text-black lg:grid lg:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)]")} style={PALETTE}>
-      {/* Brand panel */}
+      {/* Brand panel: the lattice and skyline are the original background; the content sits on a tighter grid. */}
       <section className="relative isolate overflow-hidden bg-olive text-cream lg:min-h-screen">
         <Lattice />
         <PanelSkyline />
-        <div className="relative flex h-full flex-col px-6 pb-8 pt-6 sm:px-10 sm:pb-10 lg:px-16 lg:pb-44 lg:pt-12">
+        <div className="relative flex h-full flex-col px-6 pb-8 pt-6 sm:px-10 sm:pb-10 lg:px-16 lg:pb-48 lg:pt-12">
           <Link href={home} aria-label="UAEGTM home" className="inline-block self-start rounded-sm">
             <Logo size={22} tone="dark" />
           </Link>
-          <div className="mt-8 max-w-[33rem] sm:mt-12 lg:my-auto lg:pt-10">
-            <h1 className={cx(HEAD, "text-[30px] leading-[1.08] sm:text-[44px] lg:text-[54px]")}>{copy.h1}</h1>
-            <p className="mt-4 max-w-[30rem] text-[15px] leading-7 text-sage sm:mt-5 sm:text-[17px]">{copy.tagline}</p>
-            <ul className="mt-6 space-y-2.5 sm:mt-9 sm:space-y-4">
-              {benefits.map(({ icon: Icon, text }) => (
-                <li key={text} className="flex items-center gap-3.5 text-[14px] font-medium sm:text-[15px]">
-                  <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-md border border-sage/25 bg-sage/10 text-sage sm:size-9">
-                    <Icon size={17} strokeWidth={1.75} />
-                  </span>
-                  {text}
-                </li>
-              ))}
-            </ul>
+          <div className="mt-8 max-w-[30rem] sm:mt-10 lg:my-auto lg:pt-6">
+            <h1 className={cx(HEAD, "text-[28px] leading-[1.1] sm:text-[36px] lg:text-[42px] lg:leading-[1.06]")}>{copy.h1}</h1>
+            <p className="mt-4 max-w-[27rem] text-[15px] leading-[1.65] text-sage/90 sm:text-[16px]">{copy.tagline}</p>
+
+            {rates && rates.rows.length > 0 ? (
+              <div className="mt-8 max-w-[26rem] rounded-lg border border-sage/20 bg-[rgb(16_40_30/0.35)] sm:mt-10">
+                <p className="border-b border-sage/15 px-4 py-2.5 text-[12.5px] font-medium text-sage/80">What it costs</p>
+                <dl className="divide-y divide-sage/15">
+                  {rates.rows.map((r) => (
+                    <div key={r.label} className="flex items-baseline justify-between gap-4 px-4 py-2.5">
+                      <dt className="text-[14px] text-cream/90">{r.label}</dt>
+                      <dd className={cx(HEAD, "text-[15px] tracking-[-0.01em] text-cream")}>{r.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="border-t border-sage/15 px-4 py-2.5 text-[12.5px] leading-5 text-sage/80">{rates.note}</p>
+              </div>
+            ) : (
+              <ul className="mt-8 max-w-[26rem] divide-y divide-sage/15 border-y border-sage/15 sm:mt-10">
+                {benefits.map(({ text }) => (
+                  <li key={text} className="flex items-start gap-3 py-3 text-[14.5px] leading-6 text-cream/95">
+                    <svg aria-hidden viewBox="0 0 16 16" className="mt-[5px] size-3.5 shrink-0 text-sage" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M3 8.5l3.2 3L13 4.5" />
+                    </svg>
+                    {text}
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </div>
       </section>

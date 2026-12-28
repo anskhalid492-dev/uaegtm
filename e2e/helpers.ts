@@ -56,10 +56,17 @@ export async function requestLink(page: Page, email: string, from = "/sign-in") 
   return outboxLink(email);
 }
 
+/** Step 1 asks for the Terms and Privacy Policy when this person hasn't accepted them yet (accounts made outside sign-up). */
+export async function acceptTermsIfAsked(page: Page) {
+  const box = page.getByRole("checkbox", { name: /I agree to the Terms of Service/ });
+  if (await box.count()) await box.check();
+}
+
 /** First sign-in: the five-step setup (onboarding v2): profile, create a workspace, All UAE, no preferences, finish. */
 export async function onboard(page: Page, name: string, workspace: string) {
   await expect(page).toHaveURL(/\/onboarding$/);
   await page.getByLabel("Full name").fill(name);
+  await acceptTermsIfAsked(page);
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Set up your workspace" })).toBeVisible();
   await page.getByLabel("Workspace name").fill(workspace);
@@ -87,6 +94,7 @@ export async function finishSetupFromMarket(page: Page, name: string) {
 export async function setupAsInvited(page: Page, name: string, how: "join" | "joined") {
   await expect(page).toHaveURL(/\/onboarding$/);
   await page.getByLabel("Full name").fill(name);
+  await acceptTermsIfAsked(page);
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Set up your workspace" })).toBeVisible();
   await expect(page.getByLabel("Workspace name")).toHaveCount(0); // never a second workspace

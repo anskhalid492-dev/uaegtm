@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { blockTurnstile, onboard, outboxLink, outboxLinkOrNull, requestLink, setControls, WCAG } from "./helpers";
+import { acceptTermsIfAsked, blockTurnstile, onboard, outboxLink, outboxLinkOrNull, requestLink, setControls, WCAG } from "./helpers";
 
 // Customer sign-in (C-38) and launch controls (C-39) in the guarded local test mode.
 test.describe.configure({ mode: "serial" });
@@ -30,18 +30,19 @@ test("sign up (C-103): accessible, linked from log in, and its email link create
   if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/sign-up.png" });
   await expect(page.getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/sign-in");
   await page.getByLabel("Work email").fill("new.signup@example.com");
+  await page.getByRole("checkbox", { name: /I agree to the Terms of Service/ }).check();
   await page.getByRole("button", { name: "Create account", exact: true }).click();
   await expect(page.getByText("We sent your sign-up link to")).toBeVisible();
   await page.goto(outboxLink("new.signup@example.com"));
-  await expect(page).toHaveURL(/\/onboarding$/);
-  await expect(page.getByLabel("Work email")).toHaveValue("new.signup@example.com");
+  await expect(page).toHaveURL(/\/onboarding\?terms=/);
+  await expect(page.getByText("Signed in as new.signup@example.com.")).toBeVisible();
 });
 
 test("a magic link signs in once, and a customer session never opens the admin panel", async ({ page, browser }) => {
   const link = await requestLink(page, "First.Customer@Example.com");
   await page.goto(link);
   await expect(page).toHaveURL(/\/onboarding$/);
-  await expect(page.getByLabel("Work email")).toHaveValue("first.customer@example.com");
+  await expect(page.getByText("Signed in as first.customer@example.com.")).toBeVisible();
   await onboard(page, "First Customer", "First Trading");
 
   const cookies = await page.context().cookies();
@@ -185,6 +186,7 @@ test("launch controls: invitation-only registration sends links only to addresse
   await expect(vpage).toHaveURL(/\/onboarding$/);
   // On the access list, so they may create their own workspace during invitation-only.
   await vpage.getByLabel("Full name").fill("Vera Invited");
+  await acceptTermsIfAsked(vpage);
   await vpage.getByRole("button", { name: "Continue" }).click();
   await expect(vpage.getByLabel("Workspace name")).toBeVisible();
   await visitor.close();

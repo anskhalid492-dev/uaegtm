@@ -4,6 +4,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Notice } from "@/components/ui";
 import { authConfig } from "@/lib/auth/config";
+import { currentPrice } from "@/lib/credits/prices";
+import { getCoreDb } from "@/lib/db/core";
+import { TERMS_VERSION } from "@/lib/legal/acceptance";
 import { safeNext } from "@/lib/auth/next-path";
 import { getAuthEnv } from "@/lib/auth/server";
 import { getCustomerSession } from "@/lib/auth/session";
@@ -31,6 +34,8 @@ export default async function SignUpPage({ searchParams }: { searchParams: Promi
   const raw = params.error;
   const error = Array.isArray(raw) ? raw.at(-1) : raw;
   const logIn = next === "/app" ? "/sign-in" : `/sign-in?next=${encodeURIComponent(next)}`;
+  const site = siteHome(env).replace(/\/$/, "");
+  const rates = await liveRates();
 
   return (
     <AuthShell
@@ -38,6 +43,7 @@ export default async function SignUpPage({ searchParams }: { searchParams: Promi
       home={siteHome(env)}
       heading="Create your account"
       intro={copy.body}
+      rates={rates}
       benefits={[
         { icon: ScanSearch, text: "Search and preview before spending credits." },
         { icon: Contact, text: "Reveal only the contacts you actually need." },
@@ -62,9 +68,28 @@ export default async function SignUpPage({ searchParams }: { searchParams: Promi
             next={next}
             mode="sign-up"
             cta={copy.cta}
+            terms={{ version: TERMS_VERSION, termsUrl: `${site}/terms`, privacyUrl: `${site}/privacy-policy` }}
           />
         )}
       </div>
     </AuthShell>
   );
+}
+
+/** What contacts cost, from the price service. Shown only when the prices are real and switched on (never test values). */
+async function liveRates() {
+  const core = await getCoreDb();
+  const [email, phone, local] = await Promise.all(["b2b.email_reveal", "b2b.phone_reveal", "local.contact_reveal"].map((k) => currentPrice(core, k).catch(() => null)));
+  const live = (p: typeof email) => (p && p.price.enabled && !p.price.is_test ? p.price.credits : null);
+  const credits = (n: number) => `${n.toLocaleString("en-US")} credit${n === 1 ? "" : "s"}`;
+  const rows = [
+    { label: "Business email reveal", n: live(email) },
+    { label: "Phone number reveal", n: live(phone) },
+    { label: "Local business contact", n: live(local) },
+  ].filter((r): r is { label: string; n: number } => r.n !== null);
+  if (!rows.length) return null;
+  return {
+    rows: [{ label: "Search, filter and preview", value: "Free" }, ...rows.map((r) => ({ label: r.label, value: credits(r.n) }))],
+    note: "You pay only for the contacts you reveal. No card to sign up, no subscription.",
+  };
 }

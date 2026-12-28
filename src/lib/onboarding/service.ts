@@ -7,6 +7,7 @@
 
 import { advanceOnboarding, updateProfile, write } from "@/lib/account/preferences";
 import { maybeGrantTrial } from "@/lib/credits/trials";
+import { hasAccepted, recordAcceptance } from "@/lib/legal/acceptance";
 import type { Db } from "@/lib/db/types";
 import type { LaunchControls } from "@/lib/launch/controls";
 import { canCreateWorkspace } from "@/lib/workspaces/access";
@@ -28,6 +29,11 @@ type R = { ok: true; [k: string]: unknown } | Fail;
 
 /** Step 1: name, job title, optional phone. The work email is the sign-in email and isn't changed here. */
 export async function saveProfileStep(core: Db, actor: Actor, b: Record<string, unknown>): Promise<R> {
+  // The Terms and Privacy Policy must be accepted before the profile (and so the app) is set up.
+  if (!(await hasAccepted(core, actor.userId))) {
+    if (b.acceptTerms !== true) return fail(400, "Accept the Terms of Service and Privacy Policy to continue.");
+    await recordAcceptance(core, actor.userId, "onboarding");
+  }
   const r = await updateProfile(core, actor.userId, { fullName: b.fullName, jobTitle: b.jobTitle ?? "", phone: b.phone ?? "" });
   if (!r.ok) return r;
   await advanceOnboarding(core, actor.userId, 2);

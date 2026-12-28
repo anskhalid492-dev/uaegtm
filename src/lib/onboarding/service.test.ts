@@ -33,7 +33,11 @@ describe("onboarding v2", () => {
   it("new signup: profile, one workspace, trial once (when trials are on), preferences on the workspace", async () => {
     await saveTrialSettings(db, { ...DEFAULT_TRIAL, enabled: true }, ADMIN, "Enable in test");
     const me = person();
-    expect((await saveProfileStep(db, me, { fullName: "Anus Khan", jobTitle: "Founder", phone: "050 123 4567" })).ok).toBe(true);
+    // Without accepting the Terms and Privacy Policy nothing is saved; acceptance is recorded once.
+    expect(await saveProfileStep(db, me, { fullName: "Anus Khan" })).toMatchObject({ ok: false, status: 400 });
+    expect((await saveProfileStep(db, me, { acceptTerms: true, fullName: "Anus Khan", jobTitle: "Founder", phone: "050 123 4567" })).ok).toBe(true);
+    expect((await saveProfileStep(db, me, { fullName: "Anus Khan", jobTitle: "Founder", phone: "050 123 4567" })).ok).toBe(true); // already accepted
+    expect(await db.prepare("SELECT COUNT(*) AS n FROM terms_acceptances WHERE user_id = ?").bind(me.userId).first()).toEqual({ n: 1 });
     expect((await getPreferences(db, me.userId)).phone).toBe("+971501234567");
     expect((await saveWorkspaceStep(db, me, { companyRole: "Founder or owner", workspace: { ...WS, industry: "" } }, OPEN)).ok).toBe(false); // industry required
     expect((await saveWorkspaceStep(db, me, { companyRole: "Nope", workspace: WS }, OPEN)).ok).toBe(false);
@@ -62,7 +66,7 @@ describe("onboarding v2", () => {
     expect(p).toMatchObject({ onboardingStep: 5, companyRole: "Sales" });
 
     // Going back to step 1 never moves the resume point back.
-    await saveProfileStep(db, me, { fullName: "Anus Khan", jobTitle: "CEO" });
+    await saveProfileStep(db, me, { acceptTerms: true, fullName: "Anus Khan", jobTitle: "CEO" });
     expect((await getPreferences(db, me.userId)).onboardingStep).toBe(5);
 
     expect((await completeOnboarding(db, me.userId)).ok).toBe(true);
@@ -72,7 +76,7 @@ describe("onboarding v2", () => {
 
   it("trials off (the default): no credits, and Finish has nothing to claim", async () => {
     const me = person();
-    await saveProfileStep(db, me, { fullName: "Off Trial" });
+    await saveProfileStep(db, me, { acceptTerms: true, fullName: "Off Trial" });
     const r = await saveWorkspaceStep(db, me, { companyRole: "Sales", workspace: WS }, OPEN);
     if (!r.ok) throw new Error(r.error);
     expect(await trialState(db, String(r.workspaceId))).toBeNull();
@@ -82,7 +86,7 @@ describe("onboarding v2", () => {
   it("invited member joins the existing workspace, never creates one, can't change its preferences, can skip", async () => {
     await saveTrialSettings(db, { ...DEFAULT_TRIAL, enabled: true }, ADMIN, "Enable in test");
     const owner = person("team.example");
-    await saveProfileStep(db, owner, { fullName: "Owner One" });
+    await saveProfileStep(db, owner, { acceptTerms: true, fullName: "Owner One" });
     const o = await saveWorkspaceStep(db, owner, { companyRole: "Founder or owner", workspace: WS }, OPEN);
     if (!o.ok) throw new Error(o.error);
     const ws = String(o.workspaceId);
@@ -93,7 +97,7 @@ describe("onboarding v2", () => {
     if (!inv.ok) throw new Error(inv.error);
     expect((await acceptInvitation(db, member, { id: inv.invitation.id })).ok).toBe(true);
 
-    await saveProfileStep(db, member, { fullName: "Member Two" });
+    await saveProfileStep(db, member, { acceptTerms: true, fullName: "Member Two" });
     // Sending company details anyway changes nothing and creates nothing.
     const r = await saveWorkspaceStep(db, member, { companyRole: "Sales", workspace: { ...WS, name: "Hijack" } }, OPEN);
     expect(r).toMatchObject({ ok: true, workspaceId: ws, created: false });
@@ -110,7 +114,7 @@ describe("onboarding v2", () => {
   it("skipping needs a workspace, keeps progress, and grants nothing", async () => {
     await saveTrialSettings(db, { ...DEFAULT_TRIAL, enabled: true }, ADMIN, "Enable in test");
     const me = person();
-    await saveProfileStep(db, me, { fullName: "Skip Per" });
+    await saveProfileStep(db, me, { acceptTerms: true, fullName: "Skip Per" });
     expect((await skipOnboarding(db, me.userId)).ok).toBe(false);
     const r = await saveWorkspaceStep(db, me, { companyRole: "Marketing", workspace: WS }, OPEN);
     if (!r.ok) throw new Error(r.error);
@@ -128,8 +132,8 @@ describe("onboarding v2", () => {
   it("workspace preferences stay inside their workspace", async () => {
     const a = person();
     const b = person();
-    await saveProfileStep(db, a, { fullName: "Aa Owner" });
-    await saveProfileStep(db, b, { fullName: "Bb Owner" });
+    await saveProfileStep(db, a, { acceptTerms: true, fullName: "Aa Owner" });
+    await saveProfileStep(db, b, { acceptTerms: true, fullName: "Bb Owner" });
     const wa = await saveWorkspaceStep(db, a, { companyRole: "Sales", workspace: WS }, OPEN);
     const wb = await saveWorkspaceStep(db, b, { companyRole: "Sales", workspace: { ...WS, name: "Other Co" } }, OPEN);
     if (!wa.ok || !wb.ok) throw new Error("setup");
@@ -146,7 +150,7 @@ describe("trial and purchased credit expiry", () => {
     expect(expiryFor((await getPolicies(db)).sources.purchase.expiry)).toBeNull();
     await saveTrialSettings(db, { ...DEFAULT_TRIAL, enabled: true }, ADMIN, "Enable in test");
     const me = person();
-    await saveProfileStep(db, me, { fullName: "Mixed Credits" });
+    await saveProfileStep(db, me, { acceptTerms: true, fullName: "Mixed Credits" });
     const r = await saveWorkspaceStep(db, me, { companyRole: "Sales", workspace: WS }, OPEN);
     if (!r.ok) throw new Error(r.error);
     const ws = String(r.workspaceId);

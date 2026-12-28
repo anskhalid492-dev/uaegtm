@@ -4,7 +4,7 @@
 // through the backend when an admin has switched trials on. Trials are switched off again at the end.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { adminSignIn, blockTurnstile, ORIGIN, requestLink, WCAG } from "./helpers";
+import { acceptTermsIfAsked, adminSignIn, blockTurnstile, ORIGIN, outboxLink, requestLink, WCAG } from "./helpers";
 
 const axeClean = async (page: Page) => {
   const r = await new AxeBuilder({ page }).withTags(WCAG).analyze();
@@ -49,7 +49,11 @@ test("Onboarding: five steps, trial once, resume, Back, skip and finish later", 
     await page.getByLabel("Phone number").fill("12");
     await page.getByRole("button", { name: "Continue" }).click();
     await expect(page.getByText(/Enter a phone number like/)).toBeVisible();
+    // An account made outside the sign-up form accepts the Terms and Privacy Policy here, before anything is saved.
+    await expect(page.getByText("Accept the Terms of Service and Privacy Policy to continue.")).toBeVisible();
     await page.getByLabel("Phone number").fill("050 123 4567");
+    await expect(page.getByRole("link", { name: "Terms of Service" })).toHaveAttribute("href", /\/terms$/);
+    await page.getByRole("checkbox", { name: /I agree to the Terms of Service/ }).check();
     await axeClean(page);
     await shot(page, "onboarding-1-profile");
     await page.getByRole("button", { name: "Continue" }).click();
@@ -74,15 +78,13 @@ test("Onboarding: five steps, trial once, resume, Back, skip and finish later", 
     await page.getByRole("button", { name: "Continue" }).click();
 
     await expect(page.getByRole("heading", { level: 1, name: "Your preferences" })).toBeVisible();
-    await page.getByRole("button", { name: /Business types/ }).click();
-    await page.getByRole("checkbox", { name: "Real estate" }).check();
-    await page.getByRole("checkbox", { name: "Healthcare" }).check();
-    await page.getByRole("button", { name: /Business types/ }).click();
-    await page.getByRole("button", { name: /Contact levels/ }).click();
-    await page.getByRole("checkbox", { name: "Founder" }).check();
-    await page.getByRole("checkbox", { name: "C-suite" }).check();
-    await page.getByRole("button", { name: /Contact levels/ }).click();
-    await expect(page.getByRole("button", { name: "Business types: 2 selected" })).toBeVisible();
+    const types = page.getByRole("group", { name: /Business types/ });
+    await types.getByRole("checkbox", { name: "Real estate" }).check();
+    await types.getByRole("checkbox", { name: "Healthcare" }).check();
+    const levels = page.getByRole("group", { name: /Contact levels/ });
+    await levels.getByRole("checkbox", { name: "Founder" }).check();
+    await levels.getByRole("checkbox", { name: "C-suite" }).check();
+    await expect(types).toContainText("2 selected");
     const kw = page.locator("#ob-keywords");
     await kw.fill("real estate");
     await kw.press("Enter");
@@ -94,13 +96,15 @@ test("Onboarding: five steps, trial once, resume, Back, skip and finish later", 
     await page.getByRole("button", { name: "Back" }).click();
     await expect(page.getByRole("checkbox", { name: "Sharjah" })).toBeChecked();
     await page.getByRole("button", { name: "Continue" }).click();
-    await expect(page.getByRole("button", { name: "Business types: 2 selected" })).toBeVisible();
+    await expect(page.getByRole("group", { name: /Business types/ })).toContainText("2 selected");
     await page.getByRole("button", { name: "Continue" }).click();
 
     await expect(page.getByRole("heading", { level: 1, name: "You’re all set!" })).toBeVisible();
     const summary = page.getByRole("list", { name: "Setup summary" });
     await expect(summary).toContainText("Account configured");
     await expect(summary).toContainText("Workspace ready: Beige Leads");
+    await expect(summary).toContainText("Dubai, Sharjah");
+    await expect(summary).toContainText("2 business types, 2 contact levels, 2 keywords");
     await expect(summary).toContainText("25 free introductory credits added");
     await expect(summary).toContainText(/Free trial started, ends \d{1,2} \w{3} \d{4}/);
     await axeClean(page);
@@ -132,6 +136,7 @@ test("Onboarding: five steps, trial once, resume, Back, skip and finish later", 
     await blockTurnstile(p2);
     await p2.goto(await requestLink(p2, "sam.skip@later.example"));
     await p2.getByLabel("Full name").fill("Sam Skip");
+    await acceptTermsIfAsked(p2);
     await shot(p2, "onboarding-1-profile-phone");
     expect(await p2.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await p2.getByRole("button", { name: "Continue" }).click();
@@ -180,6 +185,7 @@ test("Onboarding: invited people join, can skip from step 1, and get no trial", 
     await blockTurnstile(owner);
     await owner.goto(await requestLink(owner, "olga.owner@crew.example"));
     await owner.getByLabel("Full name").fill("Olga Owner");
+    await acceptTermsIfAsked(owner);
     await owner.getByRole("button", { name: "Continue" }).click();
     await owner.getByLabel("Workspace name").fill("Crew Co");
     await owner.getByLabel("Industry").selectOption("Healthcare");
@@ -198,6 +204,7 @@ test("Onboarding: invited people join, can skip from step 1, and get no trial", 
     await member.goto(await requestLink(member, "ivan.invited@crew.example"));
     await expect(member).toHaveURL(/\/onboarding$/);
     await member.getByLabel("Full name").fill("Ivan Invited");
+    await acceptTermsIfAsked(member);
     await member.getByRole("button", { name: "Continue" }).click();
     await member.getByRole("button", { name: "Join workspace" }).click();
     // Joined: a member sees the workspace, can't edit its details or targeting, and may skip.
@@ -226,4 +233,34 @@ test("Onboarding: invited people join, can skip from step 1, and get no trial", 
   } finally {
     await setTrials(admin, false);
   }
+});
+
+test("Sign up: the Terms and Privacy Policy checkbox is required, and the acceptance carries into setup", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  await blockTurnstile(page);
+  await page.goto("/sign-up");
+  await page.getByLabel("Work email").fill("terms.first@beige.example");
+  const create = page.locator("form").getByRole("button").first();
+  await create.click();
+  await expect(page.getByText("Accept the Terms of Service and Privacy Policy to create your account.")).toBeVisible();
+  await expect(page.getByText("Check your email")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", /\/privacy-policy$/);
+  await page.getByRole("checkbox", { name: /I agree to the Terms of Service/ }).check();
+  await shot(page, "sign-up-form");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await shot(page, "sign-up-form-phone");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await create.click();
+  await expect(page.getByText("Check your email")).toBeVisible();
+  await axeClean(page);
+  await page.goto(outboxLink("terms.first@beige.example"));
+  await expect(page).toHaveURL(/\/onboarding\?terms=/);
+  // Accepted on the sign-up form, so setup doesn't ask again.
+  await expect(page.getByRole("heading", { level: 1, name: "Your profile" })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: /I agree to the Terms of Service/ })).toHaveCount(0);
+  await page.getByLabel("Full name").fill("Tariq First");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Set up your workspace" })).toBeVisible();
+  await ctx.close();
 });
