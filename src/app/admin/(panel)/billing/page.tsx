@@ -12,6 +12,8 @@ import { appBase } from "@/lib/hosts";
 import type { PrivacyKeyEnv } from "@/lib/privacy/keys";
 import { BILLING_LIVE_APPROVED, getBilling, PROVIDER_NAMES } from "@/lib/billing/settings";
 import { getCoreDb } from "@/lib/db/core";
+import { TrendBars } from "@/components/admin/charts";
+import { readTrends } from "@/lib/admin/trends";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +25,7 @@ export default async function BillingOverview() {
   const { env } = await getCloudflareContext({ async: true });
   const raw = env as unknown as BillingEnv & PrivacyKeyEnv;
   const core = await getCoreDb();
-  const [settings, c, e, stripeView] = await Promise.all([getBilling(core), billingCounts(core), withStoredStripe(raw, core), stripeCredentialView(core, raw)]);
+  const [settings, c, e, stripeView, trends] = await Promise.all([getBilling(core), billingCounts(core), withStoredStripe(raw, core), stripeCredentialView(core, raw), readTrends(core, new Date(), 30)]);
   const secrets = billingSecretStatus(e);
   const appEnv = e.APP_ENV ?? "development";
   const orders = (s: string) => c.orders[s] ?? 0;
@@ -52,6 +54,9 @@ export default async function BillingOverview() {
         <StatCard label="Open disputes" value={c.openDisputes.toLocaleString("en-US")} />
         <StatCard label="Open reviews" value={c.openReviews.toLocaleString("en-US")} />
       </div>
+      <section aria-label="Billing activity" className="ui-panel mb-6 rounded-lg border border-line bg-white px-5 py-4">
+        <TrendBars title="Orders created, last 30 days" points={trends.ordersCreated} unit="orders" />
+      </section>
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel title="Settings" description="Read-only here. Billing switches are changed through the billing API only, with an audit entry.">
           <DescriptionList

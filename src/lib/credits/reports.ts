@@ -216,3 +216,39 @@ export async function memberLimits(core: Db, ws: string, now = new Date()) {
     .all<{ userId: string; name: string; email: string; role: string; enabled: number; monthlyLimit: number | null; usedThisMonth: number; updatedBy: string | null; updatedAt: string | null }>();
   return results.map(({ enabled, ...r }) => ({ ...r, spendingEnabled: enabled === 1 }));
 }
+
+/**
+ * Where credits stand across every workspace (admin redesign): spendable credits by where they came from,
+ * credits held for running jobs, credits used, and credits that expired. Read from lots, accounts and the
+ * ledger in one read each; nothing here writes or estimates.
+ */
+export type CreditComposition = { purchased: number; trial: number; granted: number; other: number; reserved: number; used: number; expired: number };
+
+export async function creditComposition(core: Db, now = new Date()): Promise<CreditComposition> {
+  const at = now.toISOString();
+  const [lots, acct, ledger] = await Promise.all([
+    core
+      .prepare(
+        `SELECT COALESCE(SUM(CASE WHEN source = 'purchase' THEN remaining END), 0) AS purchased,
+                COALESCE(SUM(CASE WHEN source = 'trial' THEN remaining END), 0) AS trial,
+                COALESCE(SUM(CASE WHEN source = 'admin_grant' THEN remaining END), 0) AS granted,
+                COALESCE(SUM(CASE WHEN source NOT IN ('purchase', 'trial', 'admin_grant') THEN remaining END), 0) AS other
+           FROM credit_lots WHERE status = 'active' AND (expires_at IS NULL OR expires_at > ?)`,
+      )
+      .bind(at)
+      .first<{ purchased: number; trial: number; granted: number; other: number }>(),
+    core.prepare("SELECT COALESCE(SUM(held), 0) AS held FROM credit_accounts").first<{ held: number }>(),
+    core
+      .prepare("SELECT COALESCE(SUM(charged), 0) AS used, COALESCE(-SUM(CASE WHEN type = 'expire' THEN amount END), 0) AS expired FROM credit_ledger")
+      .first<{ used: number; expired: number }>(),
+  ]);
+  return {
+    purchased: Number(lots?.purchased ?? 0),
+    trial: Number(lots?.trial ?? 0),
+    granted: Number(lots?.granted ?? 0),
+    other: Number(lots?.other ?? 0),
+    reserved: Number(acct?.held ?? 0),
+    used: Number(ledger?.used ?? 0),
+    expired: Number(ledger?.expired ?? 0),
+  };
+}

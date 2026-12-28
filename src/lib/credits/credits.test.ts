@@ -18,7 +18,7 @@ import {
   sweepCredits,
 } from "./ledger";
 import { changePrice, currentPrice, listPricedActions } from "./prices";
-import { creditSummary, listEntries, reconcile, usageByMember, usageByProduct } from "./reports";
+import { creditComposition, creditSummary, listEntries, reconcile, usageByMember, usageByProduct } from "./reports";
 import { confirmUnlock, entitledFields, quoteUnlock, refKey, type PrivacyPort, type RecordRef } from "./unlocks";
 import { maybeGrantTrial, overrideTrial, suspiciousTrialActivity } from "./trials";
 import { DEFAULT_TRIAL, saveTrialSettings } from "./settings";
@@ -539,5 +539,20 @@ describe("addMonths and the months expiry rule", async () => {
     const ok = validatePolicies({ ...DEFAULT_POLICIES, sources: { ...DEFAULT_POLICIES.sources, purchase: { expiry: { mode: "months", months: 12 }, note: "" } } });
     expect(typeof ok).not.toBe("string");
     for (const months of [0, 121, 1.5, "12"]) expect(typeof validatePolicies({ ...DEFAULT_POLICIES, sources: { ...DEFAULT_POLICIES.sources, purchase: { expiry: { mode: "months", months }, note: "" } } })).toBe("string");
+  });
+});
+
+describe("credit composition across workspaces (admin overview)", () => {
+  it("splits spendable credits by origin and counts reserved and used from the ledger", async () => {
+    const a = await workspace();
+    const b = await workspace();
+    await give(a.ws, 10, null, "purchase");
+    await give(b.ws, 5);
+    await give(b.ws, 2, null, "promotional");
+    expect((await one(a.ws, a.user)).ok).toBe(true);
+    const c = await creditComposition(db);
+    expect(c).toMatchObject({ trial: 0, granted: 5, other: 2, reserved: 0, expired: 0 });
+    expect(c.purchased + c.granted + c.other).toBe((await creditSummary(db, a.ws)).available + (await creditSummary(db, b.ws)).available);
+    expect(c.used).toBe(1);
   });
 });
