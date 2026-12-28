@@ -54,8 +54,9 @@ writeFileSync(
   CONFIG,
   JSON.stringify({
     ...top,
-    d1_databases: [...top.d1_databases, { binding: "IDENTITY_DB", database_name: "e2e-identity", database_id: "00000000-0000-4000-8000-0000000000e2", migrations_dir: "migrations/identity" }],
-    workflows: [...top.workflows, { name: "uaegtm-e2e-normalize", binding: "NORMALIZE_WORKFLOW", class_name: "NormalizeWorkflow" }],
+    // Production binds the identity database and Normalise itself since C-151; local copies stay local.
+    d1_databases: top.d1_databases.map((d) => (d.binding === "IDENTITY_DB" ? { ...d, database_name: "e2e-identity", database_id: "00000000-0000-4000-8000-0000000000e2" } : d)),
+    workflows: top.workflows.map((w) => (w.binding === "NORMALIZE_WORKFLOW" ? { ...w, name: "uaegtm-e2e-normalize" } : w)),
   }),
 );
 
