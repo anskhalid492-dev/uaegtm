@@ -11,11 +11,10 @@ describe("admin navigation registry", () => {
       "Overview",
       "Data management",
       "Data operations",
-      "Customer management",
-      "Communications",
-      "Content",
-      "Marketing",
-      "Billing",
+      "Customers & workspaces",
+      "Credits & billing",
+      "Product management",
+      "Marketing & content",
       "System",
     ]);
   });
@@ -42,7 +41,7 @@ describe("admin navigation registry", () => {
 
   it("only implemented pages are marked available", () => {
     const available = allNavItems().filter((i) => i.status === "available").map((i) => i.slug);
-    expect(available).toEqual(["", "system-health", "data-overview", "data-profiling", "review-queue", "taxonomy", "geography", "local-businesses", "imports", "data-sources", "column-mapping", "duplicates", "jobs", "customers", "workspaces", "data-access", "support", "credits", "system-emails", "blog", "help", "seo", "press", "billing", "settings", "launch-controls", "audit-logs", "ai-integrations", "mcp", "google-sheets", "backups", "email-verification", "design-system"]);
+    expect(available).toEqual(["", "system-health", "data-overview", "data-profiling", "review-queue", "taxonomy", "geography", "local-businesses", "imports", "data-sources", "column-mapping", "duplicates", "jobs", "customers", "workspaces", "support", "credits", "billing", "data-access", "ai-integrations", "mcp", "google-sheets", "email-verification", "blog", "seo", "help", "press", "system-emails", "settings", "launch-controls", "audit-logs", "backups", "design-system"]);
     // "Available" must mean a real page exists, not the planned-section fallback.
     for (const slug of available) {
       expect(existsSync(join(__dirname, "../../app/admin/(panel)", slug, "page.tsx")), slug).toBe(true);
@@ -67,6 +66,10 @@ describe("admin navigation registry", () => {
       { label: "Import center" },
     ]);
     expect(findNavItem("does-not-exist")).toBeUndefined();
+    // Sidebar sub-destinations are real pages (the redesign shows them as expandable children).
+    for (const i of allNavItems())
+      for (const sub of Object.keys(i.subpages ?? {}).filter((k) => !i.menuSkip?.includes(k)))
+        expect(existsSync(join(__dirname, "../../app/admin/(panel)", i.slug, sub, "page.tsx")), `${i.slug}/${sub}`).toBe(true);
   });
 });
 

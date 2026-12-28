@@ -9,6 +9,7 @@ export function ContactEmailForm({ initial, lastSaved }: { initial: string; last
   const [email, setEmail] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const dirty = email.trim().toLowerCase() !== initial;
 
   async function test() {
     setBusy(true);
@@ -37,13 +38,19 @@ export function ContactEmailForm({ initial, lastSaved }: { initial: string; last
         <Field label="Contact email" className="min-w-72 flex-1">
           <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="off" />
         </Field>
-        <Button type="submit" disabled={busy || email.trim().toLowerCase() === initial}>
+        <Button type="submit" disabled={busy || !dirty}>
           Save
         </Button>
+        {dirty && (
+          <Button type="button" variant="quiet" onClick={() => setEmail(initial)} disabled={busy}>
+            Cancel
+          </Button>
+        )}
         <Button type="button" variant="secondary" onClick={test} disabled={busy}>
           Send me a test email
         </Button>
       </form>
+      {dirty && !msg && <p className="px-4 pb-4 text-xs font-medium text-warn">Unsaved change</p>}
       {msg && (
         <div className="px-4 pb-4">
           <Notice tone={msg.tone}>{msg.text}</Notice>

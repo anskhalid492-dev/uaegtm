@@ -8,6 +8,8 @@ Permanent source of truth for building **uaegtm.com**. Read this file fully befo
 
 Detailed documentation lives in [`docs/`](docs/README.md). This file holds the rules; `docs/` holds the detail.
 
+**Admin design (C-149, proposed):** the admin wears `.admin-ui` (globals.css: palette remap, Olive Forest sidebar, panel/table styles via `ui-panel`, `ui-panel-body`, `ui-page-header`, `ui-table` hooks); never restyle shared components for the admin directly. Figures use `KpiStrip`/`MetricPanel` (`src/components/admin/metrics.tsx`) and charts `TrendBars`/`ShareBar` (`charts.tsx`), drawn only from server reads (`src/lib/admin/trends.ts`). General settings (`src/lib/settings/center.ts`) only reads: each setting is edited through its own page and service; add a new platform setting there with its real source, never a second form.
+
 **Addresses (C-96, ADR-0011):** production `uaegtm.com` = public website, `app.uaegtm.com` = customer app, `admin.uaegtm.com` = admin panel (`admin.uaegtm.com/admin`); staging serves all three from `uaegtm-staging.uaegtm.workers.dev` (`/admin` there). One registry (`src/lib/admin/nav.ts`) drives the sidebar, breadcrumbs, search and planned-section pages. Only implemented sections are marked available; planned ones name their phase. Never show fake data or statistics. Reuse `DataTable`, `StatusBadge`, `EmptyState`/`ErrorState`/`LoadingRows`, `PageHeader` (`src/components/admin/`). Every admin page starts with `getAdminAccess()`; every admin API with `requireAdminApi()`.
 
 ---

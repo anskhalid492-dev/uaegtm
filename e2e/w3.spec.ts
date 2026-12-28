@@ -29,7 +29,7 @@ const ROUTES = [
   "/admin/imports", "/admin/imports/new", "/admin/data-sources", "/admin/data-sources/new", "/admin/column-mapping", "/admin/duplicates", "/admin/jobs",
   "/admin/customers", "/admin/workspaces", "/admin/workspaces/limits", "/admin/data-access",
   "/admin/credits", "/admin/credits/transactions", "/admin/credits/pricing", "/admin/credits/reserved", "/admin/credits/failures", "/admin/credits/reconciliation", "/admin/credits/promotions", "/admin/credits/trials", "/admin/credits/rules",
-  "/admin/settings", "/admin/launch-controls", "/admin/audit-logs", "/admin/backups", "/admin/design-system",
+  "/admin/settings", ...["platform", "branding", "behaviour", "security", "administrators", "notifications", "email", "billing", "data", "integrations", "localization", "seo", "maintenance"].map((s) => `/admin/settings/${s}`), "/admin/launch-controls", "/admin/audit-logs", "/admin/backups", "/admin/design-system",
   "/admin/subscriptions", "/admin/dodo-payments", "/admin/data-refresh", "/admin/billing", "/admin/billing/orders", "/admin/billing/payments", "/admin/billing/reviews", "/admin/billing/reviews?status=decided", "/admin/billing/events", "/admin/security",
 ];
 
@@ -75,6 +75,31 @@ test("W3.0 navigation: icons, honest deferred labels, and deferred pages that sa
   await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("Pricing plans");
 });
 
+test("General settings centre: every section from the backend, search, links to where each setting is changed, no secrets", async ({ page }) => {
+  await adminSignIn(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/admin/settings");
+  await expect(page.getByRole("heading", { level: 1, name: "General settings" })).toBeVisible();
+  const nav = page.getByRole("navigation", { name: "Settings sections" });
+  await expect(nav.getByRole("link")).toHaveCount(14);
+  await page.getByRole("searchbox", { name: "Search settings" }).fill("backup retention");
+  await page.getByRole("link", { name: /Backup retention/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Data & retention" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Change backup retention" })).toHaveAttribute("href", "/admin/backups");
+  // The contact email is the one setting edited on these pages, through its existing service.
+  await page.goto("/admin/settings/platform");
+  const field = page.getByLabel("Contact email");
+  await field.fill("support@example.com");
+  await expect(page.getByText("Unsaved change")).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(field).toHaveValue("hello@uaegtm.com");
+  // Secrets are reported as set or not set, never shown.
+  await page.goto("/admin/settings/integrations");
+  await expect(page.getByText("Suppression hashing key")).toBeVisible();
+  expect(await page.content()).not.toMatch(/sk_(test|live)_[A-Za-z0-9]{6,}/);
+  expect((await page.request.get("/admin/settings/not-a-section")).status()).toBe(404);
+});
+
 test("W3.1 dashboard: figures from the database, warnings that lead somewhere, recent admin activity", async ({ page }) => {
   await adminSignIn(page);
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -93,6 +118,10 @@ test("W3.1 dashboard: figures from the database, warnings that lead somewhere, r
   if (hrefs.length === 0) await expect(main.getByText("Nothing needs attention right now.")).toBeVisible();
   await expect(main.getByRole("table", { name: "Last 10 admin actions, newest first" })).toBeVisible();
   await expect(main.getByRole("link", { name: "All audit logs" })).toHaveAttribute("href", "/admin/audit-logs");
+  // Activity charts: real daily totals, with a range switch that keeps the page.
+  await expect(main.getByRole("img", { name: /^Workspaces created: \d+ workspaces over the last 30 days/ })).toBeVisible();
+  await main.getByRole("navigation", { name: "Activity range" }).getByRole("link", { name: "7 days" }).click();
+  await expect(main.getByRole("img", { name: /over the last 7 days/ }).first()).toBeVisible();
   await shot(page, "dashboard-desktop", true);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();

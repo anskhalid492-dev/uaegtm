@@ -129,3 +129,96 @@ html {
 @keyframes menu-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 .menu-in { animation: menu-in 160ms ease-out; }
 @media (prefers-reduced-motion: reduce) { .menu-in { animation: none; } }
+
+/* ---------- Admin design language (admin redesign, 2026-12-28) ----------
+   The admin uses the approved palette (C-102) through the same variable names the shared components read,
+   so every admin page changes together while the customer app keeps its own look. Contrast is tested in
+   src/lib/design/admin-theme.test.ts. Scoped to `.admin-ui` (set on the admin shell only). */
+.admin-ui {
+  --color-ink: #30342d;
+  --color-muted: #596055;
+  --color-subtle: #7d8278;
+  --color-surface: #f4f2ec;
+  --color-line: #e5e2da;
+  --color-line-strong: #cfcbc0;
+  --color-brand-green: #244b3b;
+  --color-brand-green-hover: #1a3a2d;
+  --color-brand-green-tint: #e6ede2;
+  --color-forest: #244b3b;
+  --color-forest-hover: #1a3a2d;
+  --color-mint: #eef2ea;
+  --color-mint-line: #dce5d5;
+  --admin-canvas: #f7f6f2;
+  --admin-rail: #244b3b;
+  --admin-rail-hover: #2a5241;
+  --admin-rail-active: #2f5a48;
+  --admin-rail-text: #f5efe3;
+  --admin-rail-muted: #c2d1c5;
+  --admin-raise: 0 1px 2px rgb(48 52 45 / 0.05), 0 1px 1px rgb(48 52 45 / 0.03);
+  background: var(--admin-canvas);
+}
+.admin-ui main .ui-panel {
+  border-radius: 8px;
+  box-shadow: var(--admin-raise);
+}
+.admin-ui main .ui-panel-head {
+  padding: 0.875rem 1.125rem;
+}
+.admin-ui main .ui-panel-head h2 {
+  font-size: 0.9375rem;
+  letter-spacing: -0.005em;
+}
+.admin-ui main .ui-panel-body {
+  padding: 1.125rem;
+}
+.admin-ui main .ui-page-header {
+  border-bottom: 0;
+  padding-bottom: 0;
+  margin-bottom: 1.5rem;
+}
+.admin-ui main .ui-page-title {
+  font-size: 1.375rem;
+  line-height: 1.75rem;
+  letter-spacing: -0.015em;
+}
+.admin-ui main .ui-stat {
+  border-radius: 8px;
+  box-shadow: var(--admin-raise);
+}
+.admin-ui main .ui-table thead tr {
+  background: var(--color-surface);
+  border-bottom-color: var(--color-line);
+}
+.admin-ui main .ui-table thead th {
+  padding-top: 0.625rem;
+  padding-bottom: 0.625rem;
+  color: var(--color-muted);
+}
+.admin-ui main .ui-table tbody tr {
+  border-color: var(--color-line);
+}
+.admin-ui main .ui-table tbody tr:hover {
+  background: #fbfaf7;
+}
+.admin-rail-link {
+  color: var(--admin-rail-text);
+  transition: background-color 120ms ease;
+}
+.admin-rail-link[data-planned] {
+  color: var(--admin-rail-muted);
+}
+.admin-rail-link:hover {
+  background: var(--admin-rail-hover);
+  color: var(--admin-rail-text);
+}
+.admin-rail-link[data-active] {
+  background: var(--admin-rail-active);
+  color: #ffffff;
+}
+.admin-ui aside :focus-visible {
+  outline-color: #dce5d5;
+}
+.admin-rail-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(169 189 174 / 0.4) transparent;
+}

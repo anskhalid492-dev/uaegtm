@@ -2,22 +2,21 @@ import type { Metadata } from "next";
 import { ToastProvider } from "@/components/ui";
 import { plexMono, plexSans } from "./fonts";
 import "./globals.css";
-
-const description = "UAE business intelligence: companies, local businesses and decision-makers across the seven emirates.";
+import { SITE_DEFAULTS as D } from "@/lib/site-defaults";
 
 // Icons: src/app/favicon.ico, icon.svg (follows light/dark tabs) and apple-icon.png are picked up by Next.js.
 export const metadata: Metadata = {
-  metadataBase: new URL("https://uaegtm.com"),
-  title: "UAEGTM — UAE business intelligence",
-  description,
+  metadataBase: new URL(D.origin),
+  title: D.title,
+  description: D.description,
   openGraph: {
     type: "website",
-    siteName: "UAEGTM",
-    title: "UAEGTM — UAE business intelligence",
-    description,
-    images: [{ url: "/brand/og-image.png", width: 1200, height: 630, alt: "UAEGTM: sales and market intelligence for the UAE" }],
+    siteName: D.name,
+    title: D.title,
+    description: D.description,
+    images: [{ url: D.ogImage, width: 1200, height: 630, alt: D.ogImageAlt }],
   },
-  twitter: { card: "summary_large_image", images: ["/brand/og-image.png"] },
+  twitter: { card: "summary_large_image", images: [D.ogImage] },
 };
 
 export const viewport = { themeColor: "#FFFFFF" };
