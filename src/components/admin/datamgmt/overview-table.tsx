@@ -123,7 +123,7 @@ export function OverviewTable({ rows }: { rows: OverviewRow[] }) {
   return (
     <div className="space-y-3">
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
-      <DataTable
+      <DataTable columnsKey="data-overview"
         caption="Datasets"
         columns={columns}
         rows={rows}

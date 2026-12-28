@@ -155,6 +155,7 @@ Search engine migration if benchmarks require it; Opportunity Finder advanced si
 - 2026-12-26: Stripe keys in Admin → Billing (C-147) and the internal data-source compliance audit. Staging.
 - 2026-12-27: Real data unrestricted by the founder (C-148): real normalise/publish, reveals and exports allowed; production reveals/exports follow their admin switches (start off). Production identity database still to be created. Staging.
 - 2026-12-28: Admin redesign (C-149) stages 1–2 on staging: design language, sidebar and top bar, dashboard command centre with activity charts, General settings centre.
+- 2026-12-28: Admin redesign (C-149) stages 3–5 on staging: column chooser on list tables, review queue by issue type with reviewer, Import center totals and row columns, data source summary, workspace credit breakdown, filter toolbars.
 - 2026-12-26: `/how-it-works` page (C-146). Staging.
 - 2026-12-26: How UAEGTM works redesigned (C-145): four stages on real app screens. Staging.
 - 2026-12-26: Press & Media Kit (C-144): public `/press` and Admin → Marketing → Press & Media Kit with workflow, uploads, facts, product areas, results and the ZIP package. Staging.

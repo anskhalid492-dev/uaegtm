@@ -18,6 +18,7 @@ export type ReviewRow = {
   status: "open" | "resolved" | "dismissed";
   resolution: string | null;
   closed: string | null;
+  reviewer: string | null;
 };
 type Option = { id: string; label: string };
 
@@ -27,7 +28,7 @@ function Actions({ row, places, categories }: { row: ReviewRow; places: Option[]
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  if (row.status !== "open") return <span className="text-xs text-muted">{row.resolution}{row.closed ? ` · ${row.closed}` : ""}</span>;
+  if (row.status !== "open") return <span className="text-xs text-muted">{row.resolution}{row.reviewer ? ` · by ${row.reviewer}` : ""}{row.closed ? ` · ${row.closed}` : ""}</span>;
   async function send(input: Record<string, unknown>) {
     setBusy(true);
     setErr(null);
@@ -95,7 +96,7 @@ export function ReviewTable({ rows, places, categories, truncated }: { rows: Rev
   return (
     <div className="space-y-3">
       {truncated && <Notice tone="info">Showing the first 500 items. Narrow the filters to see the rest.</Notice>}
-      <DataTable caption="Review items" columns={columns} rows={rows} rowKey={(r) => r.id} empty={{ title: "Nothing to review", body: "No items match these filters. Run checks on a dataset in the Data overview to find items." }} />
+      <DataTable columnsKey="review-queue" caption="Review items" columns={columns} rows={rows} rowKey={(r) => r.id} empty={{ title: "Nothing to review", body: "No items match these filters. Run checks on a dataset in the Data overview to find items." }} />
     </div>
   );
 }

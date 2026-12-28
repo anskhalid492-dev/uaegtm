@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { EmptyState, ErrorState, LoadingRows } from "./states";
 
 export type Column<T> = {
@@ -15,16 +15,42 @@ export type Column<T> = {
   width?: string;
 };
 
+// Hidden columns per table, remembered in this browser only (a view preference, never data). Guarded: storage can be unavailable.
+const COLS_EVENT = "uaegtm:table-columns";
+const colsKey = (k: string) => `uaegtm.table.${k}.hidden`;
+function readHidden(k: string): string {
+  try {
+    return localStorage.getItem(colsKey(k)) ?? "";
+  } catch {
+    return "";
+  }
+}
+function writeHidden(k: string, keys: string[]) {
+  try {
+    localStorage.setItem(colsKey(k), keys.join("|"));
+  } catch {}
+  window.dispatchEvent(new Event(COLS_EVENT));
+}
+function subscribeHidden(cb: () => void) {
+  window.addEventListener(COLS_EVENT, cb);
+  window.addEventListener("storage", cb);
+  return () => {
+    window.removeEventListener(COLS_EVENT, cb);
+    window.removeEventListener("storage", cb);
+  };
+}
+
 type State = { kind: "ready" } | { kind: "loading" } | { kind: "error"; title: string; body?: string; onRetry?: () => void };
 
 export function DataTable<T>({
-  columns,
+  columns: allColumns,
   rows,
   rowKey,
   state = { kind: "ready" },
   empty,
   caption,
   selection,
+  columnsKey,
 }: {
   columns: Column<T>[];
   rows: T[];
@@ -38,8 +64,14 @@ export function DataTable<T>({
    * `label` names a row for its checkbox ("Select Huda Lindqvist").
    */
   selection?: { selected: ReadonlySet<string>; onChange: (next: Set<string>) => void; label: (row: T) => string };
+  /** Turns on the "Columns" chooser; the key names this table's remembered choice. The first column always shows. */
+  columnsKey?: string;
 }) {
   const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(null);
+  const [chooserOpen, setChooserOpen] = useState(false);
+  const hiddenRaw = useSyncExternalStore(subscribeHidden, () => (columnsKey ? readHidden(columnsKey) : ""), () => "");
+  const hidden = useMemo(() => new Set(hiddenRaw.split("|").filter(Boolean)), [hiddenRaw]);
+  const columns = useMemo(() => (columnsKey ? allColumns.filter((c, i) => i === 0 || !hidden.has(c.key)) : allColumns), [allColumns, columnsKey, hidden]);
 
   const sorted = useMemo(() => {
     if (!sort) return rows;
@@ -67,8 +99,43 @@ export function DataTable<T>({
   if (state.kind === "loading") return <LoadingRows cols={span} />;
   if (state.kind === "error") return <ErrorState title={state.title} body={state.body} onRetry={state.onRetry} />;
 
+  const chooser = columnsKey ? (
+    <details className="relative mb-2 flex justify-end" onToggle={(e) => setChooserOpen((e.currentTarget as HTMLDetailsElement).open)}>
+      <summary className="ml-auto inline-flex cursor-pointer list-none items-center gap-1.5 rounded border border-line-strong bg-white px-2.5 py-1 text-xs font-medium text-ink hover:border-ink">
+        Columns{columns.length < allColumns.length ? ` (${columns.length} of ${allColumns.length})` : ""}
+      </summary>
+      {chooserOpen && <fieldset className="absolute right-0 top-8 z-30 w-56 rounded border border-line bg-white p-2 shadow-[var(--shadow-overlay)]">
+        <legend className="sr-only">Columns to show</legend>
+        {allColumns.map((c, i) => (
+          <label key={c.key} className={`flex items-center gap-2 rounded px-2 py-1 text-sm ${i === 0 ? "text-muted" : "hover:bg-surface"}`}>
+            <input
+              type="checkbox"
+              className="size-4 accent-brand-green"
+              checked={i === 0 || !hidden.has(c.key)}
+              disabled={i === 0}
+              onChange={(e) => {
+                const next = new Set(hidden);
+                if (e.target.checked) next.delete(c.key);
+                else next.add(c.key);
+                writeHidden(columnsKey, [...next]);
+              }}
+            />
+            {c.header || c.key}
+          </label>
+        ))}
+        {hidden.size > 0 && (
+          <button type="button" onClick={() => writeHidden(columnsKey, [])} className="mt-1 w-full rounded px-2 py-1 text-left text-xs font-medium text-brand-green hover:bg-surface">
+            Show all columns
+          </button>
+        )}
+      </fieldset>}
+    </details>
+  ) : null;
+
   return (
-    // Focusable scroll region so keyboard users can scroll wide tables on small screens (WCAG 2.1.1).
+    <>
+    {chooser}
+    {/* Focusable scroll region so keyboard users can scroll wide tables on small screens (WCAG 2.1.1). */}
     <div className="ui-table-wrap overflow-x-auto focus-visible:outline-2 focus-visible:outline-brand-green" role="region" aria-label={caption} tabIndex={0}>
       <table className="ui-table w-full border-collapse text-sm">
         <caption className="sr-only">{caption}</caption>
@@ -159,5 +226,6 @@ export function DataTable<T>({
         </tbody>
       </table>
     </div>
+    </>
   );
 }

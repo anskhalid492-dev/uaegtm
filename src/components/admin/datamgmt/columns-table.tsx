@@ -133,7 +133,7 @@ export function ColumnsTable({ sourceId, rows }: { sourceId: string; rows: Colum
         <span className="pb-2 text-sm text-muted">{shown.length} shown</span>
       </div>
       <Notice tone="info">Classes marked &quot;Confirm&quot; are suggestions from the column name. Confirming records your decision for this source and is audit-logged.</Notice>
-      <DataTable caption="Source columns" columns={columns} rows={shown} rowKey={(r) => r.header} empty={{ title: "No columns match" }} />
+      <DataTable columnsKey="source-columns" caption="Source columns" columns={columns} rows={shown} rowKey={(r) => r.header} empty={{ title: "No columns match" }} />
     </div>
   );
 }

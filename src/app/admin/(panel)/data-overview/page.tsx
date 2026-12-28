@@ -1,6 +1,7 @@
 import { AccessDenied } from "@/components/admin/access-denied";
 import { IdentityChecks } from "@/components/admin/datamgmt/identity-checks";
 import { OverviewTable } from "@/components/admin/datamgmt/overview-table";
+import { KpiStrip } from "@/components/admin/metrics";
 import { PageHeader } from "@/components/ui";
 import { getAdminAccess } from "@/lib/admin/guard";
 import { listDatasets } from "@/lib/datamgmt/overview";
@@ -9,16 +10,6 @@ import { lastRuns } from "@/lib/identity/operations";
 import { importEnv } from "@/lib/imports/env";
 
 export const dynamic = "force-dynamic";
-
-function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return (
-    <div className="border-s border-line ps-4 first:border-s-0 first:ps-0">
-      <dt className="text-xs text-muted">{label}</dt>
-      <dd className="text-xl font-semibold tabular-nums">{value}</dd>
-      {hint && <dd className="text-xs text-muted">{hint}</dd>}
-    </div>
-  );
-}
 
 export default async function DataOverviewPage() {
   const access = await getAdminAccess();
@@ -40,14 +31,17 @@ export default async function DataOverviewPage() {
         title="Data overview"
         description="Every dataset, counted from the databases. Staged records are unpublished: customers can't search or export them. Run checks to find what needs a person's decision."
       />
-      <dl className="mb-6 flex flex-wrap gap-x-5 gap-y-3" aria-label="Totals">
-        <Stat label="Datasets" value={n(rows.length)} />
-        <Stat label="Staged records" value={n(sum((r) => r.staged))} />
-        <Stat label="Rejected rows" value={n(sum((r) => r.job?.rejected ?? 0))} hint="in latest imports" />
-        <Stat label="Open review items" value={n(sum((r) => r.openTotal))} />
-        <Stat label="Duplicate/branch candidates" value={n(env.identity ? matchOpen : sum((r) => (r.open.duplicate_candidate ?? 0) + (r.open.branch_candidate ?? 0)))} hint={env.identity ? "to review in Duplicates & branches" : undefined} />
-        <Stat label="Published records" value={n(published?.n ?? 0)} hint="each source needs approved usage and publishing" />
-      </dl>
+      <KpiStrip
+        label="Totals"
+        items={[
+          { label: "Datasets", value: n(rows.length), hint: `${n(checked.length)} checked`, href: "/admin/data-sources" },
+          { label: "Staged records", value: n(sum((r) => r.staged)), hint: "Unpublished" },
+          { label: "Rejected rows", value: n(sum((r) => r.job?.rejected ?? 0)), hint: "In latest imports", href: "/admin/imports" },
+          { label: "Open review items", value: n(sum((r) => r.openTotal)), href: "/admin/review-queue" },
+          { label: "Duplicate/branch candidates", value: n(env.identity ? matchOpen : sum((r) => (r.open.duplicate_candidate ?? 0) + (r.open.branch_candidate ?? 0))), hint: env.identity ? "In Duplicates & branches" : undefined, href: "/admin/duplicates" },
+          { label: "Published records", value: n(published?.n ?? 0), hint: "Needs approved usage + publishing" },
+        ]}
+      />
       <OverviewTable
         rows={rows.map((r) => ({
           sourceId: r.sourceId,

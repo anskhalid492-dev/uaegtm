@@ -102,7 +102,7 @@ export default async function DuplicatesPage({
     <>
       {header}
       <form
-        className="mb-4 flex flex-wrap items-end gap-3 text-sm"
+        className="ui-filters mb-4 flex flex-wrap items-end gap-3 text-sm"
         method="get"
       >
         <label>

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { AccessDenied } from "@/components/admin/access-denied";
 import { ReviewTable } from "@/components/admin/datamgmt/review-table";
 import { PageHeader } from "@/components/ui";
@@ -60,7 +61,8 @@ export default async function ReviewQueuePage({ searchParams }: PageProps<"/admi
   return (
     <>
       <PageHeader title="Review queue" description="Everything a person must decide before data can move on. Mapping a place or a category term fixes every record with that value; re-run checks to confirm. No personal values are stored here." />
-      <form className="mb-4 flex flex-wrap items-end gap-3 text-sm" method="get">
+      <IssueSummary openBy={openBy} active={kind} status={status} sourceId={sourceId} />
+      <form className="ui-filters mb-4 flex flex-wrap items-end gap-3 text-sm" method="get">
         <label>
           <span className="mb-1 block text-xs text-muted">Issue</span>
           <select name="kind" defaultValue={kind ?? ""} className="h-9 rounded border border-line-strong bg-white px-2">
@@ -94,11 +96,42 @@ export default async function ReviewQueuePage({ searchParams }: PageProps<"/admi
         truncated={items.length > 500}
         rows={items.slice(0, 500).map((i) => ({
           id: i.id, kind: i.kind, kindLabel: KIND_LABEL[i.kind], sourceName: i.sourceName, record: i.recordLabel, field: fieldLabel(i.field), value: i.value,
-          detail: describe(i), suggested: ((i.detail?.suggestions as Array<{ id: string }> | undefined) ?? []).map((x) => x.id), status: i.status, resolution: i.resolution, closed: i.resolvedAt ? formatUaeTime(i.resolvedAt) : null,
+          detail: describe(i), suggested: ((i.detail?.suggestions as Array<{ id: string }> | undefined) ?? []).map((x) => x.id), status: i.status, resolution: i.resolution, reviewer: i.resolvedBy, closed: i.resolvedAt ? formatUaeTime(i.resolvedAt) : null,
         }))}
         places={places.filter((p) => p.status === "active").map((p) => ({ id: p.id, label: `${p.nameEn} (${PLACE_KIND[p.kind]}, ${emirateName(p.emirateCode)})` }))}
         categories={nodes.filter((n) => n.kind === "category" && n.status === "active").map((n) => ({ id: n.id, label: paths.get(n.id) ?? n.nameEn }))}
       />
     </>
+  );
+}
+
+/** Open items per issue type, from the database; each opens the queue filtered to that type. */
+function IssueSummary({ openBy, active, status, sourceId }: { openBy: Map<ReviewKind, number>; active?: string; status: string; sourceId?: string }) {
+  const total = [...openBy.values()].reduce((a, b) => a + b, 0);
+  const href = (k?: string) => {
+    const q = new URLSearchParams();
+    if (k) q.set("kind", k);
+    if (status !== "open") q.set("status", status);
+    if (sourceId) q.set("source", sourceId);
+    const s = q.toString();
+    return s ? `/admin/review-queue?${s}` : "/admin/review-queue";
+  };
+  return (
+    <nav aria-label="Open review items by type" className="ui-panel mb-4 overflow-hidden rounded-lg border border-line bg-white">
+      <ul className="grid grid-cols-2 gap-px bg-line sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-9">
+        {[["", "All issues", total] as const, ...REVIEW_KINDS.map((k) => [k, KIND_LABEL[k], openBy.get(k) ?? 0] as const)].map(([k, label, n]) => {
+          const on = (active ?? "") === k;
+          return (
+            <li key={k || "all"} className="min-w-0 bg-white">
+              <Link href={href(k || undefined)} aria-current={on ? "page" : undefined} className={`block h-full px-4 py-3 ${on ? "bg-brand-green-tint" : "hover:bg-surface/60"}`}>
+                <span className={`block truncate text-xs ${on ? "font-medium text-brand-green-hover" : "text-muted"}`}>{label}</span>
+                <span className={`mt-1 block text-lg font-semibold tabular-nums ${n > 0 && k ? "text-ink" : "text-muted"}`}>{n.toLocaleString("en-US")}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="border-t border-line px-4 py-2 text-xs text-muted">Open items in all datasets. Pick an issue to see only those.</p>
+    </nav>
   );
 }

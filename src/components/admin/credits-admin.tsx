@@ -429,7 +429,7 @@ export function EntriesTable({ rows, showWorkspace = false, allowRefund = false,
     });
   return (
     <>
-      <DataTable caption={caption} rows={rows} rowKey={(r) => r.id} columns={cols} empty={{ title: "No transactions yet" }} />
+      <DataTable columnsKey="credit-transactions" caption={caption} rows={rows} rowKey={(r) => r.id} columns={cols} empty={{ title: "No transactions yet" }} />
       <ReasonDialog
         open={Boolean(refund)}
         title={`Refund ${n(refund?.charged ?? 0)} credits?`}

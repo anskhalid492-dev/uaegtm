@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AccessDenied } from "@/components/admin/access-denied";
-import { EmptyState, PageHeader, StatusBadge } from "@/components/ui";
+import { buttonClass, EmptyState, PageHeader, StatusBadge } from "@/components/ui";
 import { getAdminAccess } from "@/lib/admin/guard";
 import { formatUaeTime } from "@/lib/format";
 import { importEnv } from "@/lib/imports/env";
@@ -74,7 +74,7 @@ export default async function LocalBusinessesPage({
         description="Normalised Local Business records. Drafts are never searchable; publishing is a later, explicit step. Contact values aren't shown: open a record for its contact types and field history."
       />
       <form
-        className="mb-4 flex flex-wrap items-end gap-3 text-sm"
+        className="ui-filters mb-4 flex flex-wrap items-end gap-3 text-sm"
         method="get"
       >
         <label>
@@ -131,18 +131,20 @@ export default async function LocalBusinessesPage({
         </label>
         <button
           type="submit"
-          className="h-9 rounded border border-line-strong px-3"
+          className={buttonClass({ variant: "secondary" })}
         >
           Apply
         </button>
       </form>
       {rows.length === 0 ? (
-        <EmptyState
-          title="No records"
-          body="Normalise a synthetic import from Data profiling to see records here."
-        />
+        <div className="ui-table-wrap">
+          <EmptyState
+            title="No records"
+            body="Normalise an import from Data profiling to see records here."
+          />
+        </div>
       ) : (
-        <div className="overflow-x-auto rounded border border-line">
+        <div className="ui-table-wrap overflow-x-auto rounded border border-line">
           <table className="w-full text-left text-sm">
             <thead className="sticky top-0 bg-surface text-xs text-muted">
               <tr>
@@ -210,7 +212,7 @@ export default async function LocalBusinessesPage({
       )}
       {nextHref && (
         <p className="mt-3 text-sm">
-          <a href={nextHref} className="hover:underline">
+          <a href={nextHref} className={buttonClass({ variant: "secondary", size: "sm" })}>
             Next page
           </a>
         </p>

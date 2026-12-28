@@ -15,7 +15,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageHeader title="Customers" description="Everyone who has signed in to the customer app, newest first. Open a customer for their workspaces, invitations, activity and internal notes." />
-      <form method="get" role="search" className="mb-4 flex max-w-xl gap-2">
+      <form method="get" role="search" className="ui-filters mb-4 flex max-w-xl gap-2">
         <label htmlFor="q" className="sr-only">
           Search customers
         </label>

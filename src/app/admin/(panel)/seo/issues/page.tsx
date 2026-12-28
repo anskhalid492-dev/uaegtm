@@ -26,7 +26,7 @@ export default async function SeoIssues({ searchParams }: { searchParams: Promis
     <>
       <PageHeader title="Issues" description="Found by rendering every public page. Severity says how directly a problem can keep a page out of search results or confuse readers; none of this is a score." actions={<RunAudit running={active} />} />
       <SeoTabs current="issues" />
-      <form method="get" className="mb-4 flex flex-wrap items-end gap-3 rounded border border-line bg-white p-3" aria-label="Filter issues">
+      <form method="get" className="ui-filters mb-4 flex flex-wrap items-end gap-3 rounded border border-line bg-white p-3" aria-label="Filter issues">
         <label className="text-xs font-medium text-muted">Status<Select name="status" defaultValue={status} className="mt-1"><option value="active">Open and resolved</option><option value="open">Open</option><option value="resolved">Marked resolved</option><option value="fixed">Fixed (verified)</option><option value="ignored">Ignored</option><option value="all">All</option></Select></label>
         <label className="text-xs font-medium text-muted">Severity<Select name="severity" defaultValue={sp.severity ?? ""} className="mt-1"><option value="">Any</option><option value="critical">Critical</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></Select></label>
         <label className="text-xs font-medium text-muted">Check<Select name="code" defaultValue={sp.code ?? ""} className="mt-1"><option value="">Any</option>{Object.entries(CHECKS).map(([k, c]) => <option key={k} value={k}>{c.label}</option>)}</Select></label>

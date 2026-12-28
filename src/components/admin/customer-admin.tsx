@@ -30,7 +30,7 @@ async function adminCall(url: string, method: string, body: unknown): Promise<st
 
 export function CustomersTable({ rows }: { rows: CustomerListRow[] }) {
   return (
-    <DataTable
+    <DataTable columnsKey="customers"
       caption="Customer accounts"
       rows={rows}
       rowKey={(r) => r.id}

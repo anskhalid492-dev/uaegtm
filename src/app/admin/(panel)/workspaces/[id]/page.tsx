@@ -5,7 +5,9 @@ import { AccessDenied } from "@/components/admin/access-denied";
 import { NotesPanel } from "@/components/admin/customer-admin";
 import { EntriesTable, FlagsPanel, MemberLimitsTable } from "@/components/admin/credits-admin";
 import { CapPanel, InvitationsManager, MembersManager, StatusActions, Timeline, WorkspaceBadges } from "@/components/admin/workspace-manage";
-import { cx, PageHeader, Panel, StatCard } from "@/components/ui";
+import { cx, PageHeader, Panel } from "@/components/ui";
+import { KpiStrip } from "@/components/admin/metrics";
+import { ShareBar } from "@/components/admin/charts";
 import { getAdminAccess } from "@/lib/admin/guard";
 import { dubaiMonth } from "@/lib/credits/ledger";
 import { creditSummary, listEntries, memberLimits } from "@/lib/credits/reports";
@@ -106,12 +108,17 @@ export default async function WorkspaceAdminPage({ params, searchParams }: { par
               <StatusActions id={w.id} name={w.name} status={w.status} restricted={Boolean(w.restricted_at)} reason={w.status_reason} restrictionReason={w.restricted_reason} restrictedSince={w.restricted_at} changed={changed} />
             </div>
           </Panel>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <StatCard label="Available credits" value={credits.available.toLocaleString("en-US")} />
-            <StatCard label="Used, all time" value={credits.consumed.toLocaleString("en-US")} />
-            <StatCard label="Members" value={p.members.length} />
-            <StatCard label="Monthly limit" value={cap.limit === null ? "None" : cap.limit.toLocaleString("en-US")} hint={cap.limit === null ? undefined : `${cap.used.toLocaleString("en-US")} used in ${cap.month}`} />
-          </div>
+          <KpiStrip
+            label="Workspace figures"
+            items={[
+              { label: "Available credits", value: credits.available.toLocaleString("en-US"), href: `/admin/workspaces/${id}?tab=credits` },
+              { label: "Reserved", value: credits.reserved.toLocaleString("en-US") },
+              { label: "Used, all time", value: credits.consumed.toLocaleString("en-US") },
+              { label: "Members", value: String(p.members.length), hint: `${p.invitations.filter((i) => i.status === "pending").length} pending invitations`, href: `/admin/workspaces/${id}?tab=members` },
+              { label: "Monthly limit", value: cap.limit === null ? "None" : cap.limit.toLocaleString("en-US"), hint: cap.limit === null ? undefined : `${cap.used.toLocaleString("en-US")} used in ${cap.month}` },
+              { label: "Last activity", value: <span className="text-base leading-7">{lastActivity ? formatUaeTime(lastActivity) : "None recorded"}</span>, href: `/admin/workspaces/${id}?tab=activity` },
+            ]}
+          />
           <Panel title="Workspace">
             <dl className="grid grid-cols-[9rem_1fr] gap-y-2 text-sm sm:grid-cols-[11rem_1fr]">
               {row("Owner", owner ? `${owner.name || "No name yet"} (${owner.email})` : "No owner")}
@@ -141,12 +148,33 @@ export default async function WorkspaceAdminPage({ params, searchParams }: { par
 
       {tab === "credits" && (
         <>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <StatCard label="Available" value={credits.available.toLocaleString("en-US")} hint={`Purchased ${(kinds?.purchased ?? 0).toLocaleString("en-US")} · Trial ${(kinds?.trial ?? 0).toLocaleString("en-US")} · Other ${(kinds?.other ?? 0).toLocaleString("en-US")}`} />
-            <StatCard label="Reserved" value={credits.reserved.toLocaleString("en-US")} hint="Held for running jobs" />
-            <StatCard label="Used, all time" value={credits.consumed.toLocaleString("en-US")} />
-            <StatCard label="Received, all time" value={credits.received.toLocaleString("en-US")} />
-          </div>
+          <section aria-label="Credits" className="ui-panel overflow-hidden rounded-lg border border-line bg-white">
+            <ul className="grid grid-cols-2 gap-px bg-line md:grid-cols-4">
+              {[
+                ["Available", credits.available, "Can be spent now"],
+                ["Reserved", credits.reserved, "Held for running jobs"],
+                ["Used, all time", credits.consumed, "Charged for actions"],
+                ["Received, all time", credits.received, "Every credit added"],
+              ].map(([label, v, hint]) => (
+                <li key={label as string} className="bg-white px-5 py-4">
+                  <span className="block text-xs text-muted">{label}</span>
+                  <span className="mt-1.5 block text-[1.375rem] font-semibold leading-7 tabular-nums">{(v as number).toLocaleString("en-US")}</span>
+                  <span className="mt-0.5 block text-xs text-muted">{hint}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="border-t border-line px-5 py-4">
+              <p className="mb-2 text-xs font-medium text-muted">Available credits by where they came from</p>
+              <ShareBar
+                label="Available credits by where they came from"
+                parts={[
+                  { label: "Purchased", value: kinds?.purchased ?? 0, tone: "olive" },
+                  { label: "Trial", value: kinds?.trial ?? 0, tone: "sage" },
+                  { label: "Granted and other", value: kinds?.other ?? 0, tone: "line" },
+                ]}
+              />
+            </div>
+          </section>
           <Panel title="Workspace monthly limit" description="UAEGTM's cap for the whole workspace, on top of each member's own limit. The owner can also set their own limit; the lower one applies. Enforced by the database.">
             <CapPanel workspaceId={id} cap={cap} editable={editable} />
             <p className="mt-3 text-sm text-muted">Owner&apos;s own monthly limit: {(await workspaceSpending(core, id, now)).ownerLimit?.toLocaleString("en-US") ?? "none"}{" "}(changed in the customer&apos;s Settings → Spending limits).</p>

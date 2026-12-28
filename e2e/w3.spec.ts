@@ -100,6 +100,22 @@ test("General settings centre: every section from the backend, search, links to 
   expect((await page.request.get("/admin/settings/not-a-section")).status()).toBe(404);
 });
 
+test("Table columns: an admin can hide a column; the choice stays in this browser and can be undone", async ({ page }) => {
+  await adminSignIn(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/admin/imports");
+  const table = page.getByRole("table", { name: "Import jobs, newest first" });
+  await expect(table.getByRole("columnheader", { name: "Rejected" })).toBeVisible();
+  await page.getByText("Columns", { exact: true }).click();
+  await page.getByRole("checkbox", { name: "Rejected" }).uncheck();
+  await expect(table.getByRole("columnheader", { name: "Rejected" })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("table", { name: "Import jobs, newest first" }).getByRole("columnheader", { name: "Rejected" })).toHaveCount(0);
+  await page.getByText(/^Columns \(/).click();
+  await page.getByRole("button", { name: "Show all columns" }).click();
+  await expect(page.getByRole("table", { name: "Import jobs, newest first" }).getByRole("columnheader", { name: "Rejected" })).toBeVisible();
+});
+
 test("W3.1 dashboard: figures from the database, warnings that lead somewhere, recent admin activity", async ({ page }) => {
   await adminSignIn(page);
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -199,7 +215,7 @@ test("W3.3 data sources: filters in the URL, a waiting-for-permission view, and 
   await page.goto("/admin/data-sources");
   await page.getByRole("link", { name: /^Waiting for permission \(\d+\)$/ }).click();
   await expect(page).toHaveURL(/usage=pending/);
-  await expect(page.getByRole("link", { name: /^Waiting for permission/ })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "Views" }).getByRole("link", { name: /^Waiting for permission/ })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("link", { name: "W3 pending source" })).toBeVisible();
 
   const form = page.getByRole("search", { name: "Filter data sources" });

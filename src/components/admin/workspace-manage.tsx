@@ -42,7 +42,7 @@ export function WorkspaceBadges({ status, restricted, paused }: { status: string
 
 export function DirectoryTable({ rows }: { rows: DirectoryRow[] }) {
   return (
-    <DataTable
+    <DataTable columnsKey="workspaces"
       caption="Customer workspaces"
       rows={rows}
       rowKey={(r) => r.id}

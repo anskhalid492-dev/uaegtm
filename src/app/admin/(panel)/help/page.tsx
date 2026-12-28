@@ -43,7 +43,7 @@ export default async function HelpAdminPage({ searchParams }: { searchParams: Pr
         <StatCard label="Helpful" value={stats.helpful} hint={votes ? `${Math.round((stats.helpful / votes) * 100)}% of votes` : "No votes yet"} />
         <StatCard label="Not helpful" value={stats.unhelpful} />
       </div>
-      <form method="get" role="search" aria-label="Filter articles" className="mb-4 grid gap-3 rounded border border-line bg-white p-3 sm:grid-cols-2 lg:grid-cols-[minmax(14rem,2fr)_repeat(3,minmax(9rem,1fr))_auto]">
+      <form method="get" role="search" aria-label="Filter articles" className="ui-filters mb-4 grid gap-3 rounded border border-line bg-white p-3 sm:grid-cols-2 lg:grid-cols-[minmax(14rem,2fr)_repeat(3,minmax(9rem,1fr))_auto]">
         <div><label htmlFor="q" className={label}>Search</label><Input id="q" name="q" defaultValue={f.q} placeholder="Title, slug or text" /></div>
         <div><label htmlFor="status" className={label}>Status</label><Select id="status" name="status" defaultValue={sp.status ?? ""}><option value="">Any</option><option value="live">Live now</option>{STATUSES.map((s) => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}</Select></div>
         <div><label htmlFor="category" className={label}>Category</label><Select id="category" name="category" defaultValue={f.category ?? ""}><option value="">Any</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</Select></div>

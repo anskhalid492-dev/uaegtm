@@ -213,7 +213,7 @@ export function GeographyPanel({ emirates, places, sources }: { emirates: Opt[];
           <Field label="Search names and aliases" className="w-64"><Input value={filter.q} onChange={(e) => setFilter({ ...filter, q: e.target.value })} /></Field>
           <span className="pb-2 text-sm text-muted">{shown.length} shown</span>
         </div>
-        <DataTable caption="Places" columns={columns} rows={shown} rowKey={(p) => p.id} empty={{ title: "No places yet", body: "Import an official list below, or add places one by one. Until then, imported area values go to the review queue." }} />
+        <DataTable columnsKey="places" caption="Places" columns={columns} rows={shown} rowKey={(p) => p.id} empty={{ title: "No places yet", body: "Import an official list below, or add places one by one. Until then, imported area values go to the review queue." }} />
         {openPlace && (
           <div className="mt-4 rounded border border-line p-3">
             <h3 className="mb-2 text-sm font-medium">Aliases of {openPlace.nameEn}</h3>

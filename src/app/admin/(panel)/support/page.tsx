@@ -23,7 +23,7 @@ export default async function AdminSupportPage({ searchParams }: { searchParams:
   return (
     <>
       <PageHeader title="Support" description={`Customer support requests, open first, then by priority. ${counts.open} open · ${counts.waiting_on_customer} waiting on customer · ${counts.resolved} resolved.`} />
-      <form method="get" role="search" aria-label="Filter support requests" className="mb-4 grid gap-3 rounded border border-line bg-white p-3 sm:grid-cols-2 lg:grid-cols-[minmax(14rem,2fr)_repeat(3,minmax(8rem,1fr))_auto]">
+      <form method="get" role="search" aria-label="Filter support requests" className="ui-filters mb-4 grid gap-3 rounded border border-line bg-white p-3 sm:grid-cols-2 lg:grid-cols-[minmax(14rem,2fr)_repeat(3,minmax(8rem,1fr))_auto]">
         <div>
           <label htmlFor="q" className={label}>Search</label>
           <Input id="q" name="q" defaultValue={f.q} placeholder="#number, subject, workspace, email or workspace ID" />

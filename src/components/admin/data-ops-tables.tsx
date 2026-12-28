@@ -18,7 +18,7 @@ const linkClass = "font-medium text-ink underline decoration-line-strong underli
 
 export function SourcesTable({ sources }: { sources: SourceWithCounts[] }) {
   return (
-    <DataTable
+    <DataTable columnsKey="data-sources"
       caption="Registered data sources"
       rows={sources}
       rowKey={(s) => s.id}
@@ -75,7 +75,7 @@ export function SourcesTable({ sources }: { sources: SourceWithCounts[] }) {
 
 export function JobsTable({ jobs, hrefBase = "/admin/jobs" }: { jobs: ImportJob[]; hrefBase?: string }) {
   return (
-    <DataTable
+    <DataTable columnsKey="import-jobs"
       caption="Import jobs, newest first"
       rows={jobs}
       rowKey={(j) => j.id}
@@ -107,8 +107,27 @@ export function JobsTable({ jobs, hrefBase = "/admin/jobs" }: { jobs: ImportJob[
           sortValue: (j) => j.status,
           render: (j) => <StatusBadge tone={statusTone(j.status)}>{STATUS_LABELS[j.status]}</StatusBadge>,
         },
-        { key: "rows", header: "Rows processed", align: "right", sortValue: (j) => j.rowsProcessed ?? -1, render: (j) => formatCount(j.rowsProcessed) },
+        { key: "received", header: "Rows received", align: "right", sortValue: (j) => j.rowsTotal ?? -1, render: (j) => formatCount(j.rowsTotal) },
+        {
+          key: "rows",
+          header: "Rows processed",
+          align: "right",
+          sortValue: (j) => j.rowsProcessed ?? -1,
+          render: (j) => (
+            <span className="inline-flex flex-col items-end gap-1">
+              {formatCount(j.rowsProcessed)}
+              {j.rowsTotal && j.rowsProcessed !== null && j.rowsProcessed < j.rowsTotal ? (
+                <span aria-hidden className="block h-1 w-16 overflow-hidden rounded-full bg-surface">
+                  <span className="block h-full bg-brand-green" style={{ width: `${Math.min(100, (j.rowsProcessed / j.rowsTotal) * 100)}%` }} />
+                </span>
+              ) : null}
+            </span>
+          ),
+        },
+        { key: "rejected", header: "Rejected", align: "right", sortValue: (j) => j.rowsRejected ?? -1, render: (j) => (j.rowsRejected ? <span className="font-medium text-warn">{formatCount(j.rowsRejected)}</span> : formatCount(j.rowsRejected)) },
+        { key: "duplicates", header: "Duplicates", align: "right", sortValue: (j) => j.rowsDuplicate ?? -1, render: (j) => formatCount(j.rowsDuplicate) },
         { key: "created", header: "Created", sortValue: (j) => j.createdAt, render: (j) => formatUaeTime(j.createdAt) },
+        { key: "finished", header: "Finished", sortValue: (j) => j.finishedAt ?? "", render: (j) => (j.finishedAt ? formatUaeTime(j.finishedAt) : "—") },
         { key: "by", header: "By", render: (j) => j.createdBy },
       ]}
     />

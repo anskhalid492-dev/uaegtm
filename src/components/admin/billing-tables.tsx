@@ -18,7 +18,7 @@ export const EVENT_LABELS: Record<string, string> = { received: "Received", proc
 
 export function OrdersTable({ rows }: { rows: OrderRow[] }) {
   return (
-    <DataTable
+    <DataTable columnsKey="billing-orders"
       caption="Orders, newest first"
       rows={rows}
       rowKey={(r) => r.id}
@@ -39,7 +39,7 @@ export function OrdersTable({ rows }: { rows: OrderRow[] }) {
 
 export function PaymentsTable({ rows }: { rows: PaymentRow[] }) {
   return (
-    <DataTable
+    <DataTable columnsKey="billing-payments"
       caption="Payments, newest first"
       rows={rows}
       rowKey={(r) => r.id}
@@ -69,7 +69,7 @@ function basisLine(json: string | null) {
 
 export function ReviewsTable({ rows, canDecide }: { rows: ReviewRow[]; canDecide: boolean }) {
   return (
-    <DataTable
+    <DataTable columnsKey="billing-reviews"
       caption="Billing reviews"
       rows={rows}
       rowKey={(r) => r.id}

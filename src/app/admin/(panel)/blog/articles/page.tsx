@@ -49,7 +49,7 @@ export default async function BlogArticles({ searchParams }: { searchParams: Pro
           return <Link key={k} href={href} aria-current={on ? "page" : undefined} className={cx("rounded-full px-3 py-1 text-sm", on ? "bg-ink text-white" : "bg-surface text-muted hover:text-ink")}>{v}</Link>;
         })}
       </nav>
-      <form method="get" role="search" aria-label="Filter articles" className="mb-4 grid gap-3 rounded border border-line bg-white p-3 sm:grid-cols-2 lg:grid-cols-[minmax(12rem,2fr)_repeat(5,minmax(8rem,1fr))_auto]">
+      <form method="get" role="search" aria-label="Filter articles" className="ui-filters mb-4 grid gap-3 rounded border border-line bg-white p-3 sm:grid-cols-2 lg:grid-cols-[minmax(12rem,2fr)_repeat(5,minmax(8rem,1fr))_auto]">
         {sp.status && <input type="hidden" name="status" value={sp.status} />}
         <div><label htmlFor="q" className={label}>Search</label><Input id="q" name="q" defaultValue={f.q} placeholder="Title or slug" /></div>
         <div><label htmlFor="category" className={label}>Topic</label><Select id="category" name="category" defaultValue={f.category ?? ""}><option value="">Any</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</Select></div>

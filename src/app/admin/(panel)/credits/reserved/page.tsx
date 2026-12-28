@@ -20,7 +20,7 @@ export default async function ReservedPage({ searchParams }: { searchParams: Pro
     <>
       <PageHeader title="Credit management" description={`Credits reserved by slow jobs. A running job extends its deadline; cleanup (every 15 minutes) releases holds ${p.holdGraceMinutes} minutes past their deadline.`} />
       <CreditTabs active="reserved" />
-      <form method="get" className="mb-4 flex gap-2">
+      <form method="get" className="ui-filters mb-4 flex gap-2">
         <label htmlFor="status" className="sr-only">Status</label>
         <Select id="status" name="status" defaultValue={status} className="w-48">
           <option value="held">Reserved now</option>

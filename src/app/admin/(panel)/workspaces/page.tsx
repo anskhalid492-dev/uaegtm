@@ -30,7 +30,7 @@ export default async function WorkspacesPage({ searchParams }: { searchParams: P
           </Link>
         }
       />
-      <form method="get" role="search" aria-label="Filter workspaces" className="mb-4 grid gap-3 rounded border border-line bg-white p-3 sm:grid-cols-2 lg:grid-cols-[minmax(14rem,2fr)_repeat(3,minmax(8rem,1fr))]">
+      <form method="get" role="search" aria-label="Filter workspaces" className="ui-filters mb-4 grid gap-3 rounded border border-line bg-white p-3 sm:grid-cols-2 lg:grid-cols-[minmax(14rem,2fr)_repeat(3,minmax(8rem,1fr))]">
         <div>
           <label htmlFor="q" className={label}>
             Search
