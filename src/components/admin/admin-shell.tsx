@@ -202,6 +202,11 @@ export function AdminShell({ email, appEnv, notifications, canSignOut, children 
               <p className="text-[12px]" style={{ color: "var(--admin-rail-muted)" }}>Platform administrator</p>
             </div>
           </div>
+          {canSignOut && (
+            <form method="post" action="/api/admin/auth/logout" className="sm:hidden">
+              <button type="submit" className="admin-rail-link mt-1 flex w-full items-center rounded-md px-2.5 py-1.5 text-[12.5px]">Sign out</button>
+            </form>
+          )}
           <button
             type="button"
             onClick={toggleCollapsed}
@@ -251,7 +256,7 @@ function EnvBadge({ appEnv }: { appEnv: Props["appEnv"] }) {
   return (
     <span
       title="Environment"
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${prod ? "border-olive bg-olive text-cream" : appEnv === "staging" ? "border-warn/40 bg-warn-tint text-warn" : "border-dashed border-line-strong bg-white text-muted"}`}
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-1 text-xs font-medium sm:px-2.5 ${prod ? "border-olive bg-olive text-cream" : appEnv === "staging" ? "border-warn/40 bg-warn-tint text-warn" : "border-dashed border-line-strong bg-white text-muted"}`}
     >
       <span aria-hidden className={`size-1.5 rounded-full ${prod ? "bg-sage" : appEnv === "staging" ? "bg-warn" : "bg-subtle"}`} />
       {ENV_LABEL[appEnv]}
@@ -278,7 +283,7 @@ function TopBar({
 }) {
   const crumbs = breadcrumbsFor(pathname);
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-line bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-10">
+    <header className="sticky top-0 z-20 flex h-16 items-center gap-1.5 border-b border-line bg-white/95 px-3 backdrop-blur sm:gap-3 sm:px-6 lg:px-10">
       <button type="button" onClick={onMenu} className="flex h-10 w-10 items-center justify-center rounded-md text-ink hover:bg-surface lg:hidden" aria-label="Open navigation">
         <Icon icon={MenuIcon} size={20} />
       </button>
@@ -301,7 +306,10 @@ function TopBar({
 
       <EnvBadge appEnv={appEnv} />
       <NotificationsMenu notifications={notifications} />
-      <ProfileMenu email={email} canSignOut={canSignOut} />
+      {/* On phones the profile lives at the bottom of the navigation drawer, so the page name keeps its room. */}
+      <div className="hidden sm:block">
+        <ProfileMenu email={email} canSignOut={canSignOut} />
+      </div>
     </header>
   );
 }
