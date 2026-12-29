@@ -261,7 +261,60 @@ function runSorted<Row extends { sort_key: string; doc: number }>(b: Base<Row>, 
   return runBoundedSort<Row>(b, f, def, q.cursor, q.limit);
 }
 
+/**
+ * The one counted-column filter a search may have for the running totals (migration b2b/0007) to
+ * answer it exactly: no keywords, ranges, presence flags or other filters, and at most one column
+ * with chosen values (no exclusions). null when the totals can't answer it.
+ */
+function plainCounted(f: Filters, counted: Set<string>): { cond: Cond | null } | null {
+  if (f.never || f.words.length || f.anyOf.length || f.ranges.length || f.equals.length || f.all || f.none || f.either?.length || f.tech?.length) return null;
+  if (f.conds.length > 1) return null;
+  const c = f.conds[0];
+  if (!c) return { cond: null };
+  if (!counted.has(c.col) || c.out?.length || !c.in?.length) return null;
+  return { cond: c };
+}
+
+/** Exact counts from the running totals (search_counts, kept by triggers on every write). */
+async function totalsTable(db: Db, tbl: "people" | "companies") {
+  const { results } = await db.prepare("SELECT col, val, n FROM search_counts WHERE tbl = ? AND n > 0").bind(tbl).all<{ col: string; val: string; n: number }>();
+  return results;
+}
+
 async function runCounts<F extends string>(b: Base<unknown>, f: Filters, facets: F[], facetCol: Record<F, string>): Promise<B2BCounts<F>> {
+  // Exact and instant when the running totals can answer (no filter, or one counted column, C-156);
+  // facets a single filter doesn't cover still use the bounded scan below.
+  const tbl = b.spec.table === "search_people" ? "people" : "companies";
+  const plain = plainCounted(f, new Set(Object.values(facetCol) as string[]));
+  let rows: { col: string; val: string; n: number }[] | null = null;
+  if (plain) {
+    try {
+      rows = await totalsTable(b.db, tbl);
+      if (!rows.some((r) => r.col === "")) rows = null; // not backfilled here (older database): scan instead
+    } catch {
+      rows = null; // the table doesn't exist yet in this database
+    }
+  }
+  if (plain && rows) {
+    const t = rows;
+    const valuesOf = (col: string) =>
+      t
+        .filter((r) => r.col === col)
+        .sort((p, q) => q.n - p.n)
+        .slice(0, FACET_VALUES)
+        .map((r) => ({ value: r.val === "" ? null : r.val, count: r.n }));
+    const c = plain.cond;
+    const total = c ? t.filter((r) => r.col === c.col && c.in!.includes(r.val)).reduce((n, r) => n + r.n, 0) : (t.find((r) => r.col === "")?.n ?? 0);
+    const rest = facets.filter((name) => c && facetCol[name] !== c.col);
+    const scan = rest.length ? await runScanCounts(b, f, rest, facetCol, false) : { facets: {} as Partial<Record<F, FacetCounts>> };
+    const out: Partial<Record<F, FacetCounts>> = { ...scan.facets };
+    for (const name of facets) if (!c || facetCol[name] === c.col) out[name] = { kind: "exact", values: valuesOf(facetCol[name]) };
+    return { total: { value: total, kind: "exact" }, facets: out };
+  }
+  return runScanCounts(b, f, facets, facetCol);
+}
+
+async function runScanCounts<F extends string>(b: Base<unknown>, f: Filters, facets: F[], facetCol: Record<F, string>, withTotal = true): Promise<B2BCounts<F>> {
   // Budget in rows READ: each counted row costs ~3 reads (driver index entry, row, join). The total
   // gets half of the budget, the facets share the other half.
   const totalWindow = Math.max(500, Math.floor(b.limits.countsBudget / 2 / READS_PER_ROW));
@@ -288,7 +341,7 @@ async function runCounts<F extends string>(b: Base<unknown>, f: Filters, facets:
     const values = results.filter((r) => r.count > 0).sort((p, q) => q.count - p.count).slice(0, FACET_VALUES).map((r) => ({ value: r.value, count: r.count }));
     return [name, { kind: scanned < each ? "exact" : "at_least", values }];
   };
-  const [t, ...fs] = await Promise.all([total(), ...facets.map(facet)]);
+  const [t, ...fs] = await Promise.all([withTotal ? total() : Promise.resolve({ value: 0, kind: "exact" as const }), ...facets.map(facet)]);
   return { total: t, facets: Object.fromEntries(fs) as Partial<Record<F, FacetCounts>> };
 }
 
