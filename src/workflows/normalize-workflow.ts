@@ -9,6 +9,7 @@ import { loadContactKeys } from "../lib/identity/crypto";
 import { privacySweep, reconcile, retention } from "../lib/identity/operations";
 import { b2bPrivacySweep, b2bReconcile, b2bRetention } from "../lib/b2b/operations";
 import { normalizeB2BChunk } from "../lib/normalize/b2b-batch";
+import { finishB2BPublish, publishB2BChunk } from "../lib/normalize/b2b-publish";
 import { failNormalize, normalizeChunk, type HistoryStore } from "../lib/normalize/batch";
 import type { JournalStore } from "../lib/privacy/journal";
 import { loadPrivacyKeys, type PrivacyKeyEnv } from "../lib/privacy/keys";
@@ -16,7 +17,11 @@ import { yieldToSearch, type PressureKv } from "../lib/search/pressure";
 
 type Env = { DB: Db; LOCAL_DB: Db; B2B_DB: Db; IDENTITY_DB?: Db; FILES: JournalStore; KV?: PressureKv } & PrivacyKeyEnv;
 // A normalisation run, or the identity checks (nightly and on demand): privacy sweep, retention, reconciliation.
-type Params = { batchId: string; actor: string; product?: "local" | "b2b" } | { kind: "maintenance"; actor: string };
+// …or publishing a normalised B2B batch in chunks (readiness is checked by the route before it starts).
+type Params =
+  | { batchId: string; actor: string; product?: "local" | "b2b" }
+  | { kind: "maintenance"; actor: string }
+  | { kind: "publish_b2b"; batchId: string; actor: string; preview: boolean };
 
 /**
  * Records per step. Each chunk costs a fixed number of round trips whatever its size (bulk writes,
@@ -35,11 +40,26 @@ export class NormalizeWorkflow extends WorkflowEntrypoint<Env, Params> {
     const [privacyKeys, contactKeys] = await Promise.all([loadPrivacyKeys(env), loadContactKeys(env)]);
     const missing = !env.IDENTITY_DB ? "the identity database isn't bound here" : !privacyKeys.ok ? privacyKeys.reason : !contactKeys.ok ? contactKeys.reason : null;
     if (missing || !env.IDENTITY_DB || !privacyKeys.ok || !contactKeys.ok) {
-      if ("batchId" in p) await step.do("fail", () => failNormalize(p.product === "b2b" ? env.B2B_DB : env.LOCAL_DB, p.batchId, `Not started: ${missing}. Nothing was written.`));
+      if ("batchId" in p && !("kind" in p)) await step.do("fail", () => failNormalize(p.product === "b2b" ? env.B2B_DB : env.LOCAL_DB, p.batchId, `Not started: ${missing}. Nothing was written.`));
       else console.error("identity checks not started", { reason: missing });
       return;
     }
     const deps = { core: env.DB, local: env.LOCAL_DB, identity: env.IDENTITY_DB, contactKeys: contactKeys.keys, privacy: { core: env.DB, keys: privacyKeys.keys, journal: env.FILES }, history: env.FILES as unknown as HistoryStore, actor };
+    if ("kind" in p && p.kind === "publish_b2b") {
+      const pub = { core: env.DB, b2b: env.B2B_DB, identity: env.IDENTITY_DB, privacy: deps.privacy };
+      const totals = { people: 0, companies: 0, excluded: 0 };
+      for (let i = 0, after = ""; ; i++) {
+        const r = await step.do(`publish ${i}`, CHUNK_STEP, () => publishB2BChunk(pub, p.batchId, after));
+        totals.people += r.people;
+        totals.companies += r.companies;
+        totals.excluded += r.excluded;
+        if (r.done) break;
+        after = r.after;
+        if (i % 5 === 4) await yieldToSearch(step, env.KV, `publish ${i}`);
+      }
+      await step.do("publish finish", () => finishB2BPublish(pub, p.batchId, actor, p.preview, totals));
+      return;
+    }
     if (!("batchId" in p)) {
       // Each check records its own result (operation_runs); a failing check doesn't stop the others.
       const ops = { local: env.LOCAL_DB, identity: env.IDENTITY_DB };

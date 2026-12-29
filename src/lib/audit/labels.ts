@@ -171,6 +171,7 @@ export const ACTION_LABELS: Record<AuditAction, string> = {
   "identity.group_undone": "Group decision undone",
   "local.record_corrected": "Business record corrected",
   "datamgmt.batch_published": "Normalised batch published",
+  "datamgmt.publish_started": "Publishing started in the background",
   "datamgmt.batch_withdrawn": "Published batch withdrawn",
   "settings.data_access_changed": "Reveal and export settings changed",
   "system.health_checked": "System health checks run",

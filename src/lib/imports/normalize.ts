@@ -24,9 +24,44 @@ const bad = (problem: Problem): Clean<never> => ({ ok: false, problem });
 const SCIENTIFIC = /^[-+]?\d+(\.\d+)?[eE][-+]?\d+$/;
 export const MAX_TEXT = 2000;
 
-/** Trims, collapses inner whitespace, removes the Excel "store as text" apostrophe. */
+/** Trims, collapses inner whitespace, removes the Excel "store as text" apostrophe, repairs garbled UTF-8. */
 export function cleanText(v: string): string {
-  return v.replace(/^'/, "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").replace(/\s+/g, " ").trim();
+  return repairMojibake(v.replace(/^'/, "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").replace(/\s+/g, " ").trim());
+}
+
+// Windows-1252 bytes 0x80-0x9F and the characters they decode to; every other byte decodes to the same code point.
+const CP1252_HIGH = "\u20ac\u0081\u201a\u0192\u201e\u2026\u2020\u2021\u02c6\u2030\u0160\u2039\u0152\u008d\u017d\u008f\u0090\u2018\u2019\u201c\u201d\u2022\u2013\u2014\u02dc\u2122\u0161\u203a\u0153\u009d\u017e\u0178";
+const CP1252_BYTE = new Map<string, number>([...CP1252_HIGH].map((c, i) => [c, 0x80 + i]));
+/** The marks of UTF-8 read as Windows-1252/Latin-1: "Ã©" for "é", "â€“" for "–", "Â " for a non-breaking space. */
+export const MOJIBAKE = /Ã[\u0080-¿¡-ÿ\u0152\u0153\u0160\u0161\u0178\u017d\u017e\u0192\u02c6\u02dc\u2013-\u2122]|â€[\u0080-¿\u2122\u0153\u009d\u201c\u201d\u02dc\u2018-\u201e\u2020-\u2026]|Â[\u0080-¿]/;
+const UTF8 = new TextDecoder("utf-8", { fatal: true });
+
+/**
+ * Undoes one round of UTF-8 text decoded as Windows-1252 ("KÃ¸benhavn" back to "København").
+ * Only when every character maps back to a byte and those bytes are valid UTF-8; otherwise the
+ * value is returned unchanged, so text that merely looks odd is never altered (2026-12-29).
+ */
+export function repairMojibake(v: string): string {
+  if (!MOJIBAKE.test(v)) return v;
+  const bytes = new Uint8Array(v.length);
+  for (let i = 0; i < v.length; i++) {
+    const code = v.charCodeAt(i);
+    const b = code < 0x80 || (code >= 0xa0 && code <= 0xff) ? code : (CP1252_BYTE.get(v[i]) ?? (code >= 0x80 && code <= 0x9f ? code : -1));
+    if (b < 0) return v;
+    bytes[i] = b;
+  }
+  try {
+    const fixed = UTF8.decode(bytes);
+    return fixed.length < v.length ? fixed : v;
+  } catch {
+    return v;
+  }
+}
+
+/** A placeholder in place of a value ("-", "--", "N/A", "?"): treated as no value. */
+export function isPlaceholder(v: string): boolean {
+  const t = cleanText(v);
+  return t !== "" && (/^[\p{P}\p{S}\s]+$/u.test(t) || /^n\/a$/i.test(t));
 }
 
 export function text(v: string): Clean<string> {

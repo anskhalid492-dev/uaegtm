@@ -70,21 +70,76 @@ export async function publishB2BBatch(
   readiness: { ok: boolean; preview: boolean },
 ): Promise<{ ok: true; people: number; companies: number; excluded: number } | { ok: false; error: string }> {
   if (!readiness.ok) return { ok: false, error: "Publishing is blocked: see the readiness checks." };
-  const now = deps.now ?? (() => new Date());
   const b = await deps.b2b.prepare("SELECT batch_id, source_id, status, updated_at, preview FROM normalize_batches WHERE batch_id = ?").bind(batchId).first<Batch>();
   if (!b || !["normalized", "published"].includes(b.status)) return { ok: false, error: "Only a finished normalisation can be published." };
+  const totals = { people: 0, companies: 0, excluded: 0 };
+  for (let after = ""; ; ) {
+    const r = await publishB2BChunk(deps, batchId, after);
+    totals.people += r.people;
+    totals.companies += r.companies;
+    totals.excluded += r.excluded;
+    if (r.done) break;
+    after = r.after;
+  }
+  await finishB2BPublish(deps, batchId, actor, readiness.preview, totals);
+  return { ok: true, ...totals };
+}
+
+/**
+ * Publishes up to `pages` pages of 250 contacts after `after` (contact id order). A background job
+ * calls it one step at a time (C-56): 150k real contacts took ~8 minutes as one web request, which
+ * the browser never saw finish. Re-running a chunk repeats harmlessly: writes are upserts and the
+ * status updates only touch drafts.
+ */
+export async function publishB2BChunk(
+  deps: { core: Db; b2b: Db; identity: Db; privacy: PrivacyCtx; now?: () => Date },
+  batchId: string,
+  after: string,
+  pages = 20,
+  pageSize = 250,
+): Promise<{ after: string; done: boolean; people: number; companies: number; excluded: number }> {
+  const companiesDone = new Set<string>();
   let people = 0;
   let excluded = 0;
-  const companiesDone = new Set<string>();
-  for (let after = ""; ; ) {
+  for (let i = 0; i < pages; i++) {
+    const r = await publishB2BPage(deps, batchId, after, companiesDone, pageSize);
+    people += r.people;
+    excluded += r.excluded;
+    if (r.next === null) return { after, done: true, people, companies: companiesDone.size, excluded };
+    after = r.next;
+  }
+  return { after, done: false, people, companies: companiesDone.size, excluded };
+}
+
+/** Marks the batch published and audits the totals; called once, after the last chunk. */
+export async function finishB2BPublish(
+  deps: { core: Db; b2b: Db; now?: () => Date },
+  batchId: string,
+  actor: string,
+  preview: boolean,
+  totals: { people: number; companies: number; excluded: number },
+): Promise<void> {
+  const at = (deps.now ?? (() => new Date()))().toISOString();
+  await deps.b2b.prepare("UPDATE normalize_batches SET status = 'published', preview = ?, updated_at = ? WHERE batch_id = ?").bind(preview ? 1 : 0, at, batchId).run();
+  await auditStatement(deps.core, { actor, action: "datamgmt.batch_published", targetType: "normalize_batch", targetId: batchId, detail: { product: "b2b", ...totals, preview } }, at).run();
+}
+
+async function publishB2BPage(
+  deps: { core: Db; b2b: Db; identity: Db; privacy: PrivacyCtx; now?: () => Date },
+  batchId: string,
+  after: string,
+  companiesDone: Set<string>,
+  pageSize: number,
+): Promise<{ next: string | null; people: number; excluded: number }> {
+  const now = deps.now ?? (() => new Date());
+  let excluded = 0;
     const { results: cs } = await deps.b2b
       .prepare(
-        "SELECT id, full_name, title, company_id, seniority, function, department, country, emirate, place_id, email_status_source, origin_source_id, origin_record_key, duplicate_of, publish_status, linkedin_slug FROM contacts WHERE batch_id = ? AND id > ? ORDER BY id LIMIT 250",
+        "SELECT id, full_name, title, company_id, seniority, function, department, country, emirate, place_id, email_status_source, origin_source_id, origin_record_key, duplicate_of, publish_status, linkedin_slug FROM contacts WHERE batch_id = ? AND id > ? ORDER BY id LIMIT ?",
       )
-      .bind(batchId, after)
+      .bind(batchId, after, pageSize)
       .all<ContactRow>();
-    if (!cs.length) break;
-    after = cs[cs.length - 1].id;
+    if (!cs.length) return { next: null, people: 0, excluded: 0 };
     const companyIds = [...new Set(cs.map((c) => c.company_id).filter((x): x is string => !!x))];
     const [refs, { results: cos }] = await Promise.all([
       sourceRefForms(deps.core, cs.map((c) => `${c.origin_source_id}:${c.origin_record_key}`)),
@@ -158,12 +213,7 @@ export async function publishB2BBatch(
       b2bVersionBump(deps.b2b),
     ];
     await deps.b2b.batch(stmts);
-    people += published.length;
-  }
-  const at = now().toISOString();
-  await deps.b2b.prepare("UPDATE normalize_batches SET status = 'published', preview = ?, updated_at = ? WHERE batch_id = ?").bind(readiness.preview ? 1 : 0, at, batchId).run();
-  await auditStatement(deps.core, { actor, action: "datamgmt.batch_published", targetType: "normalize_batch", targetId: batchId, detail: { product: "b2b", people, companies: companiesDone.size, excluded, preview: readiness.preview } }, at).run();
-  return { ok: true, people, companies: companiesDone.size, excluded };
+    return { next: cs[cs.length - 1].id, people: published.length, excluded };
 }
 
 /** A company's tag ids (stored as a JSON list); anything malformed counts as none. */

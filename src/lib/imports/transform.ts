@@ -129,6 +129,8 @@ export function transformRow(product: Product, mapping: FileMapping, row: string
   for (const col of mapping.columns) {
     const raw = row[col.index] ?? "";
     if (raw.trim() === "" || col.action === "ignore") continue;
+    // "-" or "N/A" in a text field means no value: it must not become a company called "-".
+    if (col.action !== "extra" && N.isPlaceholder(raw) && findField(product, col.target)?.kind === "text") continue;
     if (col.action === "extra") {
       extra[col.header || `Column ${col.index + 1}`] = N.cleanText(raw).slice(0, N.MAX_TEXT);
       continue;

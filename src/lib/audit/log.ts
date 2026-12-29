@@ -173,6 +173,7 @@ export type AuditAction =
   | "identity.group_undone"
   | "local.record_corrected"
   | "datamgmt.batch_published"
+  | "datamgmt.publish_started"
   | "datamgmt.batch_withdrawn"
   | "settings.data_access_changed"
   | "identity.operation_run"

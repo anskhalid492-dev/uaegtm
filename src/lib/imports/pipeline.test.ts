@@ -86,6 +86,34 @@ describe("normalisation", () => {
   });
 });
 
+describe("garbled text and placeholders (real B2B file, 2026-12-29)", () => {
+  it("repairs UTF-8 that was read as Windows-1252", () => {
+    expect(N.cleanText("KÃ¸benhavn")).toBe("København");
+    expect(N.cleanText("70 Avenue GÃ©nÃ©ral-Guisan")).toBe("70 Avenue Général-Guisan");
+    expect(N.cleanText("International Olympic Committee â€“ IOC")).toBe("International Olympic Committee – IOC");
+    expect(N.cleanText("Weâ€™re hiring")).toBe("We’re hiring");
+    expect(N.cleanText("DÃ¼sseldorf")).toBe("Düsseldorf");
+  });
+
+  it("leaves text alone unless the repair is certain", () => {
+    for (const v of ["Société Générale", "Ãcole", "مجموعة الإمارات", "Café Ã la carte", "plain ASCII", "Ã", "São Paulo"]) expect(N.cleanText(v)).toBe(v);
+    // Mixed: real accents next to damage can't be undone byte-for-byte, so the value is kept.
+    expect(N.cleanText("Zürich KÃ¸benhavn")).toBe("Zürich KÃ¸benhavn");
+  });
+
+  it("treats dashes and N/A in text fields as no value", () => {
+    for (const v of ["-", "--", " – ", "N/A", "n/a", "?", "."]) expect(N.isPlaceholder(v)).toBe(true);
+    for (const v of ["", "A", "3M", "-ve Energy", "N/A Holdings", "Na"]) expect(N.isPlaceholder(v)).toBe(false);
+    const m = initialFileMapping("b2b", ["First Name", "Last Name", "Email", "Company", "Website"]);
+    const t = transformRow("b2b", m, ["Aisha", "Khan", "aisha@example.com", "-", "example.com"]);
+    expect(t?.ok).toBe(true);
+    if (!t?.ok) return;
+    expect(t.fields["company.name"]).toBeUndefined();
+    expect(t.fields["person.first_name"]).toBe("Aisha");
+    expect(t.warnings).toEqual([]);
+  });
+});
+
 describe("transformRow", () => {
   const headers = ["Name", "Phone", "Website", "State", "Logo URL", "Has Website"];
   const mapping = initialFileMapping("local", headers);

@@ -25,22 +25,25 @@ export function NormalizePanel({ status, available, readiness }: { status: Norma
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [publishing, setPublishing] = useState(false);
   const b = status.batch;
   const running = b?.status === "running";
+  const publishWaiting = publishing && b?.status === "normalized";
 
-  // While running, refresh every few seconds so progress is visible.
+  // While running (or publishing in the background), refresh every few seconds so progress is visible.
   useEffect(() => {
-    if (!running) return;
+    if (!running && !publishWaiting) return;
     const t = setInterval(() => router.refresh(), 3000);
     return () => clearInterval(t);
-  }, [running, router]);
+  }, [running, publishWaiting, router]);
 
   const act = async (body: Record<string, unknown>) => {
     setBusy(true);
     setErr(null);
-    const r = await adminPost("/api/admin/datamgmt", body);
+    const r = await adminPost<{ started?: boolean }>("/api/admin/datamgmt", body);
     setBusy(false);
     if (!r.ok) return setErr(r.error);
+    if (body.action === "normalize.publish" && r.data.started) setPublishing(true);
     router.refresh();
   };
 
@@ -105,6 +108,11 @@ export function NormalizePanel({ status, available, readiness }: { status: Norma
     >
       <div className="space-y-4 text-sm">
         {err && <Notice tone="error">{err}</Notice>}
+        {publishWaiting && (
+          <Notice tone="info" title="Publishing in the background">
+            Published contacts go up as each part finishes; this page refreshes by itself. You can leave it, and the work carries on.
+          </Notice>
+        )}
         {!available && <Notice tone="info">Normalising needs the identity database, which exists on staging and previews only until Phase 3 reaches production.</Notice>}
         {b?.error && <Notice tone="error" title="The last run stopped">{b.error} Nothing partial is visible to customers; resuming continues from the last finished chunk.</Notice>}
         {!b ? (
@@ -147,7 +155,7 @@ export function NormalizePanel({ status, available, readiness }: { status: Norma
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-medium">Publication readiness</h3>
-                  <Button size="sm" disabled={busy || !readiness.ok || b.status === "published"} onClick={() => act({ action: "normalize.publish", batchId: b.batch_id, product: status.product })}>
+                  <Button size="sm" disabled={busy || publishing || !readiness.ok || b.status === "published"} onClick={() => act({ action: "normalize.publish", batchId: b.batch_id, product: status.product })}>
                     {b.status === "published" ? (readiness.preview ? "Published as preview" : "Published") : readiness.preview ? "Publish preview (staging only)" : "Publish"}
                   </Button>
                 </div>

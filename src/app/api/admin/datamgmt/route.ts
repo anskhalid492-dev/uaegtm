@@ -97,6 +97,21 @@ export async function POST(request: Request) {
     if (!ready.ok) return json({ error: "Publishing is blocked: see the readiness checks.", checks: ready.checks }, 409);
     const keys = await loadPrivacyKeys(raw as unknown as PrivacyKeyEnv);
     if (!keys.ok) return json({ error: `Privacy keys unavailable: ${keys.reason}` }, 503);
+    // Large batches publish in the background, a chunk per step (150k contacts took ~8 minutes as one request).
+    if (env.normalizeWorkflow) {
+      const batchId = str(b.batchId);
+      const st = await b2b.prepare("SELECT status, updated_at FROM normalize_batches WHERE batch_id = ?").bind(batchId).first<{ status: string; updated_at: string }>();
+      if (!st || st.status !== "normalized") return json({ error: "Only a finished normalisation that isn't published yet can be published." }, 409);
+      // One run per batch state: a second click while it runs finds the same instance id.
+      const id = `pub-${batchId}-${st.updated_at.replace(/[^0-9]/g, "")}`.slice(0, 100);
+      try {
+        await env.normalizeWorkflow.create({ id, params: { kind: "publish_b2b", batchId, actor: auth.email, preview: ready.preview } });
+      } catch (e) {
+        if (!(e instanceof Error && /already exists/i.test(e.message))) throw e;
+      }
+      await auditStatement(env.core, { actor: auth.email, action: "datamgmt.publish_started", targetType: "normalize_batch", targetId: batchId, detail: { product: "b2b", preview: ready.preview } }).run();
+      return json({ ok: true, started: true });
+    }
     const privacy = { core: env.core, keys: keys.keys, journal: (raw as unknown as { FILES: JournalStore }).FILES };
     const r = await publishB2BBatch({ core: env.core, b2b, identity: env.identity, privacy }, str(b.batchId), auth.email, ready);
     return r.ok ? json(r) : json({ error: r.error }, 409);

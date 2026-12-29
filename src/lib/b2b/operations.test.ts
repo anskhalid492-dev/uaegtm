@@ -7,7 +7,7 @@ import { importCsvForTest } from "@/lib/imports/testkit.testutil";
 import { existsIn } from "@/lib/lists/exists";
 import { resolveRefs } from "@/lib/lists/resolve";
 import { normalizeB2BChunk, startB2BNormalize } from "@/lib/normalize/b2b-batch";
-import { b2bPublicationReadiness, publishB2BBatch } from "@/lib/normalize/b2b-publish";
+import { b2bPublicationReadiness, finishB2BPublish, publishB2BBatch, publishB2BChunk } from "@/lib/normalize/b2b-publish";
 import { memoryHistory } from "@/lib/normalize/history.testutil";
 import { applySuppression, checkSubjects } from "@/lib/privacy/suppression";
 import { D1PeopleSearch } from "@/lib/search/d1-b2b";
@@ -45,6 +45,38 @@ describe("B2B consistency checks", () => {
   it("a clean published batch reconciles without issues", async () => {
     const r = await b2bReconcile({ b2b: ctx.intake, identity: ctx.identity }, "test");
     expect(r).toMatchObject({ status: "ok", people: ctx.manifest.people, staleSearchPeople: 0, misclassifiedLinks: 0, danglingContactLinks: 0, batchMismatches: 0 });
+  });
+
+  it("publishing in background chunks gives the same search as one run, and repeats harmlessly", async () => {
+    const people = await one(ctx.intake, "SELECT COUNT(*) AS n FROM search_people");
+    const companies = await one(ctx.intake, "SELECT COUNT(*) AS n FROM search_companies");
+    // Back to drafts with search cleared, as before the first publish.
+    await ctx.intake.prepare("DELETE FROM search_people").run();
+    await ctx.intake.prepare("DELETE FROM search_companies").run();
+    await ctx.intake.prepare("UPDATE contacts SET publish_status = 'draft' WHERE publish_status = 'published'").run();
+    await ctx.intake.prepare("UPDATE companies SET publish_status = 'draft' WHERE publish_status = 'published'").run();
+    await ctx.intake.prepare("UPDATE normalize_batches SET status = 'normalized' WHERE batch_id = ?").bind(ctx.batchId).run();
+    const deps = { core: ctx.core, b2b: ctx.intake, identity: ctx.identity, privacy: ctx.privacy };
+    // Tiny chunks (two pages of 20 each) and the first chunk run twice, as a retried step would.
+    let after = "";
+    let total = 0;
+    let steps = 0;
+    for (;;) {
+      const r = await publishB2BChunk(deps, ctx.batchId, after, 2, 20);
+      if (steps === 0) await publishB2BChunk(deps, ctx.batchId, after, 2, 20);
+      total += r.people;
+      steps++;
+      if (r.done) break;
+      after = r.after;
+    }
+    expect(await one(ctx.intake, "SELECT status AS n FROM normalize_batches WHERE batch_id = ?", ctx.batchId)).toBe("normalized");
+    await finishB2BPublish(deps, ctx.batchId, "test", true, { people: total, companies: 0, excluded: 0 });
+    expect(await one(ctx.intake, "SELECT status AS n FROM normalize_batches WHERE batch_id = ?", ctx.batchId)).toBe("published");
+    expect(steps).toBeGreaterThan(3);
+    expect(total).toBe(people);
+    expect(await one(ctx.intake, "SELECT COUNT(*) AS n FROM search_people")).toBe(people);
+    expect(await one(ctx.intake, "SELECT COUNT(*) AS n FROM search_companies")).toBe(companies);
+    expect(await one(ctx.intake, "SELECT COUNT(*) AS n FROM contacts WHERE publish_status = 'draft'")).toBe(0);
   });
 
   it("walks B2B contact links through the owner index, never a full scan (real data overloaded D1 with LIKE)", async () => {
