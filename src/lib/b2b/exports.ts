@@ -27,6 +27,7 @@ import {
 } from "@/lib/credits/unlocks";
 import type { Db, DbStatement } from "@/lib/db/types";
 import { csvLine, UTF8_BOM } from "@/lib/exports/csv";
+import { XlsxWriter } from "@/lib/exports/xlsx";
 import { REAL_DATA_PROCESSING_APPROVED } from "@/lib/normalize/batch";
 import { checkSubjects, type Subject } from "@/lib/privacy/suppression";
 import type { Actor } from "@/lib/workspaces/model";
@@ -912,24 +913,17 @@ export async function exportRows(
   return { rows, left: ids.length - rows.length };
 }
 
-async function batchLines(
-  deps: ExportDeps,
-  ws: string,
-  kind: ExportKind,
-  ids: string[],
-  fields: RevealField[],
-  emirates: Map<string, string>,
-): Promise<{ text: string; written: number; left: number }> {
-  const { rows, left } = await exportRows(deps, ws, kind, ids, fields, emirates);
-  return { text: rows.map((r) => csvLine(r)).join(""), written: rows.length, left };
-}
 
 export type DownloadStart = {
   ok: true;
   stream: ReadableStream<Uint8Array>;
   filename: string;
+  contentType: string;
   downloadId: string;
 };
+/** CSV for CRMs and imports; a styled Excel workbook in the brand palette (C-154). Chosen per download, never stored. */
+export type DownloadFormat = "csv" | "xlsx";
+const SHEET_NAME: Record<ExportKind, string> = { people: "People", companies: "Companies", businesses: "Local businesses" };
 
 /**
  * Starts streaming an export: same records, same fields, suppression re-applied per batch, free.
@@ -939,6 +933,7 @@ export async function startDownload(
   deps: ExportDeps,
   actor: Actor,
   exportId: string,
+  format: DownloadFormat = "csv",
 ): Promise<DownloadStart | CreditFail> {
   if (!/^exp_[a-f0-9]{24}$/.test(exportId))
     return creditFail("not_found", "Export not found.", 404);
@@ -1000,6 +995,7 @@ export async function startDownload(
   );
   const header = exportHeader(row.kind, fields);
   const enc = new TextEncoder();
+  const xlsx = format === "xlsx" ? new XlsxWriter(header, SHEET_NAME[row.kind], row.created_at) : null;
   const core = deps.core;
   let next = 0;
   let started = false;
@@ -1033,7 +1029,7 @@ export async function startDownload(
         try {
           if (!started) {
             started = true;
-            controller.enqueue(enc.encode(UTF8_BOM + csvLine(header)));
+            controller.enqueue(xlsx ? xlsx.start() : enc.encode(UTF8_BOM + csvLine(header)));
             return;
           }
           // Batches with nothing left to write (all suppressed) are skipped, so every pull yields data or ends.
@@ -1043,7 +1039,7 @@ export async function startDownload(
               throw new Error("exports switched off");
             const batch = ids.slice(next, next + EXPORT_BATCH);
             next += batch.length;
-            const b = await batchLines(
+            const b = await exportRows(
               deps,
               row.workspace_id,
               row.kind,
@@ -1051,7 +1047,7 @@ export async function startDownload(
               fields,
               emirates,
             );
-            written += b.written;
+            written += b.rows.length;
             left += b.left;
             await core
               .prepare(
@@ -1064,11 +1060,16 @@ export async function startDownload(
                 downloadId,
               )
               .run();
-            if (b.text) {
-              controller.enqueue(enc.encode(b.text));
+            if (b.rows.length) {
+              if (xlsx) {
+                const bytes = xlsx.rows(b.rows);
+                if (!bytes.length) continue; // still being compressed: read the next batch
+                controller.enqueue(bytes);
+              } else controller.enqueue(enc.encode(b.rows.map((r) => csvLine(r)).join("")));
               return;
             }
           }
+          if (xlsx) controller.enqueue(xlsx.finish());
           await end("completed");
           controller.close();
         } catch {
@@ -1089,7 +1090,8 @@ export async function startDownload(
   return {
     ok: true,
     stream,
-    filename: `uaegtm-${row.kind}-${date}-${row.id.slice(4, 12)}.csv`,
+    filename: `uaegtm-${row.kind}-${date}-${row.id.slice(4, 12)}.${xlsx ? "xlsx" : "csv"}`,
+    contentType: xlsx ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "text/csv; charset=utf-8",
     downloadId,
   };
 }

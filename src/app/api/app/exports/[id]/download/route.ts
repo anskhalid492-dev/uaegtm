@@ -1,4 +1,4 @@
-// Streams one export as CSV (C-56, C-57). Signed in + launch controls (requireCustomerApi), then the
+// Streams one export as CSV, or as a styled Excel workbook with ?format=xlsx (C-56, C-57, C-154). Signed in + launch controls (requireCustomerApi), then the
 // export service checks that this person created the export in a workspace they still belong to,
 // the switch, the download window and the concurrency limit. The response is built batch by batch
 // and never stored; values and CSV content are never logged.
@@ -20,11 +20,12 @@ export async function GET(
   if (!c.ok) return c.response;
   const { id } = await params;
   try {
-    const r = await startDownload(await exportDepsFor(c.core), c.actor, id);
+    const format = new URL(request.url).searchParams.get("format") === "xlsx" ? "xlsx" : "csv";
+    const r = await startDownload(await exportDepsFor(c.core), c.actor, id, format);
     if (!r.ok) return json({ error: r.message, code: r.code }, r.status);
     return new Response(r.stream, {
       headers: {
-        "content-type": "text/csv; charset=utf-8",
+        "content-type": r.contentType,
         "content-disposition": `attachment; filename="${r.filename}"`,
         "cache-control": "no-store, private",
         "x-content-type-options": "nosniff",

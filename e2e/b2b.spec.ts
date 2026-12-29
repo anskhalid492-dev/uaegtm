@@ -271,7 +271,7 @@ test("synthetic B2B: publish as preview, search, open profiles, save and build a
   await axe(page);
   const [listFile] = await Promise.all([
     page.waitForEvent("download"),
-    exp.getByRole("button", { name: "Export CSV", exact: true }).click(),
+    exp.getByRole("radio", { name: /^CSV file/ }).check().then(() => exp.getByRole("button", { name: "Export CSV", exact: true }).click()),
   ]);
   expect(listFile.suggestedFilename()).toMatch(
     /^uaegtm-people-\d{4}-\d{2}-\d{2}-[a-f0-9]{8}\.csv$/,
@@ -302,7 +302,7 @@ test("synthetic B2B: publish as preview, search, open profiles, save and build a
   await expect(exp2.getByText("0 credits", { exact: true })).toBeVisible();
   const [coFile] = await Promise.all([
     page.waitForEvent("download"),
-    exp2.getByRole("button", { name: "Export CSV", exact: true }).click(),
+    exp2.getByRole("radio", { name: /^CSV file/ }).check().then(() => exp2.getByRole("button", { name: "Export CSV", exact: true }).click()),
   ]);
   const coCsv = (await readFile((await coFile.path())!, "utf8"))
     .replace(/^\uFEFF/, "")
@@ -319,12 +319,20 @@ test("synthetic B2B: publish as preview, search, open profiles, save and build a
   await expect(
     page.getByRole("heading", { name: "Exports", level: 1 }),
   ).toBeVisible();
-  await expect(page.getByRole("link", { name: "Download again" })).toHaveCount(
-    2,
-  );
+  await expect(page.getByRole("link", { name: /as CSV$/ })).toHaveCount(2);
+  await expect(page.getByRole("link", { name: /as Excel$/ })).toHaveCount(2);
   await axe(page);
+  // The same export also downloads as a styled Excel workbook (C-154), free.
+  const xlsxHref = (await page.getByRole("link", { name: /as Excel$/ }).first().getAttribute("href"))!;
+  expect(xlsxHref).toMatch(/^\/api\/app\/exports\/exp_[a-f0-9]{24}\/download\?format=xlsx$/);
+  const xl = await page.request.get(xlsxHref);
+  expect(xl.status()).toBe(200);
+  expect(xl.headers()["content-type"]).toBe("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  expect(xl.headers()["content-disposition"]).toMatch(/filename="uaegtm-(people|companies)-[\d-]+-[a-f0-9]{8}\.xlsx"/);
+  const xlBody = await xl.body();
+  expect(xlBody.subarray(0, 4).toString("hex")).toBe("504b0304"); // a zip
   const href = (await page
-    .getByRole("link", { name: "Download again" })
+    .getByRole("link", { name: /as CSV$/ })
     .first()
     .getAttribute("href"))!;
   expect(href).toMatch(/^\/api\/app\/exports\/exp_[a-f0-9]{24}\/download$/);
@@ -917,6 +925,7 @@ test("W2.6 exports: quote, confirm, download, history and details", async ({ pag
   await expect(dlg.getByText("0 credits", { exact: true })).toBeVisible();
   await axe(page);
   if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/w2-export-quote.png" });
+  await dlg.getByRole("radio", { name: /^CSV file/ }).check();
   const [file] = await Promise.all([page.waitForEvent("download"), dlg.getByRole("button", { name: "Export CSV", exact: true }).click()]);
   const csv = (await readFile((await file.path())!, "utf8")).replace(/^\uFEFF/, "").trim().split("\r\n");
   expect(csv).toHaveLength(3); // header + 2 companies
@@ -931,7 +940,7 @@ test("W2.6 exports: quote, confirm, download, history and details", async ({ pag
   await expect(drawer.getByText("2 companies", { exact: true })).toBeVisible();
   await expect(drawer.getByText("Credits charged").locator("xpath=following-sibling::dd[1]")).toHaveText("0");
   await expect(drawer.getByText("CSV downloads started").locator("xpath=following-sibling::dd[1]")).toHaveText("1");
-  await expect(drawer.getByRole("link", { name: "Download again (free)" })).toBeVisible();
+  await expect(drawer.getByRole("link", { name: "Download Excel again (free)" })).toBeVisible();
   await axe(page);
   if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/w2-export-details.png" });
   await page.keyboard.press("Escape");
@@ -976,7 +985,7 @@ test("W2.6 exports: quote, confirm, download, history and details", async ({ pag
   await expect(sheetRow.getByText("In Google Sheets", { exact: true })).toBeVisible({ timeout: 30_000 });
   await expect(sheetRow.getByRole("link", { name: "Open in Google Sheets" })).toHaveAttribute("href", /^https:\/\/docs\.google\.com\/spreadsheets\/d\/fake-sheet-\d+\/edit$/);
   // The same export also downloads as CSV, free.
-  await expect(sheetRow.getByRole("link", { name: "Download CSV" })).toBeVisible();
+  await expect(sheetRow.getByRole("link", { name: /as CSV$/ })).toBeVisible();
   await axe(page);
   if (process.env.E2E_SCREENSHOTS) await page.screenshot({ path: "test-results/exports-sheets.png" });
 

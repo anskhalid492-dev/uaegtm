@@ -21,7 +21,7 @@ type Preview = { requested: number; included: number; excluded: number; quote: Q
 type Kind = "people" | "companies" | "businesses";
 type SheetsStatus = { available: boolean; reason: string | null; connection: { connected: boolean; email: string | null; problem: "reconnect" | null } };
 type Picked = { id: string; title: string; sheets: string[] };
-type Where = "csv" | "sheets";
+type Where = "xlsx" | "csv" | "sheets";
 type SheetMode = "new_spreadsheet" | "new_sheet" | "append" | "replace";
 
 const n = (x: number) => x.toLocaleString("en-US");
@@ -37,7 +37,8 @@ const ALWAYS: Record<Kind, string> = {
 };
 const RESUME = "uaegtm-export-resume";
 
-export const downloadUrl = (id: string) => `/api/app/exports/${id}/download`;
+/** CSV by default; `xlsx` downloads the same export as a styled Excel workbook (C-154). */
+export const downloadUrl = (id: string, format: "csv" | "xlsx" = "csv") => `/api/app/exports/${id}/download${format === "xlsx" ? "?format=xlsx" : ""}`;
 
 /** Sends the browser to a same-origin POST route (connect / pick), coming back to this page. */
 function postTo(action: string, workspaceId: string) {
@@ -88,7 +89,7 @@ export function ExportButton({
   const [fields, setFields] = useState<("email" | "phone")[]>(kind === "businesses" ? [] : ["email"]);
   const hasRefs = !!refs?.length;
   const [scope, setScope] = useState<"selected" | "all">(hasRefs || !search ? "selected" : "all");
-  const [where, setWhere] = useState<Where>("csv");
+  const [where, setWhere] = useState<Where>("xlsx");
   const [mode, setMode] = useState<SheetMode>("new_spreadsheet");
   const [sheetName, setSheetName] = useState("");
   const [picked, setPicked] = useState<Picked | null>(null);
@@ -194,11 +195,11 @@ export function ExportButton({
     }
     toast({ title: `${what} Your download has started.`, body: "Download it again for free from Exports for 7 days." });
     router.refresh(); // balance and history
-    window.location.assign(downloadUrl(e.id));
+    window.location.assign(downloadUrl(e.id, where === "xlsx" ? "xlsx" : "csv"));
   }
 
   const q = preview?.quote;
-  const sheetsReady = where === "csv" || (sheets?.available && sheets.connection.connected && (mode === "new_spreadsheet" || (!!picked && (mode === "new_sheet" || !!existingSheet) && (mode !== "replace" || confirmReplace))));
+  const sheetsReady = where !== "sheets" || (sheets?.available && sheets.connection.connected && (mode === "new_spreadsheet" || (!!picked && (mode === "new_sheet" || !!existingSheet) && (mode !== "replace" || confirmReplace))));
   const allLabel = total ? `All ${total.approximate ? "about " : ""}${n(total.value)} matching records` : "All matching records";
   return (
     <>
@@ -231,7 +232,7 @@ export function ExportButton({
       <ConfirmDialog
         open={open}
         title="Export"
-        confirmLabel={q && q.total > 0 ? "Confirm and use credits" : where === "sheets" ? "Export to Google Sheets" : "Export CSV"}
+        confirmLabel={q && q.total > 0 ? "Confirm and use credits" : where === "sheets" ? "Export to Google Sheets" : where === "xlsx" ? "Export Excel file" : "Export CSV"}
         tone="primary"
         busy={busy}
         confirmDisabled={!q || !q.enough || !sheetsReady}
@@ -259,7 +260,8 @@ export function ExportButton({
           )}
           <fieldset className="space-y-2">
             <legend className="font-medium">Export to</legend>
-            <Choice type="radio" name={`${id}-where`} label="CSV file" description="Downloads now. Download again free for 7 days." checked={where === "csv"} onChange={() => setWhere("csv")} />
+            <Choice type="radio" name={`${id}-where`} label="Excel file (.xlsx)" description="Formatted and ready to read: header row, filters, sized columns. Download again free for 7 days, as Excel or CSV." checked={where === "xlsx"} onChange={() => setWhere("xlsx")} />
+            <Choice type="radio" name={`${id}-where`} label="CSV file" description="Plain data for CRMs and imports. Download again free for 7 days." checked={where === "csv"} onChange={() => setWhere("csv")} />
             <Choice
               type="radio"
               name={`${id}-where`}

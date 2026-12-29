@@ -162,10 +162,15 @@ export function ExportsTable({
           </span>
         ) : canDownload ? (
           <span className="flex flex-col items-end gap-0.5">
-            <a href={downloadUrl(r.id)} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#8cc5a3] bg-white px-2.5 text-[13px] font-semibold text-[#0b5d2e] hover:border-brand-green">
-              <Icon icon={Download} className="h-3.5 w-3.5" />
-              {r.format === "google_sheets" ? "Download CSV" : r.downloads ? "Download again" : "Download"}
-            </a>
+            <span className="flex items-center gap-1.5">
+              <a href={downloadUrl(r.id, "xlsx")} aria-label={`Download export ${r.id.slice(4, 12)} as Excel`} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#8cc5a3] bg-white px-2.5 text-[13px] font-semibold text-[#0b5d2e] hover:border-brand-green">
+                <Icon icon={Download} className="h-3.5 w-3.5" />
+                Excel
+              </a>
+              <a href={downloadUrl(r.id)} aria-label={`Download export ${r.id.slice(4, 12)} as CSV`} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#8cc5a3] bg-white px-2.5 text-[13px] font-semibold text-[#0b5d2e] hover:border-brand-green">
+                CSV
+              </a>
+            </span>
             <span className="text-xs text-muted">
               Free until {r.validUntil}
             </span>
@@ -182,9 +187,14 @@ export function ExportsTable({
         onClose={() => setOpen(null)}
         footer={
           open && !open.expired && canDownload ? (
-            <a href={downloadUrl(open.id)} className="inline-flex h-9 items-center rounded bg-brand-green px-3.5 text-sm font-medium text-white hover:bg-brand-green-hover">
-              {open.downloads ? "Download again (free)" : "Download"}
-            </a>
+            <span className="flex gap-2">
+              <a href={downloadUrl(open.id, "xlsx")} className="inline-flex h-9 items-center rounded bg-brand-green px-3.5 text-sm font-medium text-white hover:bg-brand-green-hover">
+                {open.downloads ? "Download Excel again (free)" : "Download Excel"}
+              </a>
+              <a href={downloadUrl(open.id)} className="inline-flex h-9 items-center rounded border border-line bg-white px-3.5 text-sm font-medium text-ink hover:border-line-strong">
+                CSV
+              </a>
+            </span>
           ) : undefined
         }
       >

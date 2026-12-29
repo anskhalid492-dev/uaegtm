@@ -157,6 +157,7 @@ Search engine migration if benchmarks require it; Opportunity Finder advanced si
 - 2026-12-28: Admin redesign (C-149) stages 1–2 on staging: design language, sidebar and top bar, dashboard command centre with activity charts, General settings centre.
 - 2026-12-28: Onboarding redesign and Terms/Privacy acceptance (C-152) on staging: full-width five-step setup with an olive step rail, sign-up panel rebuilt around the seven emirates, required Terms and Privacy Policy checkbox, acceptances recorded in `terms_acceptances` (core/0050).
 - 2026-12-29: First real B2B data (150,775 people, 35,579 companies) imported, normalised and published on staging; import fixes C-153 (garbled text repair, placeholders, index-range reconciliation, background B2B publishing).
+- 2026-12-29: Styled Excel exports (C-154): every export downloads as CSV or as a branded Excel workbook (header, filters, frozen row, widths), chosen per download.
 - 2026-12-28: Admin redesign (C-149) stages 3–5 on staging: column chooser on list tables, review queue by issue type with reviewer, Import center totals and row columns, data source summary, workspace credit breakdown, filter toolbars.
 - 2026-12-28: Admin redesign (C-149) stage 6 on staging: credits across all workspaces (spendable by origin, reserved, used, expired), billing activity chart, stat-card rows as one band on every admin page.
 - 2026-12-28: Admin redesign (C-149) released to production at the founder's request (`b1cdae5`, health stamp verified).
