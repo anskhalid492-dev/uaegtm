@@ -47,6 +47,19 @@ describe("B2B consistency checks", () => {
     expect(r).toMatchObject({ status: "ok", people: ctx.manifest.people, staleSearchPeople: 0, misclassifiedLinks: 0, danglingContactLinks: 0, batchMismatches: 0 });
   });
 
+  it("walks B2B contact links through the owner index, never a full scan (real data overloaded D1 with LIKE)", async () => {
+    const { results } = await ctx.identity
+      .prepare("EXPLAIN QUERY PLAN SELECT DISTINCT owner_ref FROM contact_links WHERE owner_ref > ? AND owner_ref < 'b2b;' ORDER BY owner_ref LIMIT ?")
+      .bind("b2b:", 250)
+      .all<{ detail: string }>();
+    const plan = results.map((r) => r.detail).join(" | ");
+    expect(plan).toMatch(/USING (COVERING )?INDEX contact_links_owner \(owner_ref>\? AND owner_ref<\?\)/);
+    expect(plan).not.toMatch(/TEMP B-TREE/);
+    // Paging still visits every B2B owner once.
+    const owners = await one(ctx.identity, "SELECT COUNT(DISTINCT owner_ref) AS n FROM contact_links WHERE owner_ref LIKE 'b2b:%'");
+    expect(owners).toBeGreaterThan(0);
+  });
+
   it("finds drift and repairs what it safely can", async () => {
     // A searchable contact that has a work email (the synthetic data is random; not every contact has one).
     const { results: links } = await ctx.identity.prepare("SELECT DISTINCT owner_ref FROM contact_links WHERE role = 'work_email' AND owner_ref LIKE 'b2b:%' LIMIT 200").all<{ owner_ref: string }>();

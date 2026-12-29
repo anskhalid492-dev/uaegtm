@@ -67,12 +67,24 @@ export async function b2bReconcile(deps: Deps, actor: string) {
     }
     // Identity → B2B: links to records that don't exist, and links of the wrong kind for their owner.
     for (let after = ""; ; ) {
-      const { results } = await deps.identity
-        .prepare("SELECT owner_ref, owner_type, role FROM contact_links WHERE owner_ref LIKE 'b2b:%' AND owner_ref > ? GROUP BY owner_ref, owner_type, role ORDER BY owner_ref LIMIT ?")
-        .bind(after, PAGE)
+      // A range on owner_ref ('b2b:' up to 'b2b;', the next character) walks the contact_links_owner
+      // index. LIKE can't use it (SQLite's LIKE ignores case), so each page used to scan every link,
+      // which overloaded D1 once a real B2B file was normalised (2026-12-29).
+      const { results: owners } = await deps.identity
+        .prepare("SELECT DISTINCT owner_ref FROM contact_links WHERE owner_ref > ? AND owner_ref < 'b2b;' ORDER BY owner_ref LIMIT ?")
+        .bind(after || "b2b:", PAGE)
+        .all<{ owner_ref: string }>();
+      if (!owners.length) break;
+      after = owners[owners.length - 1].owner_ref;
+      const { results: rows } = await deps.identity
+        .prepare("SELECT owner_ref, owner_type, role FROM contact_links WHERE owner_ref IN (SELECT value FROM json_each(?))")
+        .bind(j(owners.map((o) => o.owner_ref)))
         .all<{ owner_ref: string; owner_type: string; role: string }>();
-      if (!results.length) break;
-      after = results[results.length - 1].owner_ref;
+      const seen = new Set<string>();
+      const results = rows.filter((r) => {
+        const k = `${r.owner_ref}\u0000${r.owner_type}\u0000${r.role}`;
+        return seen.has(k) ? false : (seen.add(k), true);
+      });
       for (const r of results)
         if (ROLE_OWNER[r.role] !== r.owner_type || (r.owner_type === "contact") !== r.owner_ref.startsWith("b2b:ct_")) {
           s.misclassifiedLinks++;
