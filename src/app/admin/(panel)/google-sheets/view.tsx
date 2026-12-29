@@ -25,7 +25,7 @@ async function api(method: "GET" | "PUT" | "POST", body?: unknown) {
   return { ok: res.ok, data };
 }
 
-export function SheetsAdmin({ initial, env, callback }: { initial: Data; env: string; callback: string }) {
+export function SheetsAdmin({ initial, callback }: { initial: Data; callback: string }) {
   const [d, setD] = useState(initial);
   const reload = async () => {
     const r = await api("GET");
@@ -41,7 +41,7 @@ export function SheetsAdmin({ initial, env, callback }: { initial: Data; env: st
           label: "Overview",
           content: (
             <div className="space-y-5">
-              <Switch settings={d.settings} configured={d.configured} env={env} onSaved={reload} />
+              <Switch settings={d.settings} configured={d.configured} onSaved={reload} />
               <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
                 <StatCard label="Connected members" value={n(s.activeConnections)} />
                 <StatCard label="Exports, last 7 days" value={n(s.exports7d)} />
@@ -73,7 +73,7 @@ export function SheetsAdmin({ initial, env, callback }: { initial: Data; env: st
   );
 }
 
-function Switch({ settings, configured, env, onSaved }: { settings: GoogleSheetsSettings; configured: boolean; env: string; onSaved: () => Promise<void> }) {
+function Switch({ settings, configured, onSaved }: { settings: GoogleSheetsSettings; configured: boolean; onSaved: () => Promise<void> }) {
   const [on, setOn] = useState(settings.enabled);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -102,7 +102,6 @@ function Switch({ settings, configured, env, onSaved }: { settings: GoogleSheets
           onChange={(e) => setOn(e.target.checked)}
         />
         {!configured && <Notice tone="warn">Google OAuth credentials aren&rsquo;t set for this environment, so customers still can&rsquo;t connect even when this is on.</Notice>}
-        {env === "production" && <Notice tone="warn">Production stays locked until the founder approves the launch.</Notice>}
         {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
         <Field label="Reason for this change" hint="10 to 500 characters. Recorded in the audit log.">
           <Textarea value={reason} onChange={(e) => setReason(e.target.value)} />

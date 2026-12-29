@@ -24,7 +24,7 @@ export default async function GoogleSheetsPage() {
         title="Google Sheets"
         description="Customers can send an export to their own Google Sheets. It is the same export as CSV (same quote, credits and limits); only the destination differs. Off by default."
       />
-      <SheetsAdmin initial={{ settings, configured: credentialsConfigured(env), stats, deliveries, connections }} env={env.APP_ENV ?? "development"} callback={`${appOrigin(env)}${CALLBACK_PATH}`} />
+      <SheetsAdmin initial={{ settings, configured: credentialsConfigured(env), stats, deliveries, connections }} callback={`${appOrigin(env)}${CALLBACK_PATH}`} />
     </>
   );
 }
