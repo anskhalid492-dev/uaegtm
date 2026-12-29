@@ -86,7 +86,9 @@ export async function callJson(
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: o.system }] },
           contents: [{ role: "user", parts: [{ text: o.user }] }],
-          generationConfig: { responseFormat: { text: { mimeType: "application/json", schema: o.schema } } },
+          // mimeType is an enum here (TextResponseFormat.MimeType: APPLICATION_JSON | TEXT_PLAIN), not an
+          // IANA string: "application/json" is refused with HTTP 400 INVALID_ARGUMENT (production, 2026-12-30).
+          generationConfig: { responseFormat: { text: { mimeType: "APPLICATION_JSON", schema: o.schema } } },
         }),
       },
       ms,

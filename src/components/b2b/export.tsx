@@ -22,6 +22,7 @@ type Kind = "people" | "companies" | "businesses";
 type SheetsStatus = { available: boolean; reason: string | null; connection: { connected: boolean; email: string | null; problem: "reconnect" | null } };
 type Picked = { id: string; title: string; sheets: string[] };
 type Where = "xlsx" | "csv" | "sheets";
+type Scope = "selected" | "first" | "all";
 type SheetMode = "new_spreadsheet" | "new_sheet" | "append" | "replace";
 
 const n = (x: number) => x.toLocaleString("en-US");
@@ -88,7 +89,10 @@ export function ExportButton({
   const [nonce, setNonce] = useState(0);
   const [fields, setFields] = useState<("email" | "phone")[]>(kind === "businesses" ? [] : ["email"]);
   const hasRefs = !!refs?.length;
-  const [scope, setScope] = useState<"selected" | "all">(hasRefs || !search ? "selected" : "all");
+  const [scope, setScope] = useState<Scope>(hasRefs || !search ? "selected" : "all");
+  // "The first N matching records": typed freely, applied on Enter or when the box loses focus.
+  const [takeDraft, setTakeDraft] = useState("500");
+  const [take, setTake] = useState(500);
   const [where, setWhere] = useState<Where>("xlsx");
   const [mode, setMode] = useState<SheetMode>("new_spreadsheet");
   const [sheetName, setSheetName] = useState("");
@@ -100,8 +104,15 @@ export function ExportButton({
   const [busy, setBusy] = useState(false);
   const idem = useRef(key());
 
-  const useAll = scope === "all" && !!search;
-  const selection = listId ? { kind, listId, fields } : useAll ? { kind, search, fields } : { kind, refs, fields };
+  const useAll = (scope === "all" || scope === "first") && !!search;
+  const selection = listId ? { kind, listId, fields } : useAll ? (scope === "first" ? { kind, search, take, fields } : { kind, search, fields }) : { kind, refs, fields };
+  const applyTake = () => {
+    const v = Number(takeDraft.replace(/[^0-9]/g, ""));
+    if (Number.isInteger(v) && v >= 1) {
+      setTake(v);
+      setTakeDraft(String(v));
+    } else setTakeDraft(String(take));
+  };
   const sig = JSON.stringify(selection);
   const current = res && res.sig === sig && res.at === nonce ? res : null;
   const preview = current?.preview ?? null;
@@ -111,7 +122,7 @@ export function ExportButton({
   useEffect(() => {
     const url = new URL(window.location.href);
     const flag = url.searchParams.get("sheets");
-    let saved: { id: string; scope: "selected" | "all"; fields: ("email" | "phone")[]; refs?: string[] } | null = null;
+    let saved: { id: string; scope: Scope; fields: ("email" | "phone")[]; refs?: string[] } | null = null;
     try {
       saved = JSON.parse(sessionStorage.getItem(RESUME) ?? "null");
     } catch {
@@ -244,6 +255,29 @@ export function ExportButton({
             <fieldset className="space-y-2">
               <legend className="font-medium">Records</legend>
               <Choice type="radio" name={`${id}-scope`} label={hasRefs ? `Selected records (${n(refs!.length)})` : "Selected records"} disabled={!hasRefs} checked={scope === "selected"} onChange={() => setScope("selected")} />
+              <Choice type="radio" name={`${id}-scope`} label="A number of matching records" description="The first records matching your current filters, in name order (A to Z)." checked={scope === "first"} onChange={() => setScope("first")} />
+              {scope === "first" && (
+                <div className="ms-7 flex items-center gap-2">
+                  <label htmlFor={`${id}-take`} className="text-[13px] text-muted">
+                    How many
+                  </label>
+                  <input
+                    id={`${id}-take`}
+                    inputMode="numeric"
+                    value={takeDraft}
+                    onChange={(e) => setTakeDraft(e.target.value)}
+                    onBlur={applyTake}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        applyTake();
+                      }
+                    }}
+                    className="h-9 w-28 rounded-md border border-line-strong bg-white px-2.5 text-sm tabular-nums focus:outline-2 focus:outline-forest"
+                  />
+                  <span className="text-[13px] text-muted">records</span>
+                </div>
+              )}
               <Choice type="radio" name={`${id}-scope`} label={allLabel} description="Every record matching your current filters, not just this page." checked={scope === "all"} onChange={() => setScope("all")} />
             </fieldset>
           )}

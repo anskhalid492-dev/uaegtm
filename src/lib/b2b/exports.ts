@@ -125,6 +125,8 @@ type Selection = {
   refs: string[] | null;
   /** Whole-result export: the search to re-run (preview), or the frozen record set (confirm). */
   search: unknown;
+  /** With a search: export only the first this-many matches (name order), at most the export limit. */
+  take: number | null;
   snapshot: string | null;
 };
 
@@ -140,6 +142,7 @@ function parse(raw: unknown): Selection | CreditFail {
     listId?: unknown;
     refs?: unknown;
     search?: unknown;
+    take?: unknown;
     snapshot?: unknown;
   };
   if (!KINDS.includes(o.kind as ExportKind))
@@ -156,7 +159,7 @@ function parse(raw: unknown): Selection | CreditFail {
   // Local businesses export basic details only (C-91 A): no contact columns, ever.
   if (kind === "businesses" && fields.length)
     return creditFail("invalid", "Business exports don't include contact details.");
-  const base = { kind, fields, listId: null, refs: null, search: null, snapshot: null };
+  const base = { kind, fields, listId: null, refs: null, search: null, take: null, snapshot: null };
   if (typeof o.snapshot === "string") {
     if (!SNAPSHOT_ID.test(o.snapshot))
       return creditFail("invalid", "Review the export again.");
@@ -165,7 +168,9 @@ function parse(raw: unknown): Selection | CreditFail {
   if (o.search !== undefined && o.search !== null) {
     if (typeof o.search !== "object" || Array.isArray(o.search))
       return creditFail("invalid", "Invalid search.");
-    return { ...base, search: o.search };
+    if (o.take !== undefined && o.take !== null && !(Number.isInteger(o.take) && (o.take as number) >= 1 && (o.take as number) <= 100_000))
+      return creditFail("invalid", "Enter how many records to export, as a whole number.");
+    return { ...base, search: o.search, take: (o.take as number | undefined) ?? null };
   }
   if (typeof o.listId === "string") {
     if (!/^lst_[a-z0-9]{24}$/.test(o.listId))
@@ -213,10 +218,13 @@ async function resolve(
     // The record set is frozen at preview; confirming without its snapshot could export a different set.
     if (stage === "confirm" || !deps.searchRefs || !deps.snapshots)
       return creditFail("invalid", "Review the export again.");
-    const found = await deps.searchRefs(sel.kind, sel.search, max);
+    // "The first N": collect N matches in name order and stop; N above the limit is refused, never cut silently.
+    if (sel.take !== null && sel.take > max) return tooMany(sel.take);
+    const found = await deps.searchRefs(sel.kind, sel.search, sel.take ?? max);
     if (!Array.isArray(found)) return found;
     if (!found.length) return creditFail("invalid", "There's nothing to export.");
-    if (found.length > max) return tooMany(found.length);
+    if (sel.take !== null) found.splice(sel.take);
+    else if (found.length > max) return tooMany(found.length);
     const id = `xs_${crypto.randomUUID().replace(/-/g, "")}`;
     await deps.snapshots.put(id, j({ ws, user: actor.userId, kind: sel.kind, refs: found } satisfies Snapshot), SNAPSHOT_TTL_S);
     return { refs: found, snapshot: id };

@@ -704,6 +704,23 @@ describe("exports: the whole search result (C-91 D)", () => {
     expect(r).toMatchObject({ ok: false, code: "invalid", message: expect.stringContaining("more than 5") });
   });
 
+  it("exports the first N matches the customer asks for, within the limit, never more", async () => {
+    await access({ maxExportRecords: 5 });
+    let asked = 0;
+    const d: ExportDeps = { ...deps, snapshots: memSnapshots(), searchRefs: async (_k, _q, max) => ((asked = max), people.slice(0, Math.min(max + 1, 9))) };
+    const p = await previewExport(d, a, ws, { kind: "people", search: {}, take: 3, fields: [] });
+    if (!p.ok) throw new Error(p.message);
+    expect(asked).toBe(3); // only as many as asked are collected
+    expect(p.preview.included).toBe(3);
+    const c = await confirmExport(d, a, ws, { kind: "people", snapshot: p.preview.snapshot, fields: [] }, p.preview.quote.token, key());
+    if (!c.ok) throw new Error(c.message);
+    expect(c.export.records).toBe(3);
+    // Asking for more than the limit is refused, never cut silently; nonsense is refused.
+    expect(await previewExport(d, a, ws, { kind: "people", search: {}, take: 6, fields: [] })).toMatchObject({ ok: false, code: "invalid", message: expect.stringContaining("at most 5") });
+    for (const take of [0, -1, 2.5, "10"]) expect(await previewExport(d, a, ws, { kind: "people", search: {}, take, fields: [] })).toMatchObject({ ok: false, code: "invalid" });
+    await access({ maxExportRecords: 10_000 });
+  });
+
   it("business exports take no contact fields", async () => {
     expect(await previewExport(deps, a, ws, { kind: "businesses", refs: ["local:loc_abc"], fields: ["email"] })).toMatchObject({ ok: false, message: expect.stringContaining("contact") });
   });

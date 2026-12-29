@@ -43,7 +43,7 @@ describe("providers (mocked HTTP, no paid calls)", () => {
     };
     expect(await callJson("gemini", { apiKey: "AIzaKEY0123456789abcdef", model: "gem-x", system: "s", user: "u", schema, fetcher: f })).toEqual({ ok: true, json: { b: 2 } });
     expect(sent!.url).toBe("https://generativelanguage.googleapis.com/v1beta/models/gem-x:generateContent");
-    expect(JSON.parse(String(sent!.init.body)).generationConfig.responseFormat.text.mimeType).toBe("application/json");
+    expect(JSON.parse(String(sent!.init.body)).generationConfig.responseFormat.text.mimeType).toBe("APPLICATION_JSON"); // the API's enum value, never the IANA string
     expect(new Headers(sent!.init.headers).get("x-goog-api-key")).toBe("AIzaKEY0123456789abcdef");
     expect(sent!.url).not.toContain("AIza"); // never in the URL (logs)
   });
