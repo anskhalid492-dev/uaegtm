@@ -381,14 +381,14 @@ async function loadContext(core: Db, sourceId: string, jobId: string) {
   const [{ geo, categories }, stored, source, job] = await Promise.all([
     referenceIndexes(core),
     storedClasses(core, sourceId),
-    core.prepare("SELECT usage_permission FROM data_sources WHERE id = ?").bind(sourceId).first<{ usage_permission: string }>(),
+    core.prepare("SELECT usage_permission, data_kind FROM data_sources WHERE id = ?").bind(sourceId).first<{ usage_permission: string; data_kind: string }>(),
     core.prepare("SELECT mapping FROM import_jobs WHERE id = ?").bind(jobId).first<{ mapping: string | null }>(),
   ]);
   const headerOf = new Map<string, string>();
   const mapping = job?.mapping ? (JSON.parse(job.mapping) as JobMapping) : null;
   for (const f of Object.values(mapping?.files ?? {})) for (const c of f.columns) if (c.action === "map" && !headerOf.has(c.target)) headerOf.set(c.target, c.header);
   const classOf = (header: string | null, target: string | null): FieldClass => (header && stored.get(header)) || suggestClass(header ?? "", target, source?.usage_permission ?? "pending");
-  return { normalize: { geo, categories }, headerOf, classOf, corrections: new Map<string, string[]>() };
+  return { normalize: { geo, categories, synthetic: source?.data_kind === "synthetic" }, headerOf, classOf, corrections: new Map<string, string[]>() };
 }
 
 /** The value behind a provenance field name, for change detection (hashed, never stored twice). */

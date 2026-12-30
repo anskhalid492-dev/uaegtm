@@ -67,6 +67,21 @@ describe("normalisation", () => {
     expect(N.linkedin("http://ae.linkedin.com/in/Aji-Abraham/")).toEqual({ ok: true, value: "https://www.linkedin.com/in/aji-abraham" });
   });
 
+  it("placeholder, test and junk emails are left out; synthetic sources keep reserved test domains (C-158)", () => {
+    for (const e of ["filler@godaddy.com", "email@domain.ae", "abc@xyz.com", "info@abc.com", "you@youremail.com", "a@yourcompany.com", "x@yopmail.com", "logo@2x.png", "id@sentry.io", "a@o12.ingest.sentry.io", "info@example.com", "info@gym.example", "a@b.test"])
+      expect(N.contactEmail(e), e).toEqual({ ok: false, problem: "placeholder_email" });
+    expect(N.contactEmail("%20info@gymnation.ae")).toEqual({ ok: true, value: "info@gymnation.ae" });
+    expect(N.contactEmail("info@gymnation.com")).toEqual({ ok: true, value: "info@gymnation.com" });
+    expect(N.contactEmail("owner@gmail.com").ok).toBe(true);
+    expect(N.contactEmail("info@godaddy.com").ok).toBe(true); // only the template address, not the whole domain
+    expect(N.contactEmail("info@gym.example", { allowReserved: true })).toEqual({ ok: true, value: "info@gym.example" });
+    expect(N.contactEmail("info@example.com", { allowReserved: true }).ok).toBe(true);
+    expect(N.contactEmail("filler@godaddy.com", { allowReserved: true }).ok).toBe(false);
+    // Suppression and removal requests accept every well-formed address, placeholders included.
+    expect(N.email("info@example.com")).toEqual({ ok: true, value: "info@example.com" });
+    expect(N.email("filler@godaddy.com").ok).toBe(true);
+  });
+
   it("emirates in English, Arabic and common variants", () => {
     for (const [v, code] of [["Dubai", "AE-DU"], ["دبي", "AE-DU"], ["Abu Dhabi Emirate", "AE-AZ"], ["أبو ظبي", "AE-AZ"], ["RAK", "AE-RK"], ["Ras Al-Khaimah", "AE-RK"], ["Umm Al Quwain", "AE-UQ"], ["Dubai - United Arab Emirates", "AE-DU"]])
       expect(N.emirate(v)).toEqual({ ok: true, value: code });
@@ -105,7 +120,7 @@ describe("garbled text and placeholders (real B2B file, 2026-12-29)", () => {
     for (const v of ["-", "--", " – ", "N/A", "n/a", "?", "."]) expect(N.isPlaceholder(v)).toBe(true);
     for (const v of ["", "A", "3M", "-ve Energy", "N/A Holdings", "Na"]) expect(N.isPlaceholder(v)).toBe(false);
     const m = initialFileMapping("b2b", ["First Name", "Last Name", "Email", "Company", "Website"]);
-    const t = transformRow("b2b", m, ["Aisha", "Khan", "aisha@example.com", "-", "example.com"]);
+    const t = transformRow("b2b", m, ["Aisha", "Khan", "aisha@example.com", "-", "example.com"], { synthetic: true });
     expect(t?.ok).toBe(true);
     if (!t?.ok) return;
     expect(t.fields["company.name"]).toBeUndefined();

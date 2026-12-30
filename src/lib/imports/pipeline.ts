@@ -32,7 +32,8 @@ export interface PipelineBucket {
 }
 
 export type PlanFile = { id: string; name: string; r2Key: string; size: number; headers: string[]; mapping: FileMapping; delimiter?: string };
-export type Plan = { jobId: string; sourceId: string; product: Product; run: Run; files: PlanFile[] };
+/** synthetic: a synthetic source, whose fictional contacts use reserved test domains on purpose (C-49, C-158). */
+export type Plan = { jobId: string; sourceId: string; product: Product; run: Run; files: PlanFile[]; synthetic?: boolean };
 
 export type Counts = {
   rows: number;
@@ -172,6 +173,7 @@ export const ERROR_REPORT_HEADER = "File,Row,Column,Field,Problem,Details,Value\
 
 const PROBLEM_TEXT: Record<string, string> = {
   invalid_email: "Not a valid email address",
+  placeholder_email: "Placeholder or test email address",
   invalid_phone: "Not a valid phone number",
   scientific_notation: "Number damaged by Excel (scientific notation); digits are lost",
   invalid_url: "Not a valid web address",
@@ -226,7 +228,7 @@ export async function processChunk(
   for (const r of rows) {
     rowNumber++;
     counts.rows++;
-    const t = transformRow(plan.product, file.mapping, r);
+    const t = transformRow(plan.product, file.mapping, r, { synthetic: !!plan.synthetic });
     if (!t) {
       counts.emptyRows++;
       continue;

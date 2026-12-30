@@ -32,7 +32,8 @@ export async function loadPlan(core: Db, jobId: string, run: Run): Promise<Plan 
     if (!a || !m) throw new Error(`${f.original_name} has no analysis or mapping.`);
     return { id: f.id, name: f.original_name, r2Key: f.r2_key, size: f.size_bytes, headers: a.headers, mapping: m, delimiter: a.delimiter };
   });
-  return { jobId, sourceId: job.sourceId, product: job.product, run, files };
+  const src = await core.prepare("SELECT data_kind FROM data_sources WHERE id = ?").bind(job.sourceId).first<{ data_kind: string }>();
+  return { jobId, sourceId: job.sourceId, product: job.product, run, files, synthetic: src?.data_kind === "synthetic" };
 }
 
 /** Clears everything a previous validation of this job left behind. */

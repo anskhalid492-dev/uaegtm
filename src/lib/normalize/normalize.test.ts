@@ -90,7 +90,7 @@ describe("Local Business record normalisation (synthetic)", () => {
     ["fitness center", { action: "map", nodeId: "cat-gyms" }],
     ["shopping", { action: "ignore", nodeId: null }],
   ]);
-  const ctx = { geo, categories: cats, attributeColumns: { "Ladies Only": "ladies_only", "Has Pool": "has_pool" } };
+  const ctx = { geo, categories: cats, synthetic: true, attributeColumns: { "Ladies Only": "ladies_only", "Has Pool": "has_pool" } };
 
   const record = {
     "business.name": "GYM ONE FITNESS LLC",

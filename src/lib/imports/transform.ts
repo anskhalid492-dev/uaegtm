@@ -62,11 +62,11 @@ export const DIMENSIONS: Record<Product, Array<{ dim: string; field: string; lab
   creator: [],
 };
 
-function cleanValue(field: CatalogField, raw: string): N.Clean<unknown> {
+function cleanValue(field: CatalogField, raw: string, o: TransformOptions = {}): N.Clean<unknown> {
   if (EMIRATE_FIELDS.has(field.key)) return N.emirate(raw);
   switch (field.kind) {
     case "email":
-      return N.email(raw);
+      return N.contactEmail(raw, { allowReserved: o.synthetic });
     case "phone":
       return N.phone(raw);
     case "url":
@@ -120,7 +120,10 @@ const IDENTITY_HELP: Record<Product, string> = {
   creator: "",
 };
 
-export function transformRow(product: Product, mapping: FileMapping, row: string[]): Transformed | null {
+/** synthetic: keep reserved test-domain emails (synthetic sources use them on purpose). */
+export type TransformOptions = { synthetic?: boolean };
+
+export function transformRow(product: Product, mapping: FileMapping, row: string[], o: TransformOptions = {}): Transformed | null {
   if (row.every((v) => v.trim() === "")) return null; // empty row: counted, not imported
   const fields: Record<string, unknown> = {};
   const extra: Record<string, string> = {};
@@ -137,7 +140,7 @@ export function transformRow(product: Product, mapping: FileMapping, row: string
     }
     const field = findField(product, col.target);
     if (!field) continue;
-    const v = cleanValue(field, raw);
+    const v = cleanValue(field, raw, o);
     if (!v.ok) {
       warnings.push({ field: field.key, header: col.header, problem: v.problem, value: raw.slice(0, 200) });
       continue;

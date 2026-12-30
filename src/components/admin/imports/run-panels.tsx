@@ -14,6 +14,7 @@ export type Progress = { run: "validate" | "import"; rowsDone: number; bytesDone
 
 const PROBLEM_LABELS: Record<string, string> = {
   invalid_email: "invalid email",
+  placeholder_email: "placeholder email",
   invalid_phone: "invalid phone",
   scientific_notation: "damaged by Excel",
   invalid_url: "invalid web address",

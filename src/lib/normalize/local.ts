@@ -3,7 +3,7 @@
 // (places, category mappings) is passed in. Problems carry the field and a code, never the value
 // (review items and reports must not hold personal values while L3 is open).
 
-import { companyMatchKey, cleanText, email as cleanEmail, emirate as cleanEmirate, phone as cleanPhone, website as cleanWebsite } from "@/lib/imports/normalize";
+import { companyMatchKey, cleanText, contactEmail as cleanEmail, emirate as cleanEmirate, phone as cleanPhone, website as cleanWebsite } from "@/lib/imports/normalize";
 import { matchPlace, type GeoIndex } from "@/lib/reference/geography";
 import { normalizeName, normalizeTerm } from "@/lib/reference/normalize";
 import type { CategoryIndex } from "@/lib/reference/taxonomy";
@@ -56,6 +56,8 @@ export type NormalizeContext = {
   categories: CategoryIndex;
   /** Extra (unmapped) columns an admin chose to keep as attributes: header → attribute key. */
   attributeColumns?: Record<string, string>;
+  /** A synthetic source: its fictional emails use reserved test domains on purpose (C-49, C-158). */
+  synthetic?: boolean;
 };
 
 const EXTERNAL_IDS: Record<string, string> = { "business.place_id": "google_place_id", "business.cid": "google_cid", "business.kgmid": "google_kgmid" };
@@ -196,7 +198,7 @@ export function normalizeLocal(fields: Record<string, unknown>, extra: Record<st
   };
   for (const f of ["business.email", "business.email_2", "business.emails_all"]) {
     for (const v of strs(fields[f])) {
-      const e = cleanEmail(v);
+      const e = cleanEmail(v, { allowReserved: ctx.synthetic });
       if (e.ok) addContact({ kind: "email", value: e.value, emailDomain: e.value.split("@")[1], fields: [f] }, f);
       else problem(f, e.problem, "email");
     }

@@ -6,6 +6,7 @@ import { parsePhoneNumberFromString } from "libphonenumber-js/min";
 
 export type Problem =
   | "invalid_email"
+  | "placeholder_email"
   | "invalid_phone"
   | "scientific_notation"
   | "invalid_url"
@@ -71,9 +72,43 @@ export function text(v: string): Clean<string> {
 
 const EMAIL = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\.[a-z]{2,}$/;
 
+// Placeholder, test and junk addresses (C-158): template domains, reserved test names (RFC 2606),
+// disposable inboxes, website tracking addresses and image file names that look like emails.
+const PLACEHOLDER_DOMAINS = new Set([
+  "abc.com", "xyz.com", "test.com", "sample.com", "domain.com", "domain.ae",
+  "domainname.com", "yourdomain.com", "youremail.com", "yourmail.com", "yourcompany.com", "yourwebsite.com", "yoursite.com",
+  "mysite.com", "website.com", "emailaddress.com", "yopmail.com", "mailinator.com", "sentry.io", "wixpress.com",
+]);
+const PLACEHOLDER_ADDRESSES = new Set(["filler@godaddy.com", "email@email.com", "name@email.com", "user@email.com"]);
+const RESERVED_TLD = /\.(example|test|invalid|localhost)$/;
+const FILE_TLD = /\.(png|jpe?g|gif|webp|svg|bmp|ico|css|js)$/;
+
+/** True for addresses that are placeholders or junk, never a way to reach the business. */
+const RESERVED_DOMAINS = new Set(["example.com", "example.org", "example.net"]);
+
+/**
+ * True for addresses that are placeholders or junk, never a way to reach anyone. allowReserved keeps
+ * RFC 2606 test domains (example.com, *.example, *.test…): synthetic sources use them on purpose.
+ */
+export function isPlaceholderEmail(e: string, o: { allowReserved?: boolean } = {}): boolean {
+  const domain = e.slice(e.lastIndexOf("@") + 1);
+  const reserved = RESERVED_DOMAINS.has(domain) || [...RESERVED_DOMAINS].some((d) => domain.endsWith(`.${d}`)) || RESERVED_TLD.test(domain);
+  if (reserved) return !o.allowReserved;
+  return PLACEHOLDER_ADDRESSES.has(e) || PLACEHOLDER_DOMAINS.has(domain) || [...PLACEHOLDER_DOMAINS].some((d) => domain.endsWith(`.${d}`)) || FILE_TLD.test(domain);
+}
+
+/** Format only: any well-formed address (suppression and removal requests must accept every address). */
 export function email(v: string): Clean<string> {
-  const e = cleanText(v).replace(/^mailto:/i, "").toLowerCase();
+  // "%20info@…": a URL-encoded space left in front of the address by a website.
+  const e = cleanText(v).replace(/^mailto:/i, "").replace(/^(%20)+/i, "").toLowerCase();
   return e.length <= 254 && EMAIL.test(e) ? ok(e) : bad("invalid_email");
+}
+
+/** An email to store as a contact value: well-formed and not a placeholder or junk address (C-158). */
+export function contactEmail(v: string, o: { allowReserved?: boolean } = {}): Clean<string> {
+  const e = email(v);
+  if (!e.ok) return e;
+  return isPlaceholderEmail(e.value, o) ? bad("placeholder_email") : e;
 }
 
 /**
