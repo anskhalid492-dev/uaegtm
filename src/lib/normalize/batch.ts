@@ -49,6 +49,8 @@ export type BatchCounts = {
   linkedExisting: number;
   alreadyPublished: number;
   skippedNoName: number;
+  /** Records whose source names a country other than the UAE (C-157): never normalised or published. */
+  skippedOutsideUae: number;
   suppressedRecords: number;
   suppressedContacts: number;
   contactPoints: number;
@@ -58,7 +60,7 @@ export type BatchCounts = {
   groupMembers: number;
   problems: Record<string, number>;
 };
-const EMPTY: BatchCounts = { records: 0, unchanged: 0, created: 0, linkedExisting: 0, alreadyPublished: 0, skippedNoName: 0, suppressedRecords: 0, suppressedContacts: 0, contactPoints: 0, newContactPoints: 0, candidates: 0, groupMembers: 0, problems: {} };
+const EMPTY: BatchCounts = { records: 0, unchanged: 0, created: 0, linkedExisting: 0, alreadyPublished: 0, skippedNoName: 0, skippedOutsideUae: 0, suppressedRecords: 0, suppressedContacts: 0, contactPoints: 0, newContactPoints: 0, candidates: 0, groupMembers: 0, problems: {} };
 
 export type BatchStatus = "running" | "normalized" | "failed" | "cancelled" | "published" | "withdrawn";
 export type BatchRow = { batch_id: string; source_id: string; job_id: string; rule_version: number; status: BatchStatus; next_staged_id: number; counts: string; error: string | null; created_at: string; updated_at: string };
@@ -189,6 +191,10 @@ export async function normalizeChunk(deps: NormalizeDeps, batchId: string, limit
     }
     if (!d.name) {
       counts.skippedNoName++;
+      continue;
+    }
+    if (d.problems.some((p) => p.code === "country_not_uae")) {
+      counts.skippedOutsideUae++;
       continue;
     }
     const ownId = ownIds[i];
@@ -356,7 +362,7 @@ async function archiveHistory(deps: NormalizeDeps, plans: Plan[], src: string, b
 
 function mergeCounts(a: BatchCounts, b: BatchCounts): BatchCounts {
   const out = { ...EMPTY, ...a, problems: { ...a.problems } };
-  for (const k of Object.keys(EMPTY) as (keyof BatchCounts)[]) if (k !== "problems") (out[k] as number) = ((a[k] as number) ?? 0) + (b[k] as number);
+  for (const k of Object.keys(EMPTY) as (keyof BatchCounts)[]) if (k !== "problems") (out[k] as number) = ((a[k] as number) ?? 0) + ((b[k] as number) ?? 0);
   for (const [k, v] of Object.entries(b.problems)) out.problems[k] = (out.problems[k] ?? 0) + v;
   return out;
 }

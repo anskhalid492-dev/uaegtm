@@ -73,6 +73,25 @@ describe("normalise step", () => {
     expect(JSON.stringify(detail)).not.toMatch(/4300111|info@gym-one|501112222/); // no contact value in the detail either
   });
 
+  it("records whose source names another country are skipped, never written (C-157); no country stays in", async () => {
+    const csv = [
+      "Name,Category,Emirate,Country,Phone,Place ID",
+      "Gym Dubai,Gym,Dubai,AE,+97143001111,PID-A",
+      "Gym New York,Gym,New York,US,+12125550100,PID-B",
+      "Gym Buraimi,Gym,Al Buraimi,OM,,PID-C",
+      "Gym Sharjah,Gym,Sharjah,,+97165553333,PID-D",
+      "Gym Ajman,Gym,Ajman,United Arab Emirates,,PID-E",
+    ].join("\n");
+    const { deps, jobId } = await setup(csv);
+    const r = await runAll(deps, jobId);
+    expect(r.status).toBe("normalized");
+    expect(r.counts.records).toBe(5);
+    expect(r.counts.skippedOutsideUae).toBe(2);
+    expect(r.counts.created).toBe(3);
+    const names = (await deps.local.prepare("SELECT name FROM locations ORDER BY name").all<{ name: string }>()).results.map((x) => x.name);
+    expect(names).toEqual(["Gym Ajman", "Gym Dubai", "Gym Sharjah"]);
+  });
+
   it("a chunk repeated after a crash creates nothing twice", async () => {
     const { deps, jobId } = await setup();
     const s = await startNormalize(deps, jobId, deps.actor);

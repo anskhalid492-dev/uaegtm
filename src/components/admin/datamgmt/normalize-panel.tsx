@@ -78,6 +78,7 @@ export function NormalizePanel({ status, available, readiness }: { status: Norma
           ["Contact values left out (suppressed)", c?.suppressedContacts],
           ["Skipped (already published)", c?.alreadyPublished],
           ["Skipped (no name)", c?.skippedNoName],
+          ["Skipped (outside the UAE)", c?.skippedOutsideUae],
         ];
   const problems = Object.entries(c?.problems ?? {}).sort((x, y) => y[1] - x[1]);
   const action =
