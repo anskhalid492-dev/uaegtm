@@ -14,6 +14,8 @@ async function addSource(page: Page, name: string, product: "b2b" | "local") {
   await page.goto("/admin/data-sources/new");
   await page.getByLabel("Name").fill(name);
   await page.getByLabel("Product").selectOption(product);
+  // Synthetic: these fixtures use reserved test domains, which real sources leave out (C-158).
+  await page.getByLabel("Real or synthetic").selectOption("synthetic");
   await page.getByLabel("Owner").fill("E2E tests");
   await page.getByLabel("How the data was collected").fill("Synthetic test data.");
   await page.getByRole("button", { name: "Add data source" }).click();
