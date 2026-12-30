@@ -6,6 +6,7 @@
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
 import type { Db } from "../lib/db/types";
 import { loadContactKeys } from "../lib/identity/crypto";
+import { refreshCounts } from "../lib/search/local-counts";
 import { privacySweepBegin, privacySweepEnd, privacySweepFail, privacySweepStep, reconcile, retention, type SweepCursor } from "../lib/identity/operations";
 import { b2bPrivacySweep, b2bReconcile, b2bRetention } from "../lib/b2b/operations";
 import { normalizeB2BChunk } from "../lib/normalize/b2b-batch";
@@ -21,7 +22,8 @@ type Env = { DB: Db; LOCAL_DB: Db; B2B_DB: Db; IDENTITY_DB?: Db; FILES: JournalS
 type Params =
   | { batchId: string; actor: string; product?: "local" | "b2b" }
   | { kind: "maintenance"; actor: string }
-  | { kind: "publish_b2b"; batchId: string; actor: string; preview: boolean };
+  | { kind: "publish_b2b"; batchId: string; actor: string; preview: boolean }
+  | { kind: "local_counts"; actor: string };
 
 /**
  * Records per step. Each chunk costs a fixed number of round trips whatever its size (bulk writes,
@@ -31,11 +33,28 @@ type Params =
 const CHUNK_SIZE = 250;
 const CHUNK_STEP = { retries: { limit: 5, delay: "10 seconds", backoff: "exponential" }, timeout: "10 minutes" } as const;
 
+/**
+ * Recomputes the exact Local Business counts. A publish or withdrawal during the pass marks the result
+ * unusable (search then falls back to a labelled estimate), so it tries again a few times.
+ */
+async function refreshLocalCounts(step: WorkflowStep, local: Db) {
+  for (let i = 0; i < 3; i++) {
+    const r = await step.do(`local counts ${i}`, CHUNK_STEP, () => refreshCounts(local).then((x) => x.status, () => "failed"));
+    if (r !== "changed_meanwhile") return;
+    await step.sleep(`local counts wait ${i}`, "1 minute");
+  }
+}
+
 export class NormalizeWorkflow extends WorkflowEntrypoint<Env, Params> {
   async run(event: WorkflowEvent<Params>, step: WorkflowStep) {
     const env = this.env;
     const p = event.payload;
     const actor = p.actor;
+    // Exact Local Business search counts (local/0007): recomputed after a publish; touches no personal data.
+    if ("kind" in p && p.kind === "local_counts") {
+      await refreshLocalCounts(step, env.LOCAL_DB);
+      return;
+    }
     // Fail closed: no identity database, suppression keys or contact keys = nothing is written.
     const [privacyKeys, contactKeys] = await Promise.all([loadPrivacyKeys(env), loadContactKeys(env)]);
     const missing = !env.IDENTITY_DB ? "the identity database isn't bound here" : !privacyKeys.ok ? privacyKeys.reason : !contactKeys.ok ? contactKeys.reason : null;
@@ -80,6 +99,7 @@ export class NormalizeWorkflow extends WorkflowEntrypoint<Env, Params> {
       }
       await step.do("retention", CHUNK_STEP, () => retention({ ...ops, archive: deps.history }, actor).then(() => true, () => false));
       await step.do("reconcile", CHUNK_STEP, () => reconcile(ops, actor).then(() => true, () => false));
+      await refreshLocalCounts(step, env.LOCAL_DB);
       // B2B (Phase 3.4, C-56): mandatory before any real B2B data is published.
       const b2bOps = { b2b: env.B2B_DB, identity: env.IDENTITY_DB };
       await step.do("b2b privacy sweep", CHUNK_STEP, () => b2bPrivacySweep({ ...b2bOps, privacy: deps.privacy }, actor).then(() => true, () => false));

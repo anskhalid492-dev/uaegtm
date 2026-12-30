@@ -126,6 +126,8 @@ export async function POST(request: Request) {
     if (!keys.ok) return json({ error: `Privacy keys unavailable: ${keys.reason}` }, 503);
     const privacy = { core: env.core, keys: keys.keys, journal: (raw as unknown as { FILES: JournalStore }).FILES };
     const r = await publishBatch({ core: env.core, local, identity: env.identity, privacy }, str(b.batchId), auth.email, ready);
+    // Exact search counts follow the published index (in the background; search shows a labelled estimate meanwhile).
+    if (r.ok && env.normalizeWorkflow) await env.normalizeWorkflow.create({ id: `counts-${Date.now()}`, params: { kind: "local_counts", actor: auth.email } }).catch(() => undefined);
     return r.ok ? json(r) : json({ error: r.error }, 409);
   }
   return json({ error: "Unknown action." }, 400);
