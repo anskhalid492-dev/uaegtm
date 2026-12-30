@@ -31,7 +31,7 @@ export function ContactPage({ app, contactEmail, siteKey, topic }: { app: string
       <section className="bg-cream pb-16 pt-10 md:pb-24 md:pt-14">
         <div className={WRAP}>
           <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Contact" }]} />
-          <div className="mt-10 grid gap-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-16">
+          <div className="mt-10 grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-16">
             <div>
               <Eyebrow>Contact UAEGTM</Eyebrow>
               <h1 className="display mt-5 max-w-[14ch] text-[42px] leading-[1.04] text-black md:text-[60px]"><Painted text={copy.h1} mark="UAE market." /></h1>
@@ -62,7 +62,7 @@ export function ContactPage({ app, contactEmail, siteKey, topic }: { app: string
                 })}
               </ul>
             </div>
-            <div id="form" className="scroll-mt-24 self-start rounded-[28px] border border-black/10 bg-white p-6 shadow-[0_40px_80px_-50px_rgb(48_52_45/0.5)] md:p-9">
+            <div id="form" className="scroll-mt-24 self-start rounded-[28px] border border-black/10 bg-white p-4 shadow-[0_40px_80px_-50px_rgb(48_52_45/0.5)] sm:p-6 md:p-9">
               <h2 className="text-[22px] font-semibold text-black">Send us a message</h2>
               <p className="mt-1.5 text-[14.5px] leading-6 text-cream-muted">{copy.body}</p>
               <div className="mt-7"><ContactForm siteKey={siteKey} contact={contactEmail} initialEnquiry={topic} /></div>
