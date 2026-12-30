@@ -9,7 +9,7 @@ import { memoryJournal } from "@/lib/privacy/journal";
 import { applySuppression } from "@/lib/privacy/suppression";
 import { testContactKeys } from "./crypto";
 import { decideCandidate, listCandidates } from "./review";
-import { lastRuns, privacySweep, reconcile, retention } from "./operations";
+import { lastRuns, privacySweep, privacySweepBegin, privacySweepEnd, privacySweepFail, privacySweepStep, reconcile, retention } from "./operations";
 import { ensureOrganization } from "./organizations";
 import { memoryHistory } from "@/lib/normalize/history.testutil";
 import { FLAG_BITS } from "@/lib/search/local-index";
@@ -36,6 +36,30 @@ async function setup(finish = true) {
 const loc = async (local: Db, name: string) => (await local.prepare("SELECT id, origin_source_id, origin_record_key FROM locations WHERE name = ?").bind(name).first<{ id: string; origin_source_id: string; origin_record_key: string }>())!;
 
 describe("privacy sweep", () => {
+  it("runs slice by slice with the same result as one pass, and always moves forward", async () => {
+    const d = await setup();
+    await applySuppression(d.privacy, { target: { kind: "email", value: "hello@yoga.example" }, effect: "suppress", basis: "removal_request", reason: "Synthetic removal" }, "admin");
+    const quiet = await loc(d.local, "Quiet Studio");
+    await applySuppression(d.privacy, { target: { kind: "source_record", ref: `${quiet.origin_source_id}:${quiet.origin_record_key}` }, effect: "suppress", basis: "objection", reason: "Synthetic objection" }, "admin");
+    let cursor = await privacySweepBegin(d.local, "admin");
+    let slices = 0;
+    for (;;) {
+      const r = await privacySweepStep(d, cursor, 0); // zero budget: one page per slice
+      cursor = JSON.parse(JSON.stringify(r.cursor)); // travels between Workflow steps as JSON
+      slices++;
+      if (r.done) break;
+      expect(slices).toBeLessThan(50);
+    }
+    expect(slices).toBeGreaterThan(2);
+    expect(await d.local.prepare("SELECT status FROM operation_runs WHERE id = ?").bind(cursor.runId).first<{ status: string }>()).toEqual({ status: "running" });
+    expect(await privacySweepEnd(d.local, cursor)).toMatchObject({ status: "ok", contactPointsErased: 1, locationsWithdrawn: 1, linksRemoved: 1 });
+    expect(await d.local.prepare("SELECT status FROM operation_runs WHERE id = ?").bind(cursor.runId).first<{ status: string }>()).toEqual({ status: "ok" });
+    // A failed sweep is recorded as failed, never left "running".
+    const c2 = await privacySweepBegin(d.local, "admin");
+    await privacySweepFail(d.local, c2.runId, "boom");
+    expect(await d.local.prepare("SELECT status FROM operation_runs WHERE id = ?").bind(c2.runId).first<{ status: string }>()).toEqual({ status: "failed" });
+  });
+
   it("erases suppressed contact values, withdraws suppressed records, and never brings them back", async () => {
     const d = await setup();
     await applySuppression(d.privacy, { target: { kind: "email", value: "hello@yoga.example" }, effect: "suppress", basis: "removal_request", reason: "Synthetic removal" }, "admin");

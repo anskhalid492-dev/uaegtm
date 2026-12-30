@@ -6,7 +6,7 @@
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
 import type { Db } from "../lib/db/types";
 import { loadContactKeys } from "../lib/identity/crypto";
-import { privacySweep, reconcile, retention } from "../lib/identity/operations";
+import { privacySweepBegin, privacySweepEnd, privacySweepFail, privacySweepStep, reconcile, retention, type SweepCursor } from "../lib/identity/operations";
 import { b2bPrivacySweep, b2bReconcile, b2bRetention } from "../lib/b2b/operations";
 import { normalizeB2BChunk } from "../lib/normalize/b2b-batch";
 import { finishB2BPublish, publishB2BChunk } from "../lib/normalize/b2b-publish";
@@ -63,7 +63,21 @@ export class NormalizeWorkflow extends WorkflowEntrypoint<Env, Params> {
     if (!("batchId" in p)) {
       // Each check records its own result (operation_runs); a failing check doesn't stop the others.
       const ops = { local: env.LOCAL_DB, identity: env.IDENTITY_DB };
-      await step.do("privacy sweep", CHUNK_STEP, () => privacySweep({ ...ops, contactKeys: deps.contactKeys, privacy: deps.privacy }, actor).then(() => true, () => false));
+      // The sweep runs slice by slice (each step well inside the step timeout), so it scales with the data.
+      const sweepDeps = { ...ops, contactKeys: deps.contactKeys, privacy: deps.privacy };
+      let sweep: SweepCursor = await step.do("privacy sweep begin", () => privacySweepBegin(env.LOCAL_DB, actor));
+      try {
+        for (let i = 0; ; i++) {
+          const r = await step.do(`privacy sweep ${i}`, CHUNK_STEP, () => privacySweepStep(sweepDeps, sweep));
+          sweep = r.cursor;
+          if (r.done) break;
+        }
+        await step.do("privacy sweep end", () => privacySweepEnd(env.LOCAL_DB, sweep).then(() => true));
+      } catch (e) {
+        const runId = sweep.runId;
+        const message = e instanceof Error ? e.message : "failed";
+        await step.do("privacy sweep failed", () => privacySweepFail(env.LOCAL_DB, runId, message).then(() => true));
+      }
       await step.do("retention", CHUNK_STEP, () => retention({ ...ops, archive: deps.history }, actor).then(() => true, () => false));
       await step.do("reconcile", CHUNK_STEP, () => reconcile(ops, actor).then(() => true, () => false));
       // B2B (Phase 3.4, C-56): mandatory before any real B2B data is published.

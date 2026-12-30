@@ -117,47 +117,95 @@ async function eraseContactPoints(identity: Db, ids: string[], reason: "suppress
   return res.filter((_, i) => i % 2 === 0).reduce((n, r) => n + (r.meta?.changes ?? 0), 0);
 }
 
-export async function privacySweep(deps: Deps & { contactKeys: ContactKeys; privacy: PrivacyCtx }, actor: string) {
+type SweepSummary = { contactPointsChecked: number; contactPointsErased: number; locationsChecked: number; locationsWithdrawn: number; linksRemoved: number };
+/** Where a privacy sweep is: JSON, so it can travel between Workflow steps. */
+export type SweepCursor = { runId: string; phase: "points" | "locations"; after: string; s: SweepSummary };
+type SweepDeps = Deps & { contactKeys: ContactKeys; privacy: PrivacyCtx };
+
+/** Starts a privacy sweep run (recorded as running until privacySweepEnd or privacySweepFail). */
+export async function privacySweepBegin(local: Db, actor: string, now: () => Date = () => new Date()): Promise<SweepCursor> {
+  const runId = crypto.randomUUID();
+  await local.prepare("INSERT INTO operation_runs (id, kind, started_at, status, actor) VALUES (?, 'privacy_sweep', ?, 'running', ?)").bind(runId, now().toISOString(), actor).run();
+  return { runId, phase: "points", after: "", s: { contactPointsChecked: 0, contactPointsErased: 0, locationsChecked: 0, locationsWithdrawn: 0, linksRemoved: 0 } };
+}
+
+/**
+ * One slice of a privacy sweep: pages until the time budget is used (C-157 follow-up: the whole
+ * sweep no longer fits one Workflow step). Each page is complete on its own, so a repeated slice
+ * after a crash only re-checks values; erasing and withdrawing are idempotent.
+ */
+export async function privacySweepStep(deps: SweepDeps, cursor: SweepCursor, budgetMs = 240_000): Promise<{ cursor: SweepCursor; done: boolean }> {
   const now = deps.now ?? (() => new Date());
-  return recordRun(deps.local, "privacy_sweep", actor, now, async () => {
-    const s = { contactPointsChecked: 0, contactPointsErased: 0, locationsChecked: 0, locationsWithdrawn: 0, linksRemoved: 0 };
-    // 1. Contact values. A suppression is keyed by a hash of the value, so each value is decrypted in
-    //    memory to ask the suppression service (batched per page). checkSubjects fails closed.
-    for (let after = ""; ; ) {
+  const started = Date.now();
+  const c: SweepCursor = { ...cursor, s: { ...cursor.s } };
+  // At least one page per slice, so a sweep always moves forward.
+  for (let first = true; first || Date.now() - started < budgetMs; first = false) {
+    if (c.phase === "points") {
+      // 1. Contact values. A suppression is keyed by a hash of the value, so each value is decrypted in
+      //    memory to ask the suppression service (batched per page). checkSubjects fails closed.
       const { results } = await deps.identity
         .prepare("SELECT id, kind, value_enc, enc_key_version FROM contact_points WHERE id > ? AND value_enc <> '' ORDER BY id LIMIT ?")
-        .bind(after, PAGE)
+        .bind(c.after, PAGE)
         .all<{ id: string; kind: ContactKind; value_enc: string; enc_key_version: number }>();
-      if (!results.length) break;
-      after = results[results.length - 1].id;
+      if (!results.length) {
+        c.phase = "locations";
+        c.after = "";
+        continue;
+      }
+      c.after = results[results.length - 1].id;
       const subjects = new Map<string, Subject>();
-      for (const c of results) subjects.set(c.id, { identifiers: [{ kind: c.kind === "email" ? "email" : "phone", value: await decryptValue(deps.contactKeys, c.kind, c.value_enc, c.enc_key_version) }] });
-      s.contactPointsChecked += results.length;
+      for (const r of results) subjects.set(r.id, { identifiers: [{ kind: r.kind === "email" ? "email" : "phone", value: await decryptValue(deps.contactKeys, r.kind, r.value_enc, r.enc_key_version) }] });
+      c.s.contactPointsChecked += results.length;
       const blocked = await checkSubjects(deps.privacy, subjects);
-      s.contactPointsErased += await eraseContactPoints(deps.identity, [...blocked].filter(([, b]) => b === "all").map(([id]) => id), "suppressed", now().toISOString());
+      c.s.contactPointsErased += await eraseContactPoints(deps.identity, [...blocked].filter(([, b]) => b === "all").map(([id]) => id), "suppressed", now().toISOString());
+      continue;
     }
     // 2. Whole source records: withdrawn, hidden from search, and unlinked from their contact points.
-    for (let after = ""; ; ) {
-      const { results } = await deps.local
-        .prepare("SELECT id, origin_source_id, origin_record_key FROM locations WHERE id > ? AND publish_status <> 'withdrawn' ORDER BY id LIMIT ?")
-        .bind(after, PAGE)
-        .all<{ id: string; origin_source_id: string; origin_record_key: string }>();
-      if (!results.length) break;
-      after = results[results.length - 1].id;
-      s.locationsChecked += results.length;
-      // Rows store the compact source key; the suppression registry holds full source ids.
-      const refs = await sourceRefForms(deps.privacy.core, results.map((l) => `${l.origin_source_id}:${l.origin_record_key}`));
-      const blocked = await checkSubjects(deps.privacy, new Map(results.map((l, i) => [l.id, { sourceRecords: refs[i] }])));
-      const ids = [...blocked].filter(([, b]) => b === "all").map(([id]) => id);
-      if (!ids.length) continue;
-      const at = now().toISOString();
-      await deps.local.batch([...ids.flatMap((id) => [deps.local.prepare("UPDATE locations SET publish_status = 'withdrawn', version = version + 1, updated_at = ? WHERE id = ?").bind(at, id), hideStatement(deps.local, id, at)]), versionBump(deps.local)]);
-      const r = await deps.identity.prepare("DELETE FROM contact_links WHERE owner_ref IN (SELECT value FROM json_each(?))").bind(j(ids.map((i) => `local:${i}`))).run();
-      s.locationsWithdrawn += ids.length;
-      s.linksRemoved += r.meta?.changes ?? 0;
+    const { results } = await deps.local
+      .prepare("SELECT id, origin_source_id, origin_record_key FROM locations WHERE id > ? AND publish_status <> 'withdrawn' ORDER BY id LIMIT ?")
+      .bind(c.after, PAGE)
+      .all<{ id: string; origin_source_id: string; origin_record_key: string }>();
+    if (!results.length) return { cursor: c, done: true };
+    c.after = results[results.length - 1].id;
+    c.s.locationsChecked += results.length;
+    // Rows store the compact source key; the suppression registry holds full source ids.
+    const refs = await sourceRefForms(deps.privacy.core, results.map((l) => `${l.origin_source_id}:${l.origin_record_key}`));
+    const blocked = await checkSubjects(deps.privacy, new Map(results.map((l, i) => [l.id, { sourceRecords: refs[i] }])));
+    const ids = [...blocked].filter(([, b]) => b === "all").map(([id]) => id);
+    if (!ids.length) continue;
+    const at = now().toISOString();
+    await deps.local.batch([...ids.flatMap((id) => [deps.local.prepare("UPDATE locations SET publish_status = 'withdrawn', version = version + 1, updated_at = ? WHERE id = ?").bind(at, id), hideStatement(deps.local, id, at)]), versionBump(deps.local)]);
+    const r = await deps.identity.prepare("DELETE FROM contact_links WHERE owner_ref IN (SELECT value FROM json_each(?))").bind(j(ids.map((i) => `local:${i}`))).run();
+    c.s.locationsWithdrawn += ids.length;
+    c.s.linksRemoved += r.meta?.changes ?? 0;
+  }
+  return { cursor: c, done: false };
+}
+
+export async function privacySweepEnd(local: Db, cursor: SweepCursor, now: () => Date = () => new Date()) {
+  await local.prepare("UPDATE operation_runs SET finished_at = ?, status = 'ok', summary = ? WHERE id = ? AND status = 'running'").bind(now().toISOString(), j(cursor.s), cursor.runId).run();
+  return { ...cursor.s, status: "ok" };
+}
+
+export async function privacySweepFail(local: Db, runId: string, error: string, now: () => Date = () => new Date()) {
+  await local.prepare("UPDATE operation_runs SET finished_at = ?, status = 'failed', summary = ? WHERE id = ? AND status = 'running'").bind(now().toISOString(), j({ error: error.slice(0, 300) }), runId).run();
+}
+
+/** The whole sweep in one call (tests, small databases). The Workflow runs it slice by slice. */
+export async function privacySweep(deps: SweepDeps, actor: string) {
+  const now = deps.now ?? (() => new Date());
+  let cursor = await privacySweepBegin(deps.local, actor, now);
+  try {
+    for (;;) {
+      const r = await privacySweepStep(deps, cursor);
+      cursor = r.cursor;
+      if (r.done) break;
     }
-    return { summary: s, issues: false };
-  });
+  } catch (e) {
+    await privacySweepFail(deps.local, cursor.runId, e instanceof Error ? e.message : "failed", now);
+    throw e;
+  }
+  return privacySweepEnd(deps.local, cursor, now);
 }
 
 export async function retention(deps: Deps, actor: string) {
