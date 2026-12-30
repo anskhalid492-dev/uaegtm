@@ -32,8 +32,8 @@ const FIELD_LABEL = {
   companies: { email: "General emails", phone: "Main phones" },
 } as const;
 const ALWAYS: Record<Kind, string> = {
-  people: "Names, titles, companies and locations are always included.",
-  companies: "Company names, domains, industries, sizes and locations are always included.",
+  people: "Name, title, company and location always included.",
+  companies: "Name, domain, industry, size and location always included.",
   businesses: "Business name, category, emirate, area and website. No contact details, and no credits are used.",
 };
 const RESUME = "uaegtm-export-resume";
@@ -254,12 +254,12 @@ export function ExportButton({
           {!listId && search !== undefined && (
             <fieldset className="space-y-2">
               <legend className="font-medium">Records</legend>
-              <Choice type="radio" name={`${id}-scope`} label={hasRefs ? `Selected records (${n(refs!.length)})` : "Selected records"} disabled={!hasRefs} checked={scope === "selected"} onChange={() => setScope("selected")} />
-              <Choice type="radio" name={`${id}-scope`} label="A number of matching records" description="The first records matching your current filters, in name order (A to Z)." checked={scope === "first"} onChange={() => setScope("first")} />
+              <Choice type="radio" name={`${id}-scope`} label={hasRefs ? `Selected (${n(refs!.length)})` : "Selected"} disabled={!hasRefs} checked={scope === "selected"} onChange={() => setScope("selected")} />
+              <Choice type="radio" name={`${id}-scope`} label="A set number" checked={scope === "first"} onChange={() => setScope("first")} />
               {scope === "first" && (
                 <div className="ms-7 flex items-center gap-2">
                   <label htmlFor={`${id}-take`} className="text-[13px] text-muted">
-                    How many
+                    First
                   </label>
                   <input
                     id={`${id}-take`}
@@ -275,15 +275,15 @@ export function ExportButton({
                     }}
                     className="h-9 w-28 rounded-md border border-line-strong bg-white px-2.5 text-sm tabular-nums focus:outline-2 focus:outline-forest"
                   />
-                  <span className="text-[13px] text-muted">records</span>
+                  <span className="text-[13px] text-muted">records, A to Z</span>
                 </div>
               )}
-              <Choice type="radio" name={`${id}-scope`} label={allLabel} description="Every record matching your current filters, not just this page." checked={scope === "all"} onChange={() => setScope("all")} />
+              <Choice type="radio" name={`${id}-scope`} label={allLabel} checked={scope === "all"} onChange={() => setScope("all")} />
             </fieldset>
           )}
           {kind !== "businesses" ? (
             <fieldset className="space-y-2">
-              <legend className="font-medium">Contact details to include</legend>
+              <legend className="font-medium">Include</legend>
               {(["email", "phone"] as const).map((f) => (
                 <Choice key={f} label={FIELD_LABEL[kind][f]} checked={fields.includes(f)} onChange={(e) => setFields((x) => (e.target.checked ? [...x, f] : x.filter((y) => y !== f)))} />
               ))}
@@ -293,14 +293,14 @@ export function ExportButton({
             <p className="text-muted">{ALWAYS.businesses}</p>
           )}
           <fieldset className="space-y-2">
-            <legend className="font-medium">Export to</legend>
-            <Choice type="radio" name={`${id}-where`} label="Excel file (.xlsx)" description="Formatted and ready to read: header row, filters, sized columns. Download again free for 7 days, as Excel or CSV." checked={where === "xlsx"} onChange={() => setWhere("xlsx")} />
-            <Choice type="radio" name={`${id}-where`} label="CSV file" description="Plain data for CRMs and imports. Download again free for 7 days." checked={where === "csv"} onChange={() => setWhere("csv")} />
+            <legend className="font-medium">Format</legend>
+            <Choice type="radio" name={`${id}-where`} label="Excel file (.xlsx)" checked={where === "xlsx"} onChange={() => setWhere("xlsx")} />
+            <Choice type="radio" name={`${id}-where`} label="CSV file" checked={where === "csv"} onChange={() => setWhere("csv")} />
             <Choice
               type="radio"
               name={`${id}-where`}
               label="Google Sheets"
-              description={sheets && !sheets.available ? (sheets.reason ?? "Not available.") : sheets?.connection.connected ? `Your Google account: ${sheets.connection.email ?? "connected"}` : "Sends it to your own Google Drive."}
+              description={sheets && !sheets.available ? (sheets.reason ?? "Not available.") : sheets?.connection.connected ? `Your Google account: ${sheets.connection.email ?? "connected"}` : undefined}
               disabled={!!sheets && !sheets.available}
               checked={where === "sheets"}
               onChange={() => setWhere("sheets")}
@@ -365,8 +365,8 @@ export function ExportButton({
               ]}
               note={
                 where === "sheets"
-                  ? "Unlocked details stay available to your workspace. If Google Sheets fails, retry or download the same export as CSV from Exports at no cost for 7 days."
-                  : "Unlocked details stay available to your workspace. If the download stops, download it again from Exports at no cost for 7 days."
+                  ? "Unlocked details stay unlocked. Re-download free from Exports for 7 days."
+                  : "Unlocked details stay unlocked. Re-download free from Exports for 7 days."
               }
             />
           )}
