@@ -19,7 +19,7 @@ interface __BaseEnv_CloudflareEnv {
 	APP_ENV: "staging" | "production";
 	SEARCH_LIMITS?: "{\"userPer10s\":40,\"workspacePer10s\":150,\"countsCost\":2,\"lease\":4}";
 	BILLING_CYCLE_DAY?: "12";
-	D1_DATABASE_IDS: {"core":"18f5f378-8bc5-4797-bb15-f37c94adaa31","b2b":"6f04217a-46bd-405b-abbb-72df8c551c0b","local":"1d5888ef-7df5-40d3-86f2-7a786096fef8","identity":"8ff8bd68-72c1-4e5c-9f69-df6e93d85b3a"} | {"core":"b3a7918e-b6ca-45c6-bd61-77080a6e51da","b2b":"1e0f0ec5-ec8d-4dc1-aebe-cc45a96a9724","local":"c51ec3b7-84b0-4426-bdcc-61ce838e4584","identity":"724cb69d-835a-47d0-8bfb-4e719ff16898"};
+	D1_DATABASE_IDS: {"core":"18f5f378-8bc5-4797-bb15-f37c94adaa31","b2b":"e6eddc04-68fa-4a58-bcb0-f9e9f8a213fb","local":"1d5888ef-7df5-40d3-86f2-7a786096fef8","identity":"f6d7cbe7-2eed-49b8-b49d-ff91ceffd127"} | {"core":"b3a7918e-b6ca-45c6-bd61-77080a6e51da","b2b":"1e0f0ec5-ec8d-4dc1-aebe-cc45a96a9724","local":"c51ec3b7-84b0-4426-bdcc-61ce838e4584","identity":"724cb69d-835a-47d0-8bfb-4e719ff16898"};
 	CF_ACCOUNT_ID: "4d98f031d7294625a7d3ff01ed41d4de";
 	RESTORE_DRILL_DB_ID: "aa2cf6e2-ff13-4b9e-afa8-bc612a8a1700" | "d8bf3022-df75-4371-98ab-ef20de1e4ab2";
 	PUBLIC_SITE_URL: "https://uaegtm-staging.uaegtm.workers.dev" | "https://uaegtm.com";
@@ -59,7 +59,7 @@ declare namespace Cloudflare {
 		APP_ENV: "staging";
 		SEARCH_LIMITS: "{\"userPer10s\":40,\"workspacePer10s\":150,\"countsCost\":2,\"lease\":4}";
 		BILLING_CYCLE_DAY: "12";
-		D1_DATABASE_IDS: {"core":"18f5f378-8bc5-4797-bb15-f37c94adaa31","b2b":"6f04217a-46bd-405b-abbb-72df8c551c0b","local":"1d5888ef-7df5-40d3-86f2-7a786096fef8","identity":"8ff8bd68-72c1-4e5c-9f69-df6e93d85b3a"};
+		D1_DATABASE_IDS: {"core":"18f5f378-8bc5-4797-bb15-f37c94adaa31","b2b":"e6eddc04-68fa-4a58-bcb0-f9e9f8a213fb","local":"1d5888ef-7df5-40d3-86f2-7a786096fef8","identity":"f6d7cbe7-2eed-49b8-b49d-ff91ceffd127"};
 		CF_ACCOUNT_ID: "4d98f031d7294625a7d3ff01ed41d4de";
 		RESTORE_DRILL_DB_ID: "aa2cf6e2-ff13-4b9e-afa8-bc612a8a1700";
 		PUBLIC_SITE_URL: "https://uaegtm-staging.uaegtm.workers.dev";

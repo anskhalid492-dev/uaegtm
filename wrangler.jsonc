@@ -153,8 +153,8 @@
         },
         {
           "binding": "B2B_DB",
-          "database_name": "uaegtm-staging-b2b-db",
-          "database_id": "6f04217a-46bd-405b-abbb-72df8c551c0b",
+          "database_name": "uaegtm-staging-b2b-v2",
+          "database_id": "e6eddc04-68fa-4a58-bcb0-f9e9f8a213fb",
           "migrations_dir": "migrations/b2b"
         },
         {
@@ -166,8 +166,8 @@
         {
           // Global identity (ADR-0009): organisations, people, contact points. Staging only until Phase 3 reaches production.
           "binding": "IDENTITY_DB",
-          "database_name": "uaegtm-staging-identity-db",
-          "database_id": "8ff8bd68-72c1-4e5c-9f69-df6e93d85b3a",
+          "database_name": "uaegtm-staging-identity-v2",
+          "database_id": "f6d7cbe7-2eed-49b8-b49d-ff91ceffd127",
           "migrations_dir": "migrations/identity"
         },
         {
@@ -217,7 +217,7 @@
         // Day the Cloudflare billing period starts (usage allowances reset), C-50. Next bill 2027-01-12.
         "BILLING_CYCLE_DAY": "12",
         // Database ids for the D1 export API (backups). Not secret.
-        "D1_DATABASE_IDS": { "core": "18f5f378-8bc5-4797-bb15-f37c94adaa31", "b2b": "6f04217a-46bd-405b-abbb-72df8c551c0b", "local": "1d5888ef-7df5-40d3-86f2-7a786096fef8", "identity": "8ff8bd68-72c1-4e5c-9f69-df6e93d85b3a" },
+        "D1_DATABASE_IDS": { "core": "18f5f378-8bc5-4797-bb15-f37c94adaa31", "b2b": "e6eddc04-68fa-4a58-bcb0-f9e9f8a213fb", "local": "1d5888ef-7df5-40d3-86f2-7a786096fef8", "identity": "f6d7cbe7-2eed-49b8-b49d-ff91ceffd127" },
         "CF_ACCOUNT_ID": "4d98f031d7294625a7d3ff01ed41d4de",
         "RESTORE_DRILL_DB_ID": "aa2cf6e2-ff13-4b9e-afa8-bc612a8a1700",
         // One address for everything on staging (C-96): the three are equal, so no routing.

@@ -10,7 +10,7 @@ Status: **Confirmed and live** (2026-12-12). Requirement C-04: environments exis
 | Wrangler config | top level of `wrangler.jsonc` | `env.staging` | `env.staging.previews` |
 | `APP_ENV` | `production` | `staging` | `development` |
 | D1 core (`DB`) | `uaegtm-db` (`b3a7918e…`) | `uaegtm-staging-db` (`18f5f378…`) | `uaegtm-dev-db` (`f6c5fbdc…`) |
-| D1 B2B (`B2B_DB`) | `uaegtm-b2b-db` (`1e0f0ec5…`) | `uaegtm-staging-b2b-db` (`6f04217a…`) | `uaegtm-dev-b2b-db` (`3e677142…`) |
+| D1 B2B (`B2B_DB`) | `uaegtm-b2b-db` (`1e0f0ec5…`) | `uaegtm-staging-b2b-v2` (`e6eddc04…`) | `uaegtm-dev-b2b-db` (`3e677142…`) |
 | D1 Local (`LOCAL_DB`) | `uaegtm-local-db` (`c51ec3b7…`) | `uaegtm-staging-local-db` (`1d5888ef…`) | `uaegtm-dev-local-db` (`599f83b9…`) |
 | Workflow (`IMPORT_WORKFLOW`) | `uaegtm-import` | `uaegtm-staging-import` | `uaegtm-dev-import` (support in Previews unverified) |
 | Cron `*/15 * * * *` (credit sweep, C-43) | `uaegtm` | `uaegtm-staging` | none |
