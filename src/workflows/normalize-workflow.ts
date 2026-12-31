@@ -7,7 +7,7 @@ import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloud
 import type { Db } from "../lib/db/types";
 import { loadContactKeys } from "../lib/identity/crypto";
 import { refreshCounts } from "../lib/search/local-counts";
-import { privacySweepBegin, privacySweepEnd, privacySweepFail, privacySweepStep, reconcile, retention, type SweepCursor } from "../lib/identity/operations";
+import { privacySweepBegin, privacySweepEnd, privacySweepFail, privacySweepStep, reconcileBegin, reconcileEnd, reconcileFail, reconcileStep, retention, type ReconcileCursor, type SweepCursor } from "../lib/identity/operations";
 import { b2bPrivacySweep, b2bReconcile, b2bRetention } from "../lib/b2b/operations";
 import { normalizeB2BChunk } from "../lib/normalize/b2b-batch";
 import { finishB2BPublish, publishB2BChunk } from "../lib/normalize/b2b-publish";
@@ -98,7 +98,20 @@ export class NormalizeWorkflow extends WorkflowEntrypoint<Env, Params> {
         await step.do("privacy sweep failed", () => privacySweepFail(env.LOCAL_DB, runId, message).then(() => true));
       }
       await step.do("retention", CHUNK_STEP, () => retention({ ...ops, archive: deps.history }, actor).then(() => true, () => false));
-      await step.do("reconcile", CHUNK_STEP, () => reconcile(ops, actor).then(() => true, () => false));
+      // Reconcile also runs slice by slice (C-161), like the sweep.
+      let rec: ReconcileCursor = await step.do("reconcile begin", () => reconcileBegin(env.LOCAL_DB, actor));
+      try {
+        for (let i = 0; ; i++) {
+          const r = await step.do(`reconcile ${i}`, CHUNK_STEP, () => reconcileStep(ops, rec));
+          rec = r.cursor;
+          if (r.done) break;
+        }
+        await step.do("reconcile end", () => reconcileEnd(env.LOCAL_DB, rec).then(() => true));
+      } catch (e) {
+        const runId = rec.runId;
+        const message = e instanceof Error ? e.message : "failed";
+        await step.do("reconcile failed", () => reconcileFail(env.LOCAL_DB, runId, message).then(() => true));
+      }
       await refreshLocalCounts(step, env.LOCAL_DB);
       // B2B (Phase 3.4, C-56): mandatory before any real B2B data is published.
       const b2bOps = { b2b: env.B2B_DB, identity: env.IDENTITY_DB };

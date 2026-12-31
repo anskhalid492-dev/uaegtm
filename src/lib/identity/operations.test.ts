@@ -9,7 +9,7 @@ import { memoryJournal } from "@/lib/privacy/journal";
 import { applySuppression } from "@/lib/privacy/suppression";
 import { testContactKeys } from "./crypto";
 import { decideCandidate, listCandidates } from "./review";
-import { lastRuns, privacySweep, privacySweepBegin, privacySweepEnd, privacySweepFail, privacySweepStep, reconcile, retention } from "./operations";
+import { lastRuns, privacySweep, privacySweepBegin, privacySweepEnd, privacySweepFail, privacySweepStep, reconcile, reconcileBegin, reconcileEnd, reconcileFail, reconcileStep, retention } from "./operations";
 import { ensureOrganization } from "./organizations";
 import { memoryHistory } from "@/lib/normalize/history.testutil";
 import { FLAG_BITS } from "@/lib/search/local-index";
@@ -103,6 +103,34 @@ describe("reconciliation", () => {
     expect(await n(d.local, "SELECT 1 - visible AS n FROM search_local WHERE location_id = ?", second.id)).toBe(1);
     expect(await n(d.local, "SELECT COUNT(*) AS n FROM locations WHERE id = ? AND organization_id = ?", gym.id, yoga.organization_id)).toBe(1);
     expect(JSON.stringify(r)).not.toMatch(/@|\+971|555 01/) /* contact values never appear (hex ids may contain "555") */; // ids and counts only
+  });
+
+  it("runs slice by slice with the same result as one pass, and always moves forward (C-161)", async () => {
+    const d = await setup();
+    // A link to a business that no longer exists, and a B2B link that must be ignored by the local scan.
+    await d.identity.prepare("INSERT INTO entity_links (id, entity_type, entity_ref, source_id, source_record_key, method, confidence, reason, decided_by, decided_at) VALUES ('el_gone', 'location', 'local:loc_gone', 'src2key0', 'r8', 'external_id', 0.95, 'x', 't', 'x'), ('el_b2b', 'location', 'b2b:p_1', 'src2key0', 'r7', 'external_id', 0.95, 'x', 't', 'x')").run();
+    const whole = await reconcile(d, "admin");
+    let cursor = await reconcileBegin(d.local, "admin");
+    const phases = new Set<string>();
+    let slices = 0;
+    for (;;) {
+      const r = await reconcileStep(d, cursor, 0); // zero budget: one page per slice
+      slices++;
+      phases.add(r.cursor.phase);
+      cursor = JSON.parse(JSON.stringify(r.cursor)); // the cursor travels between Workflow steps as JSON
+      if (r.done) break;
+      expect(slices).toBeLessThan(50);
+    }
+    const sliced = await reconcileEnd(d.local, cursor);
+    expect(slices).toBeGreaterThan(1);
+    expect([...phases]).toEqual(expect.arrayContaining(["contact_links", "entity_links", "batches"]));
+    expect(sliced).toMatchObject({ status: "issues", locations: 4, danglingEntityLinks: 1, danglingContactLinks: 0 });
+    expect({ ...sliced, examples: [] }).toEqual({ ...whole, examples: [] });
+    expect((await lastRuns(d.local)).find((x) => x.kind === "reconcile")?.status).toBe("issues");
+    // A failed run is recorded as failed, so publishing stays blocked.
+    const c2 = await reconcileBegin(d.local, "admin");
+    await reconcileFail(d.local, c2.runId, "step timed out");
+    expect(await d.local.prepare("SELECT status FROM operation_runs WHERE id = ?").bind(c2.runId).first<{ status: string }>()).toEqual({ status: "failed" });
   });
 });
 

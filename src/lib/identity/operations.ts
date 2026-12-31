@@ -49,15 +49,43 @@ export async function lastRuns(local: Db): Promise<{ kind: Kind; started_at: str
 /** archive: private R2 (FILES) for decided review items that no longer need to be in D1. */
 type Deps = { local: Db; identity: Db; now?: () => Date; archive?: { put(key: string, value: string): Promise<unknown> } };
 
-export async function reconcile(deps: Deps, actor: string) {
+type ReconcileSummary = { locations: number; missingOrganizations: number; repointedMerged: number; hiddenFromSearch: number; danglingContactLinks: number; danglingEntityLinks: number; batchMismatches: number; examples: string[] };
+/** Where a reconciliation is: JSON, so it can travel between Workflow steps (C-161). */
+export type ReconcileCursor = { runId: string; phase: "locations" | "contact_links" | "entity_links" | "batches"; after: string; s: ReconcileSummary };
+
+// Identity links to Local Business records: an index range on the ref column (never LIKE, C-153).
+const LINK_SCANS = { contact_links: ["owner_ref", "danglingContactLinks"], entity_links: ["entity_ref", "danglingEntityLinks"] } as const;
+const LOCAL_FROM = "local:";
+const LOCAL_TO = "local;"; // ";" sorts right after ":", so [from, to) holds exactly the "local:" refs.
+
+/** Starts a reconciliation run (recorded as running until reconcileEnd or reconcileFail). */
+export async function reconcileBegin(local: Db, actor: string, now: () => Date = () => new Date()): Promise<ReconcileCursor> {
+  const runId = crypto.randomUUID();
+  await local.prepare("INSERT INTO operation_runs (id, kind, started_at, status, actor) VALUES (?, 'reconcile', ?, 'running', ?)").bind(runId, now().toISOString(), actor).run();
+  return { runId, phase: "locations", after: "", s: { locations: 0, missingOrganizations: 0, repointedMerged: 0, hiddenFromSearch: 0, danglingContactLinks: 0, danglingEntityLinks: 0, batchMismatches: 0, examples: [] } };
+}
+
+/**
+ * One slice of a reconciliation: pages until the time budget is used (C-161: with ~100k businesses
+ * the whole check came close to the Workflow step timeout). Every page is complete on its own and
+ * its repairs are idempotent, so a repeated slice after a crash only re-checks.
+ */
+export async function reconcileStep(deps: Deps, cursor: ReconcileCursor, budgetMs = 240_000): Promise<{ cursor: ReconcileCursor; done: boolean }> {
   const now = deps.now ?? (() => new Date());
-  return recordRun(deps.local, "reconcile", actor, now, async () => {
-    const s = { locations: 0, missingOrganizations: 0, repointedMerged: 0, hiddenFromSearch: 0, danglingContactLinks: 0, danglingEntityLinks: 0, batchMismatches: 0, examples: [] as string[] };
-    // Product → identity: every location's organisation must exist (merged ones are followed).
-    for (let after = ""; ; ) {
-      const { results: locs } = await deps.local.prepare("SELECT id, organization_id FROM locations WHERE id > ? ORDER BY id LIMIT ?").bind(after, PAGE).all<{ id: string; organization_id: string | null }>();
-      if (!locs.length) break;
-      after = locs[locs.length - 1].id;
+  const started = Date.now();
+  const c: ReconcileCursor = { ...cursor, s: { ...cursor.s, examples: [...cursor.s.examples] } };
+  const s = c.s;
+  // At least one page per slice, so a reconciliation always moves forward.
+  for (let first = true; first || Date.now() - started < budgetMs; first = false) {
+    if (c.phase === "locations") {
+      // Product → identity: every location's organisation must exist (merged ones are followed).
+      const { results: locs } = await deps.local.prepare("SELECT id, organization_id FROM locations WHERE id > ? ORDER BY id LIMIT ?").bind(c.after, PAGE).all<{ id: string; organization_id: string | null }>();
+      if (!locs.length) {
+        c.phase = "contact_links";
+        c.after = "";
+        continue;
+      }
+      c.after = locs[locs.length - 1].id;
       s.locations += locs.length;
       const orgIds = [...new Set(locs.map((l) => l.organization_id).filter((x): x is string => !!x))];
       const { results: orgs } = await deps.identity.prepare("SELECT id, status, merged_into FROM organizations WHERE id IN (SELECT value FROM json_each(?))").bind(j(orgIds)).all<{ id: string; status: string; merged_into: string | null }>();
@@ -75,23 +103,32 @@ export async function reconcile(deps: Deps, actor: string) {
           s.repointedMerged++;
         }
       }
+      continue;
     }
-    // Identity → product: links to locations that no longer exist (e.g. after restoring the local DB).
-    for (const [table, col, key] of [["contact_links", "owner_ref", "danglingContactLinks"], ["entity_links", "entity_ref", "danglingEntityLinks"]] as const) {
-      for (let after = ""; ; ) {
-        const { results: refs } = await deps.identity.prepare(`SELECT DISTINCT ${col} AS ref FROM ${table} WHERE ${col} LIKE 'local:%' AND ${col} > ? ORDER BY ${col} LIMIT ?`).bind(after, PAGE).all<{ ref: string }>();
-        if (!refs.length) break;
-        after = refs[refs.length - 1].ref;
-        const { results: found } = await deps.local.prepare("SELECT id FROM locations WHERE id IN (SELECT value FROM json_each(?))").bind(j(refs.map((r) => r.ref.slice(6)))).all<{ id: string }>();
-        const have = new Set(found.map((f) => `local:${f.id}`));
-        for (const r of refs)
-          if (!have.has(r.ref)) {
-            s[key]++;
-            if (s.examples.length < 20) s.examples.push(`${table}: ${r.ref} has no location`);
-          }
+    if (c.phase === "contact_links" || c.phase === "entity_links") {
+      // Identity → product: links to locations that no longer exist (e.g. after restoring the local DB).
+      const table = c.phase;
+      const [col, key] = LINK_SCANS[table];
+      const { results: refs } = await deps.identity
+        .prepare(`SELECT DISTINCT ${col} AS ref FROM ${table} WHERE ${col} > ? AND ${col} < ? ORDER BY ${col} LIMIT ?`)
+        .bind(c.after > LOCAL_FROM ? c.after : LOCAL_FROM, LOCAL_TO, PAGE)
+        .all<{ ref: string }>();
+      if (!refs.length) {
+        c.phase = table === "contact_links" ? "entity_links" : "batches";
+        c.after = "";
+        continue;
       }
+      c.after = refs[refs.length - 1].ref;
+      const { results: found } = await deps.local.prepare("SELECT id FROM locations WHERE id IN (SELECT value FROM json_each(?))").bind(j(refs.map((r) => r.ref.slice(LOCAL_FROM.length)))).all<{ id: string }>();
+      const have = new Set(found.map((f) => `${LOCAL_FROM}${f.id}`));
+      for (const r of refs)
+        if (!have.has(r.ref)) {
+          s[key]++;
+          if (s.examples.length < 20) s.examples.push(`${table}: ${r.ref} has no location`);
+        }
+      continue;
     }
-    // Per batch: what each database says it received.
+    // Per batch: what each database says it received (one pass; batches are few).
     const { results: batches } = await deps.local.prepare("SELECT batch_id, (SELECT COUNT(*) FROM locations l WHERE l.batch_id = b.batch_id) AS n FROM normalize_batches b WHERE status IN ('normalized','published')").all<{ batch_id: string; n: number }>();
     if (batches.length) {
       const { results: ib } = await deps.identity.prepare("SELECT batch_id, records FROM identity_batches WHERE batch_id IN (SELECT value FROM json_each(?))").bind(j(batches.map((b) => b.batch_id))).all<{ batch_id: string; records: number }>();
@@ -102,8 +139,37 @@ export async function reconcile(deps: Deps, actor: string) {
           if (s.examples.length < 20) s.examples.push(`batch ${b.batch_id}: local ${b.n}, identity ${rec.get(b.batch_id) ?? "missing"}`);
         }
     }
-    return { summary: s, issues: s.missingOrganizations + s.danglingContactLinks + s.danglingEntityLinks + s.batchMismatches > 0 };
-  });
+    return { cursor: c, done: true };
+  }
+  return { cursor: c, done: false };
+}
+
+export async function reconcileEnd(local: Db, cursor: ReconcileCursor, now: () => Date = () => new Date()) {
+  const s = cursor.s;
+  const status = s.missingOrganizations + s.danglingContactLinks + s.danglingEntityLinks + s.batchMismatches > 0 ? "issues" : "ok";
+  await local.prepare("UPDATE operation_runs SET finished_at = ?, status = ?, summary = ? WHERE id = ? AND status = 'running'").bind(now().toISOString(), status, j(s), cursor.runId).run();
+  return { ...s, status };
+}
+
+export async function reconcileFail(local: Db, runId: string, error: string, now: () => Date = () => new Date()) {
+  await local.prepare("UPDATE operation_runs SET finished_at = ?, status = 'failed', summary = ? WHERE id = ? AND status = 'running'").bind(now().toISOString(), j({ error: error.slice(0, 300) }), runId).run();
+}
+
+/** The whole reconciliation in one call (tests, small databases). The Workflow runs it slice by slice. */
+export async function reconcile(deps: Deps, actor: string) {
+  const now = deps.now ?? (() => new Date());
+  let cursor = await reconcileBegin(deps.local, actor, now);
+  try {
+    for (;;) {
+      const r = await reconcileStep(deps, cursor);
+      cursor = r.cursor;
+      if (r.done) break;
+    }
+  } catch (e) {
+    await reconcileFail(deps.local, cursor.runId, e instanceof Error ? e.message : "failed", now);
+    throw e;
+  }
+  return reconcileEnd(deps.local, cursor, now);
 }
 
 async function eraseContactPoints(identity: Db, ids: string[], reason: "suppressed" | "retention" | "admin", at: string): Promise<number> {
