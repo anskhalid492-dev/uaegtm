@@ -65,7 +65,7 @@
     { "name": "BILLING_CHECKOUT_LIMIT", "namespace_id": "3104", "simple": { "limit": 10, "period": 60 } }
   ],
   // Up to 5 minutes CPU per invocation (large import chunks, backup copies).
-  "limits": { "cpu_ms": 300000 },
+  "limits": { "cpu_ms": 300000, "subrequests": 100000 },
   "kv_namespaces": [
     {
       "binding": "KV",
@@ -192,7 +192,7 @@
       // Staging trial (Phase 3.2 search latency); production only after founder approval.
       "placement": { "region": "aws:eu-central-1" },
       // Up to 5 minutes CPU per invocation (large import chunks, backup copies).
-      "limits": { "cpu_ms": 300000 },
+      "limits": { "cpu_ms": 300000, "subrequests": 100000 },
       "kv_namespaces": [
         { "binding": "KV", "id": "e37e8f5966454ab29ada75c0e221d897" },
         { "binding": "OAUTH_KV", "id": "e37e8f5966454ab29ada75c0e221d897" }
