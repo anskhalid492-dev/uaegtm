@@ -146,7 +146,7 @@ test("W4.2 Company search: dense table, availability icons, people link, phone c
   const table = page.getByRole("table", { name: "Companies matching the search" });
   await expect(table.locator("tbody tr")).toHaveCount(50);
   // Domain sits under the name; Size, Founded, Revenue and Company type are optional columns.
-  await expect(table.getByRole("columnheader")).toHaveText([/^$/, /^Company$/, /^Industry$/, /^Employees$/, /^Headquarters$/, /^People$/, /^Email$/, /^Phone$/, /^Handles$/]);
+  await expect(table.getByRole("columnheader")).toHaveText([/^$/, /^Company$/, /^Industry$/, /^Employees$/, /^Annual revenue$/, /^Technologies$/, /^Headquarters$/, /^People$/, /^Email$/, /^Phone$/, /^Handles$/]);
   const first = table.locator("tbody tr").first();
   // Reveals are off in this test: on-file fields say so as text, with no icon and no Reveal button.
   await expect(table.getByRole("button", { name: /^Reveal / })).toHaveCount(0);
