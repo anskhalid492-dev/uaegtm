@@ -15,6 +15,12 @@ export type LocalQuery = {
   places?: IncludeExclude;
   /** Any category of the business (primary or secondary). */
   categories?: IncludeExclude;
+  /**
+   * The customer's own category words (C-163), ANY of them: each is matched to the categories whose
+   * name or alias has every word (with their sub-categories) and added to `categories.in`; one that
+   * names no category is searched as keywords instead.
+   */
+  categoryText?: string[];
   flags?: { all?: Flag[]; none?: Flag[] };
   status?: string[];
   /** Minimum average rating (0–5) and minimum number of reviews; businesses without one are left out. */

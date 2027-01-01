@@ -126,5 +126,5 @@ export const FAQS: { q: string; a: string }[] = [
   { q: "Can I save matching businesses to a list?", a: "Yes. Select businesses and save them to a list your workspace can see." },
   { q: "Are contact details included?", a: "Results show which channels are on file, not the values themselves. Contact values stay hidden; where revealing is available, it follows the usual credit rules, with the cost shown before you confirm." },
   { q: "Does Opportunity Finder charge credits?", a: "Searching, previewing and saving to lists are free. Credits are used only for revealing contact details, and you see the cost first. Credits come in one-time packs with no subscription." },
-  { q: "Can I export results?", a: "An Opportunity Finder export holds basic business details only, with no contact columns, and uses no credits. Exporting opens when UAEGTM launches." },
+  { q: "Can I export results?", a: "Yes. An export holds every field on file for each business. Email and phone are included by default and cost credits, with the total shown before you confirm; untick them to export the rest for free. Exporting opens when UAEGTM launches." },
 ];

@@ -136,7 +136,7 @@ export const USE_CASES: UseCase[] = [
       ["Check before you pitch", "Open each business and look it up. 'No website listed' means none in our record, not that they have none."],
       ["Save the ones that fit", "Keep a list per area or trade, shared with whoever does the outreach."],
       ["Reveal where needed", "Reveal a phone or WhatsApp contact where available, for credits, with the cost shown first."],
-      ["Export basic details", "An Opportunity Finder export holds business details only, with no contact columns and no credits, when exports open."],
+      ["Export the full record", "An Opportunity Finder export holds every field on file; email and phone cost credits, with the total shown before you confirm. Exports open at launch."],
     ],
     related: { products: ["opportunity", "local"], industries: ["retail", "healthcare"], roles: ["owners"], emirates: ["sharjah", "dubai", "ajman"], cases: ["clinic-prospecting", "restaurant-prospecting", "retail-prospecting"] },
     faqs: [

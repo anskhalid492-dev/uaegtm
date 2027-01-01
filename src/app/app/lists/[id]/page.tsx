@@ -36,7 +36,7 @@ export default async function ListPage({ params, searchParams }: { params: Promi
   const access = await dataAccessFor(core);
   const b2b = l.kind === "people" || l.kind === "companies";
   const canExport = access.exports && can(context.role, "exports.create");
-  // Business lists export basic details only (C-91 A).
+  // Business lists export every field; email and phone are charged like reveals (C-163).
   const exportable = canExport && l.itemCount > 0 && (b2b || l.kind === "businesses");
   const unavailable = items?.filter((it) => "unavailable" in it).length ?? 0;
   const tracked = await leadsForRefs(core, actor, ws, r.refs);

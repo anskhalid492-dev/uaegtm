@@ -15,8 +15,8 @@ export const metadata: Metadata = { title: "Opportunity Finder · UAEGTM" };
 
 // Opportunity Finder (C-10, founder approval 2026-12-20): local businesses by what they have and don't
 // have on file. The same Local Business search (same workspace check, rate limits, privacy guard and
-// published records only); saving uses the existing Lists service. Export holds basic business
-// details only (no contact columns, no credits, C-91 A). No reveals.
+// published records only); saving uses the existing Lists service. Exports hold every field; email and
+// phone are charged like reveals (C-163).
 export default async function OpportunitiesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { core, context, actor } = await requireActiveWorkspacePage();
   // A first visit opens on the first opportunity (No website) rather than every business.

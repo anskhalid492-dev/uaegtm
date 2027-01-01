@@ -141,3 +141,66 @@ describe("migration local/0012 backfill", () => {
     ]);
   });
 });
+
+describe("local business exports (C-163)", () => {
+  it("hold every field; email and phone are quoted, charged once and filled in; unticked = free", async () => {
+    const { confirmExport, previewExport, startDownload } = await import("@/lib/b2b/exports");
+    const d = await setup();
+    await saveAccess(d.core, { ...DEFAULT_ACCESS, revealsEnabled: true, exportsEnabled: true, exportRequestsPerMinute: 60, exportsPerUserPerDay: 100 }, ADMIN);
+    for (const [k, c] of [["b2b.email_reveal", 1], ["b2b.phone_reveal", 3]] as const)
+      await changePrice(d.core, ADMIN, k, { credits: c, description: "Test value", enabled: true, isTest: true, effectiveAt: "", reason: "Enable for tests" });
+    const now = new Date().toISOString();
+    (d.core as Db & { raw: { prepare(s: string): { run(...a: unknown[]): unknown } } }).raw.prepare(`INSERT INTO "user" (id, name, email, emailVerified, createdAt, updatedAt) VALUES ('u2', 'B', 'b@example.com', 1, ?, ?)`).run(now, now);
+    const actor = { userId: "u2", email: "b@example.com", emailVerified: true };
+    const w = await createWorkspace(d.core, actor, { name: "Beta", website: null, industry: null, companySize: null, primaryUse: "sales" });
+    if (!w.ok) throw new Error();
+    const ws = w.workspace.id;
+    await grant(d.core, { workspaceId: ws, source: "admin_grant", credits: 50, expiresAt: null, actor: { type: "admin", id: ADMIN.email }, reason: "Test grant", idempotencyKey: crypto.randomUUID().replace(/-/g, ""), audit: ADMIN });
+    const ed = { core: d.core, b2b: createTestDb("b2b"), local: d.local, identity: d.identity, contactKeys: d.contactKeys, privacy: d.privacy, appEnv: "staging" };
+    const { results } = await d.local.prepare("SELECT id, name FROM locations WHERE name IN ('Gym One', 'Yoga House') ORDER BY name").all<{ id: string; name: string }>();
+    const sel = { kind: "businesses", refs: results.map((r) => `local:${r.id}`), fields: ["email", "phone"] };
+    const p = await previewExport(ed, actor, ws, sel);
+    if (!p.ok) throw new Error(p.message);
+    expect(p.preview.quote.total).toBe(8); // 2 emails × 1 + 2 phones × 3
+    const c = await confirmExport(ed, actor, ws, sel, p.preview.quote.token, crypto.randomUUID().replace(/-/g, ""));
+    if (!c.ok) throw new Error(c.message);
+    const dl = await startDownload(ed, actor, c.export.id);
+    if (!dl.ok) throw new Error(dl.message);
+    const lines = (await new Response(dl.stream).text()).replace(/^\uFEFF/, "").trim().split("\r\n");
+    const head = lines[0].split(",");
+    expect(head).toEqual(expect.arrayContaining(["Business name", "Category", "Address", "Rating", "Reviews", "Opening hours", "Instagram", "Description", "Email", "Phone"]));
+    const gym = lines.find((l) => l.includes("Gym One"))!.split(",");
+    expect(gym[head.indexOf("Email")]).toBe("info@gym-one.example");
+    expect(gym[head.indexOf("Phone")]).toBe("+971505550101");
+    expect(gym[head.indexOf("Rating")]).toBe("4.6");
+    expect(gym[head.indexOf("Website")]).toBe("https://gym-one.example");
+    // Without contact fields the same export is free and has no contact columns.
+    const free = await previewExport(ed, actor, ws, { ...sel, fields: [] });
+    if (!free.ok) throw new Error(free.message);
+    expect(free.preview.quote.total).toBe(0);
+  });
+});
+
+describe("custom categories and keywords (C-163)", () => {
+  it("a typed category finds businesses in matching categories; one that names none searches names", async () => {
+    const d = await setup();
+    const { results } = await d.local.prepare("SELECT name, primary_node_id AS n FROM search_local ORDER BY name").all<{ name: string; n: string }>();
+    const gymNode = results.find((r) => r.name === "Gym One")!.n;
+    const yogaNode = results.find((r) => r.name === "Yoga House")!.n;
+    // A small taxonomy: "Gyms and fitness centres" and "Yoga studios".
+    const words: Record<string, string[]> = { gyms: [gymNode], fitness: [gymNode], centres: [gymNode], yoga: [yogaNode], studios: [yogaNode] };
+    const s = new D1LocalSearch(d.local, (async () => new Set<string>()) as never, async (w: string) => Object.entries(words).filter(([k]) => k.startsWith(w)).flatMap(([, v]) => v));
+    const names = async (q: Parameters<typeof s.search>[0]) => (await s.search(q)).items.map((h) => h.name);
+    expect(await names({ categoryText: ["fitness"] })).toEqual(["Gym One", "Odd Place", "Quiet Studio"]);
+    // Any of several typed categories; every word of one phrase must fit the same category.
+    expect(await names({ categoryText: ["fitness", "yoga"] })).toEqual(["Gym One", "Odd Place", "Quiet Studio", "Yoga House"]);
+    expect(await names({ categoryText: ["yoga gyms"] })).toEqual([]); // no category has both words: searched as keywords, nothing matches
+    // A phrase naming no category searches business names instead.
+    expect(await names({ categoryText: ["quiet"] })).toEqual(["Quiet Studio"]);
+    // Combined with other filters, and counted the same way.
+    expect(await names({ categoryText: ["fitness"], emirates: { in: ["AE-SH"] } })).toEqual(["Quiet Studio"]);
+    expect((await s.counts({ categoryText: ["fitness"] }, [])).total.value).toBe(3);
+    // Keywords from the sidebar are just more keywords: every one must match.
+    expect(await names({ text: "gym one" })).toEqual(["Gym One"]);
+  });
+});

@@ -123,6 +123,7 @@ export function FacetFilter({
   defaultOpen,
   icon,
   excludeWords = { action: "Exclude", done: "Excluded", summary: "not" },
+  custom,
 }: {
   title: string;
   options: FacetOption[];
@@ -134,6 +135,11 @@ export function FacetFilter({
   excludeWords?: { action: string; done: string; summary: string };
   defaultOpen?: boolean;
   icon?: LucideIcon;
+  /**
+   * The customer's own values (C-163): typed in the search box and added with Enter or the button,
+   * matched by the server to the closest values. Shown as removable tags above the list.
+   */
+  custom?: { values: string[]; max: number; onAdd: (text: string) => void; onRemove: (text: string) => void };
 }) {
   // A small search inside the group finds a value by keyword (in the values this list holds).
   const [find, setFind] = useState("");
@@ -146,11 +152,30 @@ export function FacetFilter({
   // Every value is listed; the list scrolls inside the group (founder, 2026-12-18: no "Show all").
   const visible = q ? rows.filter((o) => o.label.toLowerCase().includes(q)) : rows;
   const name = (v: string) => rows.find((o) => o.id === v)?.label ?? v;
-  const summary = [...include.map(name), ...exclude.map((v) => `${excludeWords.summary} ${name(v)}`)].join(", ");
+  const summary = [...(custom?.values ?? []).map((v) => `“${v}”`), ...include.map(name), ...exclude.map((v) => `${excludeWords.summary} ${name(v)}`)].join(", ");
+  const typed = find.trim().replace(/\s+/g, " ");
+  const canAdd = !!custom && typed.length >= 2 && typed.length <= 60 && custom.values.length < custom.max && !custom.values.some((v) => v.toLowerCase() === typed.toLowerCase());
+  const addCustom = () => {
+    if (!custom || !canAdd) return;
+    custom.onAdd(typed);
+    setFind("");
+  };
   return (
-    <FilterGroup title={title} active={chosen.size} chosen={summary} defaultOpen={defaultOpen} icon={icon}>
-      {rows.length === 0 && <p className="text-xs text-muted">{emptyText}</p>}
-      {rows.length > 3 && (
+    <FilterGroup title={title} active={chosen.size + (custom?.values.length ?? 0)} chosen={summary} defaultOpen={defaultOpen} icon={icon}>
+      {custom && custom.values.length > 0 && (
+        <div className="mb-1 flex flex-wrap gap-1.5">
+          {custom.values.map((v) => (
+            <span key={v} className="inline-flex h-6 items-center gap-1 rounded-full bg-brand-green-tint ps-2.5 pe-1 text-xs font-semibold text-[#0b5d2e]">
+              {v}
+              <button type="button" aria-label={`Remove ${v}`} onClick={() => custom.onRemove(v)} className="grid h-4 w-4 place-items-center rounded-full hover:bg-white/70">
+                <Icon icon={X} className="h-3 w-3" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+      {rows.length === 0 && !custom && <p className="text-xs text-muted">{emptyText}</p>}
+      {(rows.length > 3 || custom) && (
         <div className="relative mb-1">
           <Icon icon={Search} className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
           <label htmlFor={findId} className="sr-only">
@@ -161,12 +186,25 @@ export function FacetFilter({
             type="search"
             value={find}
             onChange={(e) => setFind(e.target.value)}
-            placeholder={`Search ${title.toLowerCase()}…`}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && custom) {
+                e.preventDefault();
+                addCustom();
+              }
+            }}
+            placeholder={custom ? `Search or type your own ${title.toLowerCase()}…` : `Search ${title.toLowerCase()}…`}
             className="h-9 w-full rounded-lg border border-line bg-white ps-8 pe-2 text-[13px] outline-none placeholder:text-muted focus:border-brand-green focus:shadow-[0_0_0_3px_rgb(0_132_61/0.12)] [&::-webkit-search-cancel-button]:hidden"
           />
         </div>
       )}
-      {q && visible.length === 0 && <p className="text-xs text-muted">No {title.toLowerCase()} matches &ldquo;{find.trim()}&rdquo;.</p>}
+      {canAdd && (
+        <button type="button" onClick={addCustom} className="mb-1 flex min-h-8 w-full items-center gap-2 rounded-md px-1.5 text-start text-sm font-medium text-brand-green hover:bg-mint">
+          <Icon icon={Search} className="h-3.5 w-3.5 shrink-0" />
+          <span className="min-w-0 truncate">Find businesses matching &ldquo;{typed}&rdquo;</span>
+        </button>
+      )}
+      {q && visible.length === 0 && !custom && <p className="text-xs text-muted">No {title.toLowerCase()} matches &ldquo;{find.trim()}&rdquo;.</p>}
+      {!q && custom && visible.some((o) => o.count) && <p className="text-xs font-medium text-muted">Most popular</p>}
       <div className="-mx-1 max-h-60 overflow-y-auto px-1 py-0.5">
         {visible.map((o) => {
           const inc = include.includes(o.id);

@@ -33,7 +33,7 @@ import { checkSubjects, type Subject } from "@/lib/privacy/suppression";
 import type { Actor } from "@/lib/workspaces/model";
 import { restrictionBlock } from "@/lib/workspaces/restrictions";
 import { authorize } from "@/lib/workspaces/service";
-import { businessOwners, businessRows, orderedBusinesses, type Cell } from "@/lib/exports/businesses";
+import { BUSINESS_HEADERS, businessRows, orderedBusinesses, type Cell } from "@/lib/exports/businesses";
 import { FUNCTIONS, SENIORITY } from "./labels";
 import {
   cpRef,
@@ -90,6 +90,8 @@ const HEADERS: Record<ExportKind, string[]> = {
     "Function",
     "Company",
     "Company domain",
+    "Department",
+    "LinkedIn",
     "City",
     "Emirate",
     "Country",
@@ -103,17 +105,22 @@ const HEADERS: Record<ExportKind, string[]> = {
     "Employees",
     "Size",
     "Founded",
+    "Company type",
+    "Annual revenue (as reported)",
+    "LinkedIn",
+    "Address",
     "City",
     "Emirate",
     "Country",
+    "Description",
   ],
-  // Local businesses (C-91 A): basic details only, never contact columns.
-  businesses: ["UAEGTM ID", "Business name", "Category", "Emirate", "Area", "Website"],
+  // Local businesses (C-163): every field we hold; email and phone are charged like a reveal.
+  businesses: BUSINESS_HEADERS,
 };
 const FIELD_HEADER: Record<ExportKind, Record<RevealField, string>> = {
   people: { email: "Email", phone: "Direct phone" },
   companies: { email: "General email", phone: "Main phone" },
-  businesses: { email: "", phone: "" },
+  businesses: { email: "Email", phone: "Phone" },
 };
 /** The column headers of an export (the record columns, then the chosen contact fields). */
 export const exportHeader = (kind: ExportKind, fields: RevealField[]) => [...HEADERS[kind], ...fields.map((f) => FIELD_HEADER[kind][f])];
@@ -156,9 +163,6 @@ function parse(raw: unknown): Selection | CreditFail {
   const fields = EXPORT_FIELDS.filter((f) =>
     (o.fields as unknown[]).includes(f),
   );
-  // Local businesses export basic details only (C-91 A): no contact columns, ever.
-  if (kind === "businesses" && fields.length)
-    return creditFail("invalid", "Business exports don't include contact details.");
   const base = { kind, fields, listId: null, refs: null, search: null, take: null, snapshot: null };
   if (typeof o.snapshot === "string") {
     if (!SNAPSHOT_ID.test(o.snapshot))
@@ -282,13 +286,9 @@ async function evaluate(
   deps: ExportDeps,
   refs: string[],
   fields: RevealField[],
-  kind: ExportKind,
 ): Promise<Evaluation> {
-  if (kind === "businesses") {
-    // Basic business details only: no contact points, nothing to unlock or charge.
-    const keep = [...(await businessOwners(deps, refs)).values()].filter((o) => o.available);
-    return { keep, real: keep.some((o) => o.real), targets: [], items: [], privacy: port(deps, []), restricted: new Map() };
-  }
+  // People, companies and local businesses share one path (C-163): a business's email and phone are
+  // its main contact points, unlocked and charged exactly like a reveal.
   const own = await owners(deps, refs);
   const avail = [...own.values()].filter((o) => o.available);
   const subjects = new Map(
@@ -444,7 +444,7 @@ async function prepare(
   );
   if ("ok" in resolved) return resolved;
   const refs = resolved.refs;
-  const ev = await evaluate(deps, refs, sel.fields, sel.kind);
+  const ev = await evaluate(deps, refs, sel.fields);
   // C-49 / L3: real records are never exported before the legal review.
   if (!REAL_DATA_PROCESSING_APPROVED && ev.real)
     return creditFail(
@@ -850,17 +850,16 @@ export async function exportRows(
   fields: RevealField[],
   emirates: Map<string, string>,
 ): Promise<{ rows: Cell[][]; left: number }> {
-  if (kind === "businesses") return businessRows(deps, ids, emirates);
+  const pre = kind === "businesses" ? "local:" : "b2b:";
   const ev = await evaluate(
     deps,
-    ids.map((i) => `b2b:${i}`),
+    ids.map((i) => `${pre}${i}`),
     fields,
-    kind,
   );
   const keep = new Set(
     ev.keep
       .filter((o) => !o.real || REAL_DATA_PROCESSING_APPROVED)
-      .map((o) => o.ref.slice(4)),
+      .map((o) => o.ref.slice(pre.length)),
   );
   if (!keep.size) return { rows: [], left: ids.length };
   const cps: RecordRef[] = [
@@ -872,12 +871,18 @@ export async function exportRows(
   const value = new Map<string, string>();
   for (const t of ev.targets)
     if (entitled.has(`${refKey(cpRef(t))}|${t.kind}`))
-      value.set(`${t.ref.slice(4)}|${t.field}`, t.value);
+      value.set(`${t.ref.slice(pre.length)}|${t.field}`, t.value);
+  const contacts = (id: string) => fields.map((f) => value.get(`${id}|${f}`) ?? "");
+  if (kind === "businesses") {
+    const { rows } = await businessRows(deps, ids.filter((i) => keep.has(i)), emirates);
+    const out = rows.map((r) => [...r, ...contacts(r[0] as string)]);
+    return { rows: out, left: ids.length - out.length };
+  }
   const sql =
     kind === "people"
-      ? `SELECT c.id, c.full_name, c.first_name, c.last_name, c.title, c.seniority, c.function, c.city, c.emirate, c.country, co.name AS company, co.domain AS company_domain
+      ? `SELECT c.id, c.full_name, c.first_name, c.last_name, c.title, c.seniority, c.function, c.department, c.linkedin_slug, c.city, c.emirate, c.country, co.name AS company, co.domain AS company_domain
          FROM contacts c LEFT JOIN companies co ON co.id = c.company_id AND co.publish_status = 'published' WHERE c.id IN (SELECT value FROM json_each(?))`
-      : "SELECT id, name, domain, website, industry, employees, size_band, founded_year, hq_city, hq_emirate, hq_country FROM companies WHERE id IN (SELECT value FROM json_each(?))";
+      : "SELECT id, name, domain, website, industry, employees, size_band, founded_year, company_type, annual_revenue, linkedin_slug, hq_address, hq_city, hq_emirate, hq_country, description FROM companies WHERE id IN (SELECT value FROM json_each(?))";
   const { results } = await deps.b2b
     .prepare(sql)
     .bind(j([...keep]))
@@ -899,6 +904,8 @@ export async function exportRows(
             label(FUNCTIONS, r.function as string | null),
             r.company,
             r.company_domain,
+            r.department,
+            r.linkedin_slug ? `https://www.linkedin.com/in/${r.linkedin_slug}` : null,
             r.city,
             emirates.get(r.emirate as string) ?? r.emirate,
             r.country,
@@ -912,11 +919,16 @@ export async function exportRows(
             r.employees,
             r.size_band,
             r.founded_year,
+            r.company_type,
+            r.annual_revenue,
+            r.linkedin_slug ? `https://www.linkedin.com/company/${r.linkedin_slug}` : null,
+            r.hq_address,
             r.hq_city,
             emirates.get(r.hq_emirate as string) ?? r.hq_emirate,
             r.hq_country,
+            r.description,
           ];
-    rows.push([...base, ...fields.map((f) => value.get(`${id}|${f}`) ?? "")]);
+    rows.push([...base, ...contacts(id)]);
   }
   return { rows, left: ids.length - rows.length };
 }

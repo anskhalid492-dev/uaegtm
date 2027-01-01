@@ -20,6 +20,9 @@ const inOut = (v: unknown, what: string): IncludeExclude | undefined => {
   return r.in || r.out ? r : undefined;
 };
 
+/** Custom categories one search may name (C-163). */
+export const MAX_CATEGORY_TEXT = 5;
+
 export function parseQuery(v: unknown): LocalQuery {
   if (v === undefined || v === null) return {};
   if (typeof v !== "object" || Array.isArray(v)) throw new InvalidQuery("Invalid query");
@@ -43,6 +46,8 @@ export function parseQuery(v: unknown): LocalQuery {
     if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > max) throw new InvalidQuery(`Invalid ${what}`);
     return v;
   };
+  const categoryText = strings(o.categoryText, "categories")?.map((x) => x.trim()).filter(Boolean);
+  if (categoryText && (categoryText.length > MAX_CATEGORY_TEXT || categoryText.some((x) => x.length > 60))) throw new InvalidQuery(`At most ${MAX_CATEGORY_TEXT} custom categories of 60 characters`);
   if (o.sort !== undefined && (typeof o.sort !== "string" || !/^[a-z_]{1,40}$/.test(o.sort))) throw new InvalidQuery("Unknown sort order");
   return {
     sort: o.sort as string | undefined,
@@ -52,6 +57,7 @@ export function parseQuery(v: unknown): LocalQuery {
     emirates: inOut(o.emirates, "emirates"),
     places: inOut(o.places, "areas"),
     categories: inOut(o.categories, "categories"),
+    ...(categoryText?.length ? { categoryText } : {}),
     flags,
     status: strings(o.status, "status"),
     cursor: o.cursor as string | undefined,

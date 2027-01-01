@@ -5,8 +5,8 @@
 // the export holds and costs; a whole result is frozen at that moment, so exactly the quoted records
 // are exported. Confirming charges once (idempotency key) and unlocks the fields for the workspace.
 // CSV: the browser downloads it, streamed and never stored. Google Sheets: delivered in the background;
-// progress, retry and a free CSV fallback are on the Exports page. Local businesses: basic details
-// only, no contact columns and no credits (C-91 A).
+// progress, retry and a free CSV fallback are on the Exports page. Email and phone are ticked by default
+// (C-163); every record field is always included, and unticking both exports without credits.
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -30,11 +30,12 @@ const key = () => crypto.randomUUID().replace(/-/g, "");
 const FIELD_LABEL = {
   people: { email: "Emails", phone: "Direct phones" },
   companies: { email: "General emails", phone: "Main phones" },
+  businesses: { email: "Emails", phone: "Phones" },
 } as const;
 const ALWAYS: Record<Kind, string> = {
-  people: "Name, title, company and location always included.",
-  companies: "Name, domain, industry, size and location always included.",
-  businesses: "Business name, category, emirate, area and website. No contact details, and no credits are used.",
+  people: "Every other field is always included: name, title, seniority, department, company, LinkedIn and location.",
+  companies: "Every other field is always included: name, domain, website, industry, size, LinkedIn, address and description.",
+  businesses: "Every other field is always included: categories, location, address, website, rating, reviews, hours and social links.",
 };
 const RESUME = "uaegtm-export-resume";
 
@@ -87,7 +88,7 @@ export function ExportButton({
   const id = `${kind}:${listId ?? "search"}`;
   const [open, setOpen] = useState(false);
   const [nonce, setNonce] = useState(0);
-  const [fields, setFields] = useState<("email" | "phone")[]>(kind === "businesses" ? [] : ["email"]);
+  const [fields, setFields] = useState<("email" | "phone")[]>(["email", "phone"]);
   const hasRefs = !!refs?.length;
   const [scope, setScope] = useState<Scope>(hasRefs || !search ? "selected" : "all");
   // "The first N matching records": typed freely, applied on Enter or when the box loses focus.
@@ -281,17 +282,13 @@ export function ExportButton({
               <Choice type="radio" name={`${id}-scope`} label={allLabel} checked={scope === "all"} onChange={() => setScope("all")} />
             </fieldset>
           )}
-          {kind !== "businesses" ? (
-            <fieldset className="space-y-2">
-              <legend className="font-medium">Include</legend>
-              {(["email", "phone"] as const).map((f) => (
-                <Choice key={f} label={FIELD_LABEL[kind][f]} checked={fields.includes(f)} onChange={(e) => setFields((x) => (e.target.checked ? [...x, f] : x.filter((y) => y !== f)))} />
-              ))}
-              <p className="text-xs text-muted">{ALWAYS[kind]}</p>
-            </fieldset>
-          ) : (
-            <p className="text-muted">{ALWAYS.businesses}</p>
-          )}
+          <fieldset className="space-y-2">
+            <legend className="font-medium">Include</legend>
+            {(["email", "phone"] as const).map((f) => (
+              <Choice key={f} label={FIELD_LABEL[kind][f]} checked={fields.includes(f)} onChange={(e) => setFields((x) => (e.target.checked ? [...x, f] : x.filter((y) => y !== f)))} />
+            ))}
+            <p className="text-xs text-muted">{ALWAYS[kind]} Contacts you haven&apos;t revealed yet are revealed with the export, at the cost shown below.</p>
+          </fieldset>
           <fieldset className="space-y-2">
             <legend className="font-medium">Format</legend>
             <Choice type="radio" name={`${id}-where`} label="Excel file (.xlsx)" checked={where === "xlsx"} onChange={() => setWhere("xlsx")} />

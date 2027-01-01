@@ -1,8 +1,8 @@
 "use client";
 
 // Local business search (W2.7), on the same frame, URL state and search hook as People and Companies.
-// Local businesses have no reveal on the server; exports hold basic details only (C-91 A). Contact
-// details are never shown here, only whether something is on file. The same component is the
+// Contact values are revealed through the shared reveal service; exports hold every field, with email
+// and phone charged like reveals (C-163). Results show only whether something is on file. The same component is the
 // Opportunity Finder (`opportunity`): the same search with "has" / "doesn't have" filters, on a page
 // that scrolls as a whole, with contact-channel indicators and row actions (founder layout, 2026-12-20).
 // No ratings or reviews: that content is Google-sourced and not cleared for display (C-09).
@@ -15,6 +15,7 @@ import { ExportButton } from "@/components/b2b/export";
 import { AddToList, type ListOption } from "@/components/lists/list-controls";
 import {
   Globe,
+  KeyRound,
   Lightbulb,
   Map as MapIcon,
   MapPin,
@@ -40,7 +41,11 @@ import {
 } from "@/lib/search/url-state";
 import type { LocalHit } from "@/lib/search/types";
 import { countLabel, pageSummary, rangeLabel } from "./count-label";
-import { FacetFilter, FilterGroup, rankOptions } from "./filters";
+import { FacetFilter, FilterGroup, TitlesFilter, rankOptions } from "./filters";
+
+/** Keywords the sidebar takes (the search service allows eight words in all) and custom categories (C-163). */
+const MAX_KEYWORDS = 3;
+const MAX_CUSTOM_CATEGORIES = 5;
 import { SearchFrame } from "./search-frame";
 import {
   ColumnsMenu,
@@ -179,6 +184,10 @@ export function LocalSearch({
     RATING_STEPS.find((v) => String(v) === current.get("rating_min")) ?? null;
   const reviewsMin =
     REVIEW_STEPS.find((v) => String(v) === current.get("reviews_min")) ?? null;
+  // The customer's own words (C-163): keywords (every one must match the name or a category) and
+  // custom categories (any of them; matched by the server to the closest categories).
+  const keywords = list(current.get("kw")).slice(0, MAX_KEYWORDS);
+  const customCats = list(current.get("category_text")).slice(0, MAX_CUSTOM_CATEGORIES);
   const per = perPage(current, defaultPer ?? DEFAULT_PAGE_SIZE);
   const sort = sortOf(current);
 
@@ -194,8 +203,9 @@ export function LocalSearch({
         : undefined;
     };
     return {
-      text: q || undefined,
+      text: [q, ...keywords].filter(Boolean).join(" ") || undefined,
       categories: io("category"),
+      ...(customCats.length ? { categoryText: customCats } : {}),
       emirates: io("emirate"),
       places: io("area"),
       flags:
@@ -264,6 +274,24 @@ export function LocalSearch({
         />,
       );
   }
+  for (const k of keywords)
+    chips.push(
+      <FilterChip
+        key={`kw-${k}`}
+        label="Keyword"
+        value={k}
+        onRemove={() => set("kw", keywords.filter((x) => x !== k).join(","))}
+      />,
+    );
+  for (const c of customCats)
+    chips.push(
+      <FilterChip
+        key={`ccat-${c}`}
+        label={opportunity ? "Business category" : "Category"}
+        value={`“${c}”`}
+        onRemove={() => set("category_text", customCats.filter((x) => x !== c).join(","))}
+      />,
+    );
   for (const h of has)
     chips.push(
       <FilterChip
@@ -342,6 +370,16 @@ export function LocalSearch({
   );
   const panel = (
     <>
+      <TitlesFilter
+        title="Keywords"
+        icon={KeyRound}
+        noun="keyword"
+        example="e.g. organic, 24 hours, kids"
+        values={keywords}
+        max={MAX_KEYWORDS}
+        defaultOpen={keywords.length > 0}
+        onChange={(next) => set("kw", next.join(","))}
+      />
       {facets.map((f, i) => (
         <FacetFilter
           key={f.key}
@@ -352,6 +390,16 @@ export function LocalSearch({
           include={list(current.get(f.key))}
           exclude={list(current.get(`${f.key}_not`))}
           onChange={(v, mode) => go(toggleFacet(search, f.key, v, mode))}
+          custom={
+            f.key === "category"
+              ? {
+                  values: customCats,
+                  max: MAX_CUSTOM_CATEGORIES,
+                  onAdd: (t) => set("category_text", [...customCats, t.replace(/,/g, " ")].join(",")),
+                  onRemove: (t) => set("category_text", customCats.filter((x) => x !== t).join(",")),
+                }
+              : undefined
+          }
         />
       ))}
       {flagGroup("Contact availability", Phone, CONTACT_HAS, true)}

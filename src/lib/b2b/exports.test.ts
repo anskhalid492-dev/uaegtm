@@ -319,7 +319,7 @@ describe("exports: downloads", () => {
     }
     const lines = rows(texts[0]);
     expect(lines[0]).toBe(
-      "UAEGTM ID,Full name,First name,Last name,Title,Seniority,Function,Company,Company domain,City,Emirate,Country,Email",
+      "UAEGTM ID,Full name,First name,Last name,Title,Seniority,Function,Company,Company domain,Department,LinkedIn,City,Emirate,Country,Email",
     );
     expect(lines).toHaveLength(7);
     expect(lines.slice(1).every((l) => /@/.test(l.split(",").at(-1)!))).toBe(
@@ -721,8 +721,8 @@ describe("exports: the whole search result (C-91 D)", () => {
     await access({ maxExportRecords: 10_000 });
   });
 
-  it("business exports take no contact fields", async () => {
-    expect(await previewExport(deps, a, ws, { kind: "businesses", refs: ["local:loc_abc"], fields: ["email"] })).toMatchObject({ ok: false, message: expect.stringContaining("contact") });
+  it("business exports of unknown businesses are refused (C-163: contact fields are allowed)", async () => {
+    expect(await previewExport(deps, a, ws, { kind: "businesses", refs: ["local:loc_abc"], fields: ["email"] })).toMatchObject({ ok: false, message: "None of these records can be exported." });
   });
 });
 

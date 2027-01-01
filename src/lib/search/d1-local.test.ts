@@ -206,7 +206,7 @@ describe("local search results (bounded)", () => {
     const { db } = await setup(5);
     const s = service(db);
     await expect(s.search({ cursor: "not-a-cursor" })).rejects.toBeInstanceOf(InvalidQuery);
-    await expect(s.search({ text: "a b c d e f" })).rejects.toBeInstanceOf(InvalidQuery);
+    await expect(s.search({ text: "a b c d e f g h i" })).rejects.toBeInstanceOf(InvalidQuery); // more than 8 words (C-163)
     await expect(s.search({ text: "x".repeat(201) })).rejects.toBeInstanceOf(InvalidQuery);
     await expect(s.search({ flags: { all: ["fax" as Flag] } })).rejects.toBeInstanceOf(InvalidQuery);
     await expect(s.search({ emirates: { in: Array.from({ length: 201 }, (_, i) => `e${i}`) } })).rejects.toBeInstanceOf(InvalidQuery);

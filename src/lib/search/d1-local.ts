@@ -59,7 +59,8 @@ const MULTI_WORD_WINDOW = 5_000;
 const MAX_CATEGORY_STREAMS = 3;
 
 const MAX_LIMIT = 100;
-const MAX_WORDS = 5;
+// Search box + sidebar keywords + custom categories that name no category (C-163); extra words are only per-row checks.
+const MAX_WORDS = 8;
 const MAX_VALUES = 200;
 const SAFE = /^[^"\\\u0000-\u001f]+$/;
 const j = (v: unknown) => JSON.stringify(v);
@@ -276,7 +277,7 @@ export class D1LocalSearch implements LocalSearchService {
   private async words(text: string | undefined): Promise<Word[]> {
     if (text !== undefined && (typeof text !== "string" || text.length > 200)) throw new InvalidQuery("Keywords are too long");
     const words = text ? [...new Set(normalizeName(text).split(" ").filter((w) => w && SAFE.test(w)))] : [];
-    if (words.length > MAX_WORDS) throw new InvalidQuery(`At most ${MAX_WORDS} keywords`);
+    if (words.length > MAX_WORDS) throw new InvalidQuery(`Use at most ${MAX_WORDS} words across the search box, keywords and custom categories`);
     const ws = await Promise.all(words.map(async (word) => ({ word, nodes: (await this.categoryWords(word)).filter((n) => SAFE.test(n)).slice(0, 50) })));
     return ws.length > 1 ? this.bySelectivity(ws) : ws;
   }
@@ -305,7 +306,32 @@ export class D1LocalSearch implements LocalSearchService {
 
   // ── Results ────────────────────────────────────────────────────────────────────────────────────
 
-  async search(q: LocalQuery): Promise<LocalResult> {
+  /**
+   * Custom categories (C-163): each phrase becomes the categories whose name or alias has every one
+   * of its words (sub-categories included), added to the chosen ones (any of them matches). A phrase
+   * that names no category is searched as keywords instead, so it still finds businesses by name.
+   */
+  async expand(q: LocalQuery): Promise<LocalQuery> {
+    if (!q.categoryText?.length) return q;
+    const found = new Set(q.categories?.in ?? []);
+    const extra: string[] = [];
+    for (const phrase of q.categoryText.slice(0, 5)) {
+      const words = [...new Set(normalizeName(phrase).split(" ").filter((w) => w.length >= 2 && SAFE.test(w)))];
+      let nodes: string[] | null = null;
+      for (const w of words) {
+        const m = new Set((await this.categoryWords(w)).filter((n) => SAFE.test(n)));
+        nodes = nodes === null ? [...m] : (nodes as string[]).filter((n) => m.has(n));
+      }
+      if (nodes?.length) for (const n of nodes) found.add(n);
+      else if (words.length) extra.push(words.join(" "));
+    }
+    const text = [q.text, ...extra].filter(Boolean).join(" ") || undefined;
+    const inc = [...found].slice(0, MAX_VALUES);
+    return { ...q, categoryText: undefined, text, categories: inc.length || q.categories?.out ? { ...(inc.length ? { in: inc } : {}), ...(q.categories?.out ? { out: q.categories.out } : {}) } : undefined };
+  }
+
+  async search(query: LocalQuery): Promise<LocalResult> {
+    const q = await this.expand(query);
     const limit = Math.min(Math.max(Math.trunc(q.limit ?? 25), 1), MAX_LIMIT);
     const def = sortDef("local", q.sort);
     if (!def) throw new InvalidQuery("Unknown sort order");
@@ -418,7 +444,8 @@ export class D1LocalSearch implements LocalSearchService {
 
   // ── Counts ─────────────────────────────────────────────────────────────────────────────────────
 
-  async counts(q: LocalQuery, facets: LocalFacet[]): Promise<LocalCounts> {
+  async counts(query: LocalQuery, facets: LocalFacet[]): Promise<LocalCounts> {
+    const q = await this.expand(query);
     const f = filters(q, await this.words(q.text));
     const want = [...new Set(facets)].filter((x): x is LocalFacet => ["emirate", "place", "category", "flags"].includes(x));
     // An area lies in one emirate: "emirate X + area Y" equals "area Y" when Y is in X (precomputed);
