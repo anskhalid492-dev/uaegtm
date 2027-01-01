@@ -27,7 +27,7 @@ export async function loadVocabulary(env: AiEnv): Promise<Vocabulary> {
   if (vocab && Date.now() - vocab.at < 10 * 60_000) return vocab.v;
   const [emirates, categories, industries] = await Promise.all([
     env.DB.prepare("SELECT code AS id, name_en AS label FROM emirates ORDER BY sort_order").all<{ id: string; label: string }>(),
-    env.DB.prepare("SELECT id, name_en AS label FROM taxonomy_nodes WHERE kind = 'category' AND status = 'active' ORDER BY name_en LIMIT 500").all<{ id: string; label: string }>(),
+    env.DB.prepare("SELECT id, name_en AS label FROM taxonomy_nodes WHERE kind = 'category' AND status = 'active' ORDER BY name_en LIMIT 10000").all<{ id: string; label: string }>(),
     env.B2B_DB.prepare("SELECT DISTINCT industry FROM search_companies WHERE industry IS NOT NULL AND industry <> '' ORDER BY industry LIMIT 300")
       .all<{ industry: string }>()
       .catch(() => ({ results: [] as { industry: string }[] })),

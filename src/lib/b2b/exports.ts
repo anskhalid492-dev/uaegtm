@@ -95,6 +95,8 @@ const HEADERS: Record<ExportKind, string[]> = {
     "City",
     "Emirate",
     "Country",
+    "Company revenue (as reported)",
+    "Company technologies",
   ],
   companies: [
     "UAEGTM ID",
@@ -113,6 +115,7 @@ const HEADERS: Record<ExportKind, string[]> = {
     "Emirate",
     "Country",
     "Description",
+    "Technologies",
   ],
   // Local businesses (C-163): every field we hold; email and phone are charged like a reveal.
   businesses: BUSINESS_HEADERS,
@@ -880,14 +883,29 @@ export async function exportRows(
   }
   const sql =
     kind === "people"
-      ? `SELECT c.id, c.full_name, c.first_name, c.last_name, c.title, c.seniority, c.function, c.department, c.linkedin_slug, c.city, c.emirate, c.country, co.name AS company, co.domain AS company_domain
+      ? `SELECT c.id, c.full_name, c.first_name, c.last_name, c.title, c.seniority, c.function, c.department, c.linkedin_slug, c.city, c.emirate, c.country, co.name AS company, co.domain AS company_domain, co.annual_revenue AS company_revenue, co.tag_ids
          FROM contacts c LEFT JOIN companies co ON co.id = c.company_id AND co.publish_status = 'published' WHERE c.id IN (SELECT value FROM json_each(?))`
-      : "SELECT id, name, domain, website, industry, employees, size_band, founded_year, company_type, annual_revenue, linkedin_slug, hq_address, hq_city, hq_emirate, hq_country, description FROM companies WHERE id IN (SELECT value FROM json_each(?))";
+      : "SELECT id, name, domain, website, industry, employees, size_band, founded_year, company_type, annual_revenue, linkedin_slug, hq_address, hq_city, hq_emirate, hq_country, description, tag_ids FROM companies WHERE id IN (SELECT value FROM json_each(?))";
   const { results } = await deps.b2b
     .prepare(sql)
     .bind(j([...keep]))
     .all<Record<string, string | number | null>>();
   const byId = new Map(results.map((r) => [r.id as string, r]));
+  // Technologies by name (tags of kind technology), for the rows of this batch.
+  const tagsOf = (raw: unknown): number[] => {
+    try {
+      const v = typeof raw === "string" ? (JSON.parse(raw) as unknown) : null;
+      return Array.isArray(v) ? v.filter((x): x is number => Number.isInteger(x)) : [];
+    } catch {
+      return [];
+    }
+  };
+  const allTags = [...new Set(results.flatMap((r) => tagsOf(r.tag_ids)))];
+  const { results: tagRows } = allTags.length
+    ? await deps.b2b.prepare("SELECT id, label FROM tags WHERE kind = 'technology' AND id IN (SELECT value FROM json_each(?))").bind(j(allTags)).all<{ id: number; label: string }>()
+    : { results: [] as { id: number; label: string }[] };
+  const tagName = new Map(tagRows.map((t) => [t.id, t.label]));
+  const techText = (raw: unknown) => tagsOf(raw).map((t) => tagName.get(t)).filter(Boolean).join(" | ") || null;
   const rows: Cell[][] = [];
   for (const id of ids) {
     const r = byId.get(id);
@@ -909,6 +927,8 @@ export async function exportRows(
             r.city,
             emirates.get(r.emirate as string) ?? r.emirate,
             r.country,
+            r.company_revenue,
+            techText(r.tag_ids),
           ]
         : [
             id,
@@ -927,6 +947,7 @@ export async function exportRows(
             emirates.get(r.hq_emirate as string) ?? r.hq_emirate,
             r.hq_country,
             r.description,
+            techText(r.tag_ids),
           ];
     rows.push([...base, ...contacts(id)]);
   }

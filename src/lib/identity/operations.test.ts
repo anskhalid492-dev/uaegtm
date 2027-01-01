@@ -215,7 +215,7 @@ describe("publication", () => {
     const rows = (await d.local.prepare("SELECT * FROM search_local ORDER BY name").all()).results;
     // A (the kept record) is published, B (its duplicate) and the suppressed record are not.
     expect(rows.map((x) => (x as { name: string }).name).sort()).toEqual([dup.a!.name, "Yoga House"].sort());
-    expect(rows.find((x) => (x as { name: string }).name === "Yoga House")).toMatchObject({ flags: FLAG_BITS.phone | FLAG_BITS.email, visible: 1 });
+    expect(rows.find((x) => (x as { name: string }).name === "Yoga House")).toMatchObject({ flags: FLAG_BITS.phone | FLAG_BITS.email | FLAG_BITS.email_company, visible: 1 });
     expect(JSON.stringify(rows)).not.toMatch(/@|\+971|555 01/) /* contact values never appear (hex ids may contain "555") */;
     // Keywords come from the name and the category names; no contact values.
     const terms = (await d.local.prepare("SELECT term FROM search_local_words t JOIN search_local s ON s.doc = t.doc WHERE s.name = 'Yoga House'").all<{ term: string }>()).results.map((t) => t.term);

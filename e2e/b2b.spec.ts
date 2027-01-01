@@ -283,7 +283,7 @@ test("synthetic B2B: publish as preview, search, open profiles, save and build a
     .trim()
     .split("\r\n");
   expect(listCsv[0]).toBe(
-    "UAEGTM ID,Full name,First name,Last name,Title,Seniority,Function,Company,Company domain,Department,LinkedIn,City,Emirate,Country",
+    "UAEGTM ID,Full name,First name,Last name,Title,Seniority,Function,Company,Company domain,Department,LinkedIn,City,Emirate,Country,Company revenue (as reported),Company technologies",
   );
   expect(listCsv).toHaveLength(4);
   expect(listCsv.join("\n")).toContain(name);

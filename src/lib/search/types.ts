@@ -21,7 +21,8 @@ export type LocalQuery = {
    * names no category is searched as keywords instead.
    */
   categoryText?: string[];
-  flags?: { all?: Flag[]; none?: Flag[] };
+  /** all: every flag on file; none: none of these; any: at least one (e.g. email types, C-164). */
+  flags?: { all?: Flag[]; none?: Flag[]; any?: Flag[] };
   status?: string[];
   /** Minimum average rating (0–5) and minimum number of reviews; businesses without one are left out. */
   ratingMin?: number;

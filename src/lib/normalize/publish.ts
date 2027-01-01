@@ -15,7 +15,7 @@ import type { BatchRow } from "./batch";
 import { REAL_DATA_PROCESSING_APPROVED } from "./batch";
 import { sourceRefForms } from "@/lib/sources/key";
 import { previewEnvironment } from "./b2b-publish";
-import { flagsOf, removeStatements, termsOf, upsertStatements, versionBump } from "@/lib/search/local-index";
+import { emailTypeFlag, flagsOf, removeStatements, termsOf, upsertStatements, versionBump } from "@/lib/search/local-index";
 
 export type Check = { key: string; label: string; ok: boolean; detail: string };
 /**
@@ -93,10 +93,12 @@ export async function publishBatch(deps: { core: Db; local: Db; identity: Db; pr
     const refs = await sourceRefForms(deps.core, locs.map((l) => `${l.origin_source_id}:${l.origin_record_key}`));
     const blocked = await checkSubjects(deps.privacy, new Map(locs.map((l, i) => [l.id, { sourceRecords: refs[i] }])));
     const { results: kinds } = await deps.identity
-      .prepare("SELECT l.owner_ref, c.kind FROM contact_links l JOIN contact_points c ON c.id = l.contact_point_id WHERE l.owner_ref IN (SELECT value FROM json_each(?)) AND c.value_enc <> '' GROUP BY l.owner_ref, c.kind")
+      .prepare("SELECT l.owner_ref, c.kind, MIN(CASE WHEN l.role = 'main' THEN c.email_domain END) AS email_domain FROM contact_links l JOIN contact_points c ON c.id = l.contact_point_id WHERE l.owner_ref IN (SELECT value FROM json_each(?)) AND c.value_enc <> '' GROUP BY l.owner_ref, c.kind")
       .bind(j(locs.map((l) => `local:${l.id}`)))
-      .all<{ owner_ref: string; kind: string }>();
+      .all<{ owner_ref: string; kind: string; email_domain: string | null }>();
     const has = new Set(kinds.map((k) => `${k.owner_ref}|${k.kind}`));
+    // Email type (C-164): from the main email's domain only.
+    const emailType = new Map(kinds.filter((k) => k.kind === "email").map((k) => [k.owner_ref, emailTypeFlag(k.email_domain)]));
     const at = now().toISOString();
     const stmts = [];
     for (const l of locs) {
@@ -107,7 +109,7 @@ export async function publishBatch(deps: { core: Db; local: Db; identity: Db; pr
       }
       const ref = `local:${l.id}`;
       const nodes = JSON.parse(l.nodes) as string[];
-      const present = [...(JSON.parse(l.networks) as (string | null)[]).filter((x): x is string => !!x), ...(["email", "phone", "whatsapp"] as const).filter((k) => has.has(`${ref}|${k}`)), ...(l.website ? ["website"] : [])];
+      const present = [...(JSON.parse(l.networks) as (string | null)[]).filter((x): x is string => !!x), ...(["email", "phone", "whatsapp"] as const).filter((k) => has.has(`${ref}|${k}`)), ...(l.website ? ["website"] : []), ...(emailType.get(ref) ? [emailType.get(ref)!] : [])];
       stmts.push(
         ...(await upsertStatements(
           deps.local,

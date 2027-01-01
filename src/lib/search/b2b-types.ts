@@ -53,8 +53,14 @@ export type CompanyQuery = {
 };
 export type CompanyFacet = "industry" | "size_band" | "emirate" | "country";
 
-export type PersonHit = { id: string; name: string; title: string | null; companyId: string | null; companyName: string | null; seniority: string | null; function: string | null; department: string | null; emirate: string | null; country: string | null; companyEmployees: number | null; flags: PeopleFlag[] };
-export type CompanyHit = { id: string; name: string; domain: string | null; industry: string | null; sizeBand: string | null; employees: number | null; annualRevenue: number | null; foundedYear: number | null; companyType: string | null; hqCountry: string | null; hqEmirate: string | null; people: number; flags: CompanyFlag[] };
+export type PersonHit = { id: string; name: string; title: string | null; companyId: string | null; companyName: string | null; seniority: string | null; function: string | null; department: string | null; emirate: string | null; country: string | null; companyEmployees: number | null; flags: PeopleFlag[];
+  /** City as the source gave it (C-164); the employer's revenue as reported and its technologies (names). */
+  city?: string | null; companyRevenue?: number | null; technologies?: string[] };
+export type CompanyHit = { id: string; name: string; domain: string | null; industry: string | null; sizeBand: string | null; employees: number | null; annualRevenue: number | null; foundedYear: number | null; companyType: string | null; hqCountry: string | null; hqEmirate: string | null; people: number; flags: CompanyFlag[];
+  /** HQ city as the source gave it and the technologies on file (names), C-164. */
+  hqCity?: string | null; technologies?: string[];
+  /** Published people at this company with an email on file (their work emails, revealed per person). */
+  peopleWithEmail?: number };
 
 export type Page<T> = {
   items: T[];

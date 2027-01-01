@@ -247,7 +247,7 @@ describe("local search counts", () => {
     for (const q of simple) expect((await s.counts(q, FACETS)).source, JSON.stringify(q)).toBe("precomputed");
     // Others count within the budget.
     expect((await s.counts({ emirates: { in: ["AE-DU"] }, flags: { all: ["website"] } }, ["flags", "category"])).source).toBe("bounded");
-    const f = (x: Partial<Parameters<typeof scopeOf>[0]>) => ({ all: 0, none: 0, words: [], ...x });
+    const f = (x: Partial<Parameters<typeof scopeOf>[0]>) => ({ all: 0, none: 0, any: 0, words: [], ...x });
     expect(scopeOf(f({ e: ["AE-DU"] }))).toBe("e:AE-DU");
     expect(scopeOf(f({ e: ["AE-DU"], p: ["place_0"] }))).toBeNull();
     expect(scopeOf(f({ e: ["AE-DU"], c: ["gym"] }))).toBe("ec:AE-DU|gym");

@@ -23,7 +23,7 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
   const sp = await searchParams;
   if (Object.keys(sp).length === 0) redirect(`/app/opportunities?${DEFAULT_FILTERS}`);
   const [{ results }, emirates, lists, places, ai, prefs, access] = await Promise.all([
-    core.prepare("SELECT id, name_en FROM taxonomy_nodes WHERE kind = 'category' AND status = 'active' ORDER BY name_en LIMIT 500").all<{ id: string; name_en: string }>(),
+    core.prepare("SELECT id, name_en FROM taxonomy_nodes WHERE kind = 'category' AND status = 'active' ORDER BY name_en LIMIT 10000").all<{ id: string; name_en: string }>(),
     core.prepare("SELECT code AS id, name_en AS label FROM emirates ORDER BY sort_order").all<{ id: string; label: string }>(),
     listLists(core, actor, context.workspace.id, "businesses"),
     core.prepare("SELECT id, name_en AS label FROM geo_places WHERE status = 'active' ORDER BY name_en LIMIT 5000").all<{ id: string; label: string }>(),

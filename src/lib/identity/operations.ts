@@ -315,7 +315,7 @@ export async function retention(deps: Deps, actor: string) {
       ]);
       await deps.local.batch([
         ...removeStatements(deps.local, ids),
-        ...["location_categories", "external_ids", "location_attributes", "location_signals", "location_provenance", "location_corrections"].map((t) => deps.local.prepare(`DELETE FROM ${t} WHERE location_id IN (SELECT value FROM json_each(?))`).bind(ids)),
+        ...["location_categories", "external_ids", "location_attributes", "location_signals", "location_provenance", "location_corrections", "location_source_rows"].map((t) => deps.local.prepare(`DELETE FROM ${t} WHERE location_id IN (SELECT value FROM json_each(?))`).bind(ids)),
         deps.local.prepare("DELETE FROM locations WHERE id IN (SELECT value FROM json_each(?)) AND publish_status = 'draft'").bind(ids),
         versionBump(deps.local),
       ]);

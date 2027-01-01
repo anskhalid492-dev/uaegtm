@@ -98,7 +98,7 @@ function decodeCursor(c: string): [string, number] {
 }
 
 /** Validated, de-duplicated filters. */
-export type Filters = { e?: string[]; eOut?: string[]; p?: string[]; pOut?: string[]; c?: string[]; cOut?: string[]; all: number; none: number; status?: string[]; ratingMin?: number; reviewsMin?: number; words: Word[] };
+export type Filters = { e?: string[]; eOut?: string[]; p?: string[]; pOut?: string[]; c?: string[]; cOut?: string[]; all: number; none: number; any: number; status?: string[]; ratingMin?: number; reviewsMin?: number; words: Word[] };
 function filters(q: LocalQuery, words: Word[]): Filters {
   return {
     e: list(q.emirates?.in, "emirate"),
@@ -109,6 +109,7 @@ function filters(q: LocalQuery, words: Word[]): Filters {
     cOut: list(q.categories?.out, "category"),
     all: bits(q.flags?.all),
     none: bits(q.flags?.none),
+    any: bits(q.flags?.any),
     status: list(q.status, "status"),
     ratingMin: q.ratingMin,
     reviewsMin: q.reviewsMin,
@@ -117,7 +118,7 @@ function filters(q: LocalQuery, words: Word[]): Filters {
 }
 /** The filters a facet is counted under: its own filter is left out, so the customer can widen it. */
 function withoutFacet(f: Filters, facet: LocalFacet): Filters {
-  if (facet === "flags") return { ...f, all: 0, none: 0 };
+  if (facet === "flags") return { ...f, all: 0, none: 0, any: 0 };
   if (facet === "emirate") return { ...f, e: undefined, eOut: undefined };
   if (facet === "place") return { ...f, p: undefined, pOut: undefined };
   return { ...f, c: undefined, cOut: undefined };
@@ -150,6 +151,7 @@ function residual(f: Filters): { sql: string; args: unknown[] } {
   if (f.cOut) sql.push(`NOT ${anyNode(f.cOut)}`);
   if (f.all) add("(s.flags & ?) = ?", f.all, f.all);
   if (f.none) add("(s.flags & ?) = 0", f.none);
+  if (f.any) add("(s.flags & ?) <> 0", f.any);
   if (f.ratingMin !== undefined) add("s.rating >= ?", f.ratingMin);
   if (f.reviewsMin !== undefined) add("s.reviews >= ?", f.reviewsMin);
   if (f.status) add(f.status.length === 1 ? "s.business_status = ?" : "s.business_status IN (SELECT value FROM json_each(?))", f.status.length === 1 ? f.status[0] : j(f.status));
@@ -233,7 +235,7 @@ function windowSql(d: Driver, cursor: [string, number] | null, limit: number, bo
 
 /** The precomputed scope that holds exactly these filters, or null. */
 export function scopeOf(f: Filters): string | null {
-  if (f.words.length || f.eOut || f.pOut || f.cOut || f.all || f.none || f.status || f.ratingMin !== undefined || f.reviewsMin !== undefined) return null;
+  if (f.words.length || f.eOut || f.pOut || f.cOut || f.all || f.none || f.any || f.status || f.ratingMin !== undefined || f.reviewsMin !== undefined) return null;
   if ((f.e?.length ?? 0) > 1 || (f.p?.length ?? 0) > 1 || (f.c?.length ?? 0) > 1) return null;
   const e = f.e?.[0];
   const p = f.p?.[0];

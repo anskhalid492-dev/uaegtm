@@ -39,7 +39,7 @@ export function parseQuery(v: unknown): LocalQuery {
       if (a?.some((k) => !(FLAGS as string[]).includes(k))) throw new InvalidQuery("Unknown flag");
       return a as Flag[] | undefined;
     };
-    flags = { all: check(f.all), none: check(f.none) };
+    flags = { all: check(f.all), none: check(f.none), any: check(f.any) };
   }
   const min = (v: unknown, max: number, what: string) => {
     if (v === undefined || v === null) return undefined;

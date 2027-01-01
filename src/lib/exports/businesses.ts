@@ -1,6 +1,6 @@
-// Local business exports (C-163, replacing C-91 A): every field we hold for a business. Email and phone
-// are added by the export service from the contact-point unlocks (charged like a reveal); this file
-// builds the record columns. A business is exported only while it is published, visible in search and
+// Local business exports (C-163, C-164): every column of the business's original file, in the file's
+// order, plus UAEGTM's own category and place. Email and phone are added by the export service from the
+// contact-point unlocks (charged like a reveal); this file builds the record columns. A business is exported only while it is published, visible in search and
 // not suppressed; real-data records are refused before the legal review (C-49 / L3).
 
 import type { Db } from "@/lib/db/types";
@@ -9,40 +9,18 @@ import { sourceRefForms } from "@/lib/sources/key";
 import type { Owner } from "@/lib/b2b/reveals";
 import { REAL_DATA_PROCESSING_APPROVED } from "@/lib/normalize/batch";
 import { decodeHours, decodeSocials, type StoredHours } from "@/lib/normalize/compact";
-
-/** Social networks given their own column, in this order; any other network goes to "Other social links". */
-const SOCIAL_COLUMNS = [
-  ["facebook", "Facebook"],
-  ["instagram", "Instagram"],
-  ["linkedin", "LinkedIn"],
-  ["x", "X"],
-  ["youtube", "YouTube"],
-  ["tiktok", "TikTok"],
-] as const;
 const STATUS: Record<string, string | null> = { operational: "Open", temporarily_closed: "Temporarily closed", permanently_closed: "Permanently closed", unknown: null };
 const DAYS = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
+/**
+ * The columns of the local business files (C-164), in their order, without contact values (those follow
+ * as charged Email / Phone columns) and without the listing owner's personal name. Every file we
+ * import has this layout; a value comes from the business's stored source row.
+ */
+export const SOURCE_HEADERS = ["Name", "Full Address", "Street Address", "Neighborhood", "City", "Zip", "Municipality", "State", "Country", "Phone Type", "Is Mobile", "Phone Country", "Website", "Clean Website URL", "Domain", "About Page", "Contact Page", "Team Page", "Facebook", "Instagram", "LinkedIn", "Twitter", "YouTube", "TikTok", "Pinterest", "Snapchat", "Meta Description", "Meta Keywords", "Facebook Pixel ID", "GTM Container ID", "Has Email", "Category", "Second Category", "All Categories", "Google Category IDs", "Claimed", "Average Rating", "Reviews Count", "Review URL", "Business Status", "Open Now", "Hours", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "Latitude", "Longitude", "Coordinates", "Timezone", "Place ID", "GMB URL", "CID", "KGMID", "Google Feature ID", "Google Knowledge URL", "Logo URL", "Main Photo URL", "Photos Page URL", "Favicon URL", "Result Type", "Language", "Locale", "Has Website", "Has Phone", "Has Hours", "Has Reviews"];
+
 /** Record columns of a local business export (the contact columns follow). */
-export const BUSINESS_HEADERS = [
-  "UAEGTM ID",
-  "Business name",
-  "Category",
-  "Other categories",
-  "Emirate",
-  "Area",
-  "Address",
-  "Status",
-  "Website",
-  "Domain",
-  "Rating",
-  "Reviews",
-  "Opening hours",
-  ...SOCIAL_COLUMNS.map(([, h]) => h),
-  "Other social links",
-  "Latitude",
-  "Longitude",
-  "Description",
-];
+export const BUSINESS_HEADERS = ["UAEGTM ID", ...SOURCE_HEADERS, "UAEGTM category", "UAEGTM categories", "UAEGTM emirate", "UAEGTM area"];
 
 /** "Mon 09:00-22:00; Tue 24 hours; Sun closed": one entry per stored interval, in day order. */
 export function hoursText(hours: StoredHours[]): string | null {
@@ -131,33 +109,52 @@ export async function businessRows(deps: Deps, batch: string[], emirates: Map<st
     const n = node.get(e.node_id);
     if (n) others.set(e.location_id, [...(others.get(e.location_id) ?? []), n]);
   }
+  // The newest stored source row of each business (a business found in several files keeps each).
+  const { results: srcRows } = await deps.local
+    .prepare("SELECT location_id, columns FROM location_source_rows WHERE location_id IN (SELECT value FROM json_each(?)) ORDER BY updated_at")
+    .bind(j(keep))
+    .all<{ location_id: string; columns: string }>();
+  const source = new Map<string, Map<string, string>>();
+  for (const r of srcRows) source.set(r.location_id, new Map(JSON.parse(r.columns) as [string, string][]));
   const byId = new Map(results.map((r) => [r.id, r]));
   const rows: Cell[][] = [];
   for (const id of batch) {
     const r = byId.get(id);
     if (!r) continue;
     const socials = decodeSocials(r.socials);
-    const known = new Set<string>(SOCIAL_COLUMNS.map(([n]) => n));
-    const otherSocial = socials.filter((x) => !known.has(x.network)).map((x) => x.url);
+    const social = (n: string) => socials.find((x) => x.network === n)?.url ?? null;
+    // Before a business's file was read again, what we hold fills the same columns.
+    const held: Record<string, Cell> = {
+      Name: r.name,
+      "Full Address": r.address,
+      Website: r.website,
+      Domain: r.domain,
+      Facebook: social("facebook"),
+      Instagram: social("instagram"),
+      LinkedIn: social("linkedin"),
+      Twitter: social("x"),
+      YouTube: social("youtube"),
+      TikTok: social("tiktok"),
+      Pinterest: social("pinterest"),
+      Snapchat: social("snapchat"),
+      "Meta Description": r.description,
+      "Average Rating": r.rating,
+      "Reviews Count": r.reviews_count,
+      "Business Status": STATUS[r.business_status] ?? null,
+      Hours: hoursText(decodeHours(r.hours)),
+      Latitude: r.lat,
+      Longitude: r.lng,
+      Timezone: "Asia/Dubai",
+    };
+    const src = source.get(id);
+    const cats = [r.primary_node_id ? node.get(r.primary_node_id) : null, ...(others.get(id) ?? [])].filter((x): x is string => !!x);
     rows.push([
       id,
-      r.name,
+      ...SOURCE_HEADERS.map((h) => src?.get(h) ?? held[h] ?? null),
       r.primary_node_id ? (node.get(r.primary_node_id) ?? null) : null,
-      others.get(id)?.join("; ") || null,
+      [...new Set(cats)].join(" | ") || null,
       r.emirate_code ? (emirates.get(r.emirate_code) ?? r.emirate_code) : null,
       r.place_id ? (place.get(r.place_id) ?? null) : null,
-      r.address,
-      STATUS[r.business_status] ?? null,
-      r.website,
-      r.domain,
-      r.rating,
-      r.reviews_count,
-      hoursText(decodeHours(r.hours)),
-      ...SOCIAL_COLUMNS.map(([n]) => socials.find((x) => x.network === n)?.url ?? null),
-      otherSocial.join("; ") || null,
-      r.lat,
-      r.lng,
-      r.description,
     ]);
   }
   return { rows, left: batch.length - rows.length };

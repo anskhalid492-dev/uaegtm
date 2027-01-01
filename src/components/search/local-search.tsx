@@ -16,6 +16,7 @@ import { AddToList, type ListOption } from "@/components/lists/list-controls";
 import {
   Globe,
   KeyRound,
+  Mail,
   Lightbulb,
   Map as MapIcon,
   MapPin,
@@ -96,6 +97,15 @@ const RATING_STEPS = [3, 3.5, 4, 4.5] as const;
 const REVIEW_STEPS = [10, 50, 100, 500, 1000] as const;
 // Two filter groups (founder reference, 2026-12-18): ways to reach the business, and where it is online.
 const CONTACT_HAS = ["phone", "email", "whatsapp", "telegram"];
+/** Type of the main email (C-164): any of the ticked ones matches; excluded ones never. */
+const EMAIL_TYPES: Option[] = [
+  { id: "email_company", label: "Company domain" },
+  { id: "email_gmail", label: "Gmail" },
+  { id: "email_yahoo", label: "Yahoo" },
+  { id: "email_outlook", label: "Outlook / Hotmail" },
+  { id: "email_icloud", label: "iCloud" },
+  { id: "email_free", label: "Other free providers" },
+];
 const ONLINE_HAS = [
   "website",
   "instagram",
@@ -187,6 +197,8 @@ export function LocalSearch({
   // The customer's own words (C-163): keywords (every one must match the name or a category) and
   // custom categories (any of them; matched by the server to the closest categories).
   const keywords = list(current.get("kw")).slice(0, MAX_KEYWORDS);
+  const emailTypes = list(current.get("email_type")).filter((t) => EMAIL_TYPES.some((o) => o.id === t));
+  const emailTypesNot = list(current.get("email_type_not")).filter((t) => EMAIL_TYPES.some((o) => o.id === t) && !emailTypes.includes(t));
   const customCats = list(current.get("category_text")).slice(0, MAX_CUSTOM_CATEGORIES);
   const per = perPage(current, defaultPer ?? DEFAULT_PAGE_SIZE);
   const sort = sortOf(current);
@@ -209,10 +221,11 @@ export function LocalSearch({
       emirates: io("emirate"),
       places: io("area"),
       flags:
-        has.length || hasNot.length
+        has.length || hasNot.length || emailTypes.length || emailTypesNot.length
           ? {
               ...(has.length ? { all: has } : {}),
-              ...(hasNot.length ? { none: hasNot } : {}),
+              ...(hasNot.length || emailTypesNot.length ? { none: [...hasNot, ...emailTypesNot] } : {}),
+              ...(emailTypes.length ? { any: emailTypes } : {}),
             }
           : undefined,
       ...(ratingMin !== null ? { ratingMin } : {}),
@@ -230,8 +243,8 @@ export function LocalSearch({
     base: { workspaceId },
     query: searchQuery,
     facets: places.length
-      ? ["emirate", "category", "place"]
-      : ["emirate", "category"],
+      ? ["emirate", "category", "place", "flags"]
+      : ["emirate", "category", "flags"],
     limit: per,
   });
 
@@ -274,6 +287,10 @@ export function LocalSearch({
         />,
       );
   }
+  for (const t of emailTypes)
+    chips.push(<FilterChip key={`et-${t}`} label="Email type" value={name(EMAIL_TYPES, t)} onRemove={() => go(toggleFacet(search, "email_type", t, "off"))} />);
+  for (const t of emailTypesNot)
+    chips.push(<FilterChip key={`etn-${t}`} label="Email type" value={name(EMAIL_TYPES, t)} mode="exclude" onRemove={() => go(toggleFacet(search, "email_type", t, "off"))} />);
   for (const k of keywords)
     chips.push(
       <FilterChip
@@ -403,6 +420,14 @@ export function LocalSearch({
         />
       ))}
       {flagGroup("Contact availability", Phone, CONTACT_HAS, true)}
+      <FacetFilter
+        title="Email type"
+        icon={Mail}
+        options={rankOptions(EMAIL_TYPES, s.counts?.facets.flags)}
+        include={emailTypes}
+        exclude={emailTypesNot}
+        onChange={(v, mode) => go(toggleFacet(search, "email_type", v, mode))}
+      />
       {flagGroup("Online presence", Globe, ONLINE_HAS)}
       <FilterGroup
         title="Rating & reviews"

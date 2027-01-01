@@ -22,9 +22,32 @@ export const FLAG_BITS = {
   pinterest: 1024,
   snapchat: 2048,
   telegram: 4096,
+  // Type of the business's main email (C-164), from its domain only (never the address itself).
+  email_company: 8192,
+  email_gmail: 16384,
+  email_yahoo: 32768,
+  email_outlook: 65536,
+  email_icloud: 131072,
+  email_free: 262144,
 } as const;
 export type Flag = keyof typeof FLAG_BITS;
 export const FLAGS = Object.keys(FLAG_BITS) as Flag[];
+
+/** Free email providers by domain; any other domain counts as a company email (C-164). */
+const EMAIL_PROVIDERS: Record<string, Flag> = {
+  "gmail.com": "email_gmail", "googlemail.com": "email_gmail",
+  "yahoo.com": "email_yahoo", "ymail.com": "email_yahoo", "rocketmail.com": "email_yahoo", "yahoo.co.uk": "email_yahoo", "yahoo.co.in": "email_yahoo", "yahoo.in": "email_yahoo", "yahoo.fr": "email_yahoo",
+  "outlook.com": "email_outlook", "hotmail.com": "email_outlook", "live.com": "email_outlook", "msn.com": "email_outlook", "hotmail.co.uk": "email_outlook", "outlook.sa": "email_outlook", "live.co.uk": "email_outlook",
+  "icloud.com": "email_icloud", "me.com": "email_icloud", "mac.com": "email_icloud",
+};
+const OTHER_FREE = new Set(["aol.com", "gmx.com", "gmx.net", "mail.com", "zoho.com", "zohomail.com", "yandex.com", "yandex.ru", "mail.ru", "proton.me", "protonmail.com", "rediffmail.com", "qq.com", "163.com", "126.com", "inbox.com", "email.com", "emirates.net.ae", "eim.ae"]);
+export const EMAIL_TYPE_FLAGS = ["email_company", "email_gmail", "email_yahoo", "email_outlook", "email_icloud", "email_free"] as const satisfies readonly Flag[];
+/** The email-type flag for a main email's domain, or null when there is no email. */
+export function emailTypeFlag(domain: string | null | undefined): Flag | null {
+  const d = (domain ?? "").trim().toLowerCase();
+  if (!d) return null;
+  return EMAIL_PROVIDERS[d] ?? (OTHER_FREE.has(d) ? "email_free" : "email_company");
+}
 
 export function flagsOf(present: Iterable<string>): number {
   let f = 0;

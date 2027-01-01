@@ -174,6 +174,8 @@ export type AuditAction =
   | "local.record_corrected"
   | "datamgmt.batch_published"
   | "datamgmt.publish_started"
+  | "datamgmt.source_read_started"
+  | "datamgmt.source_read"
   | "datamgmt.batch_withdrawn"
   | "settings.data_access_changed"
   | "identity.operation_run"

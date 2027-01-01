@@ -168,11 +168,11 @@ describe("local business exports (C-163)", () => {
     if (!dl.ok) throw new Error(dl.message);
     const lines = (await new Response(dl.stream).text()).replace(/^\uFEFF/, "").trim().split("\r\n");
     const head = lines[0].split(",");
-    expect(head).toEqual(expect.arrayContaining(["Business name", "Category", "Address", "Rating", "Reviews", "Opening hours", "Instagram", "Description", "Email", "Phone"]));
+    expect(head).toEqual(expect.arrayContaining(["UAEGTM ID", "Name", "Category", "All Categories", "Full Address", "Average Rating", "Reviews Count", "Hours", "Instagram", "Meta Description", "Place ID", "GMB URL", "Timezone", "UAEGTM category", "Email", "Phone"]));
     const gym = lines.find((l) => l.includes("Gym One"))!.split(",");
     expect(gym[head.indexOf("Email")]).toBe("info@gym-one.example");
     expect(gym[head.indexOf("Phone")]).toBe("+971505550101");
-    expect(gym[head.indexOf("Rating")]).toBe("4.6");
+    expect(gym[head.indexOf("Average Rating")]).toBe("4.6");
     expect(gym[head.indexOf("Website")]).toBe("https://gym-one.example");
     // Without contact fields the same export is free and has no contact columns.
     const free = await previewExport(ed, actor, ws, { ...sel, fields: [] });
@@ -202,5 +202,53 @@ describe("custom categories and keywords (C-163)", () => {
     expect((await s.counts({ categoryText: ["fitness"] }, [])).total.value).toBe(3);
     // Keywords from the sidebar are just more keywords: every one must match.
     expect(await names({ text: "gym one" })).toEqual(["Gym One"]);
+  });
+});
+
+describe("source read (C-164)", () => {
+  it("stores every non-contact column, adds the files' own categories, sets email types, and re-indexes", async () => {
+    const { sourceReadBegin, sourceReadStep } = await import("@/lib/normalize/source-read");
+    const d = await setup();
+    const rd = { core: d.core, local: d.local, identity: d.identity, bucket: d.imp.bucket };
+    let cur = await sourceReadBegin(d.core);
+    expect(cur.jobs).toEqual([d.imp.jobId]);
+    for (let i = 0; i < 10; i++) {
+      const r = await sourceReadStep(rd, cur);
+      cur = r.cursor;
+      if (r.done) break;
+    }
+    expect(cur.stats).toMatchObject({ rows: 4, matched: 4, notFound: 0 });
+    // Columns kept as the file gave them; contact values never.
+    const gym = (await d.local.prepare("SELECT l.id, r.columns FROM locations l JOIN location_source_rows r ON r.location_id = l.id WHERE l.name = 'Gym One'").first<{ id: string; columns: string }>())!;
+    const cols = new Map(JSON.parse(gym.columns) as [string, string][]);
+    expect(cols.get("Place ID")).toBe("SYN-1");
+    expect(cols.get("Category")).toBe("Gym");
+    expect(gym.columns).not.toMatch(/@|\+971/);
+    // Terms an admin already mapped keep that mapping ("Yoga studio" → Yoga); new terms get their own category.
+    const yoga = await d.core.prepare("SELECT n.name_en FROM category_mappings m JOIN taxonomy_nodes n ON n.id = m.node_id WHERE m.term_normalized = 'yoga studio'").first<{ name_en: string }>();
+    expect(yoga).toEqual({ name_en: "Yoga" });
+    const { ensureSourceCategories, industryFor } = await import("@/lib/normalize/source-categories");
+    const idx = await ensureSourceCategories(d.core, ["BMW dealer", "bmw  DEALER", "Gym"]);
+    const bmw = await d.core.prepare("SELECT n.name_en, n.parent_id, n.kind FROM taxonomy_nodes n WHERE n.id = ?").bind(idx.get("bmw dealer")!.nodeId).first();
+    expect(bmw).toEqual({ name_en: "BMW dealer", parent_id: "ind-automotive", kind: "category" });
+    expect((await d.core.prepare("SELECT COUNT(*) AS n FROM category_mappings WHERE term_normalized = 'bmw dealer'").first<{ n: number }>())!.n).toBe(1);
+    expect([industryFor("Used car dealer"), industryFor("Dental clinic"), industryFor("Coffee shop"), industryFor("Law firm"), industryFor("Warehouse"), industryFor("Something odd")]).toEqual(["ind-automotive", "ind-healthcare", "ind-hospitality", "ind-professional", "ind-logistics", "ind-other"]);
+    const cats = await d.local.prepare("SELECT l.name, c.is_primary FROM location_categories c JOIN locations l ON l.id = c.location_id ORDER BY l.name").all<{ name: string; is_primary: number }>();
+    expect(cats.results.map((r) => r.name)).toEqual(["Gym One", "Odd Place", "Quiet Studio", "Yoga House"]);
+    expect(cats.results.every((r) => r.is_primary === 1)).toBe(true);
+    // Search: categories and email types (the gym's main email is on a company domain).
+    const s = search(d.local);
+    const node = (await d.local.prepare("SELECT primary_node_id AS n FROM search_local WHERE name = 'Yoga House'").first<{ n: string }>())!.n;
+    expect((await s.search({ categories: { in: [node] } })).items.map((h) => h.name)).toEqual(["Yoga House"]);
+    expect((await s.search({ flags: { any: ["email_company"] } })).items.map((h) => h.name)).toEqual(["Gym One", "Yoga House"]);
+    expect((await s.search({ flags: { any: ["email_gmail"] } })).items).toEqual([]);
+    // Running it again writes nothing new.
+    let again = await sourceReadBegin(d.core);
+    for (let i = 0; i < 10; i++) {
+      const r = await sourceReadStep(rd, again);
+      again = r.cursor;
+      if (r.done) break;
+    }
+    expect(again.stats.categoriesCreated).toBe(0);
   });
 });

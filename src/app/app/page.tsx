@@ -136,7 +136,7 @@ export default async function AppHome() {
     dataAccessFor(core),
     getAiSettings(core),
     core.prepare("SELECT code AS id, name_en AS label FROM emirates ORDER BY sort_order").all<{ id: string; label: string }>(),
-    core.prepare("SELECT id, name_en AS label FROM taxonomy_nodes WHERE kind = 'category' AND status = 'active' ORDER BY name_en LIMIT 500").all<{ id: string; label: string }>(),
+    core.prepare("SELECT id, name_en AS label FROM taxonomy_nodes WHERE kind = 'category' AND status = 'active' ORDER BY name_en LIMIT 10000").all<{ id: string; label: string }>(),
     recentActivity(core, actor, ws, { canExport }),
     getPreferences(core, actor.userId),
     getWorkspacePreferences(core, ws),

@@ -77,9 +77,11 @@ export function FlagLabel({ label, code }: { label: string; code: string | null 
 }
 
 /** Where a record is: the emirate (UAE flag) when known, otherwise the country with its flag, otherwise "—". */
-export function Place({ emirate, countryCode, countryName }: { emirate: string | null; countryCode: string | null; countryName: string | null }) {
+export function Place({ emirate, countryCode, countryName, city }: { emirate: string | null; countryCode: string | null; countryName: string | null; city?: string | null }) {
   const code = emirate !== null ? "AE" : countryCode;
-  const label = emirate ?? countryName;
+  // The city as the source gave it comes first (C-164); the emirate or country when there is none.
+  const region = emirate ?? countryName;
+  const label = city && region && city.toLowerCase() !== region.toLowerCase() ? `${city}, ${region}` : (city ?? region);
   if (!label) return <span className="text-muted">—</span>;
   return (
     <span className="flex min-w-0 items-center gap-2" title={label}>

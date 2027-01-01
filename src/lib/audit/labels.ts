@@ -172,6 +172,8 @@ export const ACTION_LABELS: Record<AuditAction, string> = {
   "local.record_corrected": "Business record corrected",
   "datamgmt.batch_published": "Normalised batch published",
   "datamgmt.publish_started": "Publishing started in the background",
+  "datamgmt.source_read_started": "Re-reading the original local files started",
+  "datamgmt.source_read": "Original local files re-read (columns, categories, email types)",
   "datamgmt.batch_withdrawn": "Published batch withdrawn",
   "settings.data_access_changed": "Reveal and export settings changed",
   "system.health_checked": "System health checks run",

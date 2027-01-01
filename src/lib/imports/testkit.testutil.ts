@@ -61,5 +61,5 @@ export async function importCsvForTest(csv: string, opts: { name?: string; core?
   await runAll(await loadPlan(core, jobId, "validate"));
   await startImport({ core, workflow }, jobId, admin);
   await runAll(await loadPlan(core, jobId, "import"));
-  return { core, intake, sourceId, jobId, privacy };
+  return { core, intake, sourceId, jobId, privacy, bucket };
 }

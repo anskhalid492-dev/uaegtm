@@ -404,6 +404,57 @@ function peopleFilters(q: PeopleQuery, r: Resolved = {}): Filters {
   };
 }
 
+// ── Page details (C-164): city, employer revenue and technologies, read for the shown page only ──────
+const MAX_TECH = 12;
+async function techNames(db: Db, tagLists: (string | null)[]): Promise<Map<number, string>> {
+  const ids = [...new Set(tagLists.flatMap((t) => tagIds(t)))];
+  if (!ids.length) return new Map();
+  const { results } = await db.prepare("SELECT id, label FROM tags WHERE kind = 'technology' AND id IN (SELECT value FROM json_each(?))").bind(JSON.stringify(ids)).all<{ id: number; label: string }>();
+  return new Map(results.map((t) => [t.id, t.label]));
+}
+function tagIds(t: string | null): number[] {
+  if (!t) return [];
+  try {
+    const v = JSON.parse(t) as unknown;
+    return Array.isArray(v) ? v.filter((x): x is number => Number.isInteger(x)) : [];
+  } catch {
+    return [];
+  }
+}
+async function enrichPeople(db: Db, items: PersonHit[]): Promise<void> {
+  if (!items.length) return;
+  const { results } = await db
+    .prepare("SELECT c.id, c.city, co.annual_revenue, co.tag_ids FROM contacts c LEFT JOIN companies co ON co.id = c.company_id AND co.publish_status = 'published' WHERE c.id IN (SELECT value FROM json_each(?))")
+    .bind(JSON.stringify(items.map((i) => i.id)))
+    .all<{ id: string; city: string | null; annual_revenue: number | null; tag_ids: string | null }>();
+  const names = await techNames(db, results.map((r) => r.tag_ids));
+  const by = new Map(results.map((r) => [r.id, r]));
+  for (const i of items) {
+    const r = by.get(i.id);
+    i.city = r?.city ?? null;
+    i.companyRevenue = r?.annual_revenue ?? null;
+    i.technologies = tagIds(r?.tag_ids ?? null).map((t) => names.get(t)).filter((x): x is string => !!x).slice(0, MAX_TECH);
+  }
+}
+async function enrichCompanies(db: Db, items: CompanyHit[]): Promise<void> {
+  if (!items.length) return;
+  const ids = JSON.stringify(items.map((i) => i.id));
+  const [{ results }, { results: withEmail }] = await Promise.all([
+    db.prepare("SELECT id, hq_city, tag_ids FROM companies WHERE id IN (SELECT value FROM json_each(?))").bind(ids).all<{ id: string; hq_city: string | null; tag_ids: string | null }>(),
+    // Index search_people_company: one range per company on the page.
+    db.prepare(`SELECT company_id, COUNT(*) AS n FROM search_people WHERE company_id IN (SELECT value FROM json_each(?)) AND visible = 1 AND (flags & ${PEOPLE_FLAG_BITS.email}) <> 0 GROUP BY company_id`).bind(ids).all<{ company_id: string; n: number }>(),
+  ]);
+  const emails = new Map(withEmail.map((r) => [r.company_id, r.n]));
+  const names = await techNames(db, results.map((r) => r.tag_ids));
+  const by = new Map(results.map((r) => [r.id, r]));
+  for (const i of items) {
+    const r = by.get(i.id);
+    i.hqCity = r?.hq_city ?? null;
+    i.peopleWithEmail = emails.get(i.id) ?? 0;
+    i.technologies = tagIds(r?.tag_ids ?? null).map((t) => names.get(t)).filter((x): x is string => !!x).slice(0, MAX_TECH);
+  }
+}
+
 export class D1PeopleSearch implements PeopleSearchService {
   private base: Base<PersonRow>;
   private places?: PlaceResolver;
@@ -448,6 +499,7 @@ export class D1PeopleSearch implements PeopleSearchService {
     const r = await runSorted<PersonRow>(this.base, "people", peopleFilters(q, await this.resolve(q)), q);
     const blocked = r.rows.length ? await this.guard(r.rows.map((x) => ({ id: x.contact_id, sourceRecord: x.sr, contactId: `b2b:contact:${x.contact_id}` }))) : new Set<string>();
     const items = r.rows.filter((x) => !blocked.has(x.contact_id)).map((x) => ({ id: x.contact_id, name: x.name, title: x.title, companyId: x.company_id, companyName: x.company_name, seniority: x.seniority, function: x.function, department: x.department, emirate: x.emirate, country: x.country, companyEmployees: x.company_employees, flags: listOf(PEOPLE_FLAG_BITS, x.flags) }));
+    await enrichPeople(this.base.db, items);
     return { items, nextCursor: r.nextCursor, partial: r.partial, exhaustive: r.exhaustive, withheld: r.rows.length - items.length };
   }
   async counts(q: PeopleQuery, facets: PeopleFacet[]): Promise<B2BCounts<PeopleFacet>> {
@@ -480,7 +532,8 @@ export class D1CompanySearch implements CompanySearchService {
   }
   async search(q: CompanyQuery): Promise<Page<CompanyHit>> {
     const r = await runSorted<CompanyRow>(this.base, "companies", companyFilters(q), q);
-    const items = r.rows.map((x) => ({ id: x.company_id, name: x.name, domain: x.domain, industry: x.industry, sizeBand: x.size_band, employees: x.employees, annualRevenue: x.annual_revenue, foundedYear: x.founded_year, companyType: x.company_type, hqCountry: x.hq_country, hqEmirate: x.hq_emirate, people: x.people, flags: listOf(COMPANY_FLAG_BITS, x.flags) }));
+    const items: CompanyHit[] = r.rows.map((x) => ({ id: x.company_id, name: x.name, domain: x.domain, industry: x.industry, sizeBand: x.size_band, employees: x.employees, annualRevenue: x.annual_revenue, foundedYear: x.founded_year, companyType: x.company_type, hqCountry: x.hq_country, hqEmirate: x.hq_emirate, people: x.people, flags: listOf(COMPANY_FLAG_BITS, x.flags) }));
+    await enrichCompanies(this.base.db, items);
     return { items, nextCursor: r.nextCursor, partial: r.partial, exhaustive: r.exhaustive, withheld: 0 };
   }
   counts(q: CompanyQuery, facets: CompanyFacet[]): Promise<B2BCounts<CompanyFacet>> {

@@ -116,6 +116,15 @@ export async function POST(request: Request) {
     const r = await publishB2BBatch({ core: env.core, b2b, identity: env.identity, privacy }, str(b.batchId), auth.email, ready);
     return r.ok ? json(r) : json({ error: r.error }, 409);
   }
+  // Reads every completed local import's original files again (C-164): columns, categories, email types.
+  if (b.action === "source.read") {
+    if (!env.normalizeWorkflow) return json({ error: "Background work isn't available here." }, 503);
+    const jobIds = Array.isArray(b.jobIds) ? (b.jobIds as unknown[]).filter((x): x is string => typeof x === "string").slice(0, 500) : undefined;
+    const id = `read-all-${Date.now()}`;
+    await env.normalizeWorkflow.create({ id, params: { kind: "source_read", actor: auth.email, ...(jobIds ? { jobIds } : {}) } });
+    await auditStatement(env.core, { actor: auth.email, action: "datamgmt.source_read_started", targetType: "local", targetId: id, detail: { jobs: jobIds?.length ?? "all" } }).run();
+    return json({ ok: true, started: true, id });
+  }
   if (b.action === "normalize.publish") {
     // Readiness is always computed here on the server; nothing from the browser can bypass it.
     const local = env.intakeFor("local");
@@ -127,7 +136,12 @@ export async function POST(request: Request) {
     const privacy = { core: env.core, keys: keys.keys, journal: (raw as unknown as { FILES: JournalStore }).FILES };
     const r = await publishBatch({ core: env.core, local, identity: env.identity, privacy }, str(b.batchId), auth.email, ready);
     // Exact search counts follow the published index (in the background; search shows a labelled estimate meanwhile).
-    if (r.ok && env.normalizeWorkflow) await env.normalizeWorkflow.create({ id: `counts-${Date.now()}`, params: { kind: "local_counts", actor: auth.email } }).catch(() => undefined);
+    // Then the batch's original files are read again for every column, categories and email types
+    // (C-164); that run ends by recomputing the exact search counts.
+    if (r.ok && env.normalizeWorkflow) {
+      const job = await local.prepare("SELECT job_id FROM normalize_batches WHERE batch_id = ?").bind(str(b.batchId)).first<{ job_id: string }>();
+      await env.normalizeWorkflow.create({ id: `read-${Date.now()}`, params: job ? { kind: "source_read", actor: auth.email, jobIds: [job.job_id] } : { kind: "local_counts", actor: auth.email } }).catch(() => undefined);
+    }
     return r.ok ? json(r) : json({ error: r.error }, 409);
   }
   return json({ error: "Unknown action." }, 400);

@@ -113,6 +113,9 @@ export function FilterGroup({
  * Include / exclude for each value of a facet. A value is included, excluded or off; excluding is a
  * separate, named button so it is never shown by colour alone.
  */
+/** Values listed at once in a facet; the search box finds the rest. */
+const SHOWN = 300;
+
 export function FacetFilter({
   title,
   options,
@@ -150,7 +153,10 @@ export function FacetFilter({
   const rows: FacetOption[] = [...options, ...[...chosen].filter((v) => !known.has(v)).map((v) => ({ id: v, label: v }))];
   const q = find.trim().toLowerCase();
   // Every value is listed; the list scrolls inside the group (founder, 2026-12-18: no "Show all").
-  const visible = q ? rows.filter((o) => o.label.toLowerCase().includes(q)) : rows;
+  // Long lists (thousands of categories, C-164): the most popular first, the rest through the search box.
+  const matching = q ? rows.filter((o) => o.label.toLowerCase().includes(q)) : rows;
+  const visible = matching.slice(0, SHOWN);
+  const hidden = matching.length - visible.length;
   const name = (v: string) => rows.find((o) => o.id === v)?.label ?? v;
   const summary = [...(custom?.values ?? []).map((v) => `“${v}”`), ...include.map(name), ...exclude.map((v) => `${excludeWords.summary} ${name(v)}`)].join(", ");
   const typed = find.trim().replace(/\s+/g, " ");
@@ -233,6 +239,7 @@ export function FacetFilter({
           );
         })}
       </div>
+      {hidden > 0 && <p className="pt-1 text-xs text-muted">{hidden.toLocaleString("en-US")} more. Type in the search box to find them.</p>}
     </FilterGroup>
   );
 }

@@ -319,7 +319,7 @@ describe("exports: downloads", () => {
     }
     const lines = rows(texts[0]);
     expect(lines[0]).toBe(
-      "UAEGTM ID,Full name,First name,Last name,Title,Seniority,Function,Company,Company domain,Department,LinkedIn,City,Emirate,Country,Email",
+      "UAEGTM ID,Full name,First name,Last name,Title,Seniority,Function,Company,Company domain,Department,LinkedIn,City,Emirate,Country,Company revenue (as reported),Company technologies,Email",
     );
     expect(lines).toHaveLength(7);
     expect(lines.slice(1).every((l) => /@/.test(l.split(",").at(-1)!))).toBe(

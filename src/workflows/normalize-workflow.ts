@@ -15,6 +15,9 @@ import { failNormalize, normalizeChunk, type HistoryStore } from "../lib/normali
 import type { JournalStore } from "../lib/privacy/journal";
 import { loadPrivacyKeys, type PrivacyKeyEnv } from "../lib/privacy/keys";
 import { yieldToSearch, type PressureKv } from "../lib/search/pressure";
+import { sourceReadBegin, sourceReadStep, type SourceReadCursor } from "../lib/normalize/source-read";
+import type { PipelineBucket } from "../lib/imports/pipeline";
+import { auditStatement } from "../lib/audit/log";
 
 type Env = { DB: Db; LOCAL_DB: Db; B2B_DB: Db; IDENTITY_DB?: Db; FILES: JournalStore; KV?: PressureKv } & PrivacyKeyEnv;
 // A normalisation run, or the identity checks (nightly and on demand): privacy sweep, retention, reconciliation.
@@ -23,7 +26,8 @@ type Params =
   | { batchId: string; actor: string; product?: "local" | "b2b" }
   | { kind: "maintenance"; actor: string }
   | { kind: "publish_b2b"; batchId: string; actor: string; preview: boolean }
-  | { kind: "local_counts"; actor: string };
+  | { kind: "local_counts"; actor: string }
+  | { kind: "source_read"; actor: string; jobIds?: string[] };
 
 /**
  * Records per step. Each chunk costs a fixed number of round trips whatever its size (bulk writes,
@@ -52,6 +56,23 @@ export class NormalizeWorkflow extends WorkflowEntrypoint<Env, Params> {
     const actor = p.actor;
     // Exact Local Business search counts (local/0007): recomputed after a publish; touches no personal data.
     if ("kind" in p && p.kind === "local_counts") {
+      await refreshLocalCounts(step, env.LOCAL_DB);
+      return;
+    }
+    // Source read (C-164): the original files again, for every column, categories and email types.
+    if ("kind" in p && p.kind === "source_read") {
+      if (!env.IDENTITY_DB) return;
+      const rd = { core: env.DB, local: env.LOCAL_DB, identity: env.IDENTITY_DB, bucket: env.FILES as unknown as PipelineBucket };
+      const jobIds = p.jobIds;
+      let cur: SourceReadCursor = await step.do("source read begin", () => sourceReadBegin(env.DB, { jobIds }));
+      for (let i = 0; ; i++) {
+        const r = await step.do(`source read ${i}`, CHUNK_STEP, () => sourceReadStep(rd, cur));
+        cur = r.cursor;
+        if (r.done) break;
+        if (i % 3 === 2) await yieldToSearch(step, env.KV, `source read ${i}`);
+      }
+      const summary = { jobs: cur.jobs.length, written: cur.written, stopped: cur.stopped ?? null, ...cur.stats };
+      await step.do("source read audit", () => auditStatement(env.DB, { actor, action: "datamgmt.source_read", targetType: "local", targetId: "source_read", detail: summary }).run().then(() => true));
       await refreshLocalCounts(step, env.LOCAL_DB);
       return;
     }

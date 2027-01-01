@@ -351,7 +351,9 @@ export function B2BSearch({
   const seniority = (v: string | null) => (v ? (SENIORITY.find((o) => o.id === v)?.label ?? v) : "—");
   const fn = (v: string | null) => (v ? (FUNCTIONS.find((o) => o.id === v)?.label ?? v) : "—");
   const location = (emirate: string | null, c: string | null) => emirateName(emirate) ?? (c ? country(c) : "—");
-  const place = (emirate: string | null, c: string | null) => <Place emirate={emirateName(emirate)} countryCode={c} countryName={c ? country(c) : null} />;
+  const place = (emirate: string | null, c: string | null, city?: string | null) => <Place emirate={emirateName(emirate)} countryCode={c} countryName={c ? country(c) : null} city={city} />;
+  const techCell = (t: string[] | undefined) => (t?.length ? <Cell title={t.join(", ")}>{t.slice(0, 3).join(", ")}{t.length > 3 ? ` +${t.length - 3}` : ""}</Cell> : <span className="text-muted">—</span>);
+  const money = (v: number | null | undefined) => (v !== null && v !== undefined ? v.toLocaleString("en-US") : "—");
   const canReveal = access.reveals && can.reveal;
 
   const items = s.page?.items ?? [];
@@ -424,23 +426,29 @@ export function B2BSearch({
     { key: "seniority", label: "Seniority" },
     { key: "function", label: "Job function" },
     { key: "department", label: "Department" },
+    { key: "revenue", label: "Company revenue" },
+    { key: "tech", label: "Technologies" },
   ];
   const companyOptional = [
     { key: "size", label: "Size" },
     { key: "founded", label: "Founded" },
     { key: "revenue", label: "Annual revenue" },
     { key: "type", label: "Company type" },
+    { key: "tech", label: "Technologies" },
   ];
-  const [shown, setShown] = useColumns(kind as SearchProduct, []);
+  // Shown unless the customer hides them (founder, 2027-01-01): department, revenue and technologies.
+  const [shown, setShown] = useColumns(kind as SearchProduct, people ? ["department", "revenue", "tech"] : ["revenue", "tech"]);
   const peopleColumns: ResultColumn<PersonHit>[] = [
     { key: "name", header: "Name", width: "11rem", render: (h) => nameLink(`/app/people/${h.id}`, h.name, h.id) },
     { key: "title", header: "Job title", width: "12rem", render: (h) => <Cell title={h.title}>{h.title ?? "—"}</Cell> },
     { key: "company", header: "Company", width: "11rem", render: (h) => companyLink(h.companyId, h.companyName) },
     { key: "headcount", header: "Headcount", align: "right", render: (h) => (h.companyEmployees !== null ? h.companyEmployees.toLocaleString("en-US") : "—") },
-    { key: "location", header: "Location", width: "8rem", render: (h) => place(h.emirate, h.country) },
+    { key: "location", header: "Location", width: "10rem", render: (h) => place(h.emirate, h.country, h.city) },
     ...(shown.has("seniority") ? [{ key: "seniority", header: "Seniority", render: (h: PersonHit) => seniority(h.seniority) }] : []),
     ...(shown.has("function") ? [{ key: "function", header: "Job function", render: (h: PersonHit) => fn(h.function) }] : []),
     ...(shown.has("department") ? [{ key: "department", header: "Department", render: (h: PersonHit) => <Cell title={h.department}>{h.department ?? "—"}</Cell> }] : []),
+    ...(shown.has("revenue") ? [{ key: "revenue", header: "Company revenue", align: "right" as const, render: (h: PersonHit) => money(h.companyRevenue) }] : []),
+    ...(shown.has("tech") ? [{ key: "tech", header: "Technologies", width: "11rem", render: (h: PersonHit) => techCell(h.technologies) }] : []),
     { key: "email", header: "Email", render: (h) => fieldCell(h.id, "email", `email of ${h.name}`, h.flags.includes("email")) },
     { key: "phone", header: "Phone", render: (h) => fieldCell(h.id, "phone", `direct phone of ${h.name}`, h.flags.includes("direct_phone")) },
     { key: "handles", header: "Handles", render: (h) => <Handles items={h.flags.includes("linkedin") ? ["linkedin"] : []} /> },
@@ -494,9 +502,22 @@ export function B2BSearch({
     ...(shown.has("founded") ? [{ key: "founded", header: "Founded", align: "right" as const, render: (h: CompanyHit) => (h.foundedYear !== null ? String(h.foundedYear) : "—") }] : []),
     ...(shown.has("revenue") ? [{ key: "revenue", header: "Annual revenue", align: "right" as const, render: (h: CompanyHit) => (h.annualRevenue !== null ? h.annualRevenue.toLocaleString("en-US") : "—") }] : []),
     ...(shown.has("type") ? [{ key: "type", header: "Company type", render: (h: CompanyHit) => <Cell title={h.companyType}>{h.companyType ? capital(h.companyType) : "—"}</Cell> }] : []),
-    { key: "hq", header: "Headquarters", width: "9rem", render: (h) => place(h.hqEmirate, h.hqCountry) },
+    ...(shown.has("tech") ? [{ key: "tech", header: "Technologies", width: "11rem", render: (h: CompanyHit) => techCell(h.technologies) }] : []),
+    { key: "hq", header: "Headquarters", width: "10rem", render: (h) => place(h.hqEmirate, h.hqCountry, h.hqCity) },
     { key: "people", header: "People", align: "right", render: peopleAt },
-    { key: "email", header: "Email", render: (h) => fieldCell(h.id, "email", `general email of ${h.name}`, h.flags.includes("generic_email")) },
+    {
+      key: "email",
+      header: "Email",
+      // A general (info@) email when the company has one; otherwise its people's work emails (C-164).
+      render: (h) =>
+        h.flags.includes("generic_email") || !h.peopleWithEmail ? (
+          fieldCell(h.id, "email", `general email of ${h.name}`, h.flags.includes("generic_email"))
+        ) : (
+          <Link href={`/app/people?company=${h.id}&has=email`} className="text-[12.5px] font-semibold text-brand-green-hover hover:underline" aria-label={`${h.peopleWithEmail.toLocaleString("en-US")} people with email at ${h.name}`}>
+            {h.peopleWithEmail.toLocaleString("en-US")} {h.peopleWithEmail === 1 ? "person" : "people"} with email
+          </Link>
+        ),
+    },
     { key: "phone", header: "Phone", render: (h) => fieldCell(h.id, "phone", `main phone of ${h.name}`, h.flags.includes("phone")) },
     { key: "handles", header: "Handles", render: (h) => <Handles items={(["website", "linkedin", "facebook", "x"] as const).filter((k) => h.flags.includes(k)) as HandleKey[]} /> },
   ];
