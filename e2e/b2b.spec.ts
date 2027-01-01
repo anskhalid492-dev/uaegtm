@@ -266,7 +266,9 @@ test("synthetic B2B: publish as preview, search, open profiles, save and build a
   await page.getByRole("link", { name: "Dubai targets" }).click();
   await page.getByRole("button", { name: "Export list" }).click();
   const exp = page.getByRole("dialog", { name: "Export", exact: true });
+  // Email and phone are ticked by default (C-163); unticking both exports for free.
   await exp.getByLabel("Emails").uncheck();
+  await exp.getByLabel("Direct phones").uncheck();
   await expect(exp.getByText("0 credits", { exact: true })).toBeVisible();
   await axe(page);
   const [listFile] = await Promise.all([
@@ -281,7 +283,7 @@ test("synthetic B2B: publish as preview, search, open profiles, save and build a
     .trim()
     .split("\r\n");
   expect(listCsv[0]).toBe(
-    "UAEGTM ID,Full name,First name,Last name,Title,Seniority,Function,Company,Company domain,City,Emirate,Country",
+    "UAEGTM ID,Full name,First name,Last name,Title,Seniority,Function,Company,Company domain,Department,LinkedIn,City,Emirate,Country",
   );
   expect(listCsv).toHaveLength(4);
   expect(listCsv.join("\n")).toContain(name);
@@ -921,6 +923,7 @@ test("W2.6 exports: quote, confirm, download, history and details", async ({ pag
   await page.getByRole("button", { name: "Export 2" }).click();
   const dlg = page.getByRole("dialog", { name: "Export", exact: true });
   await dlg.getByLabel("General emails").uncheck();
+  await dlg.getByLabel("Main phones").uncheck();
   await expect(dlg.getByText("Records", { exact: true }).locator("xpath=following-sibling::dd[1]")).toHaveText("2");
   await expect(dlg.getByText("0 credits", { exact: true })).toBeVisible();
   await axe(page);
@@ -976,6 +979,7 @@ test("W2.6 exports: quote, confirm, download, history and details", async ({ pag
   const sdlg = page.getByRole("dialog", { name: "Export", exact: true });
   await sdlg.getByLabel(/^All .*matching records$/).check();
   await sdlg.getByLabel("General emails").uncheck();
+  await sdlg.getByLabel("Main phones").uncheck();
   await sdlg.getByLabel("Google Sheets").check();
   await expect(sdlg.getByText(/Your Google account: e2e\.sheets@example\.com/)).toBeVisible();
   await axe(page);
