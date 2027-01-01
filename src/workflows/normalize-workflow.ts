@@ -15,7 +15,7 @@ import { failNormalize, normalizeChunk, type HistoryStore } from "../lib/normali
 import type { JournalStore } from "../lib/privacy/journal";
 import { loadPrivacyKeys, type PrivacyKeyEnv } from "../lib/privacy/keys";
 import { yieldToSearch, type PressureKv } from "../lib/search/pressure";
-import { sourceReadBegin, sourceReadStep, type SourceReadCursor } from "../lib/normalize/source-read";
+import { sourceReadBegin, sourceReadCleanup, sourceReadStep, type SourceReadCursor } from "../lib/normalize/source-read";
 import type { PipelineBucket } from "../lib/imports/pipeline";
 import { auditStatement } from "../lib/audit/log";
 
@@ -64,6 +64,7 @@ export class NormalizeWorkflow extends WorkflowEntrypoint<Env, Params> {
       if (!env.IDENTITY_DB) return;
       const rd = { core: env.DB, local: env.LOCAL_DB, identity: env.IDENTITY_DB, bucket: env.FILES as unknown as PipelineBucket };
       const jobIds = p.jobIds;
+      await step.do("source read cleanup", CHUNK_STEP, () => sourceReadCleanup(rd));
       let cur: SourceReadCursor = await step.do("source read begin", () => sourceReadBegin(env.DB, { jobIds }));
       for (let i = 0; ; i++) {
         const r = await step.do(`source read ${i}`, CHUNK_STEP, () => sourceReadStep(rd, cur));

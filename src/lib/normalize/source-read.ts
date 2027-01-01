@@ -21,7 +21,7 @@ import { transformRow } from "@/lib/imports/transform";
 import { normalizeTerm } from "@/lib/reference/normalize";
 import { sourceKey } from "@/lib/sources/key";
 import { emailTypeFlag, flagsOf, termsOf, upsertStatements, versionBump } from "@/lib/search/local-index";
-import { ensureSourceCategories } from "./source-categories";
+import { ensureSourceCategories, isCategoryTerm, retireJunkCategories } from "./source-categories";
 
 const j = (v: unknown) => JSON.stringify(v);
 
@@ -187,6 +187,17 @@ export async function applyRows(deps: Deps, sourceId: string, rows: Row[], stats
   return written;
 }
 
+/** Clean-up before a run: junk categories made earlier lose their links; their businesses are re-indexed. */
+export async function sourceReadCleanup(deps: Deps): Promise<number> {
+  const ids = await retireJunkCategories(deps.core, deps.local);
+  const at = new Date().toISOString();
+  for (let i = 0; i < ids.length; i += 200) {
+    const st = await reindex(deps, ids.slice(i, i + 200), at);
+    for (let k = 0; k < st.length; k += 500) await deps.local.batch([...st.slice(k, k + 500), versionBump(deps.local)]);
+  }
+  return ids.length;
+}
+
 /** One slice: reads chunks of the current file until the time budget, then returns the cursor. */
 export async function sourceReadStep(deps: Deps, cursor: SourceReadCursor, budgetMs = 240_000): Promise<{ cursor: SourceReadCursor; done: boolean }> {
   const c: SourceReadCursor = structuredClone(cursor);
@@ -220,7 +231,7 @@ export async function sourceReadStep(deps: Deps, cursor: SourceReadCursor, budge
       });
       const str = (k: string) => (typeof t.fields[k] === "string" && t.fields[k] ? (t.fields[k] as string) : null);
       const list = Array.isArray(t.fields["business.categories"]) ? (t.fields["business.categories"] as unknown[]).filter((x): x is string => typeof x === "string") : [];
-      const terms = [...new Set([str("business.category"), str("business.secondary_category"), ...list].filter((x): x is string => !!x && x.trim().length > 0))].slice(0, 20);
+      const terms = [...new Set([str("business.category"), str("business.secondary_category"), ...list].filter((x): x is string => !!x && isCategoryTerm(x)))].slice(0, 20);
       page.push({ key: t.key, columns, terms, primary: str("business.category") });
     }
     for (let i = 0; i < page.length; i += 200) c.written += await applyRows(deps, plan.sourceId, page.slice(i, i + 200), c.stats);

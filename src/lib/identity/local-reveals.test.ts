@@ -232,6 +232,19 @@ describe("source read (C-164)", () => {
     const bmw = await d.core.prepare("SELECT n.name_en, n.parent_id, n.kind FROM taxonomy_nodes n WHERE n.id = ?").bind(idx.get("bmw dealer")!.nodeId).first();
     expect(bmw).toEqual({ name_en: "BMW dealer", parent_id: "ind-automotive", kind: "category" });
     expect((await d.core.prepare("SELECT COUNT(*) AS n FROM category_mappings WHERE term_normalized = 'bmw dealer'").first<{ n: number }>())!.n).toBe(1);
+    const { isCategoryTerm, retireJunkCategories } = await import("@/lib/normalize/source-categories");
+    expect(["Bar & grill", "Handyman/Handywoman/Handyperson", "Vitamin & supplements store", "مطعم"].every(isCategoryTerm)).toBe(true);
+    expect(["/help/currency_disclaimer.html", "2ahUKEwin6c2zt7eYAxWaGoYAHcUkHuAQ33IoAXoFCBkQ4gM", "https://x.example", "12345", "a"].some(isCategoryTerm)).toBe(false);
+    // Junk never becomes a category; one made before the check is retired with its links.
+    const j1 = await ensureSourceCategories(d.core, ["/help/currency_disclaimer.html"]);
+    expect(j1.has("/help/currency_disclaimer.html")).toBe(false);
+    const at = new Date().toISOString();
+    await d.core.prepare("INSERT INTO taxonomy_nodes (id, parent_id, kind, name_en, slug, sort_order, created_at, created_by, updated_at, updated_by) VALUES ('src-junk', 'ind-other', 'category', '2ahUKEwin6c2zt7eYAxWaGoY', 'junk-1', 1000, ?, 't', ?, 't')").bind(at, at).run();
+    const gymId = (await d.local.prepare("SELECT id FROM locations WHERE name = 'Gym One'").first<{ id: string }>())!.id;
+    await d.local.prepare("INSERT INTO location_categories (location_id, node_id, is_primary, source_term) VALUES (?, 'src-junk', 0, 'junk')").bind(gymId).run();
+    expect(await retireJunkCategories(d.core, d.local)).toEqual([gymId]);
+    expect((await d.local.prepare("SELECT COUNT(*) AS n FROM location_categories WHERE node_id = 'src-junk'").first<{ n: number }>())!.n).toBe(0);
+    expect((await d.core.prepare("SELECT status FROM taxonomy_nodes WHERE id = 'src-junk'").first<{ status: string }>())!.status).toBe("inactive");
     expect([industryFor("Used car dealer"), industryFor("Dental clinic"), industryFor("Coffee shop"), industryFor("Law firm"), industryFor("Warehouse"), industryFor("Something odd")]).toEqual(["ind-automotive", "ind-healthcare", "ind-hospitality", "ind-professional", "ind-logistics", "ind-other"]);
     const cats = await d.local.prepare("SELECT l.name, c.is_primary FROM location_categories c JOIN locations l ON l.id = c.location_id ORDER BY l.name").all<{ name: string; is_primary: number }>();
     expect(cats.results.map((r) => r.name)).toEqual(["Gym One", "Odd Place", "Quiet Studio", "Yoga House"]);

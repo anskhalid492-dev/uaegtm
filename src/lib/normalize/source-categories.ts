@@ -30,6 +30,38 @@ const RULES: [RegExp, string][] = [
   [/\b(store|shop|market|mall|boutique|retail|outlet|supermarket|grocery|jewel|furniture|clothing|fashion|electronics|mobile phone|florist|gift|toy|book|optical)\b/, "ind-retail"],
 ];
 
+/**
+ * Whether a source term can be a category: the files' category lists also carry page links
+ * ("/help/currency_disclaimer.html") and tracking tokens ("2ahUKEwi…"), which must never become one.
+ */
+export function isCategoryTerm(term: string): boolean {
+  const t = term.trim();
+  if (t.length < 2 || t.length > 80) return false;
+  if (/https?:|www\.|\.(html?|php|aspx?)\b|^\/|[=?<>{}[\]@]/i.test(t)) return false;
+  if (!/[A-Za-z\u0600-\u06FF]/.test(t)) return false;
+  if (!t.includes(" ") && t.length >= 14 && /\d/.test(t) && /[A-Za-z]/.test(t)) return false;
+  return true;
+}
+
+/**
+ * Removes categories this service created from junk terms (made before isCategoryTerm existed): the
+ * businesses' links to them go, the categories become inactive and their mappings "ignore". Only
+ * `src-` categories are touched; an admin's own are never changed. Returns the business ids to re-index.
+ */
+export async function retireJunkCategories(core: Db, local: Db): Promise<string[]> {
+  const { results } = await core.prepare("SELECT id, name_en FROM taxonomy_nodes WHERE id LIKE 'src-%' AND status = 'active'").all<{ id: string; name_en: string }>();
+  const junk = results.filter((n) => !isCategoryTerm(n.name_en)).map((n) => n.id);
+  if (!junk.length) return [];
+  const { results: locs } = await local.prepare("SELECT DISTINCT location_id FROM location_categories WHERE node_id IN (SELECT value FROM json_each(?))").bind(JSON.stringify(junk)).all<{ location_id: string }>();
+  const at = new Date().toISOString();
+  await local.batch([local.prepare("DELETE FROM location_categories WHERE node_id IN (SELECT value FROM json_each(?))").bind(JSON.stringify(junk))]);
+  await core.batch([
+    core.prepare("UPDATE category_mappings SET action = 'ignore', node_id = NULL, updated_at = ?, updated_by = ? WHERE node_id IN (SELECT value FROM json_each(?))").bind(at, ACTOR, JSON.stringify(junk)),
+    core.prepare("UPDATE taxonomy_nodes SET status = 'inactive', updated_at = ?, updated_by = ? WHERE id IN (SELECT value FROM json_each(?))").bind(at, ACTOR, JSON.stringify(junk)),
+  ]);
+  return locs.map((l) => l.location_id);
+}
+
 export function industryFor(term: string): string {
   const t = ` ${term.toLowerCase()} `;
   for (const [re, id] of RULES) if (re.test(t)) return id;
@@ -49,7 +81,8 @@ export async function ensureSourceCategories(core: Db, terms: Iterable<string>, 
   const idx = index ?? (await buildCategoryIndex(core));
   const fresh = new Map<string, string>();
   for (const raw of terms) {
-    const term = raw.trim().slice(0, 120);
+    const term = raw.trim();
+    if (!isCategoryTerm(term)) continue;
     const n = normalizeTerm(term);
     if (!n || idx.has(n) || fresh.has(n)) continue;
     fresh.set(n, term);
