@@ -538,7 +538,7 @@ test("W2.3 profiles: record header, save, people at a company, masked contact va
   // A company with published people (sort the table client-side? No: pick the first row with people).
   await page.goto("/app/companies");
   await settled(page);
-  const peopleCells = await rows.locator("td:nth-child(6)").allTextContents();
+  const peopleCells = await rows.locator("td:nth-child(8)").allTextContents(); // after Annual revenue and Technologies (C-164)
   const i = peopleCells.findIndex((t) => Number(t.replace(/,/g, "")) > 0);
   expect(i).toBeGreaterThanOrEqual(0);
   const companyName = (await rows.nth(i).getByRole("link").first().textContent())!.trim();
